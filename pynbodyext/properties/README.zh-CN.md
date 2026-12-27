@@ -67,6 +67,12 @@ from pynbodyext.extensions.postprocessors.inertia import PrincipalAxes
 | `spin` | [kernels/vectors.py](../kernels/vectors.py) | 角动量矢量之间的夹角 | `spin_angle_deg` |
 | `dynamics` | [properties/dynamics.py](../extensions/properties/dynamics.py) | 旋转曲线、盘稳定性和速度各向异性 | `RotationCurve`、`ToomreQ`、`VelocityAnisotropy` |
 | `dynamics` | [kernels/dynamics.py](../kernels/dynamics.py) | 由旋转曲线求本轮频率 | `epicyclic_frequency` |
+| `potential` | [analysis/potential.py](../analysis/potential.py) | 拟合、比较和保存[引力势模型](../../docs/orbits.zh-CN.md) | `PotentialModel`、`fit_potential`、`fit_cylindrical_potential`、`direct_field` |
+| `potential` | [properties/potential.py](../extensions/properties/potential.py) | 球谐与柱谐展开计算器 | `PotentialExpansion`、`CylindricalExpansion` |
+| `orbits` | [analysis/orbits.py](../analysis/orbits.py) | 静态势和刚性旋转势中的测试粒子轨道 | `OrbitTrack`、`integrate_orbit` |
+| `orbits` | [postprocessors/orbits.py](../extensions/postprocessors/orbits.py) | 对上游势模型积分和分析 | `OrbitIntegration`、`OrbitFrequencies` |
+| `frequencies` | [analysis/frequencies.py](../analysis/frequencies.py) | 频率图、频率漂移、共振与候选轨道族 | `FrequencyMap`、`frequency_map` |
+| `frequencies` | [kernels/frequencies.py](../kernels/frequencies.py) | 在连续频率上求谱线、振幅和相位 | `naff` |
 | `bars` | [properties/dynamics.py](../extensions/properties/dynamics.py) | 环带傅里叶模 | `FourierModes` |
 | `bars` | [postprocessors/bars.py](../extensions/postprocessors/bars.py) | 由已测量的傅里叶模求相干棒结构 | `BarStructure` |
 | `bars` | [kernels/bars.py](../kernels/bars.py) | 由数组求棒振幅、相位与范围 | `bar_structure` |

@@ -61,6 +61,7 @@ if TYPE_CHECKING:
         stack_profiles as stack_profiles,
         star_forming_sequence as star_forming_sequence,
     )
+    from pynbodyext.analysis.frequencies import FrequencyMap as FrequencyMap, frequency_map as frequency_map
     from pynbodyext.analysis.histories.assembly import (
         AssemblyHistory as AssemblyHistory,
         FirstCrossing as FirstCrossing,
@@ -97,7 +98,14 @@ if TYPE_CHECKING:
         lightcone_shells as lightcone_shells,
     )
     from pynbodyext.analysis.line_profiles import voigt_spectrum as voigt_spectrum
+    from pynbodyext.analysis.orbits import OrbitTrack as OrbitTrack, integrate_orbit as integrate_orbit
     from pynbodyext.analysis.photometry import isophote_shape as isophote_shape
+    from pynbodyext.analysis.potential import (
+        PotentialModel as PotentialModel,
+        direct_field as direct_field,
+        fit_cylindrical_potential as fit_cylindrical_potential,
+        fit_potential as fit_potential,
+    )
     from pynbodyext.calculate.bins.conditional import conditional_distribution as conditional_distribution
     from pynbodyext.calculate.bins.gas_maps import covering_fraction as covering_fraction
     from pynbodyext.calculate.nodes.properties import PropertyBase as PropertyBase
@@ -135,6 +143,10 @@ if TYPE_CHECKING:
         observation_geometry as observation_geometry,
         survey_volume as survey_volume,
         xray_observation as xray_observation,
+    )
+    from pynbodyext.extensions.postprocessors.orbits import (
+        OrbitFrequencies as OrbitFrequencies,
+        OrbitIntegration as OrbitIntegration,
     )
     from pynbodyext.extensions.postprocessors.products import (
         PowerSpectrum as PowerSpectrum,
@@ -236,6 +248,10 @@ if TYPE_CHECKING:
         iter_particle_chunks as iter_particle_chunks,
     )
     from pynbodyext.extensions.properties.photometry import StellarPhotometry as StellarPhotometry
+    from pynbodyext.extensions.properties.potential import (
+        CylindricalExpansion as CylindricalExpansion,
+        PotentialExpansion as PotentialExpansion,
+    )
     from pynbodyext.extensions.properties.ppv import PPVCube as PPVCube
     from pynbodyext.extensions.properties.shape import EllipsoidProfile as EllipsoidProfile, KappaCo as KappaCo
     from pynbodyext.extensions.properties.shocks import (
@@ -272,6 +288,7 @@ if TYPE_CHECKING:
     from pynbodyext.kernels.bars import bar_structure as bar_structure
     from pynbodyext.kernels.clump_catalogue import grid_clump_catalogue as grid_clump_catalogue
     from pynbodyext.kernels.dynamics import epicyclic_frequency as epicyclic_frequency
+    from pynbodyext.kernels.frequencies import naff as naff
     from pynbodyext.kernels.grid_rays import (
         grid_ray as grid_ray,
         off_axis_projection as off_axis_projection,

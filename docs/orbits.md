@@ -1,0 +1,238 @@
+# From a snapshot to a frequency map
+
+[简体中文](orbits.zh-CN.md) · [Measurement index](../pynbodyext/properties/README.md) · [Numerical choices](adr/0073-snapshot-orbits.md)
+
+For a complete run without simulation data, execute
+`uv run --no-sync python examples/orbits.py --output .cache/orbits-demo`.
+The [example](../examples/orbits.py) builds a triaxial galaxy, writes `model.npz`,
+then reloads it and writes `lines.csv` and `map.png`. Choose a fresh directory.
+With native gravity available, add `--direct` to check the initial accelerations.
+
+## Start with a centred snapshot
+
+Prepare `sim` in one physical frame. Unwrap periodic positions around the galaxy,
+subtract its centre and bulk velocity, and align the disc normal with +z.
+Select the gravitating mass, including any gas, separately from the test particles.
+The examples assume the stellar selection already excludes wind tracers.
+Keep the centre, velocity subtraction, orientation, aperture and tracer IDs with
+your analysis. The model stores only the potential in the supplied coordinates.
+
+```python
+import numpy as np
+from pynbodyext import properties as p
+
+field = p.fit_potential(sim)
+field.save("galaxy.npz")
+field = p.PotentialModel.load("galaxy.npz")
+stars = sim.star[:32]
+track = field.integrate(stars, dt=1, steps=4096, method="dop853")
+fm = track.frequency_map(n_terms=3)
+print(track.max_relative_error, fm.omega, fm.diffusion)
+points = fm.plot()
+```
+
+Arrays work too. Pass `p.fit_potential(positions, masses)` and
+`field.integrate(q, v, dt=1, steps=4096)`. Bare lengths, masses, velocities,
+times, angular speeds and angles use kpc, Msol, km/s, Myr, km/s/kpc and radians.
+Snapshot columns need units. The routines convert attached units including the
+available cosmological factors and leave source arrays unchanged.
+
+## Choose and check the field
+
+| Choice | Use and limitations |
+| --- | --- |
+| `fit_potential` | Global spherical expansion with real angular modes, including non-axisymmetric structure. The default `basis="hernquist"` has a central cusp. Try `basis="plummer"` for a finite-density core. |
+| `fit_cylindrical_potential` | Sample a softened potential on rings, retain azimuthal modes and interpolate them with bicubic splines. Useful for a thin disc or for the full mass in a bounded region. |
+| `direct_field` | Direct sum for small sets of independent test points or short integrations. Accepts a common or per-source Plummer length. Cost grows with the product of source and target counts. |
+
+`field.evaluate(q)` accepts (..., 3) and returns specific potential in (km/s)²
+and acceleration in (km/s)²/kpc. Use `field.potential(q)` or `field.acceleration(q)`
+for a single quantity. For repeated calls, run `evaluate = field.compile()` once.
+Its weights are independent of later edits. Integration prepares the field once
+per run. Compiled kernels are optional for spherical fitting and for evaluating
+saved models. Use `backend="numpy"` or `backend="native"` on `compile` to check
+the two implementations. Direct summation and cylindrical fitting need native
+gravity. The versioned coefficient archive accepts no object data. Saving
+creates a new file and refuses to overwrite an existing path.
+
+### Spherical orders and normalization
+
+For a scale `a`, the lowest potential is −GM/(r+a) or −GM/√(r²+a²).
+By default `a` matches the selected discrete half-mass radius multiplied by
+1/(1+√2) or √(2^(2/3)−1), respectively. Set `scale_radius` explicitly to test
+sensitivity. The fitted monopole coefficient can differ from the selected mass.
+These projections apply no particle softening. At the cusp use a symmetric
+derivative for the monopole and retain any regular dipole force.
+
+The inclusive defaults `nmax=8, lmax=4` give 9 × 25 mass coefficients.
+Column ℓ² starts degree ℓ with the zonal mode, then cosine and sine pairs
+for m=1 through ℓ. The real harmonics have mean square one on a sphere.
+Choose `symmetry="axisymmetric"` for m=0 or `"triaxial"` for reflection
+symmetry in each coordinate plane. The default `"none"` keeps every mode.
+High orders can amplify particle noise. Check several scales and orders.
+
+### Disc and halo together
+
+In this two-component example the selection contains only dark matter and stars.
+Add any other required mass once, in the same frame. A cylindrical component
+restricts the entire sum to its grid, including intermediate integration stages.
+
+```python
+r = np.r_[0, np.geomspace(0.06, 40, 72)]
+z = np.geomspace(0.04, 40, 42)
+grid = dict(radii=r, heights=np.r_[-z[::-1], 0, z], softening=0.25, mmax=4, nphi=32)
+halo = p.fit_potential(sim.dm, nmax=12, lmax=4)
+disc = p.fit_cylindrical_potential(sim.star, **grid)
+combined = halo + disc
+```
+
+The default `theta=0` uses direct sums. With many sources try a tree
+opening angle such as `theta=0.35` and recheck forces, especially near the
+axis. Small variations between neighbouring potential samples can cause large
+derivative errors. Increase `nphi` at fixed `mmax` to check angular aliasing,
+refine both knot arrays and check the boundaries. The grid includes R=0,
+spans both signs of z and requires at least four increasing knots on each axis.
+Angles are uniform and `nphi > 2*mmax`. No extrapolation is performed.
+
+Compare the same mass and physical frame at independent points. Include the
+expected pericentres and off-plane excursions. For instance, probe a short
+radial line before building a wider validation set.
+
+```python
+probe = np.geomspace(0.1, 20, 32)[:, None] * [1.0, 0.0, 0.0]
+reference = p.direct_field(sim, softening=0.25, threads=2)
+_, truth = reference(probe)
+norm = np.linalg.norm(np.asarray(truth), axis=1)
+error = np.linalg.norm(np.asarray(field.acceleration(probe) - truth), axis=1)
+print(np.percentile(error[norm > 0] / norm[norm > 0], [50, 95]))
+```
+
+A softened reference tests one force convention. Its difference from an
+unsoftened expansion also includes the smoothing choice. A cutout omits
+external mass and cosmological evolution. Near a force zero also inspect
+the absolute errors.
+
+## Set the clock and the reference frame
+
+The integrator stores both endpoints and returns inertial `position` and
+`velocity` with shape (T, N, 3), even for one tracer. A positive `stride`
+must divide `steps`. The signed output cadence is `dt * stride`.
+Negative `dt` integrates backwards. Use `start=track.time[-1]` with the
+final positions and velocities when continuing a rotating orbit.
+
+- `leapfrog` uses two half kicks and a drift. Halve `dt` and double `steps`
+  to check convergence at fixed duration.
+- `yoshida4` composes three symmetric steps, including a negative substep.
+- `dop853` limits internal steps to |dt| and interpolates to the requested
+  output times. `accepted_dt` records signed internal steps. Defaults are
+  `rtol=1e-9` and `atol=1e-11` in numerical kpc and km/s. One error norm
+  covers the ensemble. Separate difficult orbits for an independent check.
+
+A rigid field rotates as a whole about +z through `phase + pattern_speed * t`,
+with the physical time conversion applied. A snapshot already contains the bar
+orientation. Keep `phase=0` at the initial epoch and pass the measured direction
+as `bar_angle` during analysis. Only the diagnostic axes change.
+
+```python
+bar = p.DehnenBar()(sim.star)
+if bar.detected:
+    rotating = field.integrate(stars, dt=1, steps=4096, method="dop853",
+                               pattern_speed=bar.pattern_speed)
+    q_bar, v_bar = rotating.in_frame(bar_angle=bar.angle)
+    candidates = rotating.frequency_map(bar_angle=bar.angle, classify=True, n_terms=3)
+```
+
+Rotating velocities subtract Ω × r before rotation. Angular momentum can vary.
+Inspect `energy` for a static potential or `jacobi` = E − Ω Lz for a rotating one.
+`invariant_error` is signed. `max_relative_error` uses the largest absolute
+change over all outer steps, including accepted adaptive endpoints and stored
+samples, divided by the initial invariant magnitude. A zero denominator gives
+NaN. Also check `max_absolute_error` and `force_evaluations`. Small errors
+cannot establish phase accuracy. A rigid snapshot does not predict later live evolution.
+
+For a custom field use `p.integrate_orbit(callback, q, v, dt=1, steps=4096)`.
+The callback receives a batch (N, 3) in kpc and returns potential (N,) and
+acceleration (N, 3) in the units above without modifying the input. The direct
+reference follows this same contract.
+
+## Read the frequency map
+
+`p.naff(signal, dt=1, n_terms=3)` accepts real or complex uniform samples.
+It reports `frequency` in cycles/Myr and `omega` in km/s/kpc. Reconstruct
+a complex signal from its offset and the sum of `coefficient * exp(2π i f t)`
+at elapsed time t. Take the real part for real input. Complex input preserves
+the sign of rotation. For example, use `x + 1j*y` in the chosen frame.
+A padded Fourier peak seeds a continuous, windowed projection. The fit refines
+frequencies and jointly solves for all amplitudes and the constant term.
+
+`p.frequency_map({"time": t, "position": q})` accepts a uniform series in the
+inertial frame, with q shaped (T, 3) or (T, N, 3). Add `velocity` for classification
+and include `pattern_speed` and `phase` for a rotating field. Keep at least 32
+samples and more than three samples per requested line in each half. Use many
+more for close frequencies. Check both the output cadence and total duration.
+Aliasing above Nyquist cannot be diagnosed from the stored samples alone.
+
+- `fm.omega` contains the strongest resolved Cartesian lines, shape (N, 3).
+  They can be harmonics or combinations. `fm.ratios` uses Ωx/Ωz and Ωy/Ωz.
+  For planar orbits use `fm.plot(plane="xy")`. Colour shows log₁₀ of the
+  fractional drift with a numerical floor. Missing frequencies remain NaN.
+- `fm.diffusion_by_axis` compares two disjoint halves, dropping the middle
+  sample for odd T. It records |Ωlast − Ωfirst|/Ωfirst. `fm.diffusion` is the
+  maximum over axes resolved in both halves and the full window. The default
+  `min_cycles=3` requires three bins in each measurement window.
+- Use `n_terms` greater than one to inspect `lines_first`, `lines_last`,
+  `amplitudes_first` and `amplitudes_last`. `possible_line_switch` flags
+  leading peaks separated by more than one bin if each also matches a weaker
+  peak in the other half within one bin. It leaves the measured drift unchanged.
+  Beating, noise, numerical errors and changes in line rank can mimic diffusion.
+- `fm.resonances[i]` lists primitive triples k up to the requested sum of
+  absolute integers. `fm.detuning[i]` gives |k · Ω|/Σ|kᵢΩᵢ|. A missing
+  axis must have coefficient zero. Check stability across windows and
+  integration settings before interpreting a small mismatch.
+
+### Optional family candidates
+
+Use `classify=True` for kinematic candidates. An orbit needs at least two
+extended directions and at most 5% split-window drift on every varying axis.
+For integrated orbits, a nonfinite relative invariant error or one above
+`max_drift=0.001` withholds the label. External series without this diagnostic
+receive only kinematic checks.
+
+- A `box` has |ΣL/Σ|L|| ≤ 0.3 on each axis.
+- A `tube` requires at least 0.95 in absolute circulation on its principal
+  circulation axis and agreement of the two perpendicular frequencies to 2%.
+- An `x1-related` candidate is a prograde z tube in the rotating axes.
+  Its projected RMS axis ratio is at most 0.7, the major axis is within
+  15° of x, and the dominant radial line agrees with twice the absolute
+  signed line of x + i y to 2%. These lines can differ from true fundamental
+  frequencies. The azimuthal line also needs the sign of the bar speed.
+
+Ambiguous cases remain `unclassified`. The cuts are operational diagnostics.
+They cannot establish chaos, resonant trapping or membership of a periodic
+orbit family. See [Valluri et al. (2016), Appendix B](https://arxiv.org/abs/1512.03467)
+for the role of circulation and shape, and [Laskar (2003)](https://arxiv.org/abs/math/0305364)
+for frequency analysis.
+
+## Reuse the calculator graph
+
+`PotentialExpansion` and `CylindricalExpansion` fit the active selection.
+`OrbitIntegration` and `OrbitFrequencies` are single-source postprocessors.
+For example, reuse `grid` from the two-component setup.
+
+```python
+from pynbodyext.calculate import Pipeline
+from pynbodyext.filters import FamilyFilter
+
+h = p.PotentialExpansion(nmax=12, lmax=4).filter(FamilyFilter("dm"))
+d = p.CylindricalExpansion(**grid).filter(FamilyFilter("star"))
+total = h + d
+orbit = p.OrbitIntegration([4, 0, 0], [0, 110, 10], dt=0.5, steps=8192, source=total)
+analysis = p.OrbitFrequencies(source=orbit, n_terms=3)
+plan = Pipeline({"model": total, "track": orbit, "map": analysis})
+```
+
+Run `plan(sim)` after choosing an initial condition inside the grid for the
+whole integration. The recipe records the explicit initial conditions.
+For large ensembles, store the model once and integrate tracer batches directly.
+The three products support the existing portable result store. See the
+[workflow tests](../tests/test_orbit_workflow.py) for recipe and storage replay.

@@ -1,0 +1,230 @@
+"""Test-particle orbits and diagnostics in a static or rigidly rotating potential."""
+
+from typing import TYPE_CHECKING, Any
+
+from pynbody import units
+from pynbody.array import SimArray
+from pynbody.snapshot import SimSnap
+
+from pynbodyext.analysis.frequencies import FrequencyMap, frequency_map
+from pynbodyext.calculate.store.measurements import Measurement
+from pynbodyext.kernels import _orbits
+from pynbodyext.kernels._orbit_units import ENERGY, FREQUENCY, MOMENTUM, SPEED, TIME, physical, vectors
+from pynbodyext.util.arrays import scalar_in_units
+
+if TYPE_CHECKING:
+    import numpy as np
+
+__all__ = ["OrbitTrack", "integrate_orbit"]
+
+
+class OrbitTrack(Measurement):
+    """Uniformly sampled inertial trajectories and specific conservation diagnostics.
+
+    Attributes
+    ----------
+    time, dt : SimArray
+        Output epochs (T,) and signed integration step, in Myr.
+    position, velocity : SimArray
+        Inertial arrays (T, N, 3) in kpc and km/s, including both endpoints.
+    energy, jacobi : SimArray
+        Specific energy and E - pattern_speed * Lz in (km/s)², shape (T, N).
+    angular_momentum : SimArray
+        Specific inertial angular momentum (T, N, 3) in kpc km/s.
+    invariant : str
+        "energy" for static fields or "jacobi" for rigid rotation.
+    invariant_error, relative_error : array
+        Signed invariant change in (km/s)² and absolute change divided by the
+        initial magnitude, shape (T, N). Zero denominators yield NaN.
+    max_absolute_error, max_relative_error : array
+        Worst absolute and relative errors over all completed outer steps per orbit.
+    method, steps, stride, force_evaluations : str or int
+        Integrator, number of steps, output stride and total calls to the field.
+    pattern_speed, phase : SimArray
+        Rigid speed in km/s/kpc and angle in radians at time zero.
+    accepted_dt, rtol, atol : SimArray and floats, optional
+        Signed internal steps in Myr and local error tolerances for dop853.
+
+    See Also
+    --------
+    integrate_orbit : Produce these trajectories from initial phase-space vectors.
+    frequency_map : Measure orbital lines with the desired frame and window.
+
+    Notes
+    -----
+    All energies are per unit mass. A small invariant drift checks numerical
+    integration in the assumed potential. A trajectory can still accumulate phase
+    error or respond to inaccuracies of the field.
+
+    Examples
+    --------
+    >>> from pynbodyext.properties import fit_potential
+    >>> model = fit_potential([[2, 0, 0]], [1e9], nmax=0, lmax=0)
+    >>> orbit = model.integrate([1, 0, 0], [0, 40, 0], dt=0.5, steps=10)
+    >>> assert orbit.position.shape == (11, 1, 3)
+    """
+
+    if TYPE_CHECKING:
+        time: SimArray
+        dt: SimArray
+        position: SimArray
+        velocity: SimArray
+        energy: SimArray
+        jacobi: SimArray
+        angular_momentum: SimArray
+        invariant_error: SimArray
+        relative_error: np.ndarray
+        max_absolute_error: SimArray
+        max_relative_error: np.ndarray
+        pattern_speed: SimArray
+        phase: SimArray
+        method: str
+        invariant: str
+        steps: int
+        stride: int
+        force_evaluations: int
+        accepted_dt: SimArray
+        rtol: float
+        atol: float
+
+    def frequency_map(self, **options: Any) -> FrequencyMap:
+        """Measure the trajectory ensemble with the frame and window options of frequency_map."""
+        return frequency_map(self, **options)
+
+    def in_frame(self, frame: str = "rotating", *, bar_angle: Any = 0.0) -> tuple[SimArray, SimArray]:
+        """Return positions and physical velocities in the inertial or rotating frame.
+
+        Supply the bar angle in radians in the fitted field's axes to align
+        its major axis with x. Subtract Omega cross r from the inertial velocity
+        before applying the same rotation as for the position.
+        """
+        offset = scalar_in_units(bar_angle, "rad", "bar_angle")
+        if frame == "inertial":
+            if offset:
+                raise ValueError("bar_angle applies only to rotating axes.")
+            return self["position"], self["velocity"]
+        if frame != "rotating":
+            raise ValueError("frame must be inertial or rotating.")
+        return _orbits.rotating_frame(
+            vectors(self["position"], "kpc", "position"),
+            vectors(self["velocity"], SPEED, "velocity"),
+            physical(self["time"], TIME, "time"),
+            scalar_in_units(self["pattern_speed"], FREQUENCY, "pattern_speed"),
+            scalar_in_units(self["phase"], "rad", "phase") + offset,
+        )
+
+
+def integrate_orbit(
+    potential: Any,
+    position: Any,
+    velocity: Any = None,
+    *,
+    dt: Any,
+    steps: int,
+    method: str = "leapfrog",
+    pattern_speed: Any = 0.0,
+    phase: Any = 0.0,
+    start: Any = 0.0,
+    stride: int = 1,
+    rtol: float | None = None,
+    atol: float | None = None,
+) -> OrbitTrack:
+    """Integrate one test particle or an ensemble with uniform output times.
+
+    Parameters
+    ----------
+    potential : PotentialModel or callable
+        Static field in its own axes. A callable accepts Cartesian positions
+        (N, 3) in kpc and returns potential (N,) in (km/s)² and acceleration
+        (N, 3) in (km/s)²/kpc. It must leave its input unchanged.
+    position : snapshot or array-like
+        Centred tracers with pos and vel, or inertial positions (3,) or
+        (N, 3) in kpc at start.
+    velocity : array-like, optional
+        Matching inertial velocities in km/s. Omit for a snapshot selection.
+    dt : time
+        Signed nonzero timestep in Myr. A negative value integrates backwards.
+    steps : int
+        Positive number of integration steps.
+    method : {"leapfrog", "yoshida4", "dop853"}, default "leapfrog"
+        Kick-drift-kick, its symmetric fourth-order composition or adaptive
+        eighth-order integration with maximum internal step abs(dt).
+    pattern_speed : frequency, default 0
+        Constant counterclockwise angular velocity about +z in km/s/kpc.
+    phase : angle, default 0
+        Orientation of the field's x axis at time zero in radians.
+    start : time, default 0
+        Initial epoch in Myr. Preserve it when restarting a rotating field.
+    stride : int, default 1
+        Keep every stride-th step, with stride a positive divisor of steps.
+    rtol, atol : float, optional
+        Adaptive relative and absolute local tolerances, default 1e-9 and
+        1e-11 for dop853. Absolute values apply numerically in kpc and km/s.
+
+    Returns
+    -------
+    OrbitTrack
+        Uniform inertial samples of shape (steps/stride + 1, N, 3) with clocks,
+        energies, specific angular momenta and invariant errors.
+
+    See Also
+    --------
+    OrbitIntegration : Consume a measured potential in a calculator graph.
+    fit_potential : Reconstruct the field from a snapshot.
+
+    Notes
+    -----
+    Advance inertial coordinates under Phi(R(-phase-pattern_speed*t) x).
+    A single rigid rotation applies to the whole field. The conserved quantity
+    is the Jacobi integral for nonzero pattern speed. Angular momentum can change.
+    The fourth-order scheme includes a negative substep. Check convergence by
+    reducing dt and resolve the fastest oscillation in the saved samples.
+    Adaptive integration uses one error norm across the ensemble. It records
+    internal steps and interpolates to the requested output grid.
+
+    Examples
+    --------
+    >>> from pynbodyext.properties import integrate_orbit
+    >>> def field(q):
+    ...     return 0.5 * (q * q).sum(axis=1), -q
+    >>> result = integrate_orbit(field, [1, 0, 0], [0, 1, 0], dt=1, steps=100)
+    >>> assert result.max_relative_error[0] < 1e-10
+    """
+    config = _orbits.settings(dt, steps, stride, method, pattern_speed, phase, start)
+    accuracy = _orbits.tolerances(method, rtol, atol)
+    delta, count, skip, omega, angle, _ = config
+    if velocity is None:
+        if not isinstance(position, SimSnap):
+            raise ValueError("Supply a tracer snapshot or both position and velocity.")
+        position, velocity = position["pos"], position["vel"]
+        if not units.has_unit(position) or not units.has_unit(velocity):
+            raise ValueError("Tracer pos and vel require physical or convertible units.")
+    q, v = _orbits.initial(position, velocity)
+    if callable(potential):
+        field = _orbits.external_field(potential)
+    elif callable(getattr(potential, "_field", None)):
+        field = potential._field()
+    else:
+        raise TypeError("Supply a PotentialModel or a callable returning potential and acceleration.")
+    data = _orbits.advance(field, q, v, method, *config, accuracy)
+    for name, unit in (
+        ("time", TIME),
+        ("position", "kpc"),
+        ("velocity", SPEED),
+        ("energy", ENERGY),
+        ("jacobi", ENERGY),
+        ("angular_momentum", MOMENTUM),
+        ("invariant_error", ENERGY),
+        ("max_absolute_error", ENERGY),
+    ):
+        data[name] = SimArray(data[name], unit)
+    return OrbitTrack(
+        **data,
+        dt=SimArray(delta, TIME),
+        steps=count,
+        stride=skip,
+        method=method,
+        pattern_speed=SimArray(omega, FREQUENCY),
+        phase=SimArray(angle, "rad"),
+        invariant="jacobi" if omega else "energy",
+    )

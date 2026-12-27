@@ -22,6 +22,7 @@ missing-value conventions.
 | Calculation | Implementation |
 | --- | --- |
 | Vector directions, annuli and orbital frequencies | [Vectors](vectors.py), [dynamics](dynamics.py), [radial mass](radial.py) |
+| Smooth fields and test particles | [Spherical expansion](_scf.py), [disk splines](_cylindrical.py), [integration](_orbits.py), [spectral lines](frequencies.py) |
 | Grid assignment, interpolation and projected coverage | [Grids](grids.py), [coverage](coverage.py) |
 | Periodic potential Hessian, velocity shear and tidal invariants | [Cosmic web](cosmic_web.py) |
 | Rays, volume sampling and integral curves | [Cartesian rays](grid_rays.py), [leaf grids](leaf_grid.py), [streamlines](streamlines.py) |

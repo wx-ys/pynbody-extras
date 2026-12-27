@@ -15,6 +15,7 @@ assert sample.counts.tolist() == [2, 1]
 | --- | --- |
 | Catalogue columns | [Matching](catalogues/matching.py), [population statistics](catalogues/population.py) and [clustering](catalogues/clustering.py) |
 | Snapshots or study tables | [Particle tracks](histories/trajectories.py), [assembly](histories/assembly.py) and [event windows](histories/windows.py) |
+| Centred particles or a saved field | [Potential fits](potential.py), [test-particle orbits](orbits.py) and [frequency maps](frequencies.py) |
 | Projected values | [Velocity moments](kinematics.py), [isophotes](photometry.py), [line profiles](line_profiles.py) and [light cones](lightcone.py) |
 
 For a particle measurement or a dependent calculator, see [extensions](../extensions/README.md). To load or save measured fields, see [data products](../products/README.md).

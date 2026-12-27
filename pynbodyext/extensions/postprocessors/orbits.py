@@ -1,0 +1,201 @@
+"""Bind orbital initial conditions and frequency measurements to upstream calculator results."""
+
+from typing import Any
+
+from pynbodyext.analysis.frequencies import FrequencyMap, frequency_map
+from pynbodyext.analysis.orbits import OrbitTrack, integrate_orbit
+from pynbodyext.analysis.potential import PotentialModel
+from pynbodyext.calculate.nodes.base import CalculatorBase  # noqa: F401 - generated source annotation
+from pynbodyext.calculate.nodes.postprocessors import PostprocessorBase
+from pynbodyext.calculate.params.fields import Param, record_init_value
+from pynbodyext.kernels import _orbits
+from pynbodyext.util.arrays import scalar_in_units
+
+__all__ = ["OrbitIntegration", "OrbitFrequencies"]
+
+
+@PostprocessorBase.dataclass
+class OrbitIntegration(PostprocessorBase[OrbitTrack]):
+    """Integrate explicit initial conditions in a potential produced by a calculator.
+
+    Parameters
+    ----------
+    position, velocity : array-like
+        Inertial positions and velocities (3,) or (N, 3) in kpc and km/s.
+    dt : time
+        Signed timestep in Myr.
+    steps : int
+        Positive integration step count.
+    method : {"leapfrog", "yoshida4", "dop853"}, default "leapfrog"
+        Fixed second- or fourth-order steps, or adaptive eighth-order integration.
+    pattern_speed : frequency, default 0
+        Rigid angular velocity about +z in km/s/kpc.
+    phase : angle, default 0
+        Field orientation at zero time in radians.
+    start : time, default 0
+        Initial epoch in Myr.
+    stride : int, default 1
+        Positive divisor of steps between stored samples.
+    rtol, atol : float, optional
+        Local error tolerances for dop853, default 1e-9 relative and 1e-11
+        absolute in kpc and km/s.
+    source : calculator
+        Produces a PotentialModel in the same centred frame.
+
+    Returns
+    -------
+    OrbitTrack
+        The value of calc.run(sim) contains inertial samples and specific
+        conservation diagnostics for each input row.
+
+    See Also
+    --------
+    PotentialExpansion : Fit the source field.
+    integrate_orbit : Integrate directly using a loaded model.
+
+    Notes
+    -----
+    The initial conditions belong to the recipe. For large ensembles integrate
+    the measured field directly to keep the recipe small. The rigid field
+    rotates as a whole and does not follow later snapshot evolution.
+
+    Examples
+    --------
+    Use a centred snapshot named sim with nonzero total mass.
+
+    >>> from pynbodyext.properties import PotentialExpansion, OrbitIntegration
+    >>> field = PotentialExpansion(2, nmax=0, lmax=0)
+    >>> track = OrbitIntegration([2, 0, 0], [0, 80, 0], dt=1, steps=20, source=field)(sim)
+    >>> assert track.time.shape == (21,)
+    """
+
+    signature_name = "pynbodyext.properties.OrbitIntegration"
+
+    position: Any
+    velocity: Any
+    dt: Any = Param.static(kw_only=True)
+    steps: int = Param.static(kw_only=True)
+    method: str = Param.static(default="leapfrog", kw_only=True)
+    pattern_speed: Any = Param.static(default=0.0, kw_only=True)
+    phase: Any = Param.static(default=0.0, kw_only=True)
+    start: Any = Param.static(default=0.0, kw_only=True)
+    stride: int = Param.static(default=1, kw_only=True)
+    rtol: float | None = Param.static(default=None, kw_only=True)
+    atol: float | None = Param.static(default=None, kw_only=True)
+
+    def __post_init__(self) -> None:
+        # Preserve every physical coordinate, even when an array would otherwise
+        # exceed the inline signature limit and leave only a digest for replay.
+        q, v = _orbits.initial(self.position, self.velocity)
+        config = _orbits.settings(
+            self.dt, self.steps, self.stride, self.method, self.pattern_speed, self.phase, self.start
+        )
+        _orbits.tolerances(self.method, self.rtol, self.atol)
+        names = ("position", "velocity", "dt", "steps", "stride", "pattern_speed", "phase", "start")
+        values = (tuple(map(tuple, q.tolist())), tuple(map(tuple, v.tolist())), *config)
+        for name, value in zip(names, values, strict=True):
+            setattr(self, name, value)
+            record_init_value(self, name, value)
+
+    def process(self, value: PotentialModel) -> OrbitTrack:
+        """Integrate all initial conditions together in the resolved field."""
+        return integrate_orbit(
+            value,
+            self.position,
+            self.velocity,
+            dt=self.dt,
+            steps=self.steps,
+            method=self.method,
+            pattern_speed=self.pattern_speed,
+            phase=self.phase,
+            start=self.start,
+            stride=self.stride,
+            rtol=self.rtol,
+            atol=self.atol,
+        )
+
+
+@PostprocessorBase.dataclass
+class OrbitFrequencies(PostprocessorBase[FrequencyMap]):
+    """Measure orbital line frequencies, drift and candidate resonances in a calculator graph.
+
+    Parameters
+    ----------
+    frame : {"auto", "inertial", "rotating"}, default "auto"
+        Analyse field axes automatically, or select a specific frame.
+    bar_angle : angle, default 0
+        Radians from the fitted x axis to the bar. Align the diagnostic
+        axes in the rotating frame without changing the force.
+    n_terms : int, default 1
+        Lines per axis to seek in each window.
+    window_order : int, default 2
+        Power of the Hann window.
+    min_cycles : float, default 3
+        Minimum frequency in bins per window.
+    max_order : int, default 6
+        Maximum sum of absolute integers in a resonance.
+    tolerance : float, default 0.005
+        Maximum normalized detuning for candidate relations.
+    classify : bool, default False
+        Add kinematic family candidates. Align the rotating x axis with the bar.
+    max_drift : float, default 0.001
+        Suppress family labels above this maximum relative invariant error.
+    source : calculator
+        Produces a uniformly sampled OrbitTrack.
+
+    Returns
+    -------
+    FrequencyMap
+        The value under calc.run(sim).value retains per-orbit angular frequencies
+        in km/s/kpc, ratios and fractional changes. Missing peaks are NaN.
+
+    See Also
+    --------
+    frequency_map : Apply the same analysis to a detached track.
+    OrbitIntegration : Integrate an upstream model.
+
+    Notes
+    -----
+    Resolve the fastest oscillation at the output cadence and the slowest in
+    each half. Changes in the strongest line can reflect beating or noise.
+
+    Examples
+    --------
+    Use a centred snapshot named sim with nonzero total mass.
+
+    >>> from pynbodyext.properties import PotentialExpansion, OrbitIntegration, OrbitFrequencies
+    >>> field = PotentialExpansion(2, nmax=0, lmax=0)
+    >>> track = OrbitIntegration([2, 0, 0], [0, 80, 0], dt=1, steps=512, source=field)
+    >>> assert OrbitFrequencies(source=track)(sim).omega.shape == (1, 3)
+    """
+
+    signature_name = "pynbodyext.properties.OrbitFrequencies"
+
+    frame: str = "auto"
+    bar_angle: Any = 0.0
+    n_terms: int = 1
+    window_order: int = 2
+    min_cycles: float = 3.0
+    max_order: int = 6
+    tolerance: float = 0.005
+    classify: bool = False
+    max_drift: float = 0.001
+
+    def __post_init__(self) -> None:
+        self.bar_angle = scalar_in_units(self.bar_angle, "rad", "bar_angle")
+        record_init_value(self, "bar_angle", self.bar_angle)
+
+    def process(self, value: OrbitTrack) -> FrequencyMap:
+        """Compute a frequency map from the resolved trajectory ensemble."""
+        return frequency_map(
+            value,
+            frame=self.frame,
+            bar_angle=self.bar_angle,
+            n_terms=self.n_terms,
+            window_order=self.window_order,
+            min_cycles=self.min_cycles,
+            max_order=self.max_order,
+            tolerance=self.tolerance,
+            classify=self.classify,
+            max_drift=self.max_drift,
+        )

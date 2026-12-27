@@ -1,0 +1,441 @@
+"""Fit and reuse detached gravitational potential expansions in a specified physical frame."""
+
+from collections.abc import Callable
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+import numpy as np
+from pynbody import units
+from pynbody.array import SimArray
+from pynbody.snapshot import SimSnap
+
+from pynbodyext.analysis.orbits import OrbitTrack, integrate_orbit
+from pynbodyext.calculate.store.measurements import Measurement
+from pynbodyext.kernels import _cylindrical, _scf
+from pynbodyext.kernels._orbit_units import ACCELERATION, ENERGY, GRAVITY, Field, physical, vectors
+from pynbodyext.kernels.weighted_quantiles import weighted_percentiles
+from pynbodyext.products._potential import read_model, write_model
+from pynbodyext.util._integers import as_integer
+from pynbodyext.util.arrays import scalar_in_units
+
+__all__ = ["PotentialModel", "direct_field", "fit_potential", "fit_cylindrical_potential"]
+
+
+def _sources(positions: Any, masses: Any) -> tuple[np.ndarray, np.ndarray, dict[str, float]]:
+    context: dict[str, float] = {}
+    if masses is None:
+        if not isinstance(positions, SimSnap):
+            raise ValueError("Supply a snapshot or both positions and masses.")
+        snap = positions
+        context.update(snap.conversion_context())
+        positions, masses = snap["pos"], snap["mass"]
+        if not units.has_unit(positions) or not units.has_unit(masses):
+            raise ValueError("Snapshot pos and mass require physical or convertible units.")
+    xyz = vectors(positions, "kpc", "positions", context)
+    mass = physical(masses, "Msol", "masses", context)
+    if xyz.ndim != 2 or mass.shape != (len(xyz),):
+        raise ValueError("Expected positions (N, 3) and masses (N,).")
+    if (mass < 0).any() or not 0 < mass.sum() < np.inf:
+        raise ValueError("Use nonnegative masses with a positive finite total.")
+    return xyz, mass, context
+
+
+def _positive(value: Any, name: str) -> float:
+    number = scalar_in_units(value, None, name)
+    if number <= 0:
+        raise ValueError(f"{name} must be positive.")
+    return number
+
+
+def _compile(c: dict[str, Any], gravity: float, backend: str) -> Field:
+    common = {"kind", "mass", "count", "coefficients"}
+    if not isinstance(c, dict) or not common <= c.keys():
+        raise ValueError("Incomplete potential component.")
+    _positive(c["mass"], "mass")
+    as_integer(c["count"], "count")
+    a = c["coefficients"]
+    if not isinstance(a, np.ndarray) or a.dtype.kind != "f" or not np.isfinite(a).all():
+        raise ValueError("Expected finite floating point potential coefficients.")
+    if c["kind"] == "scf" and set(c) == common | {"scale_radius", "symmetry", "basis"}:
+        if a.ndim != 2 or round(np.sqrt(a.shape[1])) ** 2 != a.shape[1]:
+            raise ValueError("Expected (nmax+1, (lmax+1)^2) coefficients.")
+        _scf.orders(a.shape[0] - 1, int(np.sqrt(a.shape[1])) - 1, c["symmetry"], c["basis"])
+        return _scf.scf_field(a, _positive(c["scale_radius"], "scale_radius"), gravity, backend, c["basis"])
+    if c["kind"] == "cylindrical" and set(c) == common | {"radii", "heights", "nphi", "softening", "theta"}:
+        r = physical(c["radii"], "kpc", "radii")
+        z = physical(c["heights"], "kpc", "heights")
+        if r.ndim != 1 or z.ndim != 1 or a.ndim != 3 or a.shape[:2] != (len(r), len(z)) or a.shape[2] % 2 != 1:
+            raise ValueError("Expected (nr, nz, 2*mmax+1) cylindrical coefficients.")
+        if not 0 <= scalar_in_units(c["theta"], None, "theta") < np.inf or np.any(a[0, :, 1:] != 0):
+            raise ValueError("Invalid cylindrical sampling metadata or axial coefficients.")
+        _cylindrical.check_grid(r, z, a.shape[-1] // 2, c["nphi"], _positive(c["softening"], "softening"))
+        return _cylindrical.cylindrical_field(r.copy(), z.copy(), a, backend)
+    raise ValueError("Unknown potential kind or unexpected component fields.")
+
+
+class PotentialModel(Measurement):
+    """Detached gravitational potential with one or more additive mass components.
+
+    Attributes
+    ----------
+    components : tuple of dict
+        Coefficients and sampling parameters in kpc, Msol and km/s. Each component
+        retains its input mass and count. Treat these arrays as read-only.
+    gravity : float
+        Gravitational constant in kpc (km/s)² per Msol.
+
+    See Also
+    --------
+    fit_potential : Fit a spherical expansion to a selected snapshot.
+    fit_cylindrical_potential : Sample a softened field on a cylindrical grid.
+
+    Notes
+    -----
+    Use the input frame for all components and targets. Addition assumes disjoint
+    mass budgets. The model retains no particles or links to the source simulation.
+    The zero of potential is at infinity. A disk grid restricts the whole
+    composite to its interpolation domain.
+
+    Examples
+    --------
+    >>> from pynbodyext.properties import fit_potential
+    >>> model = fit_potential([[2, 0, 0]], [1e9], scale_radius=1, nmax=0, lmax=0)
+    >>> assert float(model.potential([0, 0, 0])) < 0
+    """
+
+    if TYPE_CHECKING:
+        components: tuple[dict[str, Any], ...]
+        gravity: float
+
+    def _field(self, backend: str = "auto") -> Field:
+        if (
+            set(self) != {"gravity", "components"}
+            or not isinstance(self["components"], tuple)
+            or not self["components"]
+        ):
+            raise ValueError("Invalid potential model.")
+        gravity = _positive(self["gravity"], "gravity")
+        fields = [_compile(c, gravity, backend) for c in self["components"]]
+        if len(fields) == 1:
+            return fields[0]
+
+        def total(points: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+            phi, acc = fields[0](points)
+            for field in fields[1:]:
+                p, a = field(points)
+                phi += p
+                acc += a
+            return phi, acc
+
+        return total
+
+    def __add__(self, other: "PotentialModel") -> "PotentialModel":
+        if not isinstance(other, PotentialModel):
+            return NotImplemented
+        if self["gravity"] != other["gravity"]:
+            raise ValueError("Components require the same gravitational constant.")
+        return PotentialModel(gravity=self["gravity"], components=self["components"] + other["components"])
+
+    def compile(self, *, backend: str = "auto") -> Callable[[Any], tuple[SimArray, SimArray]]:
+        """Prepare an independent evaluator for many calls without refitting.
+
+        Parameters
+        ----------
+        backend : {"auto", "native", "numpy"}, default "auto"
+            Use the accelerated kernels when available, require them, or
+            explicitly use the array implementation.
+
+        Returns
+        -------
+        callable
+            Accepts the same positions and returns the same potential and
+            acceleration as evaluate. Prepared weights are independent of
+            later edits to the source arrays.
+        """
+        field = self._field(backend)
+        return lambda positions: self._evaluate(field, positions)
+
+    def evaluate(self, positions: Any) -> tuple[SimArray, SimArray]:
+        """Return potential and acceleration at Cartesian positions of shape (..., 3) in kpc.
+
+        Returns
+        -------
+        tuple of SimArray
+            Specific potential in (km/s)² with the leading shape and acceleration
+            in (km/s)²/kpc with the input shape.
+        """
+        return self._evaluate(self._field(), positions)
+
+    @staticmethod
+    def _evaluate(field: Field, positions: Any) -> tuple[SimArray, SimArray]:
+        points = vectors(positions, "kpc", "positions")
+        flat = points.reshape(-1, 3)
+        phi, acc = np.empty(len(flat)), np.empty_like(flat)
+        for start in range(0, len(flat), 4096):
+            block = slice(start, start + 4096)
+            phi[block], acc[block] = field(flat[block])
+        if not (np.isfinite(phi).all() and np.isfinite(acc).all()):
+            raise ValueError("Non-finite potential or acceleration.")
+        return SimArray(phi.reshape(points.shape[:-1]), ENERGY), SimArray(acc.reshape(points.shape), ACCELERATION)
+
+    def potential(self, positions: Any) -> SimArray:
+        """Return specific potential in (km/s)² at positions (..., 3) in kpc."""
+        return self.evaluate(positions)[0]
+
+    def acceleration(self, positions: Any) -> SimArray:
+        """Return the negative potential gradient in (km/s)²/kpc at positions (..., 3) in kpc."""
+        return self.evaluate(positions)[1]
+
+    def integrate(self, position: Any, velocity: Any = None, *, dt: Any, steps: int, **options: Any) -> OrbitTrack:
+        """Integrate selected tracers or kpc and km/s vectors with integrate_orbit options."""
+        return integrate_orbit(self, position, velocity, dt=dt, steps=steps, **options)
+
+    def save(self, path: str | Path) -> None:
+        """Create a new versioned coefficient archive at path, refusing to overwrite files."""
+        self._field()
+        write_model(path, self["gravity"], self["components"])
+
+    @classmethod
+    def load(cls, path: str | Path) -> "PotentialModel":
+        """Validate and load coefficients from a numerical archive without the original snapshot."""
+        gravity, components = read_model(path)
+        model = cls(gravity=gravity, components=components)
+        model._field()
+        return model
+
+
+def fit_potential(
+    positions: Any,
+    masses: Any = None,
+    *,
+    scale_radius: Any = None,
+    basis: str = "hernquist",
+    nmax: int = 8,
+    lmax: int = 4,
+    symmetry: str = "none",
+) -> PotentialModel:
+    """Fit a spherical potential expansion to a centred snapshot or mass samples.
+
+    Parameters
+    ----------
+    positions : snapshot or array-like
+        Selected particles with pos and mass, or Cartesian positions (N, 3) in kpc.
+        Supply a centred and unwrapped frame. Input coordinates are left unchanged.
+    masses : array-like, optional
+        Nonnegative masses (N,) in Msol. Omit when passing a snapshot.
+    scale_radius : length, optional
+        Positive radial scale in kpc. By default match the selected half-mass
+        radius. Supply it explicitly if the median radius vanishes.
+    basis : {"hernquist", "plummer"}, default "hernquist"
+        Radial basis with a central density cusp or a finite-density core.
+    nmax : int, default 8
+        Inclusive radial order from 0 to 64.
+    lmax : int, default 4
+        Inclusive spherical harmonic degree from 0 to 16.
+    symmetry : {"none", "axisymmetric", "triaxial"}, default "none"
+        Retain all modes, only m=0 about z, or only modes invariant under
+        reflection across each coordinate plane.
+
+    Returns
+    -------
+    PotentialModel
+        A detached model with real mass coefficients of shape (nmax+1, (lmax+1)²).
+
+    See Also
+    --------
+    PotentialExpansion : Fit the selected snapshot in a calculator graph.
+    fit_cylindrical_potential : Resolve a flat component with a meridional grid.
+
+    Notes
+    -----
+    The zeroth potential is -G M/(r+a) or -G M/sqrt(r²+a²). Its coefficient
+    can differ from the selected mass. Higher orders fit spatial fluctuations
+    including particle noise. The monopole cusp at exactly zero uses the
+    symmetric derivative, retaining the regular dipole acceleration. Neither
+    basis applies particle softening.
+
+    References
+    ----------
+    Hernquist & Ostriker (1992), ApJ 386, 375, section 2.
+    Clutton-Brock (1973), MNRAS 162, 51.
+
+    Examples
+    --------
+    >>> from pynbodyext.properties import fit_potential
+    >>> model = fit_potential([[2, 0, 0]], [1e9], nmax=0, lmax=0, scale_radius=1)
+    >>> assert model.acceleration([1, 0, 0])[0] < 0
+    """
+    nmax, lmax = _scf.orders(nmax, lmax, symmetry, basis)
+    xyz, mass, context = _sources(positions, masses)
+    if scale_radius is None:
+        median = weighted_percentiles(np.linalg.norm(xyz, axis=1), mass, 50, method="inverted_cdf")
+        ratio = np.sqrt(2 ** (2 / 3) - 1) if basis == "plummer" else 1 / (1 + np.sqrt(2))
+        scale_radius = float(median) * ratio
+    scale = _positive(scalar_in_units(scale_radius, "kpc", "scale_radius", **context), "scale_radius")
+    coefficients = _scf.project(xyz, mass, scale, nmax, lmax, symmetry, basis)
+    component = {
+        "kind": "scf",
+        "basis": basis,
+        "scale_radius": scale,
+        "symmetry": symmetry,
+        "coefficients": coefficients,
+        "mass": float(mass.sum()),
+        "count": len(xyz),
+    }
+    return PotentialModel(gravity=GRAVITY, components=(component,))
+
+
+def _plummer(xyz: np.ndarray, mass: np.ndarray, softening: float | np.ndarray) -> Any:
+    from pynbodyext.gravity import GRAVITY_NATIVE_AVAILABLE
+
+    if not GRAVITY_NATIVE_AVAILABLE:
+        raise ImportError("Sampling particle potentials requires the native gravity solver.")
+    from pynbodyext.gravity import Gravity, KernelKind
+
+    return Gravity(xyz, mass, softening=softening, kernel=KernelKind.Plummer)
+
+
+def direct_field(
+    positions: Any, masses: Any = None, *, softening: Any, threads: int = 0
+) -> Callable[[Any], tuple[SimArray, SimArray]]:
+    """Build a physical reference field by summing softened sources directly.
+
+    Parameters
+    ----------
+    positions : snapshot or array-like
+        Centred particle selection or Cartesian positions (N, 3) in kpc.
+    masses : array-like, optional
+        Nonnegative masses (N,) in Msol. Omit for a snapshot.
+    softening : length or array-like
+        Positive Plummer length in kpc, shared or one per source.
+    threads : int, default 0
+        Number of workers. Zero uses available workers.
+
+    Returns
+    -------
+    callable
+        Accepts targets (..., 3) in kpc. Returns specific potential in
+        (km/s)² and acceleration in (km/s)²/kpc as unit-bearing arrays.
+
+    See Also
+    --------
+    fit_potential : Reconstruct a smooth field on the same mass selection.
+    integrate_orbit : Check a short orbit with this reference field.
+
+    Notes
+    -----
+    Requires native gravity. Copies the physical source arrays once. Each
+    target is an external test particle, including coincident targets.
+    Runtime scales with the product of source and target counts.
+
+    Examples
+    --------
+    >>> from pynbodyext.properties import direct_field
+    >>> reference = direct_field([[0, 0, 0]], [1e9], softening=0.25, threads=1)
+    >>> phi, acc = reference([2, 0, 0])
+    >>> assert phi < 0 and acc[0] < 0
+    """
+    xyz, mass, context = _sources(positions, masses)
+    threads = as_integer(threads, "threads", 0)
+    eps: float | np.ndarray
+    if np.ndim(softening) == 0:
+        eps = _positive(scalar_in_units(softening, "kpc", "softening", **context), "softening")
+    else:
+        eps = physical(softening, "kpc", "softening", context)
+        if eps.shape != mass.shape or (eps <= 0).any():
+            raise ValueError("Supply one positive Plummer length per source.")
+    solver = _plummer(xyz, mass, eps)
+
+    def evaluate(points: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        phi = solver.direct_potentials(points, threads=threads)
+        force = solver.direct_accelerations(points, threads=threads)
+        return GRAVITY * phi, GRAVITY * force
+
+    return lambda targets: PotentialModel._evaluate(evaluate, targets)
+
+
+def fit_cylindrical_potential(
+    positions: Any,
+    masses: Any = None,
+    *,
+    radii: Any,
+    heights: Any,
+    softening: Any,
+    mmax: int = 4,
+    nphi: int = 32,
+    theta: float = 0.0,
+    threads: int = 0,
+) -> PotentialModel:
+    """Fit azimuthal harmonics of a softened disk potential on a cylindrical grid.
+
+    Parameters
+    ----------
+    positions : snapshot or array-like
+        Centred selection with pos and mass, or Cartesian positions (N, 3)
+        in kpc. Align the disk with xy.
+    masses : array-like, optional
+        Nonnegative masses (N,) in Msol for array input.
+    radii : array-like
+        Increasing kpc knots starting at zero, at least four.
+    heights : array-like
+        Increasing kpc knots spanning both sides of zero, at least four.
+    softening : length
+        Positive Plummer length in kpc for the gravity samples.
+    mmax : int, default 4
+        Highest retained azimuthal order, from 0 through 32.
+    nphi : int, default 32
+        Number of uniform angles per ring, greater than twice mmax.
+    theta : float, default 0
+        Zero selects direct gravity. Positive values set the tree opening angle.
+    threads : int, default 0
+        Worker count for gravity sampling. Zero uses the available workers.
+
+    Returns
+    -------
+    PotentialModel
+        Potential in (km/s)² stored as mean and cosine/sine pairs at each knot.
+
+    See Also
+    --------
+    fit_potential : Fit a spherical component for the same coordinate frame.
+
+    Notes
+    -----
+    Fitting requires the native gravity solver. Evaluation uses analytic
+    derivatives of a bicubic spline and refuses extrapolation. Resolve
+    spatial gradients with the knot spacing and check angular aliasing
+    by increasing nphi at fixed mmax.
+
+    Examples
+    --------
+    >>> from pynbodyext.properties import fit_cylindrical_potential
+    >>> disk = fit_cylindrical_potential(
+    ...     [[0, 0, 0]], [1e9], radii=[0, 1, 2, 3], heights=[-2, -1, 0, 1, 2], softening=1, mmax=0, threads=1
+    ... )
+    >>> assert disk.acceleration([2, 0, 0])[0] < 0
+    """
+    xyz, mass, context = _sources(positions, masses)
+    r, z, eps, mmax, nphi, theta, threads = _cylindrical.settings(
+        radii, heights, softening, mmax, nphi, theta, threads, context
+    )
+    solver = _plummer(xyz, mass, eps)
+    grid = _cylindrical.grid_points(r, z, nphi)
+    if theta:
+        samples = solver.tree_potentials(grid, theta=theta, threads=threads)
+    else:
+        samples = solver.direct_potentials(grid, threads=threads)
+    table = _cylindrical.modes(GRAVITY * samples.reshape(len(r), len(z), nphi), mmax)
+    if not np.isfinite(table).all():
+        raise ValueError("Non-finite cylindrical potential samples.")
+    component = {
+        "kind": "cylindrical",
+        "radii": r,
+        "heights": z,
+        "softening": eps,
+        "nphi": nphi,
+        "theta": theta,
+        "coefficients": table,
+        "mass": float(mass.sum()),
+        "count": len(xyz),
+    }
+    return PotentialModel(gravity=GRAVITY, components=(component,))

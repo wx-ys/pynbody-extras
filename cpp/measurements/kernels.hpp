@@ -26,5 +26,6 @@ void register_deposition(pybind11::module_& m);
 void register_clumps(pybind11::module_& m);
 void register_chunk_moments(pybind11::module_& m);
 void register_kinematics(pybind11::module_& m);
+void register_orbit_fields(pybind11::module_& m);
 
 }  // namespace measurements

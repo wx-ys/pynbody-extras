@@ -1,0 +1,35 @@
+## 2026-12-27 — (agent / device)
+
+- State: draft
+- Done: created the work item
+- Next: fill in the acceptance criteria
+- Commands:
+- Failing test: none
+- Blockers: none
+- Files:
+- Env:
+
+## 2026-12-27 10:35 +08:00 — Codex @ Windows
+
+- State: in-progress
+- Done: linked #162, reserved FEAT-0083 after concurrent FEAT-0082, inspected the solver and local split snapshots.
+- Next: reproduce missing API, then validate models, integration and frequency measurements in sequence.
+- Commands: uv sync --all-packages --all-extras --frozen
+- Blockers: none
+- Env: Python 3.11.15, native gravity available
+
+## 2026-12-27 10:50 +08:00 — Codex @ Windows
+
+- State: in-progress
+- Done: verified the analytical profiles, fixed-step integrations, off-bin lines and family fixtures. Compared seven fits on each of two local snapshot selections.
+- Failing test: missing PotentialExpansion, OrbitIntegration and FrequencyMap imports in sequence, followed by an unsupported classify option. 51 focused cases now pass.
+- Evidence: the 95th percentile of maximum relative energy drift reached 0.03664 in the larger static sample even at 0.5 Myr. Repeated evaluation of its mixed field took 18.4 s for 96 orbits and 16,384 leapfrog steps on this machine.
+- Next: test adaptive integration on those same initial conditions, gate classifications on conservation and accelerate the repeated field evaluation under ADR-073.
+
+## 2026-12-27 11:19 +08:00 — Codex @ Windows
+
+- State: in-progress
+- Done: implemented the shared force interface, optional native evaluation, adaptive integration, signed line extraction, paired half-window spectra and conservative family diagnostics. Added both guides and the synthetic example.
+- Evidence: the new tests reproduced missing cylindrical calculator and direct reference support, unit conversion on rotating views, lost very small signals, malformed archives, missing core basis and absent bar-axis control. Corrected the angle fixture to test the unit conversion separately from an exact quarter-turn. Checked 50 example statements and all five identical guide blocks.
+- Finding: on an independent sample the global expansion's central force differed substantially from direct softened gravity. Comparing the same ring grid computed by tree and direct sampling showed sensitivity to numerical differentiation near the axis. Test that region separately.
+- Next: refresh against the latest main branch, rebuild the extension with both spherical bases and verify the full suite and local orbit ensembles.

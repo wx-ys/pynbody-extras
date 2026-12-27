@@ -2,6 +2,9 @@
 
 [English](README.md) · [包导航](../README.zh-CN.md) · [维护指引](AGENTS.zh-CN.md)
 
+可复用的势展开和使用同一测试粒子接口的物理单位直接求和基准见
+[引力势拟合与轨道](../../docs/orbits.zh-CN.md)。
+
 如已构建可选的 `pynbodyext._native` 扩展，可在带 `pos` 和 `mass` 单位的
 快照 `sim` 上用树算法求势和加速度。
 
