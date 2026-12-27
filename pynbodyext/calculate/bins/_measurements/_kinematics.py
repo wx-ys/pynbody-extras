@@ -8,7 +8,7 @@ from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate.bins._projection import _grid
 from pynbodyext.kernels.kinematics import _SPEED, _finite_scalar, _maps
-from pynbodyext.kernels.moments import grouped_dispersion, grouped_mean
+from pynbodyext.kernels.moments import grouped_velocity_moments
 from pynbodyext.util import deps
 from pynbodyext.util._particle_fields import gas_scalar, scalar_weights
 
@@ -54,11 +54,12 @@ def _moments(
     f = np.asarray(weights[inside], dtype=float)
     v = np.asarray(speeds[inside], dtype=float) - systemic
     size = bins.nbins
+    mean, sigma = grouped_velocity_moments(v, pixels, f, size)
     return (
         np.bincount(pixels, minlength=size),
         np.bincount(pixels, weights=f, minlength=size).astype(float, copy=False),
-        grouped_mean(v, pixels, f, size),
-        grouped_dispersion(v, pixels, f, size),
+        mean,
+        sigma,
     )
 
 

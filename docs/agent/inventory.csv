@@ -2911,6 +2911,7 @@ pynbodyext.kernels.lensing.lensing_profile,export,function,pynbodyext.kernels.le
 pynbodyext.kernels.moments,source,module,,pynbodyext/kernels/moments.py,,,,,one-line,Grouped weighted moments for sampled velocities and detached distributions.
 pynbodyext.kernels.moments.grouped_dispersion,candidate,function,,pynbodyext/kernels/moments.py,,values bins weights nbins,,,one-line,Compute per-bin population dispersions from centred residuals with optional weights.
 pynbodyext.kernels.moments.grouped_mean,candidate,function,,pynbodyext/kernels/moments.py,,values bins weights nbins,,,one-line,Return one weighted mean per group and NaN for zero denominators.
+pynbodyext.kernels.moments.grouped_velocity_moments,candidate,function,,pynbodyext/kernels/moments.py,,values bins weights nbins,,,one-line,Measure line-of-sight means and dispersions without losing a small gradient.
 pynbodyext.kernels.neighbourhood,source,module,,pynbodyext/kernels/neighbourhood.py,,,,,one-line,Shared geometry of the selected particles in the current frame.
 pynbodyext.kernels.neighbourhood.minimum_image,candidate,function,,pynbodyext/kernels/neighbourhood.py,,delta box_size,,,one-line,Wrap displacements into half a cubic box without modifying the input.
 pynbodyext.kernels.observation,source,module,,pynbodyext/kernels/observation.py,,,,,one-line,Flat-universe survey paths and flux measurements for a present-day observer.

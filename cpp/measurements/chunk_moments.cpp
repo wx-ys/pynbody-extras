@@ -32,13 +32,6 @@ T* output(py::array& a, Index cells, const py::array* field = nullptr) {
     return static_cast<T*>(a.mutable_data());
 }
 
-// Make intermediate rounding independent of the compiler's FMA policy.
-// NumPy evaluates multiplication and addition in separate ufuncs.
-double product(double a, double b) {
-    const volatile double result = a * b;
-    return result;
-}
-
 struct Field {
     Column x;
     double *origin, *mean, *m2, *total, *weighted;
@@ -68,8 +61,8 @@ struct Block {
                     throw std::invalid_argument("Require aligned finite field values with fixed component counts.");
                 f.total[k] += value;
                 if (w == 0) continue;
-                f.weighted[k] += product(value, w);
-                mean[k] += product(value - f.x(anchor[b], j), w);
+                f.weighted[k] += rounded_product(value, w);
+                mean[k] += rounded_product(value - f.x(anchor[b], j), w);
             }
         }
         for (Index b = 0; b < bins; ++b)
@@ -85,7 +78,7 @@ struct Block {
                 const Index k = b * width + j;
                 const double d = (f.x(i, j) - f.x(anchor[b], j)) - mean[k];
                 const double weighted = d * std::sqrt(weight(i));
-                f.m2[k] += product(weighted, weighted);
+                f.m2[k] += rounded_product(weighted, weighted);
             }
         }
         for (Index b = 0; b < bins; ++b) {
@@ -100,11 +93,11 @@ struct Block {
                 const double origin = f.x(anchor[b], j);
                 const double delta = (origin - f.origin[k]) + (mean[k] - f.mean[k]);
                 const double cross = delta * scale;
-                f.m2[k] += product(cross, cross);
+                f.m2[k] += rounded_product(cross, cross);
                 // If the weight ratio is subnormal, multiply before dividing
                 // so a large offset can still give a representable mean shift.
                 const double shift = fraction < std::numeric_limits<double>::min()
-                    ? product(delta, small) / sum : product(delta, fraction);
+                    ? rounded_product(delta, small) / sum : rounded_product(delta, fraction);
                 if (w > old[b]) {
                     f.origin[k] = origin;
                     f.mean[k] = mean[k] - shift;
