@@ -2,7 +2,7 @@
 
 [简体中文](0074-phase-space.zh-CN.md) · [FEAT-0084](../work/FEAT-0084/en.md)
 
-Proposed for human review. Keep selection and frame handling in existing
+Implemented in PR #167. Keep selection and frame handling in existing
 providers and keep the numerical routines independent of storage, as in
 [ADR-067](0067-framework-boundaries.md).
 

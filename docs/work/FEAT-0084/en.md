@@ -84,3 +84,12 @@ At one high threshold, reversible free drift of the initial stars shifted
 the estimated excess fraction more than the two observed outputs differed.
 The guide includes this phase-volume preserving control so readers can test
 the sensitivity of their own measurements to smoothing.
+
+## Outcome
+
+PR #167 adds `PhaseSpaceDensity`, `PhaseSpaceDistribution` and
+`PhaseSpaceMixing`. The [guide](../../phase_space.md) covers matched
+members, newly formed stars, disjoint contributions to a shared field and
+the reversible drift control. The [example](../../../examples/phase_space.py)
+checks the physical volume factor and the first appearance of a cohort.
+Interpreting orbital trapping still requires independent orbit measurements.

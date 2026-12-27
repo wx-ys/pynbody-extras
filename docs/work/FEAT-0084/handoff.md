@@ -73,3 +73,16 @@
   Regenerated the offline catalogue and verified it, the bilingual docs
   and 73 focused tests. No numerical code changed in this follow-up.
 - PR #167 remains open for review of ADR-074.
+
+## 2026-12-27 — Codex, completion
+
+- The maintainer requested integration of PR #167. Completed the paired
+  outcomes, metadata and index for issue #165. Retain the item in
+  `docs/work/` through the retention period.
+- All five automatic PR jobs passed at `3d389f0`. The implementation
+  passed 8,352 tests locally with all optional table and snapshot cases.
+  The revised guides and installed catalogue passed the 73 focused
+  checks and both isolated installation probes.
+- Replayed 140 unequal-mass and threshold controls and 24 comparisons
+  between native and independent array searches. The largest relative
+  density difference in these comparisons was below 2 × 10⁻¹³.
