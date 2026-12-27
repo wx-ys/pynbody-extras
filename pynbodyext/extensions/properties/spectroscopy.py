@@ -17,6 +17,7 @@ from pynbodyext.calculate.runtime.runtime import CalcRuntime
 from pynbodyext.extensions._shared.species import check_gas_input
 from pynbodyext.extensions.properties._axes import _same_frame
 from pynbodyext.extensions.properties._gas import resolve_shell_params, shell_axis
+from pynbodyext.util._gas_inputs import check_band_fields
 from pynbodyext.util._particle_fields import shell_radii
 
 __all__ = ["SpectroscopicTemperature"]
@@ -67,7 +68,7 @@ class SpectroscopicTemperature(PropertyBase[dict[str, Any]]):
         Velocity projection axis for shells.
     electron_field, hydrogen_field : str or field
         Physical number densities in cm^-3, default ne and nH.
-    temperature_field : str, default "temp"
+    temperature_field : str or GasSpeciesField, default "temp"
         Particle temperatures in K.
     xray_coefficient_field : str, optional
         Band coefficient in erg cm³/s multiplying electron and hydrogen densities.
@@ -126,13 +127,14 @@ class SpectroscopicTemperature(PropertyBase[dict[str, Any]]):
     los_axis: str | None = Param.static(default=None, kw_only=True)
     electron_field: Param[str | SimArray] = Param(default="ne", kw_only=True)
     hydrogen_field: Param[str | SimArray] = Param(default="nH", kw_only=True)
-    temperature_field: str = Param.static(default="temp", kw_only=True)
+    temperature_field: Param[str | SimArray] = Param(default="temp", kw_only=True)
     xray_coefficient_field: str | None = Param.static(default=None, kw_only=True)
     emissivity_field: str | None = Param.static(default=None, kw_only=True)
 
     def __post_init__(self) -> None:
         check_gas_input(self.electron_field, "ne")
         check_gas_input(self.hydrogen_field, "nH")
+        check_gas_input(self.temperature_field, "temperature")
         if (self.bins is None) == (self.radial_edges is None):
             raise ValueError("Specify exactly one of bins or radial_edges.")
         freeze_axis(self, "radial_edges", preserve_inline=True, preserve_unit_dtype=True)
@@ -140,12 +142,7 @@ class SpectroscopicTemperature(PropertyBase[dict[str, Any]]):
         _same_frame(self.bins, "the measurement")
         if self.los_axis not in (None, "x", "y", "z"):
             raise ValueError("los_axis must be x, y or z.")
-        if self.xray_coefficient_field is not None and self.emissivity_field is not None:
-            raise ValueError("Specify only one X-ray field.")
-        fields = [self.temperature_field]
-        fields.extend(v for v in (self.xray_coefficient_field, self.emissivity_field) if v is not None)
-        if any(not isinstance(f, str) or not f.strip() for f in fields):
-            raise ValueError("Gas field names must be nonempty strings.")
+        check_band_fields(self.xray_coefficient_field, self.emissivity_field)
 
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
         """Resolve spectroscopic shell boundaries in position units and temperature phase cuts in kelvin."""

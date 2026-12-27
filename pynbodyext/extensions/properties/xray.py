@@ -477,7 +477,7 @@ class XRayBands(PropertyBase[dict[str, Any]]):
         Band coefficients from xray_band_table or apec_band_table.
     bins : BinND, optional
         Two Cartesian axes for a map, otherwise sum the whole selection.
-    temperature_field : str, default "temp"
+    temperature_field : str or GasSpeciesField, default "temp"
         Particle temperatures in K.
     electron_field : str or field, default "ne"
         Electron number density in cm^-3.
@@ -530,7 +530,7 @@ class XRayBands(PropertyBase[dict[str, Any]]):
 
     table: Mapping[str, Any]
     bins: Param[BinNDResult | None] = Param(default=None, kw_only=True)
-    temperature_field: str = Param.static(default="temp", kw_only=True)
+    temperature_field: Param[str | SimArray] = Param(default="temp", kw_only=True)
     electron_field: Param[str | SimArray] = Param(default="ne", kw_only=True)
     hydrogen_field: Param[str | SimArray] = Param(default="nH", kw_only=True)
     metallicity_field: str | None = Param.static(default=None, kw_only=True)
@@ -539,6 +539,7 @@ class XRayBands(PropertyBase[dict[str, Any]]):
     def __post_init__(self) -> None:
         check_gas_input(self.electron_field, "ne")
         check_gas_input(self.hydrogen_field, "nH")
+        check_gas_input(self.temperature_field, "temperature")
         _same_frame(self.bins, "XRayBands")
         if not isinstance(self.table, Mapping) or not self.table.get("bands"):
             raise ValueError("Use xray_band_table or apec_band_table to supply the spectral coefficients.")

@@ -55,7 +55,7 @@ py::object moments(Indices rows, Indices offsets, py::array weights, py::array s
                 const double flux = f(k), speed = v(k) - systemic;
                 if (!ordinary(speed) || !ordinary(flux) || flux < 0) unsafe = 1;
                 total += flux;
-                numerator += flux * speed;
+                numerator += rounded_product(flux, speed);
                 if (flux > peak || (flux == peak && speed < origin)) {
                     peak = flux;
                     origin = speed;
@@ -64,20 +64,27 @@ py::object moments(Indices rows, Indices offsets, py::array weights, py::array s
             w[i] = total;
             mean[i] = sigma[i] = missing;
             if (!(total > 0)) continue;
-            mean[i] = numerator / total;
-            // Use the same reference as grouped_dispersion. Even when the
-            // absolute mean rounds by an ulp, a cold stream stays cold.
+            // A small difference between absolute pixel means sets the
+            // velocity gradient. Accumulate deviations from a measured speed.
             double delta = 0;
+            bool close = true;
             for (Index j = first; j < last; ++j) {
                 const Index k = index(j);
-                delta += f(k) * ((v(k) - systemic) - origin);
+                const double flux = f(k), speed = v(k) - systemic;
+                const double shift = speed - origin;
+                delta += rounded_product(flux, shift);
+                // Subtraction is exact for like-signed values within a
+                // factor of two. Keep the direct sum for opposed streams.
+                if (flux > 0 && std::abs(shift) > std::min(std::abs(speed), std::abs(origin)))
+                    close = false;
             }
             delta /= total;
+            mean[i] = close ? origin + delta : numerator / total;
             double m2 = 0;
             for (Index j = first; j < last; ++j) {
                 const Index k = index(j);
                 const double residual = ((v(k) - systemic) - origin) - delta;
-                m2 += f(k) * (residual * residual);
+                m2 += rounded_product(f(k), residual * residual);
             }
             sigma[i] = std::sqrt(m2 / total);
         }

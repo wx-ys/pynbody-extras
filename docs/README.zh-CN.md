@@ -14,6 +14,7 @@
 | 测试粒子动力学 | [重建引力势、积分轨道与解读频率图](orbits.zh-CN.md) |
 | 相空间混合 | [估计六维密度与按粒子 ID 追踪超额质量](phase_space.zh-CN.md) |
 | 恒星形成与气体 | [恒星形成与反馈](formation_and_feedback.zh-CN.md) · [热气体与粒子演化史](gas_and_histories.zh-CN.md) · [云团稳定性与曲面输运](gas_dynamics.zh-CN.md) |
+| 气体化学 | [电离、自屏蔽、分子与冷却](thermochemistry.zh-CN.md) |
 | 观测量 | [星系环境与光谱](environments_and_spectra.zh-CN.md) · [投影信号、流动与条件统计](observations_and_flows.zh-CN.md) |
 | 大尺度结构 | [宇宙网分类、潮汐各向异性与自旋对齐](cosmic_web.zh-CN.md) |
 | 模拟成像 | [光学薄 X 射线地图](xray_maps.zh-CN.md) · [拟合椭圆等光度线](isophotes.zh-CN.md) · [测量速度场椭圆](kinemetry.zh-CN.md) · [用多面板比较观测](observation_panels.zh-CN.md) |

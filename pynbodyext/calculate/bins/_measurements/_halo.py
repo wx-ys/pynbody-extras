@@ -78,7 +78,7 @@ def _gas_profile(gas: SimSnap, axis: BinAxis, params: Any, membership: np.ndarra
 def validate_equilibrium(params: Any) -> None:
     if params.pressure_field is not None and params.mean_molecular_weight is not None:
         raise ValueError("Use only one of pressure_field and mean_molecular_weight.")
-    _check_names(params.temperature_field, params.thermal_field)
+    _check_names(params.thermal_field)
     if params.pressure_field is not None:
         _check_names(params.pressure_field)
     for name in ("cosmic_baryon_fraction", "mean_molecular_weight", "gamma"):

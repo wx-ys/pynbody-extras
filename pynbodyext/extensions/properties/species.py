@@ -1,33 +1,32 @@
 """Explicit composition and net energy source conventions for gas particles."""
 
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import numpy as np
 from pynbody import units
 from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
-from pynbodyext._assembly import builtin_calculator
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.extensions._shared.species import _HYDROGEN, _check_name, provides
-from pynbodyext.util._integers import check_integer
+from pynbodyext.extensions.properties._gas_composition import (
+    _BUDGET_LIMIT,
+    _SPECIFIC,
+    _check_fraction_source,
+    _composition,
+    _hydrogen_density,
+    _net_rates,
+    _physical_field,
+    _SpeciesFields,
+    _specific_rate,
+)
+from pynbodyext.kernels.thermochemistry import PROTON as _MP
 from pynbodyext.util._particle_fields import gas_scalar
-
-if TYPE_CHECKING:
-    from pynbodyext.extensions.postprocessors.species import GasSpeciesField
-else:
-    from typing import ForwardRef
-
-    # Runtime introspection can resolve the return type without loading the
-    # reduction provider on first import of the particle calculator.
-    GasSpeciesField = ForwardRef('builtin_calculator("pynbodyext.properties.GasSpeciesField")')
 
 __all__ = ["GasSpecies"]
 
-_MP = units.m_p.in_units("g")
 _ME = units.m_e.in_units("g")
-_SPECIFIC = "erg g^-1 s^-1"
 _BASES = {"specific": _SPECIFIC, "volume": "erg cm^-3 s^-1", "nH_squared": "erg cm^3 s^-1", "ne_nH": "erg cm^3 s^-1"}
 _OUTPUT_UNITS = {
     **dict.fromkeys(("nH", "ne", *_HYDROGEN), "cm^-3"),
@@ -37,32 +36,6 @@ _OUTPUT_UNITS = {
 }
 
 
-def _hydrogen(sim: SimSnap, source: Any) -> np.ndarray:
-    if isinstance(source, tuple):
-        field, i = source
-        with sim.lazy_derive_off:
-            table = sim[field]
-        if table.ndim != 2 or table.shape[1] <= i:
-            raise ValueError(f"Expected an element table with column {i} in {field}.")
-        return gas_scalar(sim, table[:, i], "1", role=field)
-    if isinstance(source, str):
-        return gas_scalar(sim, source, "1")
-    return np.full(len(sim), source, dtype=float)
-
-
-def _physical_field(sim: SimSnap, field: str, raw_units: str | None) -> SimArray:
-    """A declared unit fills missing dimensions but never overwrites a physical unit."""
-    with sim.lazy_derive_off:
-        raw = sim[field]
-    if units.has_unit(raw) and not raw.units.is_dimensionless():
-        if raw_units is not None:
-            raise ValueError(f"Cannot override physical units for {field}.")
-        return raw
-    if raw_units is None:
-        raise ValueError(f"Raw values of {field} require explicit units.")
-    return SimArray(np.asarray(raw), raw_units)
-
-
 def _specific_loss(sim: SimSnap, params: Any, rho: np.ndarray, densities: dict[str, np.ndarray]) -> np.ndarray:
     """Normalize the signed input to erg/g/s, positive for energy lost by the gas."""
     raw = _physical_field(sim, params.cooling_field, params.cooling_units)
@@ -70,15 +43,11 @@ def _specific_loss(sim: SimSnap, params: Any, rho: np.ndarray, densities: dict[s
     loss = gas_scalar(sim, raw, _BASES[basis], signed=True, role=params.cooling_field)
     if params.positive == "heating":
         loss = -loss
-    if basis == "specific":
-        return loss
-    if basis in ("nH_squared", "ne_nH"):
-        loss = loss * densities["nH"] * densities["nH" if basis == "nH_squared" else "ne"]
-    return loss / rho
+    return _specific_rate(loss, basis, rho, densities)
 
 
 @PropertyBase.dataclass
-class GasSpecies(PropertyBase[dict[str, SimArray]]):
+class GasSpecies(_SpeciesFields, PropertyBase[dict[str, SimArray]]):
     """Convert gas composition and optional cooling rates to physical quantities.
 
     Parameters
@@ -201,14 +170,7 @@ class GasSpecies(PropertyBase[dict[str, SimArray]]):
 
     def __post_init__(self) -> None:
         _check_name(self.density_field)
-        x = self.hydrogen_fraction
-        if isinstance(x, tuple) and len(x) == 2:
-            _check_name(x[0])
-            check_integer(x[1], "element column", minimum=0)
-        elif isinstance(x, str):
-            _check_name(x)
-        elif isinstance(x, bool) or not isinstance(x, (float, int, np.integer, np.floating)) or not 0 <= x <= 1:
-            raise ValueError("Use a mass fraction in [0,1], field name or (table, column).")
+        _check_fraction_source(self.hydrogen_fraction)
         if self.fraction_basis not in ("hydrogen", "gas"):
             raise ValueError("fraction_basis must be 'hydrogen' or 'gas'.")
         if self.electron_abundance is not None and self.electron_mass_fraction is not None:
@@ -237,21 +199,13 @@ class GasSpecies(PropertyBase[dict[str, SimArray]]):
         if self.cooling_basis == "ne_nH" and not provides(self, "ne"):
             raise ValueError("ne_nH requires an electron input.")
 
-    def field(self, name: str) -> "GasSpeciesField":
-        """Pass one quantity through the calculator graph without changing the snapshot."""
-        return builtin_calculator("pynbodyext.properties.GasSpeciesField")(name, source=self)
-
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, SimArray]:
         """Derive physical species number densities and requested cooling quantities in gas particle order."""
         gas = sim.gas
         if not len(gas):
             return {k: SimArray([], u) for k, u in _OUTPUT_UNITS.items() if provides(self, k)}
-        raw = _physical_field(gas, params.density_field, params.density_units)
-        rho = gas_scalar(gas, raw, "g cm^-3", positive=True, role=params.density_field)
-        x = _hydrogen(gas, params.hydrogen_fraction)
-        if np.any(x > 1):
-            raise ValueError("Hydrogen mass fraction exceeds unity.")
-        densities = {"nH": x * rho / _MP}
+        rho, x, nh = _composition(gas, params)
+        densities = {"nH": nh}
         per_h = params.fraction_basis == "hydrogen"
         accounted = np.zeros(len(gas))
         for output, parameter in _HYDROGEN.items():
@@ -263,9 +217,8 @@ class GasSpecies(PropertyBase[dict[str, SimArray]]):
                 raise ValueError(f"Fraction {field} exceeds unity.")
             accounted += fraction
             nuclei = densities["nH"] if per_h else rho / _MP
-            densities[output] = nuclei * fraction / (2 if output == "nH2" else 1)
-        # Snapshot fractions may have been independently rounded to float32.
-        if np.any(accounted > (1 if per_h else x) * (1 + 4 * np.finfo(np.float32).eps)):
+            densities[output] = _hydrogen_density(output, nuclei, fraction)
+        if np.any(accounted > (1 if per_h else x) * _BUDGET_LIMIT):
             raise ValueError("Supplied species exceed the hydrogen budget.")
         if params.electron_abundance is not None:
             densities["ne"] = densities["nH"] * gas_scalar(gas, params.electron_abundance, "1")
@@ -277,11 +230,5 @@ class GasSpecies(PropertyBase[dict[str, SimArray]]):
         result = {name: SimArray(values, "cm^-3") for name, values in densities.items()}
         if params.cooling_field is not None:
             loss = _specific_loss(gas, params, rho, densities)
-            result["cooling_rate"] = SimArray(loss, _SPECIFIC)
-            result["heating_rate"] = SimArray(np.maximum(-loss, 0), _SPECIFIC)
-            if params.thermal_field is not None:
-                thermal = _physical_field(gas, params.thermal_field, params.thermal_units)
-                energy = gas_scalar(gas, thermal, "erg g^-1", role=params.thermal_field)
-                time = np.divide(energy, loss, out=np.full(len(gas), np.nan), where=loss > 0)
-                result["cooling_time"] = SimArray(time, "s").in_units("Gyr")
+            result.update(_net_rates(gas, params, loss))
         return result

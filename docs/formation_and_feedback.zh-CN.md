@@ -124,7 +124,8 @@ np.testing.assert_allclose(maps["hot"]["spectroscopic_temperature"], [[1e7], [2e
 
 **柱密度**按粒子数密度乘以 m/ρ 再除以物理像素面积计算。另一种输入方式是指定元素质量分数与原子质量，
 例如 `ColumnDensity(grid, element_field="O", atomic_mass="16 m_p", ion_fraction_field="O6_fraction")`。
-离子比例以对应的母元素为分母。所需字段应事先提供，计算器不会自行选择电离背景或下载模型表。
+离子比例以对应的母元素为分母。计算离子柱密度时，可直接把 `model.field("nOVI")` 作为数密度字段，
+也可把 `model.field("fOVI")` 作为离子比例并提供氧质量分数。在[上游模型](thermochemistry.zh-CN.md)中选择电离背景。
 可用 `temperature_cuts` 按温度相分别积分。视线深度需提前筛选。
 
 覆盖率按柱密度达到或超过阈值的物理面积计算。按像素中心把整格划入半开环带，半径单位为 kpc。

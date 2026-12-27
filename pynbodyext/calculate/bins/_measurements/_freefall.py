@@ -38,7 +38,7 @@ def _cooling(sim: SimSnap, params: Any) -> tuple[np.ndarray, np.ndarray]:
     """Per-particle cooling times in Gyr and the mask contributing to their mean."""
     time = params.cooling_time_field
     if time is not None:
-        # Only GasSpecies encodes nonpositive losses as missing times.
+        # Gas models mask net heating and unresolved EOS cooling times.
         # Stored fields must still supply one finite value per gas particle.
         keep = np.ones(len(sim), dtype=bool)
         if isinstance(time, SimArray):

@@ -234,6 +234,7 @@ class _Equilibrium:
 
     def __post_init__(self) -> None:
         _check_cooling(self.cooling_time_field, self.cooling_rate_field)
+        _check_names(self.temperature_field)
         validate_equilibrium(self)
 
 

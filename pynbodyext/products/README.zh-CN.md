@@ -8,6 +8,7 @@
 | --- | --- |
 | 多文件宇宙学快照 | [AREPO 文件头与粒子列](arepo.py) |
 | 选定的 HDF5 列 | [粒子分块](particle_chunks.py) |
+| 平衡离子与冷却表 | [表格绑定与求值](ionization.py) · [已发表格式](_equilibrium_files.py) |
 | 单个标量网格或数据立方 | [HDF5 区域、归约和 FITS 输出](grid.py) |
 | 对齐的字段、掩码和天球坐标 | [字段集合](field_products.py) |
 | 位置–位置–速度数据立方 | [PPV 导出](ppv.py) |

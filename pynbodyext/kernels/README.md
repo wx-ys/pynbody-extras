@@ -32,6 +32,7 @@ missing-value conventions.
 | Velocity moments and aperture mixing | [Moments](moments.py), [kinematics](kinematics.py) |
 | Bar detection and abundance gradients | [Bars](bars.py), [abundance](abundance.py), [line fits](fitting.py) |
 | Gas, gravitational instability and annular lensing | [Gas](gas.py), [Jeans scales](jeans.py), [lensing](lensing.py) |
+| Gas thermochemistry | [Hydrogen balance and partition](thermochemistry.py), [ion grids and interpolation](ionization.py) |
 | Physical columns, units and survey distances | [Catalogue](catalogue.py), [values](values.py), [observer distances](observation.py) |
 | Intervals, catalogue groups and weighted quantiles | [Edges](intervals.py), [stable groups](catalogue_groups.py), [quantiles](weighted_quantiles.py) |
 | Spectra, position-velocity maps and conditional distributions | [Channels](spectra.py), [PPV](ppv.py), [normalization](conditional.py) |

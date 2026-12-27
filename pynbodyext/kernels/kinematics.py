@@ -9,7 +9,7 @@ from pynbody import units
 from pynbody.array import SimArray
 
 from pynbodyext.kernels.grids import _normalize_psf
-from pynbodyext.kernels.moments import grouped_dispersion, grouped_mean
+from pynbodyext.kernels.moments import grouped_mean, grouped_velocity_moments
 from pynbodyext.util import deps
 from pynbodyext.util.arrays import increasing_edges as _boundaries
 
@@ -182,8 +182,7 @@ def _rebin(
     _, group = np.unique(labels[use], return_inverse=True)
     size = int(group.max(initial=-1)) + 1
     f = weight[use]
-    speed = grouped_mean(v[use], group, f, size)
-    between = grouped_dispersion(v[use], group, f, size)
+    speed, between = grouped_velocity_moments(v[use], group, f, size)
     within = grouped_mean(s[use] ** 2, group, f, size)
     velocity, sigma = np.zeros_like(v), np.zeros_like(s)
     velocity[use] = speed[group]

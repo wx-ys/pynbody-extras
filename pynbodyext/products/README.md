@@ -8,6 +8,7 @@ Import readers and writers directly or through the public measurement index. Ope
 | --- | --- |
 | Split cosmological snapshots | [AREPO headers and particle columns](arepo.py) |
 | Selected HDF5 columns | [Particle chunks](particle_chunks.py) |
+| Equilibrium ions and cooling grids | [Table binding and evaluation](ionization.py) · [Published formats](_equilibrium_files.py) |
 | A scalar grid or cube | [HDF5 regions, reductions and FITS output](grid.py) |
 | Aligned fields, masks and sky coordinates | [Field collections](field_products.py) |
 | Position-position-velocity cubes | [PPV export](ppv.py) |
