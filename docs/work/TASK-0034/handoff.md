@@ -27,3 +27,12 @@
 - Reran the two-output calculation on halo 274. The largest relative differences were below `6e-12` for pair torques, `2e-12` for angular momenta and `1e-15` for hydrogen conservation. Reopened an eleven-output saved study. Its receipts survived and both budget modes accepted the measured columns and rejected the position column.
 - For 36 randomized periodic timelines with independently permuted rows, changing units, unwrapped centres, irregular times and large integer IDs, all 144 measured budgets agreed with direct sums to `1.3e-14` relative. All 144 position-only calls failed explicitly.
 - Next: run the complete integrated test and installation matrix, then verify the reviewed heads on the default branch.
+
+## 2026-12-27 — Native integration regression
+
+- State: review for [PR #174](https://github.com/wx-ys/pynbody-extras/pull/174)
+- Both [the torque run](https://github.com/wx-ys/pynbody-extras/actions/runs/52110027585/job/161130633174) and [the joint run](https://github.com/wx-ys/pynbody-extras/actions/runs/52111053502/job/161133930940) failed the same three comparisons of strided views and dense copies. The local native reproduction with contraction enabled matched all three first differing byte offsets.
+- `0fcda17` fixed those three cases. With `-O3 -fopenmp -march=native -ffp-contract=fast` the new `test_point_query_layouts` still failed its acceleration comparison. For seed 771 and softening 0.73, independent runs of the two precisions and two quantities all reproduced the remaining mismatch. All 179 differing layout cases in the extended experiment all used Plummer softening.
+- Use the same ordered sum of squares for the softening and three coordinates. Retain hardware fusion and the unmodified force law. All four added controls and the native suite passed with contraction enabled. No tolerance changed.
+- Files: `cpp/gravity/direct.hpp`, `tests/test_gravity_views.py` and the paired task notes.
+- Next: merge the common projection fix from #172, rebuild discovery and verify the complete integrated release.

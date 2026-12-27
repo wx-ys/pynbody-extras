@@ -57,3 +57,24 @@ an independent sum, `6e-12` for gas torques against explicit pairs and
 `ValueError`. All 256 orbits were left-censored. This limited selection
 checks field alignment and units. It cannot establish the full force
 budget or resolve a first orbit.
+
+## Reproducible direct gravity
+
+The integration run exposed three failures in the exact comparison of
+strided and packed gravity inputs. The first differing bytes were 536,
+104 and 48. Fixing the order of the three squared coordinate differences
+restored those comparisons. An additional native test with nonuniform
+softenings still failed when multiply-add contraction was enabled.
+
+- [x] Use the same rounding order for `dx² + dy² + dz² + h²`, including
+  the Plummer softening. Preserve the fused operation on hardware that
+  supports it. Leave the physical softening convention unchanged.
+- [x] Compare both potentials and accelerations at repeated targets for
+  packed and strided masses in single and double precision. Exercise a
+  softening whose square is inexact and the scalar tail of an odd batch.
+
+In an independent check compiled with contraction enabled, 179 of 1,800
+layout comparisons still differed after fixing only the three coordinates.
+With the same rule for the softening term, all 506,160 output components
+matched. This checks layout independence within a build. Different
+hardware may still round the same sum differently.
