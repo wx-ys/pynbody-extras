@@ -30,9 +30,13 @@ def _two_samples(include_velocity):
         sim = pynbody.new(dm=1)
         sim["iord"] = np.array([PARTICLE_ID], dtype=np.uint64)
         sim["pos"] = SimArray([[3.0, 0.0, 0.0]], "kpc")
-        sim["vel"] = SimArray([[0.0, speed, 0.0]], "km s^-1")
+        if include_velocity:
+            sim["vel"] = SimArray([[0.0, speed, 0.0]], "km s^-1")
+        else:
+            del sim["vel"]
         sim["mass"] = SimArray([2.0], "Msol")
         frames[snapshot] = query(sim.dm)
+        assert (frames[snapshot]["velocity"] is not None) == include_velocity
     return frames
 
 
@@ -50,6 +54,8 @@ def test_budget_requires_measured_velocity_for_each_input_form(as_tracks, includ
         with pytest.raises(ValueError, match="velocity.*include_velocity=True"):
             angular_momentum_budget(source, times=[0, 2], ids=[PARTICLE_ID])
     else:
+        assert tracks.velocity is not None
+        np.testing.assert_array_equal(tracks.velocity[:, 0, 1], [0, 4])
         result = angular_momentum_budget(source, times=[0, 2], ids=[PARTICLE_ID])
         assert result.valid.tolist() == [True]
         np.testing.assert_array_equal(result.delta.in_units("Msol kpc km s^-1"), [[0, 0, 24]])
