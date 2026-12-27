@@ -2,6 +2,9 @@
 
 [中文](README.zh-CN.md) · [Package map](../README.md) · [Maintenance](AGENTS.md)
 
+For a reusable expansion or a physical direct-summation reference with the same
+test-particle interface, see [potential fits and orbits](../../docs/orbits.md).
+
 With the optional `pynbodyext._native` extension built, evaluate the tree
 solver on a snapshot `sim` with units on `pos` and `mass`.
 

@@ -28,6 +28,13 @@ uv run --no-sync python examples/compare_galaxies.py
 回放两个张量场共用的一次沉积，核对四类环境并比较自旋与纤维的夹角。
 [宇宙网指南](../docs/cosmic_web.zh-CN.md)介绍网格覆盖范围、物理单位和平滑尺度。
 
+## 重建引力势并积分轨道
+
+[orbits.py](orbits.py) 拟合一个合成三轴星系，读回势模型并积分 24 条测试粒子轨道。
+运行 `uv run --no-sync python examples/orbits.py --output .cache/orbits-demo`，
+将系数、频率表和频率图写入新目录。已构建原生引力模块时，可加 `--direct`
+检查初始加速度。混合分量和旋转参考系的用法见[轨道指南](../docs/orbits.zh-CN.md)。
+
 ## 从单个快照测量恒星棒
 
 [stellar_bars.py](stellar_bars.py) 在四个圆环上放置 32 颗恒星，另加入一个气体粒子。

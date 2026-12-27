@@ -31,6 +31,14 @@ replays a single deposit for both tensor fields, checks all four web classes
 and compares a spin with a filament axis. The [cosmic web guide](../docs/cosmic_web.md)
 covers grid coverage, physical units and smoothing.
 
+## Reconstruct a potential and integrate orbits
+
+[orbits.py](orbits.py) fits a synthetic triaxial galaxy, reloads the field and
+integrates 24 test particles. Write the coefficients, frequency table and map
+to a new directory with `uv run --no-sync python examples/orbits.py --output .cache/orbits-demo`.
+Add `--direct` with native gravity to check the initial forces. See the
+[orbit guide](../docs/orbits.md) for mixed components and rotating frames.
+
 ## Measure a stellar bar from one snapshot
 
 [stellar_bars.py](stellar_bars.py) builds 32 stars in four rings and one gas particle.

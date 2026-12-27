@@ -78,6 +78,12 @@ small kernel near the far end of a long ray is remeasured on the next run.
 | `spin` | [kernels/vectors.py](../kernels/vectors.py) | Angle between angular momentum vectors | `spin_angle_deg` |
 | `dynamics` | [properties/dynamics.py](../extensions/properties/dynamics.py) | Rotation curves, disc stability and velocity anisotropy | `RotationCurve`, `ToomreQ`, `VelocityAnisotropy` |
 | `dynamics` | [kernels/dynamics.py](../kernels/dynamics.py) | Epicyclic frequency from a rotation curve | `epicyclic_frequency` |
+| `potential` | [analysis/potential.py](../analysis/potential.py) | Fit, compare and save [potential models](../../docs/orbits.md) | `PotentialModel`, `fit_potential`, `fit_cylindrical_potential`, `direct_field` |
+| `potential` | [properties/potential.py](../extensions/properties/potential.py) | Spherical and cylindrical expansion calculators | `PotentialExpansion`, `CylindricalExpansion` |
+| `orbits` | [analysis/orbits.py](../analysis/orbits.py) | Static and rigidly rotating test-particle orbits | `OrbitTrack`, `integrate_orbit` |
+| `orbits` | [postprocessors/orbits.py](../extensions/postprocessors/orbits.py) | Integrate and analyse an upstream field | `OrbitIntegration`, `OrbitFrequencies` |
+| `frequencies` | [analysis/frequencies.py](../analysis/frequencies.py) | Frequency maps, drift, resonances and candidate families | `FrequencyMap`, `frequency_map` |
+| `frequencies` | [kernels/frequencies.py](../kernels/frequencies.py) | Continuous line frequencies, amplitudes and phases | `naff` |
 | `bars` | [properties/dynamics.py](../extensions/properties/dynamics.py) | Annular Fourier modes | `FourierModes` |
 | `bars` | [postprocessors/bars.py](../extensions/postprocessors/bars.py) | Coherent bar structure from measured modes | `BarStructure` |
 | `bars` | [kernels/bars.py](../kernels/bars.py) | Bar amplitude, phase and extent from arrays | `bar_structure` |

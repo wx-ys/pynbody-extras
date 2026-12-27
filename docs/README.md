@@ -11,6 +11,7 @@
 | First measurement | [Three stars in memory](../README.md#your-first-two-bins) · [Shell flux, shapes, profiles and SPH maps](particle_recipes.md) |
 | Snapshot input | [Read an AREPO region](arepo.md) · [Select particles](../pynbodyext/filters/README.md) · [Choose a frame](../pynbodyext/transforms/README.md) |
 | Galaxy structure and evolution | [Spin, binding and radial transport](galaxy_diagnostics.md) · [Disc stability, bar modes and fields](fields_and_dynamics.md) |
+| Test-particle dynamics | [Fit a potential, integrate orbits and read a frequency map](orbits.md) |
 | Star formation and gas | [Star formation and feedback](formation_and_feedback.md) · [Hot gas and particle histories](gas_and_histories.md) · [Cloud stability and surface transport](gas_dynamics.md) |
 | Observations | [Environments and spectra](environments_and_spectra.md) · [Projected signals, flows and conditional statistics](observations_and_flows.md) |
 | Large-scale structure | [Cosmic web classification, tidal anisotropy and spin alignment](cosmic_web.md) |
