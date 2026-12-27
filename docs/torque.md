@@ -119,13 +119,16 @@ np.testing.assert_allclose(rings.mass.sum(), t.mass.sum())
   native expansion. At order 3 the acceleration includes the quadrupole,
   while order 2 has only the monopole at a centre of mass. Vary these
   parameters and the source aperture.
-  The tree also opens any node whose geometric centre lies within 0.6
-  node widths of the target along all three axes. This protects near
-  neighbours of a strongly asymmetric node at wide opening angles.
+  The tree opens any node whose geometric centre lies within 0.6
+  node widths of the target along all three axes. To protect neighbours
+  outside this margin, both the width and a bound on the source radius
+  about the mass centre must be smaller than min(θ, 1) times its distance.
   A spline node must clear its entire support on the near side. Plummer
-  expansions retain the pair length. For mixed pair lengths the solver
-  bounds the spread in squared lengths before using their midrange.
-  Tightening θ also tightens this test below 0.5. Widely mixed lengths
+  expansions retain a common pair length. For mixed lengths the solver
+  expands in squared length about its midrange, including a mass-weighted
+  correction and, from order 2, a position-dependent term. It checks the
+  spread, the target floor and the spatial extent before accepting a node.
+  Tightening θ also tightens these tests below 0.5. Widely mixed lengths
   can make direct summation competitive for a small number of targets.
   See [ADR-075](adr/0075-angular-momentum.md) for the bound and its limits.
   A small force error can dominate the transverse component that produces
@@ -299,7 +302,9 @@ kicks = {
 
 The sum uses m **r** × Δ**v** for events in (t₀, t₁], assuming each output
 includes updates at its timestamp. Use the same time convention at both
-ends. For full-volume budgets replace `ids` with a Boolean `inside` flag per
+ends. Edges are compared in the event clock without a tolerance. For
+updates near a boundary, supply both time arrays in the same units and
+precision. For full-volume budgets replace `ids` with a Boolean `inside` flag per
 event evaluated at that time. Otherwise the log is filtered to persistent
 IDs. Provide a scalar or per-interval `complete` flag when known. False
 invalidates the interval. An empty interval has unknown support unless

@@ -8,7 +8,7 @@ from pynbody import units
 
 from pynbodyext.analysis.torque import _sum_xyz
 from pynbodyext.kernels._orbit_units import SPEED, physical
-from pynbodyext.util.arrays import _id_array, match_ids
+from pynbodyext.util.arrays import _id_array, array_unit_context, match_ids, scaled_values
 
 from ._angular import MOMENTUM, _exact, channels
 
@@ -31,10 +31,26 @@ class _KickLog:
         for key in columns:
             if not units.has_unit(data[key]):
                 raise ValueError(f"Supply explicit units for kick {key}.")
-        time = physical(data["time"], "Myr", "time")
-        if time.ndim != 1 or np.any(time <= times[0]) or np.any(time > times[-1]):
+        clock = data["time"]
+        context: dict[str, float] = {}
+        if physical(clock, "Myr", "time", context).ndim != 1:
+            raise ValueError("Provide a vector of kick times.")
+        # Convert the edges once into the event clock. A round trip through
+        # Myr can move a kick at the endpoint or collapse adjacent times.
+        epochs = array_unit_context(times, context)
+        unit = epochs.units if units.has_unit(epochs) else units.Myr
+        scale = unit.ratio(clock.units, **context)
+        if scale > 1:
+            # A large prefixed ratio can round just below an integer
+            # (e.g. 1 Myr in kyr). Use the reciprocal of the smaller ratio.
+            scale = 1.0 / clock.units.ratio(unit, **context)
+        edges = scaled_values(np.asarray(epochs), scale)
+        raw = np.asarray(clock)
+        count = len(raw)
+        self.order = np.argsort(raw, kind="stable")
+        self.offsets = np.searchsorted(raw[self.order], edges, side="right")
+        if self.offsets[0] or self.offsets[-1] != count:
             raise ValueError("Each kick time must follow the first output and be at or before the last.")
-        count = len(time)
         mass = physical(data["mass"], "Msol", "mass")
         if mass.shape != (count,) or (mass < 0).any():
             raise ValueError("Supply a nonnegative mass at each kick.")
@@ -42,8 +58,6 @@ class _KickLog:
         delta = physical(data["delta_velocity"], SPEED, "delta_velocity")
         if lever.shape != (count, 3) or delta.shape != (count, 3):
             raise ValueError("Supply xyz lever and delta_velocity at every kick.")
-        self.order = np.argsort(time, kind="stable")
-        self.offsets = np.searchsorted(time[self.order], times, side="right")
         self.values = mass[:, None] * np.cross(lever, delta)
         self.ids = None if volume else _id_array(data["ids"], "ids")
         if self.ids is not None and len(self.ids) != count:

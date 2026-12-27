@@ -103,7 +103,7 @@ class GravitationalTorque(_TorqueBase[TorqueResult]):
     method : {"tree", "direct"}, default "tree"
         Native solver for particle sources. Fitted fields keep their own law.
     theta : float, default 0.5
-        Nonnegative tree opening angle. Zero opens all cells.
+        Finite nonnegative opening angle, capped at one. Zero opens all cells.
     leaf_capacity : int, default 8
         Requested number of particles per tree leaf.
     multipole_order : int, default 3
@@ -219,7 +219,7 @@ class TorqueMatrix(_TorqueBase[Measurement]):
     method : {"tree", "direct"}, default "tree"
         Use native particle gravity. Fitted models retain their own law.
     theta : float, default 0.5
-        Tree opening angle. Zero opens all cells.
+        Finite nonnegative opening angle, capped at one. Zero opens all cells.
     leaf_capacity : int, default 8
         Requested number of particles per tree leaf.
     multipole_order : int, default 3

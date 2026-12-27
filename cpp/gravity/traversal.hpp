@@ -31,18 +31,10 @@ void potentials_at_points_into(const Octree& tree, Vec3View points, double theta
 namespace detail {
 
 // Hot-path argument bundles passed through the treewalk.
-struct LeafArgs {
-    const std::vector<Vec3>* positions;
-    const std::vector<size_t>* indices;
-    const double* masses;      // nullptr when absent
-    const double* softenings;  // nullptr when absent
-};
-
 struct TargetArgs {
-    const Vec3* target;
-    std::optional<size_t> skip_self;
-    std::optional<double> target_h_opt;
-    KernelKind kernel;
+    Vec3 point;
+    size_t skip;
+    double h;
 };
 
 struct TraversalCtx {
@@ -51,14 +43,11 @@ struct TraversalCtx {
     const double* softenings;  // nullptr when absent
     const double* hmin;        // nullptr when absent
     const double* hmax;        // nullptr when absent
+    const SofteningMoment* length_moments;  // mixed Plummer sources only
     double theta2;
     double spread_tolerance;
-    KernelKind kernel;
+    double cutoff_factor;
 };
-
-// Leaf-level direct summation (called when the treewalk reaches a leaf).
-void leaf_potential_sum(const LeafArgs& leaf, const TargetArgs& targ, double& out);
-void leaf_acceleration_sum(const LeafArgs& leaf, const TargetArgs& targ, Vec3& out);
 
 } // namespace detail
 } // namespace gravity

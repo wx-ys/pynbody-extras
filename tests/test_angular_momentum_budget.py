@@ -328,6 +328,35 @@ def test_logged_kicks_use_event_masses_and_left_open_time_intervals():
     assert result.kick_coverage["gravity"]["complete"].tolist() == [True, True]
 
 
+@pytest.mark.parametrize("unit, same_clock", [("Myr", True), ("Gyr", False), ("Gyr", True)])
+@pytest.mark.parametrize("step", [9.0, 51.0])
+def test_kick_clock_preserves_converted_endpoints_and_the_next_representable_event(unit, same_clock, step):
+    epochs = SimArray([0.0, step, 2 * step], "Myr")
+    if same_clock:
+        epochs = epochs.in_units(unit)
+    frames = [sample(1, 1), sample(1, 3), sample(1, 6)]
+    event = epochs[[2, 1, 1, 1]].in_units(unit)
+    # The second event is genuinely later than the first interval's end.
+    event[1] = np.nextafter(float(event[1]), np.inf)
+    result = angular_momentum_budget(frames, epochs, ids=[1], impulses={"gravity": kick_log(time=event, complete=True)})
+    assert result.kick_coverage["gravity"]["events"].tolist() == [2, 2]
+    assert result.kick_coverage["gravity"]["used"].tolist() == [1, 2]
+    np.testing.assert_allclose(result.residual, 0.0)
+    event[0] = np.nextafter(float(event[0]), np.inf)
+    with pytest.raises(ValueError, match="kick time"):
+        angular_momentum_budget(frames, epochs, ids=[1], impulses={"gravity": kick_log(time=event)})
+
+
+def test_kick_clock_resolves_exact_integer_submultiples():
+    frames = [sample(1, 1), sample(1, 3), sample(1, 6)]
+    events = SimArray([2000.0, np.nextafter(1000.0, np.inf), 1000.0, 500.0], "kyr")
+    result = angular_momentum_budget(
+        frames, [0, 1, 2], ids=[1], impulses={"gravity": kick_log(time=events, complete=True)}
+    )
+    assert result.kick_coverage["gravity"]["events"].tolist() == [2, 2]
+    np.testing.assert_allclose(result.residual, 0.0)
+
+
 def test_recorded_kicks_distinguish_unobserved_intervals_from_reported_zero():
     frames = [sample(1, i) for i in range(4)]
 
