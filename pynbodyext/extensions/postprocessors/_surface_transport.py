@@ -42,12 +42,11 @@ def _center(center: Any) -> np.ndarray:
 
 
 def _advective_fluxes(
-    positions: np.ndarray,
+    moment_arm: np.ndarray,
     normals: np.ndarray,
     area: np.ndarray,
     velocity: np.ndarray,
     density: np.ndarray,
-    center: np.ndarray,
     surface_velocity: np.ndarray | None,
 ) -> tuple[np.ndarray, np.ndarray, dict[str, SimArray]]:
     """Use relative speed only for crossing, in physical kpc, solar masses and km/s."""
@@ -55,7 +54,7 @@ def _advective_fluxes(
     vn = np.einsum("ij,ij->i", crossing, normals)
     volume_rate = vn * units.Unit(_SPEED).ratio("kpc yr^-1") * area
     rate = density * volume_rate
-    angular = np.cross(positions - center, velocity)
+    angular = np.cross(moment_arm, velocity)
     return (
         vn,
         volume_rate,

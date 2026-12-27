@@ -1,40 +1,27 @@
 """Arc-length weighted, bidirectional comparisons of spatial filament tracers."""
 
-from collections.abc import Iterator
 from typing import Any
 
 import numpy as np
 from pynbody.array import SimArray
 
-from pynbodyext.kernels.filaments import _box, _branch, _delta, _Graph, _length, _project, _Segments, _tie_radius
+from pynbodyext.kernels.filaments import (
+    _box,
+    _branch,
+    _delta,
+    _Graph,
+    _length,
+    _project,
+    _Segments,
+    _subdivisions,
+    _tie_radius,
+)
 from pynbodyext.util.arrays import lengths_in_kpc, scalar_in_units
 
 __all__ = ["match_filaments"]
 
 
-_PAIR_BATCH = 65536
 _ROUNDOFF = 64 * np.finfo(float).eps
-
-
-def _probe_neighbours(b: _Segments, points: np.ndarray, tol: float) -> Iterator[tuple[np.ndarray, np.ndarray]]:
-    """Bound candidate projections per batch, keeping each probe and its competitors together."""
-    q = b.wrap(points)
-    radius = tol + b.bound
-    cumulative = None
-    if len(q) * len(b.v) > _PAIR_BATCH:
-        sizes = b.tree.query_ball_point(q, radius, return_length=True)
-        cumulative = np.r_[0, np.cumsum(sizes)]
-    start = 0
-    while start < len(q):
-        end = len(q)
-        if cumulative is not None:
-            limit = cumulative[start] + _PAIR_BATCH
-            end = max(start + 1, int(np.searchsorted(cumulative, limit, side="right")) - 1)
-        hits = b.tree.query_ball_point(q[start:end], radius)
-        ix = np.concatenate(hits).astype(np.intp)
-        if len(ix):
-            yield np.repeat(np.arange(start, end), [len(h) for h in hits]), ix
-        start = end
 
 
 def _starts(left: np.ndarray, right: np.ndarray) -> np.ndarray:
@@ -49,7 +36,7 @@ def _directed(
     stats: dict[tuple[int, int], np.ndarray] = {}
     if not len(a.v) or not len(b.v):
         return stats
-    count = np.maximum(1, np.ceil(a.length / step).astype(np.intp))
+    count = _subdivisions(a.length, step)
     totals = np.bincount(a.owner, weights=count)
     stop = np.cumsum(count)
     ds = a.length / count
@@ -59,8 +46,8 @@ def _directed(
         segment = np.searchsorted(stop, index, side="right")
         frac = (index - start[segment] + 0.5) / count[segment]
         p = a.a[segment] + frac[:, None] * a.v[segment]
-        for row, ix in _probe_neighbours(b, p, tol):
-            dist, off, _ = _project(p[row] - b.mid[ix], b.v[ix], b.box)
+        for row, ix in b.candidates(p, tol):
+            dist, off, _ = _project(p[row] - b.a[ix], b.v[ix], b.box)
             valid = np.flatnonzero(dist <= tol)
             if not len(valid):
                 continue

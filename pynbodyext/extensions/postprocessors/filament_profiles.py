@@ -11,14 +11,16 @@ from pynbodyext.calculate.nodes.postprocessors import PostprocessorBase
 from pynbodyext.calculate.params.fields import Param, record_init_value  # noqa: F401 - inherited source annotation
 from pynbodyext.extensions.postprocessors._filament_fields import (
     _check_keys,
+    _cut_context,
     _field_context,
     _inputs,
     _join_blocks,
     _Section,
     _section_blocks,
     _settings,
+    _snapshot_cuts,
 )
-from pynbodyext.kernels._filament_sections import _branch_density, _components, _density_profile
+from pynbodyext.kernels._filament_sections import _branch_density, _components, _density_profile, _folded
 from pynbodyext.kernels.filaments import _length, filament_frame
 from pynbodyext.util.arrays import increasing_edges, lengths_in_kpc, scalar_in_units
 
@@ -106,6 +108,7 @@ def filament_profile(
     azimuths: int = 32,
     overlap: str = "independent",
     keep_samples: bool = False,
+    cut_context: Mapping[str, float] | None = None,
 ) -> dict[str, Any]:
     """Measure transverse fields, longitudinal samples, half-contrast width and line mass.
 
@@ -121,6 +124,8 @@ def filament_profile(
         Surface density in 2-D or volume density in 3-D, with physical units.
     velocity : grid or quantity, optional
         Cartesian velocity with units, resolved into local km/s components.
+    cut_context : mapping, optional
+        Conversion factors a and h for the background. Must agree with the density.
     fields : mapping, optional
         Additional named scalar or multicomponent grids or scalar constants.
     field_keys : mapping, optional
@@ -169,7 +174,8 @@ def filament_profile(
     Width is twice the first downward crossing of half the contrast above
     background, requiring continuous coverage through the crossing.
     A transverse velocity basis is undefined at zero radius. The folded
-    flag marks radius times curvature at least one.
+    flag marks radius times curvature at least one, allowing a margin of
+    the square root of machine precision below the singular limit.
 
     Examples
     --------
@@ -188,12 +194,12 @@ def filament_profile(
     dim = len(skeleton["axes"])
     unit = f"Msol kpc^-{dim}"
     if density is not None:
-        context = _field_context(density, keys.get("density", "density"))
+        context = _cut_context(_field_context(density, keys.get("density", "density")), cut_context)
         bg = scalar_in_units(background, unit, "background", **context)
         if bg < 0:
             raise ValueError("background must be nonnegative.")
-    elif window is not None or scalar_in_units(background, None, "background") != 0:
-        raise ValueError("background and floor_window require density.")
+    elif cut_context or window is not None or scalar_in_units(background, None, "background") != 0:
+        raise ValueError("background, cut_context and floor_window require density.")
     sources = {"density": density, "velocity": velocity, **custom}
     sections = _section_blocks(skeleton, frame, r, azimuths, overlap, sources, keys)
     out = _join_blocks([_block_profile(section, keep_samples) for section in sections])
@@ -201,7 +207,7 @@ def filament_profile(
         frame=frame,
         radii=SimArray(r.copy(), "kpc"),
         overlap=overlap,
-        folded=np.asarray(frame["curvature"])[:, None] * r >= 1,
+        folded=_folded(np.asarray(frame["curvature"])[:, None], r),
     )
     profile, coverage = out["profile"], out["coverage"]
     if density is not None:
@@ -245,6 +251,9 @@ class FilamentProfile(PostprocessorBase[dict[str, Any]]):
     input_names : sequence of str, optional
         Names for a combined source in operand order. The default is
         skeleton, density and optionally velocity. Use distinct names.
+    cut_context : mapping, optional
+        Conversion factors a and h for the density background. Captured automatically
+        from an attached scalar and checked against the density at replay.
     source : calculator
         Combine operands with & or supply a named Pipeline.
         Inputs named skeleton, optional density and velocity, and any additional named fields.
@@ -289,6 +298,7 @@ class FilamentProfile(PostprocessorBase[dict[str, Any]]):
     azimuths: int = 32
     overlap: str = "independent"
     keep_samples: bool = False
+    cut_context: Mapping[str, float] | None = None
 
     def __post_init__(self) -> None:
         _settings(self)
@@ -296,10 +306,7 @@ class FilamentProfile(PostprocessorBase[dict[str, Any]]):
         record_init_value(self, "radii", self.radii)
         self.floor_window = _window(self.floor_window, np.asarray(self.radii))
         record_init_value(self, "floor_window", self.floor_window)
-        if isinstance(self.background, np.ndarray):
-            self.background = self.background.copy()
-            self.background.flags.writeable = False
-            record_init_value(self, "background", self.background)
+        _snapshot_cuts(self, "background")
 
     def process(self, value: Any) -> dict[str, Any]:
         """Measure named fields from the same resolved source value."""
@@ -313,6 +320,7 @@ class FilamentProfile(PostprocessorBase[dict[str, Any]]):
             fields=fields,
             field_keys=self.field_keys,
             background=self.background,
+            cut_context=self.cut_context,
             floor_window=self.floor_window,
             spacing=self.spacing,
             smoothing=self.smoothing,

@@ -25,7 +25,7 @@ from pynbodyext.extensions.postprocessors._surface_transport import (
     _budget,
     _center,
 )
-from pynbodyext.kernels._filament_sections import _components
+from pynbodyext.kernels._filament_sections import _components, _folded
 from pynbodyext.kernels.filaments import _Graph, _length, filament_frame
 from pynbodyext.util._integers import as_integer
 
@@ -50,6 +50,7 @@ def _integrate(
     frame: _Graph,
     positions: np.ndarray,
     radial: np.ndarray,
+    radii: np.ndarray,
     owned: np.ndarray,
     area: np.ndarray,
     normals: np.ndarray,
@@ -61,7 +62,11 @@ def _integrate(
     area = area.reshape(n, -1)
     positions = positions.reshape(n, -1, 3)
     normals = np.broadcast_to(normals, positions.shape)
-    radial = np.broadcast_to(radial, positions.shape)
+    # Construct the arm before adding the station's absolute coordinates.
+    # A small aperture can otherwise lose most of its precision twice.
+    lever = (radii[None, :, None, None] * radial[:, None]).reshape(positions.shape)
+    arm = (np.asarray(frame["position"]) - center)[:, None, :] + lever
+    radial = np.broadcast_to(radial[:, None], (n, len(radii), *radial.shape[1:])).reshape(positions.shape)
     owned = owned.reshape(n, -1)
     tangent = frame["tangent"][:, None, :]
     v = np.where(owned[:, :, None], samples["velocity"].reshape(n, -1, 3), np.nan)
@@ -69,12 +74,11 @@ def _integrate(
     moving = samples.get("surface_velocity")
     # Analytic area elements enter the same crossing and advection law as mesh faces.
     vn, _, fluxes = _advective_fluxes(
-        positions.reshape(-1, 3),
+        arm.reshape(-1, 3),
         normals.reshape(-1, 3),
         area.ravel(),
         v.reshape(-1, 3),
         rho.ravel(),
-        center,
         None if moving is None else moving.reshape(-1, 3),
     )
     direction = vn.reshape(area.shape)
@@ -82,7 +86,6 @@ def _integrate(
     fluxes["momentum"] = SimArray(mass_rate * v.reshape(-1, 3), _RATE + " " + _SPEED)
     # Project about the local axis without subtracting large, nearly equal
     # angular momentum budgets at a remote fixed origin.
-    lever = positions - np.asarray(frame["position"])[:, None, :]
     spin = np.sum(np.cross(lever, v) * tangent, axis=2)
     fluxes["spin"] = SimArray(mass_rate[:, 0] * spin.ravel(), _RATE + " kpc " + _SPEED)
     out: dict[str, Any] = {
@@ -116,14 +119,15 @@ def _integrate(
     return out
 
 
-def _block_rates(block: _Section, radius: float, origin: np.ndarray, keep_samples: bool) -> dict[str, Any]:
+def _block_rates(block: _Section, radii: np.ndarray, origin: np.ndarray, keep_samples: bool) -> dict[str, Any]:
     """Measure disks and lateral strips using an already transported global frame."""
     frame, pos, radial, owner, samples = block
     n, rings, angles, _ = pos.shape
     bins = rings - 1
+    radius = radii[-1]
     arrays = {name: np.asarray(field) for name, field in samples.items()}
     disk_area = np.full((n, bins * angles), np.pi * radius**2 / (bins * angles))
-    folded = radius * np.asarray(frame["curvature"]) >= 1
+    folded = _folded(np.asarray(frame["curvature"]), radius)
     jacobian = 1.0 - radius * np.sum(np.asarray(frame["curvature_vector"])[:, None, :] * radial, axis=-1)
     side_area = (
         (2 * np.pi * radius / angles) * np.asarray(frame["ds"])[:, None] * np.where(folded[:, None], 1.0, jacobian)
@@ -131,7 +135,8 @@ def _block_rates(block: _Section, radius: float, origin: np.ndarray, keep_sample
     disk = _integrate(
         frame,
         pos[:, :-1],
-        np.tile(radial, (1, bins, 1)),
+        radial,
+        radii[:-1],
         owner[:, :-1],
         disk_area,
         frame["tangent"][:, None, :],
@@ -143,6 +148,7 @@ def _block_rates(block: _Section, radius: float, origin: np.ndarray, keep_sample
         frame,
         pos[:, -1],
         radial,
+        radii[-1:],
         owner[:, -1] & ~folded[:, None],
         side_area,
         radial,
@@ -228,7 +234,8 @@ def filament_transport(
     -----
     Disk area is pi R². A strip uses R (1 - R curvature_vector dot
     radial) ds dtheta, positive outward. Omit folded strips (R kappa
-    at least one). Integrate density times (v - surface_velocity) dot
+    at least one within a square-root machine precision margin).
+    Integrate density times (v - surface_velocity) dot
     normal. Transported momentum uses v, and spin uses its moment about
     the station tangent. Inflow is negative. Disk rates at successive
     stations must not be summed. Partial budgets include supported area
@@ -263,7 +270,7 @@ def filament_transport(
     if velocity is None or density is None:
         raise ValueError("Supply both velocity and density.")
     sections = _section_blocks(skeleton, frame, radii, azimuths, overlap, sources, keys, transport=True)
-    blocks = [_block_rates(section, radius, origin, keep_samples) for section in sections]
+    blocks = [_block_rates(section, radii, origin, keep_samples) for section in sections]
     return {
         "frame": frame,
         "radius": SimArray(radius, "kpc"),

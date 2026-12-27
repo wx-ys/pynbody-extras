@@ -288,12 +288,11 @@ def surface_transport(
     vel = sample("velocity", _SPEED, True)
     rho = sample("density", _RHO)
     vn, volume_rate, terms = _advective_fluxes(
-        np.asarray(centers.in_units("kpc")),
+        np.asarray(centers.in_units("kpc")) - _center(center),
         normals,
         area,
         vel,
         rho,
-        _center(center),
         None if surface_velocity is None else sample("surface_velocity", _SPEED, True),
     )
     result = {key: _budget(area, np.asarray(x), x.units, vn) for key, x in terms.items()}

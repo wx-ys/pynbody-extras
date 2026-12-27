@@ -45,6 +45,13 @@ def _sections(
     return pos, radial, owner
 
 
+def _folded(curvature: np.ndarray, radius: Any) -> np.ndarray:
+    """Exclude singular lateral charts, including numerically marginal radii."""
+    # Norms of two differenced secants lose precision as sampling gets finer.
+    # Protect the same narrow band around R*kappa == 1 in both consumers.
+    return curvature * radius >= 1.0 - np.sqrt(np.finfo(float).eps)
+
+
 def _components(velocity: np.ndarray, tangent: np.ndarray, radial: np.ndarray) -> dict[str, np.ndarray]:
     """Vector components in local cylindrical axes, or a plane's two signed rays."""
     axes = {"axial": tangent, "radial": radial}
@@ -66,6 +73,37 @@ def _crossing(radii: np.ndarray, mean: np.ndarray, complete: np.ndarray, level: 
     return radius
 
 
+def _window_means(r: np.ndarray, f: np.ndarray, start: np.ndarray, stop: np.ndarray) -> np.ndarray:
+    """Integrate nonnegative piecewise linear profiles without subtracting large cumulative areas."""
+    left = np.searchsorted(r, start)
+    right = np.searchsorted(r, stop, side="right") - 1
+    a = np.interp(start, r, f)
+    b = np.interp(stop, r, f)
+    # Windows contained in one linear piece need only their endpoint values.
+    mean = 0.5 * a + 0.5 * b
+    rows = np.flatnonzero((left <= right) & (stop > start))
+    if not len(rows):
+        return mean
+    lo, hi = left[rows], right[rows]
+    integral = (r[lo] - start[rows]) * (0.5 * a[rows] + 0.5 * f[lo])
+    integral += (stop[rows] - r[hi]) * (0.5 * b[rows] + 0.5 * f[hi])
+    # Sum complete intervals [lo, hi) in disjoint blocks of doubling size.
+    # An exterior peak, even on both sides, never enters a faint window.
+    area = np.diff(r) * (0.5 * f[:-1] + 0.5 * f[1:])
+    while np.any(lo < hi):
+        i = np.flatnonzero((lo < hi) & (lo % 2 == 1))
+        integral[i] += area[lo[i]]
+        lo[i] += 1
+        j = np.flatnonzero((lo < hi) & (hi % 2 == 1))
+        hi[j] -= 1
+        integral[j] += area[hi[j]]
+        lo //= 2
+        hi //= 2
+        area = area[: len(area) // 2 * 2].reshape(-1, 2).sum(axis=1)
+    mean[rows] = integral / (stop[rows] - start[rows])
+    return mean
+
+
 def _sliding_minimum(r: np.ndarray, density: np.ndarray, window: float) -> tuple[float, np.ndarray]:
     """Minimize the integral on every continuous window, including extrema between knots."""
     # The derivative of the integral equals the difference at the two edges.
@@ -75,15 +113,7 @@ def _sliding_minimum(r: np.ndarray, density: np.ndarray, window: float) -> tuple
     ix = np.flatnonzero((derivative[:-1] < 0) & (derivative[1:] > 0))
     roots = knots[ix] - np.diff(knots)[ix] * derivative[ix] / np.diff(derivative)[ix]
     starts = np.sort(np.r_[knots, roots])
-    # Integrate inwards so the bright centre does not obscure a faint floor.
-    area = 0.5 * np.diff(r) * (density[:-1] + density[1:])
-    tail = np.r_[np.cumsum(area[::-1])[::-1], 0.0]
-
-    def remaining(x: np.ndarray) -> np.ndarray:
-        right = np.searchsorted(r, x).clip(1, len(r) - 1)
-        return tail[right] + 0.5 * (r[right] - x) * (density[right] + np.interp(x, r, density))
-
-    means = (remaining(starts) - remaining(np.minimum(starts + window, r[-1]))) / window
+    means = _window_means(r, density, starts, np.minimum(starts + window, r[-1]))
     index = np.argmin(means)
     return max(0.0, float(means[index])), np.array([starts[index], starts[index] + window])
 

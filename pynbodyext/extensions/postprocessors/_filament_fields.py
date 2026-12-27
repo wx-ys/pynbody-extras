@@ -19,7 +19,14 @@ from pynbodyext.kernels.surfaces import _face_samples
 from pynbodyext.kernels.values import _unit
 from pynbodyext.products._layout import _layout
 from pynbodyext.util._integers import as_integer
-from pynbodyext.util.arrays import array_unit_context, lengths_in_kpc, physical_unit, scaled_values
+from pynbodyext.util.arrays import (
+    array_unit_context,
+    array_unit_source,
+    lengths_in_kpc,
+    physical_unit,
+    scalar_in_units,
+    scaled_values,
+)
 
 
 def _image_grid(image: ImageData, field: str) -> dict[str, Any]:
@@ -44,6 +51,40 @@ def _field_context(source: Any, key: str) -> dict[str, float]:
     column = source.get(key) if isinstance(source, Mapping) else source
     array_unit_context(column, context)
     return context
+
+
+def _cut_context(measured: dict[str, float], supplied: Mapping[str, float] | None) -> dict[str, float]:
+    """Keep explicit scalar calibration separate from each grid's own units."""
+    if supplied is not None:
+        if not isinstance(supplied, Mapping) or set(supplied).difference(("a", "h")):
+            raise ValueError("cut_context accepts a mapping of a and h.")
+        for key, raw in supplied.items():
+            number = scalar_in_units(raw, "1", key)
+            if number <= 0:
+                raise ValueError("Conversion factors must be positive.")
+            if measured.setdefault(key, number) != number:
+                raise ValueError(f"Conflicting conversion context for {key!r}.")
+    return measured
+
+
+def _snapshot_cuts(plan: Any, *names: str) -> None:
+    """Detach static scalars while retaining their calibration in the recipe key."""
+    context = _cut_context({}, plan.cut_context)
+    for name in names:
+        v = getattr(plan, name)
+        if not isinstance(v, np.ndarray):
+            continue
+        if np.ma.is_masked(v):
+            raise ValueError(f"{name} cannot be masked.")
+        source = array_unit_context(v, context)
+        value = np.array(v, copy=True)
+        if units.has_unit(source):
+            value = SimArray(value, source.units)
+        value.flags.writeable = False
+        setattr(plan, name, value)
+        record_init_value(plan, name, value)
+    plan.cut_context = context or None
+    record_init_value(plan, "cut_context", plan.cut_context)
 
 
 def _spatial(grid: Mapping[str, Any], field: str) -> tuple[tuple[str, ...], Any]:
@@ -119,15 +160,19 @@ def _sample(
     target: str | None = None,
     vector: bool = False,
     density: bool = False,
+    rows: slice | None = None,
 ) -> SimArray:
     """Sample a Cartesian product in its native axis order, retaining field units."""
     shape = points.shape[:-1]
     axes = tuple(g["axes"])
     if not isinstance(source, Mapping):
         tail = (len(axes),) if vector else ()
-        if target is None and not units.has_unit(source) and np.ndim(source) == 0:
-            source = SimArray(source, "1")
-        array = _face_samples(source, key, SimArray(points.reshape(-1, len(axes)), "kpc"), tail, target)
+        if target is None:
+            owner = array_unit_source(source)
+            if np.ndim(source) == 0 and not units.has_unit(owner):
+                source = SimArray(np.nan if np.ma.is_masked(source) else source, "1")
+            target = physical_unit(_unit(owner))
+        array = _face_samples(source, key, SimArray(points.reshape(-1, len(axes)), "kpc"), tail, target, rows=rows)
         if density and np.any(np.asarray(array) < 0):
             raise ValueError("Density must be nonnegative.")
         return array.reshape(shape + tail)
@@ -224,12 +269,18 @@ def _section_blocks(
         samples = {}
         for name, (source, key, vector, per_station, flat) in fields.items():
             if per_station:
-                v = _sample(skeleton, pos[:, 0, 0], source[start:stop], key, target=_SPEED, vector=True)
+                v = _sample(skeleton, pos[:, 0, 0], source, key, target=_SPEED, vector=True, rows=slice(start, stop))
                 samples[name] = SimArray(np.broadcast_to(np.asarray(v)[:, None, None, :], pos.shape), v.units)
             else:
-                data = source[start * nodes : stop * nodes] if flat else source
                 samples[name] = _sample(
-                    skeleton, pos, data, key, target=targets.get(name), vector=vector, density=name == "density"
+                    skeleton,
+                    pos,
+                    source,
+                    key,
+                    target=targets.get(name),
+                    vector=vector,
+                    density=name == "density",
+                    rows=slice(start * nodes, stop * nodes) if flat else None,
                 )
         yield _Section(section, pos, radial, owner, samples)
 

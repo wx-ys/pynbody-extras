@@ -71,3 +71,25 @@
 - Blockers: none.
 - Files: `docs/filaments.md` and its translation, ADR-077, the example,
   analysis and numerical kernels, public properties and five test modules.
+
+## 2026-12-27 21:53 +08:00 — Codex
+
+- State: review
+- Done: reviewed PR #173 against analytic limits, independent projections,
+  zoom-region replay and mixed-resolution grids. Corrected local curvature,
+  moment arms, faint-window sums, masked samples and calibrated cuts. Added
+  an inclined-tube check for truncation in the normal Hessian. Bounded the
+  working sets for basin contacts, segment candidates and masked grid reads.
+- Failing test: controls reproduced incomplete folding on a circle, extra
+  tracks more than 1.6 kpc from the axis, hidden masks, epoch loss, spurious
+  offsets and a lost faint interval. One existing fallback test also caught
+  an implicit one-cell padding assumption during the change.
+- Commands: `python -m pytest -q tests/test_filament_*.py` in the project
+  environment, independent analytic and resolution controls, replay of
+  physical rates and orientation controls. All 157 feature cases passed.
+- Next: integrate the new main baseline, regenerate shared indexes, rebuild
+  the extension and verify the combined tree and both distributions.
+- Blockers: none.
+- Files: ADR-077, the measurement guide, FEAT-0087, measurement kernels,
+  postprocessors and `tests/test_filament_conditioning.py`.
+- Env: isolated Python 3.11.15 and double precision analytic controls.

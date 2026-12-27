@@ -10,7 +10,7 @@ import numpy as np
 from pynbody import units
 from pynbody.array import SimArray
 
-from pynbodyext.util.arrays import lengths_in_kpc as _lengths
+from pynbodyext.util.arrays import array_unit_source, lengths_in_kpc as _lengths
 
 if TYPE_CHECKING:
     from numpy.typing import ArrayLike
@@ -210,8 +210,8 @@ def sample_grid(result: Mapping[str, Any], points: Any, field: str = "values", *
     dim = len(edges)
     if raw.shape[:dim] != tuple(len(e) - 1 for e in edges) or raw.dtype.kind not in "iuf":
         raise ValueError("Field shape must match the spatial grid.")
-    if np.ma.isMaskedArray(data):
-        raw = np.where(np.ma.getmaskarray(data), np.nan, raw)
+    source = array_unit_source(data)
+    mask = np.ma.getmask(data)
     xyz = _points(points, dim)
     q = xyz.reshape(-1, dim).copy()
     periodic = result.get("periodic", False)
@@ -222,10 +222,19 @@ def sample_grid(result: Mapping[str, Any], points: Any, field: str = "values", *
         else:
             inside &= (coord >= edge[0]) & ((coord <= edge[-1]) if right else (coord < edge[-1]))
     tail = raw.shape[dim:]
-    flat = raw.reshape(-1, *tail)
+    # A strided image or masked volume may be much larger than the
+    # query. Gather the positive-weight corners before applying masks.
+    flat = raw.reshape(-1, *tail) if raw.flags.c_contiguous and mask is np.ma.nomask else None
     out = np.zeros((len(q), *tail))
     out[~inside] = np.nan
     selected = np.flatnonzero(inside)
     for row, cell, fraction in _stencil(q[inside], edges, method, periodic, batch=_BATCH):
-        out[selected[row]] += _scale(flat[cell], fraction)
-    return SimArray(out.reshape(xyz.shape[:-1] + tail), data.units if units.has_unit(data) else "1")
+        if flat is not None:
+            values = flat[cell]
+        else:
+            corners = np.unravel_index(cell, raw.shape[:dim])
+            values = raw[corners]
+            if mask is not np.ma.nomask:
+                values = np.where(mask[corners], np.nan, values)
+        out[selected[row]] += _scale(values, fraction)
+    return SimArray(out.reshape(xyz.shape[:-1] + tail), source.units if units.has_unit(source) else "1")

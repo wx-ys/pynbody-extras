@@ -9,7 +9,13 @@ from pynbody import units
 from pynbodyext.calculate.nodes.base import CalculatorBase  # noqa: F401 - inherited source annotation
 from pynbodyext.calculate.nodes.postprocessors import PostprocessorBase
 from pynbodyext.calculate.params.fields import Param, record_init_value  # noqa: F401 - inherited source annotation
-from pynbodyext.extensions.postprocessors._filament_fields import _field_context, _image_grid, _spatial
+from pynbodyext.extensions.postprocessors._filament_fields import (
+    _cut_context,
+    _field_context,
+    _image_grid,
+    _snapshot_cuts,
+    _spatial,
+)
 from pynbodyext.imaging.image import ImageData
 from pynbodyext.kernels._filament_detection import _extract
 from pynbodyext.kernels.filaments import _length
@@ -52,6 +58,7 @@ def filament_skeleton(
     max_tangent_ratio: float | None = None,
     min_response: Any = 0,
     mask: Any = None,
+    cut_context: Mapping[str, float] | None = None,
 ) -> dict[str, Any]:
     """Extract a geometric, density-ridge or component-persistence graph from a spatial field.
 
@@ -78,6 +85,8 @@ def filament_skeleton(
         the weakest normal curvature. Omit to leave the ratio unrestricted.
     min_response : scalar, default 0
         Minimum scale-normalized normal curvature in field units for ridge.
+    cut_context : mapping, optional
+        Conversion factors a and h for scalar cuts. Must agree with the measured field.
     mask : boolean array, optional
         True selects input cells in native order, including [y, x] for images.
 
@@ -105,7 +114,10 @@ def filament_skeleton(
     26/6 adjacency. For ridges, refine an initial Taylor step in the
     negative transverse eigenspace with the tensor-product quadratic
     on the same neighbourhood. Keep the Taylor estimate if this bounded
-    local iteration cannot resolve a maximum. Persistence descends the
+    local iteration cannot resolve a maximum. Check the sign across
+    the leading truncation interval with twice the difference spacing.
+    Missing outer support leaves the fine estimate with a boundary flag.
+    Persistence descends the
     superlevel graph, joining components at saddles and retaining forest
     paths between surviving peaks. This measures zero-dimensional features.
     Different methods can yield different connectivity and critical labels.
@@ -144,6 +156,7 @@ def filament_skeleton(
         if np.ma.is_masked(mask) or include.dtype.kind != "b" or include.shape != data.shape:
             raise ValueError("mask must be a boolean selection matching the input field.")
         data = np.where(include, data, np.nan)
+    context = _cut_context(context, cut_context)
     cut = scalar_in_units(threshold, unit, "threshold", **context)
     levels = _scales(scales, method)
     prom = scalar_in_units(persistence, unit, "persistence", **context)
@@ -198,6 +211,9 @@ class FilamentSkeleton(PostprocessorBase[dict[str, Any]]):
         Minimum transverse response for ridge in field units.
     group : int, optional
         Select one positive global group ID from a matching GridClumps result.
+    cut_context : mapping, optional
+        Conversion factors a and h for scalar cuts. Captured automatically
+        from attached cuts and checked against the measured field at replay.
     source : calculator
         A grid, spatial image or, with group set, grid & groups
         or a Pipeline containing grid and groups.
@@ -241,17 +257,17 @@ class FilamentSkeleton(PostprocessorBase[dict[str, Any]]):
     max_tangent_ratio: float | None = None
     min_response: Any = 0
     group: int | None = None
+    cut_context: Mapping[str, float] | None = None
 
     def __post_init__(self) -> None:
         self.scales = _scales(self.scales, self.method)
         self.min_length = _length(self.min_length, "min_length", zero=True)
-        for key in ("scales", "min_length", "threshold", "persistence", "min_response", "max_tangent_ratio"):
-            v = getattr(self, key)
-            if isinstance(v, np.ndarray):
-                v = v.copy()
-                v.flags.writeable = False
-                setattr(self, key, v)
-            record_init_value(self, key, v)
+        for key in ("scales", "min_length"):
+            record_init_value(self, key, getattr(self, key))
+        _snapshot_cuts(self, "threshold", "persistence", "min_response")
+        if self.max_tangent_ratio is not None:
+            self.max_tangent_ratio = scalar_in_units(self.max_tangent_ratio, "1", "max_tangent_ratio")
+            record_init_value(self, "max_tangent_ratio", self.max_tangent_ratio)
 
     def process(self, value: Any) -> dict[str, Any]:
         """Measure one graph, optionally restricted to an existing clump mask."""
@@ -275,4 +291,5 @@ class FilamentSkeleton(PostprocessorBase[dict[str, Any]]):
             min_response=self.min_response,
             max_tangent_ratio=self.max_tangent_ratio,
             mask=mask,
+            cut_context=self.cut_context,
         )

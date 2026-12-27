@@ -1,6 +1,6 @@
 """Segment geometry, arc length and local frames of spatial filament networks."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from typing import Any
 
 import numpy as np
@@ -18,6 +18,7 @@ __all__ = ["filament_graph", "filament_frame", "filament_distance"]
 
 _Graph = Mapping[str, Any]
 _XYZ = ("x", "y", "z")
+_PAIR_BATCH = 65536
 
 
 def _length(value: Any, name: str, *, zero: bool = False) -> float:
@@ -25,6 +26,17 @@ def _length(value: Any, name: str, *, zero: bool = False) -> float:
     if r < 0 or (not zero and r == 0):
         raise ValueError(f"{name} must be {'nonnegative' if zero else 'positive'}.")
     return r
+
+
+def _subdivisions(length: np.ndarray, spacing: float) -> np.ndarray:
+    """Reject unrepresentable counts before converting or accumulating indices."""
+    with np.errstate(over="ignore", divide="ignore", under="ignore"):
+        count = np.maximum(1, np.ceil(length / spacing))
+        # The integer part of the last half-index must still have a
+        # representable half step, even for a single very long link.
+        if count.sum() > min(2**52, np.iinfo(np.intp).max - 1):
+            raise ValueError("The requested spacing is too small to index distinct samples.")
+    return count.astype(np.intp)
 
 
 def _axes(axes: Sequence[str]) -> tuple[str, ...]:
@@ -233,15 +245,29 @@ def _unwrapped(g: _Graph, ids: np.ndarray) -> np.ndarray:
     box = _box(g)
     if box is None:
         return p
-    return np.vstack((p[:1], p[:1] + np.cumsum(_delta(np.diff(p, axis=0), box), axis=0)))
+    # Accumulate integer image changes, leaving non-crossing coordinates intact.
+    images = np.rint(np.diff(p, axis=0) / box)
+    p[1:] -= np.cumsum(images, axis=0) * box
+    return p
 
 
-def _arc(p: np.ndarray) -> np.ndarray:
-    return np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]
+def _arc(p: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    # Never reconstruct local lengths by subtracting large arc coordinates.
+    lengths = np.linalg.norm(np.diff(p, axis=0), axis=1)
+    return np.r_[0.0, np.cumsum(lengths)], lengths
 
 
 def _interp(p: np.ndarray, arc: np.ndarray, s: np.ndarray) -> np.ndarray:
     return np.column_stack([np.interp(s, arc, x) for x in p.T])
+
+
+def _transport_normal(vector: np.ndarray, source: np.ndarray, target: np.ndarray) -> np.ndarray:
+    """Minimal rotation of one or more normal vectors between tangent planes."""
+    bisector = source + target
+    denom = np.sum(bisector * bisector, axis=-1, keepdims=True)
+    if np.any(denom < 1e-20):
+        raise ValueError("Undefined frame at a tangent reversal.")
+    return vector - bisector * (2 * np.sum(vector * bisector, axis=-1, keepdims=True) / denom)
 
 
 def _parallel(t: np.ndarray) -> np.ndarray:
@@ -251,11 +277,7 @@ def _parallel(t: np.ndarray) -> np.ndarray:
     n -= np.dot(n, t[0]) * t[0]
     normal[0] = n / np.linalg.norm(n)
     for i in range(1, len(t)):
-        bisector = t[i - 1] + t[i]
-        denom = np.dot(bisector, bisector)
-        if denom < 1e-20:
-            raise ValueError("Undefined frame at a tangent reversal.")
-        n = normal[i - 1] - 2 * np.dot(normal[i - 1], bisector) / denom * bisector
+        n = _transport_normal(normal[i - 1], t[i - 1], t[i])
         n -= np.dot(n, t[i]) * t[i]
         normal[i] = n / np.linalg.norm(n)
     return normal
@@ -278,27 +300,49 @@ def _smooth(p: np.ndarray, arc: np.ndarray, closed: bool, sigma: float) -> tuple
     return trend + smooth, x
 
 
-def _directions(p: np.ndarray, arc: np.ndarray, closed: bool) -> tuple[np.ndarray, np.ndarray]:
+def _directions(p: np.ndarray, lengths: np.ndarray, closed: bool) -> tuple[np.ndarray, np.ndarray]:
     """Return unit tangents and curvature vectors on the measured vertices."""
-    lengths = np.diff(arc)
     if np.any(lengths <= 0):
         raise ValueError("Smoothing collapsed part of the path.")
     secant = np.diff(p, axis=0) / lengths[:, None]
     previous = np.vstack([secant[-1 if closed else 0], secant])
     following = np.vstack([secant, secant[0 if closed else -1]])
-    mean = np.r_[lengths[-1], lengths] + np.r_[lengths, lengths[0]]
-    curve = 2 * (following - previous) / mean[:, None]
-    t = previous + following
+    if np.any(np.linalg.norm(previous + following, axis=1) < 1e-10):
+        raise ValueError("Undefined tangent at a reversal.")
+    left = np.r_[lengths[-1], lengths]
+    right = np.r_[lengths, lengths[0]]
+    # The centred derivative on unequal intervals weights each unit
+    # secant by the opposite interval. Its normal acceleration gives
+    # exactly the reciprocal circumradius on a resolved circular arc.
+    t = previous * right[:, None] + following * left[:, None]
+    t /= np.linalg.norm(t, axis=1)[:, None]
+    curve = 2 * (following - previous) / (left + right)[:, None]
+    curve -= t * np.sum(t * curve, axis=1)[:, None]
+    return t, curve
+
+
+def _interpolate_directions(
+    tangent: np.ndarray, curve: np.ndarray, arc: np.ndarray, s: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """Interpolate curvature in the station's normal plane to preserve circular magnitude and inflections."""
+    i = np.minimum(np.searchsorted(arc, s, side="right") - 1, len(arc) - 2)
+    width = arc[i + 1] - arc[i]
+    if np.any(width <= 0):
+        raise ValueError("The arc coordinates cannot resolve adjacent vertices.")
+    w = ((s - arc[i]) / width)[:, None]
+    t = (1 - w) * tangent[i] + w * tangent[i + 1]
     norm = np.linalg.norm(t, axis=1)
     if np.any(norm < 1e-10):
         raise ValueError("Undefined tangent at a reversal.")
     t /= norm[:, None]
-    return t, curve
+    left = _transport_normal(curve[i], tangent[i], t)
+    right = _transport_normal(curve[i + 1], tangent[i + 1], t)
+    return t, (1 - w) * left + w * right
 
 
-def _station_lengths(s: np.ndarray, closed: bool) -> np.ndarray:
+def _station_lengths(intervals: np.ndarray, closed: bool) -> np.ndarray:
     """Share each arc interval between its two ends, joining the seam once."""
-    half = np.diff(s) / 2
+    half = intervals / 2
     if closed:
         return half + np.roll(half, 1)
     return np.r_[half, 0] + np.r_[0, half]
@@ -359,27 +403,25 @@ def filament_frame(
     p = _unwrapped(skeleton, ids)
     closed = bool(skeleton["closed"][branch])
     sigma = _length(smoothing, "smoothing", zero=True)
-    raw_arc = _arc(p)
+    raw_arc, intervals = _arc(p)
     arc = sampling = raw_arc
     if sigma:
         p, sampling = _smooth(p, raw_arc, closed, sigma)
-        arc = _arc(p)
-    t, curve = _directions(p, arc, closed)
+        arc, intervals = _arc(p)
+    t, curve = _directions(p, intervals, closed)
     s = arc
     if spacing is not None:
-        count = max(3 if closed else 1, int(np.ceil(arc[-1] / _length(spacing, "spacing"))))
+        count = max(3 if closed else 1, int(_subdivisions(arc[-1:], _length(spacing, "spacing"))[0]))
         s = np.linspace(0, arc[-1], count + 1)
+        intervals = np.full(count, arc[-1] / count)
         p = _interp(p, arc, s)
-        t = _interp(t, arc, s)
-        t /= np.linalg.norm(t, axis=1)[:, None]
-        curve = _interp(curve, arc, s)
-        curve -= t * np.sum(t * curve, axis=1)[:, None]
+        t, curve = _interpolate_directions(t, curve, arc, s)
     # Smoothing starts from a uniform grid in the original arc coordinate.
     # Interpolate that coordinate back before assigning critical labels.
     if sigma or spacing is not None:
         source_s = np.interp(s, arc, sampling) if sigma else s
         ids = ids[np.searchsorted((raw_arc[1:] + raw_arc[:-1]) / 2, source_s)]
-    ds = _station_lengths(s, closed)
+    ds = _station_lengths(intervals, closed)
     if closed:
         s, p, t, curve, ids = (a[:-1] for a in (s, p, t, curve, ids))
     out: dict[str, Any] = {}
@@ -390,8 +432,7 @@ def filament_frame(
         order = np.arange(len(s))[::-1]
         if closed:
             order = np.roll(order, 1)
-        s = arc[-1] - s[order]
-        s[0] = 0.0
+        s = np.r_[0.0, np.cumsum(intervals[::-1])][: len(order)]
         p, ds, ids, curve = (a[order] for a in (p, ds, ids, curve))
         box = _box(skeleton)
         if box is not None:
@@ -433,12 +474,12 @@ def filament_frame(
 
 
 def _project(q: np.ndarray, v: np.ndarray, box: np.ndarray | None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Project midpoint-relative offsets, including alternative images near a box cut."""
+    """Project offsets from the first endpoint. Check other images near a box cut."""
     q = _delta(q, box)
     vv = np.sum(v * v, axis=-1)
 
     def project(x: np.ndarray, u: np.ndarray, l2: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        factor = np.clip(np.sum(x * u, axis=-1) / l2, -0.5, 0.5)
+        factor = np.clip(np.sum(x * u, axis=-1) / l2, 0.0, 1.0)
         offset = x - factor[..., None] * u
         return np.sum(offset * offset, axis=-1), offset, factor
 
@@ -446,11 +487,13 @@ def _project(q: np.ndarray, v: np.ndarray, box: np.ndarray | None) -> tuple[np.n
     if box is not None:
         # For each coordinate at most one alternative image can become
         # nearest anywhere on the segment. Check their Cartesian product.
-        crosses = np.abs(q) + 0.5 * np.abs(v) >= 0.5 * box
+        # q is the nearest image at the first endpoint. Only a crossing
+        # of a half-period before the second endpoint can change that image.
+        crosses = np.abs(q - v) >= 0.5 * box
         active = np.any(crosses, axis=-1)
         if active.any():
             base = q[active]
-            shift = np.sign(base) * box * crosses[active]
+            shift = np.sign(base - v[active]) * box * crosses[active]
             for mask in range(1, 2 ** len(box)):
                 alternative = base - shift * ((mask >> np.arange(len(box))) & 1)
                 dist, off, f = project(alternative, v[active], vv[active])
@@ -458,7 +501,7 @@ def _project(q: np.ndarray, v: np.ndarray, box: np.ndarray | None) -> tuple[np.n
                 d2[active] = np.where(best, dist, d2[active])
                 offset[active] = np.where(best[:, None], off, offset[active])
                 factor[active] = np.where(best, f, factor[active])
-    return np.sqrt(d2), offset, factor + 0.5
+    return np.sqrt(d2), offset, factor
 
 
 def _wrap(x: np.ndarray, box: np.ndarray | None) -> np.ndarray:
@@ -533,60 +576,87 @@ class _Segments:
         self.owner = owner
         self.a = vertices[ids[index]]
         self.v = _delta(vertices[ids[index + 1]] - self.a, self.box)
-        self.mid = self.a + 0.5 * self.v
         self.length = np.linalg.norm(self.v, axis=1)
         self.s = np.empty(len(index))
         cuts = np.flatnonzero(np.diff(owner)) + 1
         for lo, hi in zip(np.r_[0, cuts], np.r_[cuts, len(owner)], strict=True):
             if hi > lo:
                 self.s[lo:hi] = np.r_[0, np.cumsum(self.length[lo : hi - 1])]
-        self.tree = cKDTree(self.wrap(self.mid), boxsize=self.box)
-        self.bound = self.length.max(initial=0.0) * 0.5
+        # A single remote long segment must not set the search radius for
+        # every short link. Within a band, lengths differ by less than 8.
+        mid = self.a + 0.5 * self.v
+        rounding = np.linalg.norm((mid - self.a) - 0.5 * self.v, axis=1)
+        exponent = np.frexp(self.length)[1]
+        bands = (exponent.max(initial=0) - exponent) // 3
+        self.groups = []
+        for band in np.unique(bands):
+            ix = np.flatnonzero(bands == band)
+            tree = cKDTree(_wrap(mid[ix], self.box), boxsize=self.box)
+            error = rounding[ix].max()
+            self.groups.append((tree, ix, self.length[ix].max() * 0.5 + error, error))
 
-    def wrap(self, x: np.ndarray) -> np.ndarray:
-        return _wrap(x, self.box)
+    def candidates(self, points: np.ndarray, tolerance: float | None = None) -> Iterator[tuple[np.ndarray, np.ndarray]]:
+        """Yield all competitors of each point together, across length bands."""
+        if not self.groups or not len(points):
+            return
+        q = _wrap(points, self.box)
+        if tolerance is None:
+            # Any midpoint gives an upper bound on the nearest distance.
+            # Expand both bounds for rounding in translated coordinates.
+            radius = np.full(len(points), np.inf)
+            for tree, _, _, error in self.groups:
+                np.minimum(radius, tree.query(q)[0] + error, out=radius)
+            radius = _tie_radius(radius)
+        else:
+            radius = np.full(len(points), tolerance)
+        cumulative = None
+        if len(points) * len(self.v) > _PAIR_BATCH:
+            sizes = np.zeros(len(q), dtype=np.intp)
+            for tree, _, bound, _ in self.groups:
+                sizes += tree.query_ball_point(q, _tie_radius(radius + bound), return_length=True)
+            cumulative = np.r_[0, np.cumsum(sizes)]
+        start = 0
+        while start < len(q):
+            end = len(q)
+            if cumulative is not None:
+                limit = cumulative[start] + _PAIR_BATCH
+                end = max(start + 1, int(np.searchsorted(cumulative, limit, side="right")) - 1)
+            rows, links = [], []
+            for tree, ix, bound, _ in self.groups:
+                hits = tree.query_ball_point(q[start:end], _tie_radius(radius[start:end] + bound), return_sorted=False)
+                count = np.fromiter(map(len, hits), dtype=np.intp, count=end - start)
+                if count.any():
+                    rows.append(np.repeat(np.arange(start, end), count))
+                    links.append(ix[np.concatenate(hits).astype(np.intp)])
+            if links:
+                yield np.concatenate(rows), np.concatenate(links)
+            start = end
 
     def query(self, points: np.ndarray) -> dict[str, Any]:
         n = len(points)
         total = len(self.v)
-        best = np.full(n, -1, dtype=np.intp)
-        distance = np.full(n, np.nan)
+        best = np.full(n, total, dtype=np.intp)
+        distance = np.full(n, np.inf)
         offset = np.full_like(points, np.nan)
         s = np.full(n, np.nan)
         owner = np.full(n, -1, dtype=np.intp)
         tangent = np.full_like(points, np.nan)
         tie = np.zeros(n, dtype=bool)
-        rows = np.arange(n)
-        k = min(8, total)
-        while k and len(rows):
-            unresolved = []
-            # Bound temporary storage even for concentrated junctions.
-            chunk = max(1, 65536 // k)
-            for start in range(0, len(rows), chunk):
-                r = rows[start : start + chunk]
-                x = points[r]
-                radius, ix = self.tree.query(self.wrap(x), k=k)
-                ix = ix.reshape(len(r), k)
-                dis, off, f = _project(x[:, None, :] - self.mid[ix], self.v[ix], self.box)
-                minimum = dis.min(axis=1)
-                limit = _tie_radius(minimum)
-                eq = dis <= limit[:, None]
-                choice = np.where(eq, ix, total).argmin(axis=1)
-                where = (np.arange(len(r)), choice)
-                idx = ix[where]
-                best[r] = idx
-                owner[r] = self.owner[idx]
-                distance[r] = dis[where]
-                offset[r] = off[where]
-                s[r] = self.s[idx] + f[where] * self.length[idx]
-                tangent[r] = self.v[idx] / self.length[idx, None]
-                tie[r] = np.any(eq & (self.owner[ix] != owner[r, None]), axis=1)
-                if k < total:
-                    unresolved.append(r[radius.reshape(len(r), k)[:, -1] <= limit + self.bound])
-            if k == total:
-                break
-            rows = np.concatenate(unresolved)
-            k = min(total, 2 * k)
+        for row, ix in self.candidates(points):
+            dis, off, f = _project(points[row] - self.a[ix], self.v[ix], self.box)
+            np.minimum.at(distance, row, dis)
+            eq = dis <= _tie_radius(distance[row])
+            np.minimum.at(best, row[eq], ix[eq])
+            chosen = best[row] == ix
+            r, idx = row[chosen], ix[chosen]
+            owner[r] = self.owner[idx]
+            distance[r] = dis[chosen]
+            offset[r] = off[chosen]
+            s[r] = self.s[idx] + f[chosen] * self.length[idx]
+            tangent[r] = self.v[idx] / self.length[idx, None]
+            tie[row[eq & (self.owner[ix] != owner[row])]] = True
+        distance[best == total] = np.nan
+        best[best == total] = -1
         return {
             "branch": owner,
             "segment": best,

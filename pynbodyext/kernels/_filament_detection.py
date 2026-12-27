@@ -1,6 +1,6 @@
 """Digital thinning, normal-plane ridge localization and superlevel peak pairing."""
 
-from collections import deque
+from collections.abc import Iterator
 from functools import lru_cache
 from itertools import combinations, product
 from typing import Any
@@ -10,6 +10,8 @@ from pynbody.array import SimArray
 from scipy.ndimage import gaussian_filter, minimum_filter
 
 from pynbodyext.kernels.filaments import _prune, filament_graph
+
+_RIDGE_RADIUS = 2
 
 
 @lru_cache(maxsize=2)
@@ -55,20 +57,37 @@ def _simple(d: int, code: int) -> bool:
     return _connected(code, code, full) and _connected(empty & near, empty & axial, face)
 
 
-def _neighbours(cells: np.ndarray, shape: tuple[int, ...], periodic: bool) -> np.ndarray:
-    """Compressed adjacency on active cells with one shared exterior index."""
-    n, d = cells.shape
-    row = np.full(shape, n, dtype=np.int32)
-    row[tuple(cells.T)] = np.arange(n, dtype=np.int32)
-    halo = np.pad(row, 1, mode="wrap") if periodic else np.pad(row, 1, constant_values=n)
-    stride = np.array(halo.strides) // halo.itemsize
-    centers = (cells + 1) @ stride
-    offsets = _offsets(d) @ stride
-    near = np.empty((n, len(offsets)), dtype=np.int32)
-    for start in range(0, n, 32768):
-        end = start + 32768
-        near[start:end] = halo.ravel()[centers[start:end, None] + offsets]
-    return near
+_BLOCK_SIZE = 8192
+
+
+class _Neighbours:
+    """Index active cells, reading the halo in blocks with a shared exterior ID."""
+
+    def __init__(self, cells: np.ndarray, shape: tuple[int, ...], periodic: bool):
+        n, d = cells.shape
+        dtype = np.int32 if n <= np.iinfo(np.int32).max else np.intp
+        row = np.full(shape, n, dtype=dtype)
+        row[tuple(cells.T)] = np.arange(n, dtype=dtype)
+        halo = np.pad(row, 1, mode="wrap") if periodic else np.pad(row, 1, constant_values=n)
+        stride = np.array(halo.strides) // halo.itemsize
+        self.centers = (cells + 1) @ stride
+        self.offsets = _offsets(d) @ stride
+        self.halo = halo.ravel()
+
+    def rows(self, indices: slice | np.ndarray, directions: list[int] | None = None) -> np.ndarray:
+        offsets = self.offsets if directions is None else self.offsets[directions]
+        return self.halo[self.centers[indices, None] + offsets]
+
+    def blocks(self) -> Iterator[tuple[int, np.ndarray]]:
+        for start in range(0, len(self.centers), _BLOCK_SIZE):
+            yield start, self.rows(slice(start, start + _BLOCK_SIZE))
+
+    def table(self) -> np.ndarray:
+        """Materialize adjacency only for repeated thinning passes."""
+        near = np.empty((len(self.centers), len(self.offsets)), dtype=self.halo.dtype)
+        for start, block in self.blocks():
+            near[start : start + len(block)] = block
+        return near
 
 
 def _thin(cells: np.ndarray, near: np.ndarray, shape: tuple[int, ...], periodic: bool) -> np.ndarray:
@@ -143,15 +162,15 @@ def _links(near: np.ndarray, keep: np.ndarray, d: int) -> np.ndarray:
     return np.delete(edges, list(pivots), axis=0)
 
 
-def _thick(near: np.ndarray, ids: np.ndarray, d: int) -> np.ndarray:
+def _thick(near: _Neighbours, ids: np.ndarray, d: int) -> np.ndarray:
     """Mark surviving complete 2-by-2 faces, a lower bound on unresolved sheets."""
-    retained = np.zeros(len(near) + 1, dtype=bool)
+    retained = np.zeros(len(near.centers) + 1, dtype=bool)
     retained[ids] = True
-    thick = np.zeros(len(near), dtype=bool)
+    thick = np.zeros(len(near.centers), dtype=bool)
     offsets = {tuple(v): i for i, v in enumerate(_offsets(d))}
     for a, b in combinations(np.eye(d, dtype=int), 2):
         directions = [offsets[tuple(v)] for v in (a, b, a + b)]
-        face = near[np.ix_(ids, np.asarray(directions))]
+        face = near.rows(ids, directions)
         full = retained[face].all(axis=1)
         thick[ids[full]] = True
         thick[face[full]] = True
@@ -164,7 +183,7 @@ def _boundary(
     """Flag contact with missing data or the box over the full smoothing stencil."""
     flags = np.zeros(len(cells), dtype=bool)
     for sigma in np.unique(scales):
-        margin = np.maximum(1, np.floor(4 * sigma / step + 0.5).astype(int) + int(ridge))
+        margin = np.maximum(1, np.floor(4 * sigma / step + 0.5).astype(int) + (_RIDGE_RADIUS if ridge else 0))
         selection = scales == sigma
         p = cells[selection]
         if valid.all():
@@ -176,33 +195,32 @@ def _boundary(
     return flags
 
 
-def _subtree(tree: list[list[int]], protected: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    n = len(tree)
-    # The minimal subtree containing all selected peaks represents this
-    # filtration. The paths are not gradient integral curves.
+def _subtree(edges: np.ndarray, protected: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Peel the forest to its minimal subtrees connecting selected peaks."""
+    n = len(protected)
     keep = np.ones(n, dtype=bool)
-    degree = np.array([len(row) for row in tree])
-    queue = deque(np.flatnonzero((degree <= 1) & ~protected).tolist())
-    while queue:
-        i = queue.popleft()
-        keep[i] = False
-        for j in tree[i]:
-            if keep[j]:
-                degree[j] -= 1
-                if degree[j] == 1 and not protected[j]:
-                    queue.append(j)
-    links = np.array(
-        [(i, j) for i in np.flatnonzero(keep) for j in tree[i] if i < j and keep[j]], dtype=np.intp
-    ).reshape(-1, 2)
-    return keep, links
+    degree = np.bincount(edges.ravel(), minlength=n)
+    # A leaf has just one neighbour, so a running sum of neighbour IDs
+    # suffices. Every tree contains a protected root, including singletons.
+    neighbours = np.zeros(n, dtype=np.int64)
+    a, b = edges.T
+    np.add.at(neighbours, a, b)
+    np.add.at(neighbours, b, a)
+    leaves = np.flatnonzero((degree == 1) & ~protected)
+    while len(leaves):
+        keep[leaves] = False
+        adjacent = neighbours[leaves]
+        np.subtract.at(degree, adjacent, 1)
+        np.subtract.at(neighbours, adjacent, leaves)
+        leaves = np.unique(adjacent[(degree[adjacent] == 1) & ~protected[adjacent]])
+    return keep, edges[keep[a] & keep[b]]
 
 
-def _basins(near: np.ndarray, rank: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+def _basins(near: _Neighbours, rank: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Connect each cell to its earliest neighbour and find the terminal peak."""
-    n = len(near)
+    n = len(near.centers)
     earlier = np.empty(n, dtype=np.intp)
-    for start in range(0, n, 32768):
-        block = near[start : start + 32768]
+    for start, block in near.blocks():
         best = np.argmin(rank[block], axis=1)
         earlier[start : start + len(block)] = block[np.arange(len(block)), best]
     parent = np.where(rank[earlier] < rank[:n], earlier, np.arange(n))
@@ -212,32 +230,33 @@ def _basins(near: np.ndarray, rank: np.ndarray) -> tuple[np.ndarray, np.ndarray]
     return parent, basin
 
 
-def _contacts(near: np.ndarray, rank: np.ndarray, basin: np.ndarray) -> np.ndarray:
-    """Retain the earliest contact between each pair of ascending basins."""
+def _contacts(near: _Neighbours, rank: np.ndarray, basin: np.ndarray) -> np.ndarray:
+    """Reduce contacts within each block, then across block boundaries."""
+
+    def first(pairs: np.ndarray) -> np.ndarray:
+        a, b = pairs.T
+        lo = np.minimum(basin[a], basin[b])
+        hi = np.maximum(basin[a], basin[b])
+        order = np.lexsort((rank[b], rank[a], lo, hi))
+        return pairs[order[np.r_[True, (np.diff(lo[order]) != 0) | (np.diff(hi[order]) != 0)]]]
+
     outer = np.r_[basin, len(basin)]
     contacts = []
-    for start in range(0, len(near), 32768):
-        block = near[start : start + 32768]
+    for start, block in near.blocks():
         stop = start + len(block)
         eligible = (rank[block] < rank[start:stop, None]) & (outer[block] != basin[start:stop, None])
         i, k = np.nonzero(eligible)
-        if not len(i):
-            continue
-        j = block[i, k]
-        contacts.append(np.column_stack((i + start, j)))
+        if len(i):
+            contacts.append(first(np.column_stack((i + start, block[i, k]))))
     if not contacts:
         return np.empty((0, 2), dtype=np.intp)
-    pairs = np.concatenate(contacts)
+    pairs = contacts[0] if len(contacts) == 1 else first(np.concatenate(contacts))
     a, b = pairs.T
-    lo = np.minimum(basin[a], basin[b])
-    hi = np.maximum(basin[a], basin[b])
-    order = np.lexsort((rank[b], rank[a], lo, hi))
-    idx = order[np.r_[True, (np.diff(lo[order]) != 0) | (np.diff(hi[order]) != 0)]]
-    return pairs[idx[np.lexsort((rank[b[idx]], rank[a[idx]]))]]
+    return pairs[np.lexsort((rank[b], rank[a]))]
 
 
 def _persistence(
-    near: np.ndarray, values: np.ndarray, points: np.ndarray, cut: float, unit: Any
+    near: _Neighbours, values: np.ndarray, points: np.ndarray, cut: float, unit: Any
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict[str, Any]]:
     """Pair superlevel peaks while descending through basin contacts only."""
     n = len(values)
@@ -245,11 +264,14 @@ def _persistence(
     rank[-1] = n
     rank[np.argsort(-values, kind="stable")] = np.arange(n)
     parent, basin = _basins(near, rank)
-    tree: list[list[int]] = [[] for _ in range(n)]
-    for i, j in enumerate(parent.tolist()):
-        if i != j:
-            tree[i].append(j)
-            tree[j].append(i)
+    # Save ascent links before path compression. Each successful merge
+    # adds a single contact and a forest always has fewer than n links.
+    edges = np.empty((n, 2), dtype=near.halo.dtype)
+    children = np.flatnonzero(parent != np.arange(n))
+    used = len(children)
+    edges[:used, 0] = children
+    edges[:used, 1] = parent[children]
+    del children
     marks = np.full(n, "none", dtype="U7")
     protected = np.zeros(n, dtype=bool)
     records = []
@@ -277,12 +299,12 @@ def _persistence(
                 marks[young] = "maximum"
                 marks[i] = "saddle"
         parent[young] = old
-        tree[i].append(j)
-        tree[j].append(i)
+        edges[used] = i, j
+        used += 1
     roots = parent == np.arange(n)
     protected[roots] = True
     marks[roots] = "maximum"
-    keep, links = _subtree(tree, protected)
+    keep, links = _subtree(edges[:used], protected)
     p, s, t = np.array(records, dtype=np.intp).reshape(-1, 3).T
     delta = values[p] - values[s]
     pairs = {
@@ -310,11 +332,15 @@ def _smooth(values: np.ndarray, valid: np.ndarray, sigma: np.ndarray, periodic: 
     return f
 
 
-def _local_derivatives(x: np.ndarray, indices: np.ndarray, step: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+def _local_derivatives(
+    x: np.ndarray, indices: np.ndarray, step: np.ndarray, *, spacing: int = 1
+) -> tuple[np.ndarray, np.ndarray]:
     """Centred first and second differences at selected cells in physical units."""
     stride = np.array(x.strides) // x.itemsize
     d = len(step)
-    center = (indices + 1) @ stride
+    center = (indices + _RIDGE_RADIUS) @ stride
+    stride = stride * spacing
+    step = step * spacing
     v = x.ravel()
     grad = np.empty((len(indices), d))
     hess = np.empty((len(indices), d, d))
@@ -349,7 +375,14 @@ def _tensor_derivatives(stencil: np.ndarray, x: np.ndarray, step: np.ndarray) ->
 
 
 def _refine(
-    halo: np.ndarray, cells: np.ndarray, step: np.ndarray, normal: np.ndarray, delta: np.ndarray, error: np.ndarray
+    halo: np.ndarray,
+    cells: np.ndarray,
+    step: np.ndarray,
+    normal: np.ndarray,
+    delta: np.ndarray,
+    error: np.ndarray,
+    *,
+    padding: int = 1,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Refine the transverse stationary point within the original measured stencil."""
     converged = np.zeros(len(delta), dtype=bool)
@@ -357,7 +390,7 @@ def _refine(
     if not len(rows):
         return delta, converged
     stride = np.array(halo.strides) // halo.itemsize
-    idx = (cells[rows] + 1) @ stride
+    idx = (cells[rows] + padding) @ stride
     offsets = np.array(list(product((-1, 0, 1), repeat=len(step)))) @ stride
     stencil = halo.ravel()[idx[:, None] + offsets]
     # Remove a constant pedestal before evaluating small gradients.
@@ -387,6 +420,31 @@ def _refine(
     return delta, converged
 
 
+def _resolved_normals(
+    halo: np.ndarray,
+    cells: np.ndarray,
+    step: np.ndarray,
+    normal: np.ndarray,
+    eigenvalues: np.ndarray,
+    error: np.ndarray,
+) -> np.ndarray:
+    """Test the sign across one leading-error interval in the fine normal plane."""
+    # A tilted flat direction can look weakly concave solely because of
+    # O(h²) truncation. For H(h) = H + C h² + O(h⁴), the leading correction
+    # is (H(h) - H(2h)) / 3. The near end of the interval is H(h), already
+    # negative definite. Test its other end in every normal direction.
+    _, coarse = _local_derivatives(halo, cells, step, spacing=2)
+    supported = np.isfinite(coarse).all(axis=(1, 2))
+    keep = np.ones(len(cells), dtype=bool)
+    # Incomplete outer support leaves the fine fit and a boundary flag.
+    n = normal[supported]
+    projected = n.transpose(0, 2, 1) @ coarse[supported] @ n
+    fine = eigenvalues[supported, :, None] * np.eye(n.shape[-1])
+    limit = fine + (2.0 / 3.0) * (fine - projected)
+    keep[supported] = np.linalg.eigvalsh(limit)[:, -1] < -error[supported]
+    return keep
+
+
 def _ridge_candidates(
     halo: np.ndarray,
     cells: np.ndarray,
@@ -399,7 +457,7 @@ def _ridge_candidates(
     gradient, hessian = _local_derivatives(halo, cells, step)
     eig, basis = np.linalg.eigh(hessian)
     strength = -eig[:, -2] * sigma**2
-    height = halo[tuple((cells + 1).T)]
+    height = halo[tuple((cells + _RIDGE_RADIUS).T)]
     error = 64 * np.finfo(float).eps * (np.abs(height) / step.min() ** 2 + np.max(abs(eig), axis=1))
     good = (eig[:, -2] < -error) & (eig[:, -1] - eig[:, -2] > error) & (strength >= min_response)
     if max_tangent_ratio is not None:
@@ -407,7 +465,7 @@ def _ridge_candidates(
     normal = basis[good, :, :-1]
     projected = np.einsum("nij,ni->nj", normal, gradient[good])
     delta = -np.einsum("nij,nj->ni", normal, projected / eig[good, :-1])
-    delta, refined = _refine(halo, cells[good], step, normal, delta, error[good])
+    delta, refined = _refine(halo, cells[good], step, normal, delta, error[good], padding=_RIDGE_RADIUS)
     # A circumscribed ball admits neighbouring parallel tracks and
     # erodes their ends during thinning. Intersect the actual cell.
     tangent = basis[good, :, -1]
@@ -420,8 +478,14 @@ def _ridge_candidates(
     # Give a line exactly on a face to the cell on the positive side.
     aligned = (delta >= -step / 2 - 1e-12 * step) & (delta < step / 2 - 1e-12 * step)
     accept = (upper > lower) & np.all(~fixed | aligned, axis=1)
-    take = np.flatnonzero(good)[accept]
-    return take, strength[take], delta[accept], np.abs(eig[take, -1] / eig[take, -2]), refined[accept]
+    ids = np.flatnonzero(accept)
+    candidates = np.flatnonzero(good)
+    if ids.size:
+        seeds = candidates[ids]
+        resolved = _resolved_normals(halo, cells[seeds], step, normal[ids], eig[seeds, :-1], error[seeds])
+        ids = ids[resolved]
+    take = candidates[ids]
+    return take, strength[take], delta[ids], np.abs(eig[take, -1] / eig[take, -2]), refined[ids]
 
 
 def _ridges(
@@ -439,9 +503,9 @@ def _ridges(
     attributes = [np.empty((0, 5 + data.ndim))]
     for sigma in scales:
         field = _smooth(data, valid, sigma / step, periodic)
-        halo = np.ascontiguousarray(np.pad(field, 1, mode="wrap" if periodic else "symmetric"))
+        halo = np.ascontiguousarray(np.pad(field, _RIDGE_RADIUS, mode="wrap" if periodic else "symmetric"))
         support = valid & (field >= threshold)
-        # Every derivative and tensor fit uses the same local stencil.
+        # The fine derivative and tensor fit require a complete local stencil.
         # A filter narrower than a pixel can leave entire neighbours unobserved.
         finite = np.isfinite(field)
         if not finite.all():
@@ -503,12 +567,14 @@ def _extract(
         values = field[tuple(cells.T)]
         scale = np.full(len(cells), scales[0])
         response = np.full(len(cells), np.nan)
-    near = _neighbours(cells, data.shape, periodic)
+    neighbours = _Neighbours(cells, data.shape, periodic)
     if method == "persistence":
-        keep, links, critical, extra["pairs"] = _persistence(near, values, points, persistence, unit)
+        keep, links, critical, extra["pairs"] = _persistence(neighbours, values, points, persistence, unit)
     else:
+        near = neighbours.table()
         keep = _thin(cells, near, data.shape, periodic)
         links = _links(near, keep, d)
+        del near
         critical = np.full(len(cells), "none", dtype="U7")
     ids = np.flatnonzero(keep)
     selected, links = _prune(points[keep], (np.cumsum(keep) - 1)[links], box, min_length)
@@ -531,7 +597,7 @@ def _extract(
         cell=cells[ids],
         height=SimArray(values[ids], unit),
         undersampled=(scale[ids] > 0) & (scale[ids] < step.max()),
-        thick=_thick(near, ids, d),
+        thick=_thick(neighbours, ids, d),
         boundary=_boundary(valid, cells[ids], scale[ids], step, periodic, method == "ridge"),
         scale=SimArray(scale[ids], "kpc"),
         response=SimArray(response[ids], unit),

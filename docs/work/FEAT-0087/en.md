@@ -65,6 +65,25 @@ two merging peaks, a circular arc and a uniform translating and rotating flow.
 Compare with exact segment projections, annular integrals and independent
 flux sums. Vary noise, sampling, grid scale, tracer and field coverage.
 
+## Review criteria
+
+- Protect local geometry against loss of precision from a large origin or
+  cumulative arc length. At the curvature limit, exclude the singular strip
+  consistently from transport and branch-wide profile support.
+- Resolve oblique tubes in both directions. Reject spurious tracks whose
+  apparent negative normal curvature can be explained by leading
+  discretization error. Retain resolved weak and saddle-like profiles.
+- Recover circular curvature under unequal vertex spacing and changes
+  in station spacing. Retain sign changes at inflections.
+- Recover the faintest sliding interval even between much brighter
+  structures. Preserve masks and physical units in live and detached data.
+- Bind static cuts to their supplied conversion factors. Distinct epochs
+  must survive recipe caching and replay, including conflict checks. Keep
+  masks and unit owners aligned on grid, surface and filament samples.
+- Compare candidate counts, graph topology and measured values before and
+  after optimizing mixed segment lengths, large foregrounds and grid reads.
+  Include periodic and empty cases.
+
 ## Verification
 
 - The first import failed before registration. A face-centred tube then

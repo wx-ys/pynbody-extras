@@ -51,7 +51,11 @@ A graph, profile or transport result is a detached mapping. Bare distances
 are physical kpc. Use unit-bearing density and velocity for physical budgets.
 When a field cut or density background contains `a` or `h`, its conversion
 uses the measured grid column or calibrated image context. Conflicting
-epoch factors raise an error. Specify lengths in physical units.
+epoch factors raise an error. Static recipes capture any factors attached
+to their scalar cuts. For a detached threshold or density background,
+`cut_context={"a": 0.5, "h": 0.7}` explicitly calibrates those scalars.
+It leaves grid values, coordinates and the velocity frame unchanged.
+Specify lengths in physical units.
 Coordinates describe the same registered physical frame in every input.
 The caller supplies the origin, orientation and bulk velocity convention.
 Use `reverse=True` if the traversal direction needs to change.
@@ -147,8 +151,12 @@ repeats until stable. It removes isolated remnants and retains cycles.
 
 `filament_distance(g, points)` projects onto finite links. It returns arc
 length, branch, tangent, the closest image and query-minus-closest
-`offset`. A midpoint tree expands its search until the remaining distance
-bound excludes a closer segment. A tie between branches goes to the
+`offset`. Distance queries and matching group links by length. A midpoint
+within distance D gives an upper bound on the nearest distance. Within
+each group the search extends to D plus the longest half-link, with
+allowance for rounding. Matching substitutes the requested tolerance
+for D. Candidates from every group compete using exact finite-segment
+projections. A tie between branches goes to the
 lower ID. Use `to="endpoint"` (degree one), `"junction"` (degree above
 two), `"vertex"`, `"node"` (maximum) or `"saddle"` to query a landmark.
 A missing target yields index −1 and NaN distance. Supply `critical` with
@@ -193,6 +201,20 @@ tangent and gives an exact face tie to the cell on the positive side.
 Convergence concerns the local interpolant. It cannot certify the
 underlying continuous density or establish statistical significance.
 
+A flat direction on the shoulder of an inclined tube can acquire a
+small negative second difference. This can add parallel tracks even
+when the fitted centre is accurate. For each candidate, project both
+Hessians at the seed into the same fine normal plane. Keep smoothing
+fixed and double the difference spacing along each axis. With a leading
+quadratic truncation term, the correction to the fine estimate H₁ is
+D = (H₁ − H₂) / 3. Require H₁ and H₁ + 2D both negative definite within
+roundoff. This checks every normal direction throughout the interval
+centred on H₁ + D. The estimate is a resolution diagnostic for smooth
+fields. It can discard marginal peaks near a split and cannot guarantee
+accuracy on coarse or noisy grids. If outer samples are unavailable,
+retain the supported fine fit and set `boundary`. The flag includes
+two difference steps beyond the Gaussian support.
+
 `pairs` in the persistence result retains positive finite peak, saddle and
 elder records before length pruning. `selected` applies only the
 prominence cut. Unpaired component maxima have no finite death above
@@ -208,11 +230,13 @@ a retained sheet or cavity faithfully. Repeat measurements with different
 spacing, thresholds, smoothing, noise realizations and tracer selections.
 Compare positions and coverage as well as branch counts.
 
-Extraction works in memory. In addition to the field, masks, smoothing
-buffers and graph, the active-cell neighbour table alone costs 32 bytes
-per candidate in 2-D or 104 in 3-D. A nearly full 256³ candidate mask
-requires 1.625 GiB just for those indices. Restrict the region before
-deposition if necessary. Inspect the resulting boundary flags.
+Extraction works in memory. For thinning, the active-cell neighbour
+table with 32-bit indices costs 32 bytes per candidate in 2-D or 104
+in 3-D. A nearly full 256³ candidate mask requires 1.625 GiB just for
+those indices. Persistence reads neighbours in blocks and keeps the
+first contact per basin pair before a final reduction. Its storage
+still grows with the grid, active cells and basin contacts. Restrict
+the region before deposition if necessary and inspect boundary flags.
 
 ## Measure one branch
 
@@ -221,8 +245,15 @@ resamples with a maximum `spacing`. The smoothing sigma is a length.
 Uniform arc samples of the residual from the endpoint chord receive
 Gaussian smoothing with fixed open ends or periodic winding. This can
 shorten the path. Compare `frame["length"]` to the raw branch length.
-Tangents average adjacent unit secants. Curvature uses their difference
-divided by the mean adjacent length. Open ends have one-sided tangents
+At a vertex, weight each unit secant by the opposite interval length
+and normalize their sum to get the tangent. Project the difference of
+the secants divided by the mean interval length into the normal plane.
+The magnitude is the reciprocal circumradius for three noncollinear
+points. When resampling, rotate both curvature vectors into the station
+plane before interpolation. A resolved circular arc thus keeps its
+curvature at unequal spacings. The positions and length still follow
+the polyline. Curvature at a sharp corner depends on vertex placement.
+Open ends have one-sided tangents
 and zero estimated curvature. A reversal is singular. The 3-D normal is
 transported by minimal rotations, with binormal **t** × **n**. Its starting
 azimuth is conventional. Around a closed curve the frame may accumulate
@@ -260,7 +291,9 @@ Density adds three distinct measurements.
    folded stations at each radius. Inspect `branch_coverage`. Set
    `floor_window` to minimize the mean of that piecewise linear function
    over a sliding radial interval. Check endpoints and interior extrema
-   where both window edges have the same density. `floor_interval` and
+   where both window edges have the same density. Integrals use disjoint
+   intervals to keep bright exterior regions out of a faint window.
+   `floor_interval` and
    `floor_density` identify the minimum. `floor_radius` is the first
    radius reaching twice that floor from above. The floor requires full
    support over the aperture. This is a **radius**, separate from the
@@ -329,8 +362,10 @@ $$
 dA = R (1-R\,\boldsymbol{\kappa}\cdot\mathbf{e})\,ds\,d\theta .
 $$
 
-At R|**κ**| ≥ 1 the side can fold. Its nominal area is reported with zero
-owned area and no rate. Disks remain local measurements. `independent`
+At R|**κ**| ≥ 1 the side can fold. Treat values within about 1.5 × 10⁻⁸
+of this limit as folded to guard against roundoff. This is a numerical
+margin only. The nominal area is reported with zero owned area and no
+rate. Disks remain local measurements. `independent`
 uses every eligible sample. `overlap="nearest"` keeps a sample only for
 the nearest **raw branch**, even if the measuring frame was smoothed.
 Ties go to the lowest branch ID. This partitions interbranch overlaps at
@@ -409,11 +444,25 @@ The second derivative at the midpoint changes sign at separation 2.5 kpc.
 With threshold 0.15 for unit input amplitudes, a 20 kpc transverse box
 and 64 cells across, the tests recover one ridge at separation 2 kpc
 and two at 3 kpc. At separation 2.6 kpc on a 32-cell grid, a transverse
-shift of 0.2 cells changes the count from one to two. Refinement cannot
-remove the resolution limit. In a separate 432-case translation and
+shift of 0.2 cells changes the count from zero to two. The curvature
+test can reject a marginal central track. At 64 cells both phases yield
+two. In a separate 432-case translation and
 inclination check (24³ and 32³, six directions, 36 offsets), the largest
 central probe distance was 0.011 cell, rounded up. A single Taylor step
 alone missed the axis by over 0.25 cell or gave no path in 122 cases.
+
+Also check the reverse distance. We sampled a Gaussian tube of dispersion
+1.15 kpc on a 48³ grid spanning 16 kpc, with eight directions and three
+phases, smoothing 0.7 kpc and a cut at 0.34 of the original peak. With
+only fine differences, the largest distance from a central axis probe to
+the graph was 0.00164 kpc or less. Yet 210 of 891 interior vertices lay
+over 1 kpc from the true line. With the extra curvature check, the most
+distant of 681 interior vertices lay within 0.00178 kpc, and all four
+interior forks disappeared. Doubling the last cell width left one outlier
+among 603 vertices. At eight times that width relative to the finest grid,
+all ridge vertices touched the boundary stencil. The median of the 24
+median probe distances rose to 0.58 kpc. These figures describe this
+control, with no response or tangential curvature cut.
 
 For geometric thinning, 512 exhaustive binary 3-by-3 masks, 600 random
 2-D and 3-D masks, a solid torus and a spherical shell reproduced component
@@ -441,7 +490,7 @@ excluding deposition and input. Machine load affects these timings.
 | 96³ | 88 / 13,022 / 0.53 | 129 / 11,935 / 1.55 | 1 / 1,454 / 0.72 |
 | 128³ | 123 / 15,600 / 1.68 | 172 / 12,768 / 4.73 | 1 / 1,452 / 2.02 |
 
-At 64³, 505 of 508 ridge vertices passed local refinement, 129 had a
+At 64³, 505 of 508 ridge vertices passed local refinement, 145 had a
 boundary flag and eight lay within complete grid faces. Flags can overlap.
 Re-extracting on the integrated 2-D
 gas map with threshold 80,000 solar masses per square kpc produced five
@@ -491,13 +540,13 @@ For the longest reciprocally matched gas branch at 64³, path smoothing
 25 kpc reduced 531.0 kpc to 465.7 kpc. Fix that geometry, spacing 10 kpc,
 radius 20 kpc and an unmoving surface in the frame of the inner dark
 matter. Using 8 radial bins and 32 azimuths gave median axial rate
-+0.01785 and integrated lateral rate −0.01694 solar masses per year
-with full coverage. At 32 bins and 128 azimuths the latter became −0.01693.
-Keeping that quadrature and changing the field to 128³ gave −0.02407.
++0.017859 and integrated lateral rate −0.016734 solar masses per year
+with full coverage. At 32 bins and 128 azimuths the latter became −0.016726.
+Keeping that quadrature and changing the field to 128³ gave −0.023835.
 At the original angular and radial sampling, changing station spacing
-from 10 to 1.25 kpc changed the 64³ lateral rate from −0.01694 to
-−0.01708. Increasing the path smoothing from 15 to 45 kpc at 10 kpc
-spacing changed it from −0.01396 to −0.01987. The field and the path
+from 10 to 1.25 kpc changed the 64³ lateral rate from −0.016734 to
+−0.016877. Increasing the path smoothing from 15 to 45 kpc at 10 kpc
+spacing changed it from −0.013258 to −0.019861. The field and the path
 therefore matter even when the quadrature appears stable.
 
 For a particle check at each of the same 48 disks, centre the positions
@@ -508,11 +557,11 @@ with radius 20 kpc and half-depth h on either side. The two outputs of
 use opposing outward normals. With one phase, the signed mean across the
 full depth is $(F_{+z} - F_{-z})/2$. This equals the sum of particle mass times axial velocity
 divided by 2h, excluding particles exactly in the midplane. Full depths
-10, 20 and 40 kpc gave median gas rates +0.01750, +0.01816 and +0.01859
+10, 20 and 40 kpc gave median gas rates +0.01751, +0.01817 and +0.01860
 solar masses per year. Two of the 48 thinnest dark matter slabs were
 empty. At 128³, minimum grid coverage for dark matter on these disks
 fell to 8.2%. On the fully covered 64³ gas grid, interpolating momentum
-density directly gave a lateral rate of −0.01744. Compare support,
+density directly gave a lateral rate of −0.01723. Compare support,
 slab thickness and interpolation order before interpreting differences.
 
 Nearest-branch ownership retained 95.8% of the full lateral area at

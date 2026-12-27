@@ -13,9 +13,11 @@ from scipy import ndimage
 from pynbodyext.kernels.grids import sample_grid
 from pynbodyext.util._integers import check_integer
 from pynbodyext.util.arrays import (
+    array_unit_context,
     increasing_edges as _boundaries,
     lengths_in_kpc as _lengths,
     scalar_in_units as _scalar,
+    scaled_values,
 )
 from pynbodyext.util.rays import _axes
 
@@ -503,14 +505,21 @@ def iso_surface(
     return triangular_surface(vertices, faces if outward == "decreasing" else faces[:, ::-1])
 
 
-def _face_samples(data: Any, key: str, centers: SimArray, tail: tuple[int, ...], unit: Any = None) -> SimArray:
+def _face_samples(
+    data: Any, key: str, centers: SimArray, tail: tuple[int, ...], unit: Any = None, *, rows: slice | None = None
+) -> SimArray:
     """Sample a grid or broadcast a constant in physical xyz component order."""
     is_grid = isinstance(data, Mapping)
+    context: dict[str, float] = {}
+    source = array_unit_context(data.get(key) if is_grid else data, context)
     if is_grid:
         axes = _axes(data)
         points = centers[:, [_XYZ.index(a) for a in axes]]
         data = sample_grid(data, points, field=key)
-    if not units.has_unit(data):
+    elif rows is not None:
+        # A slice can drop units attached directly to a masked array.
+        data = data[rows]
+    if not units.has_unit(source):
         raise ValueError(f"Supply physical units for {key}.")
     if np.asarray(data).dtype.kind not in "iuf":
         raise ValueError(f"Expected real {key} values.")
@@ -522,9 +531,11 @@ def _face_samples(data: Any, key: str, centers: SimArray, tail: tuple[int, ...],
         values = np.broadcast_to(values, shape)
     if values.shape != shape:
         raise ValueError(f"Expected {key} values with shape {shape} or {tail}.")
-    target = unit if unit is not None else data.units
-    context = data.conversion_context() if hasattr(data, "conversion_context") else {}
-    return SimArray(values * data.units.ratio(target, **context), target)
+    target = unit if unit is not None else source.units
+    samples = scaled_values(values, source.units.ratio(target, **context))
+    if not is_grid and samples is values:
+        samples = samples.copy()
+    return SimArray(samples, target)
 
 
 def _sample(data: Any, key: str, centers: SimArray, unit: str, tail: tuple[int, ...]) -> np.ndarray:

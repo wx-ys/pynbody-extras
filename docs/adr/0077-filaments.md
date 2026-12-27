@@ -31,6 +31,13 @@ No change to the graph engine, replay format or native interfaces is needed.
   `refined=False` if the iteration leaves the stencil, loses negative
   normal curvature or fails to settle. The result remains a local grid
   estimator with sampling error. It does not iterate a point cloud.
+  A tilted tube can produce extra tracks when the axial second difference
+  is slightly negative on its outer slopes. Compare the Hessian with a
+  second estimate at twice the spacing in the same smoothed field.
+  Require negative curvature over the leading truncation interval in
+  the whole normal plane. This retains resolved weak quadratic profiles
+  and allows large positive axial curvature at a saddle. Keep a supported
+  fine fit with a boundary flag when the wider stencil is incomplete.
 - **Persistence** here refers to zero-dimensional superlevel persistence
   on a grid graph. Elder-rule pairing gives peak prominence at merges.
   Paths on a spanning forest give representatives, with lattice and tie
@@ -50,6 +57,18 @@ cycles. Use minimum-image increments and physical arc length. Compare
 different networks with directed segment projections in both directions.
 Neither identifiers nor a match imply common particle membership over time.
 Expose coverage and ambiguity. Keep missing measurements undefined.
+
+Estimate the tangent from the two secants weighted by the opposite
+interval lengths and project their finite difference into the normal
+plane. For a resolved circular arc this gives its circumcircle curvature
+even at unequal vertex spacing. Keep positions on the measured polyline.
+Rotate the endpoint curvature vectors into the station's normal plane
+before interpolation. Direct Cartesian averaging shrinks the magnitude
+on a circle and can give incorrect lateral support near the focal radius.
+Exclude a strip when the product of radius and curvature reaches one
+within the square root of double precision machine epsilon. This margin
+covers arithmetic roundoff. Physical resolution and the choice of
+smoothing still limit the measurement.
 
 Use local cross sections with prescribed orientation. Axial rates compare
 stations. Lateral rates use a positive outward normal and include a length
