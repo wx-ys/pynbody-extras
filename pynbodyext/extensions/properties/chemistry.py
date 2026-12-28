@@ -12,7 +12,7 @@ from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
 from pynbodyext.extensions.properties._axes import stellar_axis
 from pynbodyext.kernels.abundance import ATOMIC_MASSES
-from pynbodyext.util._particle_fields import _ratio, check_field_names as _check_names, gas_scalar
+from pynbodyext.util._particle_fields import _ratio, check_field_names as _check_names, gas_scalar, profile_radii
 from pynbodyext.util._stellar_inputs import _population
 
 __all__ = ["ChemicalEvolution"]
@@ -135,8 +135,9 @@ class ChemicalEvolution(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.ChemicalEvolution"
+    signature_version = 1
 
-    radial_edges: Param[Any] = Param(target_units="kpc")
+    radial_edges: Param[Any]
     family: str = Param.static(default="star", kw_only=True)
     cylindrical: bool = Param.static(default=True, kw_only=True)
     age_edges: Param[Any] = Param(default=None, target_units="Gyr", kw_only=True)
@@ -147,9 +148,7 @@ class ChemicalEvolution(PropertyBase[dict[str, Any]]):
     iron_field: str = Param.static(default="Fe", kw_only=True)
     oxygen_field: str = Param.static(default="O", kw_only=True)
     metallicity_field: str | None = Param.static(default=None, kw_only=True)
-    solar_fe_h: float = Param.static(
-        default=10 ** (7.50 - 12) * ATOMIC_MASSES["Fe"] / ATOMIC_MASSES["H"], kw_only=True
-    )
+    solar_fe_h: float = Param.static(default=10 ** (7.50 - 12) * ATOMIC_MASSES["Fe"] / ATOMIC_MASSES["H"], kw_only=True)
     solar_o_fe: float = Param.static(
         default=10 ** (8.69 - 7.50) * ATOMIC_MASSES["O"] / ATOMIC_MASSES["Fe"], kw_only=True
     )
@@ -173,18 +172,15 @@ class ChemicalEvolution(PropertyBase[dict[str, Any]]):
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
         """Resolve individual age boundaries in Gyr and radial boundaries in kpc."""
         values = super().resolve_params(runtime)
-        for name, target in (("age_edges", "Gyr"), ("radial_edges", "kpc")):
-            _resolve_sequence(runtime, values, name, target)
+        _resolve_sequence(runtime, values, "age_edges", "Gyr")
+        _resolve_sequence(runtime, values, "radial_edges", "kpc", deferred="float64")
         return values
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
         """Compute radial element budgets and abundance gradients with optional stellar age bins."""
         pop = sim.star if params.family == "star" else sim.gas
         radial = stellar_axis("radial_edges", params.radial_edges)
-        coordinate = "rxy" if params.cylindrical else "r"
-        radius = np.asarray(pop[coordinate].in_units("kpc"), dtype=float) if len(pop) else np.empty(0)
-        if not np.isfinite(radius).all():
-            raise ValueError("Particle radii must be finite.")
+        radius = profile_radii(pop, projected=params.cylindrical)
         ring, inside = radial.assign(radius)
         result: dict[str, Any] = {"radial_edges": SimArray(radial.edges, "kpc")}
         if params.age_edges is not None:

@@ -28,6 +28,8 @@ axes = PrincipalAxes(source=InertiaTensor())
 
 Use [kernels](../kernels/README.md) for numerical routines that accept arrays and measured values. For example, [profile bars](profile_posts/bars.py) and [bar postprocessing](postprocessors/bars.py) both call [the bar detector](../kernels/bars.py). Each host prepares its own inputs.
 
+Import the [measurement contracts](../calculate/bins/measurements/) for live inputs, pixel geometry and shared science. Both query and Property providers can call the same measurement. Keep cache keys tied to the physical configuration. Copy mutable outputs before returning a Property result. Use the axis materializer alone when a fit reselects particles. See [ADR-081](../../docs/adr/0081-composable-grid-measurements.md).
+
 Keep particle membership and live geometry in [bin measurements](../calculate/bins/_measurements/). Use [adapters](../calculate/bins/_adapters/) for column identities and conversions. Keep shared calculator parameter handling and source checks in [_shared](_shared/). These directories have no automatic discovery.
 
 ## A column and its optional shortcut

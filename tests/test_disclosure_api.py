@@ -34,7 +34,7 @@ def test_disclosure_preserves_the_inventory_and_its_documentation_gaps(disclosur
         assert record["attributes"] == row["attributes"].split(), key
         if row["documentation"] in ("missing", "n/a"):
             assert not record["sections"], key
-    assert disclosure_records["pynbodyext.calculate.bins.nodes.Bin1D.execute"]["summary"].endswith(".")
+    assert disclosure_records["pynbodyext.calculate.bins.nodes._BinNodeBase.execute"]["summary"].endswith(".")
     assert all(r["summary"] for r in disclosure_records.values() if r["visibility"] == "member")
     assert disclosure_records["pynbodyext.__version__"]["signature"] == ""
 
@@ -73,6 +73,8 @@ def test_member_annotations_follow_source_and_bound_parameters(disclosure_record
     assert routes["pynbodyext.calculate.SavedBins.edges"]["annotations"] == {"return": "np.ndarray"}
     execute = routes["pynbodyext.calculate.Bin1D.execute"]
     assert execute is routes["pynbodyext.calculate.bins.Bin1D.execute"]
+    assert execute is routes["pynbodyext.calculate.BinND.execute"]
+    assert routes["pynbodyext.calculate.per_bin"] is routes["pynbodyext.calculate.bins.per_bin"]
     assert execute["annotations"] == {"ctx": "ExecutionContext", "input": "NodeInput", "return": "BinNDResult"}
     assert execute["signature"] == "(ctx, input)"
     image = routes["pynbodyext.calculate.BinsArray.image"]

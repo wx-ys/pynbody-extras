@@ -5,7 +5,7 @@ from typing import Any
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate.bins._measurements._jeans import evaluate, validate
-from pynbodyext.calculate.bins._particle_inputs import optional_particle_inputs
+from pynbodyext.calculate.bins.measurements import optional_particle_inputs
 from pynbodyext.calculate.nodes.base import CalculatorBase
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param

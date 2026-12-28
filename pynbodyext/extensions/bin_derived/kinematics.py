@@ -17,7 +17,7 @@ from pynbodyext.calculate.bins.science import query_factory
 from pynbodyext.kernels.kinematics import _SPEED, _quantity
 
 if TYPE_CHECKING:
-    from pynbodyext.calculate.bins._particle_inputs import ParticleInputs
+    from pynbodyext.calculate.bins.measurements import ParticleInputs
 
 _Column = BinQuery[BinsArray]
 

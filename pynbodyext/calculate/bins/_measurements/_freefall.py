@@ -163,8 +163,12 @@ def shell_geometry(grid: ParticleInputs) -> tuple[np.ndarray, np.ndarray]:
     length = getattr(axis.mins, "units", None)
     if length is None or (axis.units is not None and units.Unit(axis.units) != length):
         raise ValueError("Bin units must match the radial field.")
-    factor = length.ratio(sim["pos"].units, **sim.conversion_context())
-    edges = np.asarray(axis.edges, dtype=float) * factor
+    # Even ratio(u, u) can differ from unity by one ULP for a scaled unit.
+    # Preserve exact midpoint ties when coordinates already use this unit.
+    edges = np.asarray(axis.edges, dtype=float)
+    target = sim["pos"].units
+    if length != target:
+        edges = edges * length.ratio(target, **sim.conversion_context())
     if edges[0] < 0 or not np.isfinite(edges).all():
         raise ValueError("Spherical shells require finite nonnegative radii.")
     return edges, membership

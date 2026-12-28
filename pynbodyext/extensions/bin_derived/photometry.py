@@ -12,9 +12,9 @@ import numpy as np
 
 from pynbodyext.calculate.bins._column_docs import Column, ColumnGroup
 from pynbodyext.calculate.bins._measurements._radial import _radial_groups
-from pynbodyext.calculate.bins._particle_inputs import particle_kernel
 from pynbodyext.calculate.bins.arrays import BinsArray  # noqa: TC001 - query result annotation
 from pynbodyext.calculate.bins.extensions import BinQuery, derived
+from pynbodyext.calculate.bins.measurements import particle_kernel
 from pynbodyext.calculate.bins.science import query_factory
 from pynbodyext.kernels.intervals import stable_rows
 from pynbodyext.kernels.photometry import bands, validate
@@ -23,7 +23,7 @@ from pynbodyext.util._stellar_inputs import band_columns
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from pynbodyext.calculate.bins._particle_inputs import ParticleInputs
+    from pynbodyext.calculate.bins.measurements import ParticleInputs
 
 
 @dataclass(frozen=True)

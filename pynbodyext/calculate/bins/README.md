@@ -24,6 +24,52 @@ Indexing a calculator builds a recipe. The examples use a centred snapshot `sim`
 bulk velocity removed, the disc in the xy plane and the required particle families, positions,
 masses and velocities available.
 
+## Choose several columns in one run
+
+Use a centred, disc-aligned snapshot with stellar positions, velocities and masses.
+The last column illustrates a check against a native reduction. Omit it in production.
+
+```python
+import numpy as np
+
+from pynbodyext.calculate import Bin1D, per_bin
+from pynbodyext.properties import ParamSum
+
+rings = Bin1D("rxy", 0, "10 kpc", 40)
+spin = rings.queries.spin(reference=(0, 0, 1))
+total = ParamSum("mass")
+job = rings.select(
+    "count",
+    mass="mass.sum",
+    retro=spin.retrograde_fraction,
+    check=per_bin(total, unit="Msol", empty=0),
+)
+table = job(sim.star)
+assert table["retro"] is table[spin.retrograde_fraction]
+
+occupied = table["count"] > 0
+np.testing.assert_allclose(table["mass"].in_units("Msol")[occupied], table["check"][occupied])
+```
+
+`rings[total]` builds a single-column job. A calculator runs once per occupied
+cell for each distinct recipe and must return a numeric scalar for selection.
+Use a native statistic for large grids where possible. The default empty result
+is NaN. Here `mass.sum` keeps NaN in empty cells and `check` uses zero. A fill changes only empty cells and uses the requested output unit.
+An occupied cell with an undefined value keeps it. For an entirely empty sample
+supply a unit explicitly if needed. A missing physical unit on a measured value
+cannot be repaired by conversion. Use `grid.queries.apply` for fixed-size arrays.
+
+Use `select` for a read-only table with no particles. Labels must be unique and
+cannot hide registered scientific columns. Both aliases and the original typed
+requests work on reload. For multiple branches on a live grid, pass one
+`rings.with_active([spin.angle_deg, spin.retrograde_fraction])` plan to the branches.
+Separate plans may assign the same particles twice.
+
+Combine axes before applying a shared selection or transform, for example
+`(x @ y).filter(stars)`. Per-bin transforms must be reversible. After a temporary
+frame has been restored, read previously measured columns or rebuild the grid.
+Create a fresh grid after editing particle data in place.
+
 ## Control the measurement on a live grid
 
 Create a fresh calculator or filter when changing its parameters. A live grid

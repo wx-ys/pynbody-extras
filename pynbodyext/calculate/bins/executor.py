@@ -11,8 +11,8 @@ from pynbodyext.calculate.nodes.base import CalculatorBase
 from pynbodyext.kernels.intervals import stable_rows
 
 from ._membership import assign_labels
-from ._query_engines import scoped_bin_calculator
 from .axis_materializer import AxisMaterializer
+from .columns import is_projection
 from .extensions import BinQuery, decode_key
 from .model import BinResultModel
 from .result import BinNDResult, SubBinNDResult
@@ -22,7 +22,7 @@ if TYPE_CHECKING:
     from pynbodyext.calculate.runtime.input import NodeInput
 
     from .axes import BinAxis
-    from .nodes import BinND
+    from .nodes import _BinNodeBase
 
 
 @dataclass(frozen=True)
@@ -40,7 +40,7 @@ class BinParticleAssignment:
 
 
 class BinExecutor:
-    def __init__(self, calculator: BinND) -> None:
+    def __init__(self, calculator: _BinNodeBase) -> None:
         self._calculator = calculator
         self._axis_materializer = AxisMaterializer()
 
@@ -55,8 +55,17 @@ class BinExecutor:
         # Let those calls see this frame only while the Bin is executing.
         result._eager_context = ctx if input.pipeline_managed else None
         try:
-            for encoded in self._calculator.active:
+            active = self._calculator.active
+            for index, encoded in enumerate(active):
+                if is_projection(encoded):
+                    result._query_service.project_calculator(encoded)
+                    continue
                 key = decode_key(encoded)
+                if isinstance(key, CalculatorBase) and index + 1 < len(active):
+                    following = active[index + 1]
+                    if is_projection(following) and following[1] == key._checked_signature().hash:
+                        result._query_service.apply(key, _prepare=True)
+                        continue
                 if not (isinstance(key, (str, BinQuery)) or callable(key)):
                     raise TypeError(f"Unsupported active key {key!r}.")
                 result[key]
@@ -72,7 +81,7 @@ class BinExecutor:
         values: list[Any] = []
         aliases: set[str] = set()
 
-        for index, spec in enumerate(self._calculator.axes_specs):
+        for index, spec in enumerate(self._calculator._axes_for_concat()):
             axis, axis_values = self._axis_materializer.materialize(spec, sim, ctx=ctx, input=input, index=index)
             if axis.alias in aliases:
                 raise ValueError(f"Duplicate bin axis alias {axis.alias!r}.")
@@ -112,12 +121,11 @@ class BinExecutor:
 
     def spawn_result(self, parent: BinNDResult, subset: Any) -> SubBinNDResult:
         """Reassign a particle subset on the parent's fixed axes and link it to the root grid."""
+        parent.model.require_particle_frame()
         context = parent.root._eager_context
         values = tuple(
-            scoped_bin_calculator(spec.prop, context)(subset)
-            if context is not None and isinstance(spec.prop, CalculatorBase)
-            else self._axis_materializer._resolve_source(spec, subset).values
-            for spec in self._calculator.axes_specs
+            self._axis_materializer._resolve_source(spec, subset, ctx=context).values
+            for spec in self._calculator._axes_for_concat()
         )
         result = self.build_result(
             subset,

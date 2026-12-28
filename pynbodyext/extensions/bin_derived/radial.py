@@ -14,15 +14,14 @@ import numpy as np
 from pynbody.array import SimArray
 
 from pynbodyext.calculate.bins._column_docs import Column, ColumnGroup, column_metadata
-from pynbodyext.calculate.bins._measurements import _bars, _dynamics
-from pynbodyext.calculate.bins._particle_inputs import particle_kernel
 from pynbodyext.calculate.bins.arrays import BinsArray
 from pynbodyext.calculate.bins.extensions import BinQuery, _named_request as _query, derived
+from pynbodyext.calculate.bins.measurements import dynamics, particle_kernel
 from pynbodyext.calculate.bins.science import query_factory
 from pynbodyext.util._integers import check_integer
 
 if TYPE_CHECKING:
-    from pynbodyext.calculate.bins._particle_inputs import ParticleInputs
+    from pynbodyext.calculate.bins.measurements import ParticleInputs
 
 
 @dataclass(frozen=True)
@@ -222,7 +221,7 @@ def rotation_curve(*, method: str = "spherical", softening: float | str | SimArr
     >>> plan = grid[key]
     >>> assert grid.queries.describe(key)["available"] and callable(plan)
     """
-    length = _dynamics.softening_kpc(method, softening)
+    length = dynamics.softening_kpc(method, softening)
     return RotationQueries(**{key: _query(_rotation_name(key), method=method, softening=length) for key in _ROTATION})
 
 
@@ -255,10 +254,7 @@ def _register_harmonic(prefix: str, column: str, default_mode: int) -> None:
         check_integer(min_particles, "min_particles")
         if default_mode and m != default_mode:
             raise ValueError(f"Mode {m} cannot be measured under the key {name}.")
-        values = bins.queries.group(
-            ("fourier", m, min_particles, speed),
-            lambda: _bars.fourier_modes(bins.sim, bins, (m,), min_particles, speed),
-        )
+        values = dynamics.fourier(bins.sim, bins, (m,), min_particles, speed)
         field = values[column]
         return field if field.ndim == 1 else field[:, 0]
 
@@ -291,9 +287,7 @@ def _register_rotation(key: str) -> None:
     @_ROTATION_EXAMPLE.document(key)
     @particle_kernel
     def circular(bins: ParticleInputs, *, method: str = "spherical", softening: float = 0.0) -> np.ndarray:
-        curve = bins.queries.group(
-            ("rotation_curve", method, softening), lambda: _dynamics.rotation_curve(bins.sim, bins, method, softening)
-        )
+        curve = dynamics.circular(bins.sim, bins, method, softening)
         return curve[key]
 
 
@@ -310,14 +304,12 @@ def _register_anisotropy(key: str, docs: Column) -> None:
     @_ANISOTROPY.document(key, docs)
     @particle_kernel
     def anisotropy(bins: ParticleInputs) -> np.ndarray:
-        values = bins.queries.group("velocity_anisotropy", lambda: _dynamics.velocity_anisotropy(bins.sim, bins))
+        values = dynamics.anisotropy(bins.sim, bins)
         return values[key]
 
 
 def _tracer(bins: ParticleInputs, family: str) -> dict[str, Any]:
-    return bins.queries.group(
-        ("tracer", family), lambda: _dynamics.tracer_moments(bins.sim, bins, family, "cs", diagnostics=False)
-    )
+    return dynamics.tracer(bins.sim, bins, family, "cs", diagnostics=False)
 
 
 @particle_kernel
@@ -346,7 +338,7 @@ def _toomre_star(bins: Any) -> SimArray:
     >>> value = grid[key]
     >>> assert value.shape == grid.shape_bins
     """
-    return _dynamics.stability(_tracer(bins, "star"), "star", bins.columns["kappa"])
+    return dynamics.stability(_tracer(bins, "star"), "star", bins.columns["kappa"])
 
 
 @particle_kernel
@@ -375,7 +367,7 @@ def _toomre_gas(bins: Any) -> SimArray:
     >>> value = grid[key]
     >>> assert value.shape == grid.shape_bins
     """
-    return _dynamics.stability(_tracer(bins, "gas"), "gas", bins.columns["kappa"])
+    return dynamics.stability(_tracer(bins, "gas"), "gas", bins.columns["kappa"])
 
 
 @particle_kernel

@@ -17,9 +17,11 @@ from ._adapters.fields import grid_profiles_type
 from ._adapters.query_metadata import canonical_density, unique_label
 from .arrays import BinsArray, Field1D, _FieldT
 from .axes import BinAxis, BinAxisAccessor
-from .extensions import BinQuery, decode_key, density_base, encode_key, query_name, same_key
+from .columns import ColumnKey, PerBin, column_name, is_projection, measured_column, projection
+from .extensions import BinQuery, density_base, query_name, same_key
 from .grid_operations import GridOperations
 from .plot import BinPlotMixin
+from .registries import DEFAULT_REGISTRY
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -59,6 +61,7 @@ def _fields(fields: dict[str, BinsArray]) -> dict[str, Any]:
     return {
         key: {
             "data": _CODEC.encode(array.view(SimArray)),
+            "readonly": not array.flags.writeable,
             "name": array.name,
             "field": array.field,
             "mode": array.mode,
@@ -141,6 +144,7 @@ class SavedBins(BinPlotMixin, BinValue, GridOperations[_FieldT]):
         self.ndim = len(axes)
         self.subsets: dict[str, SavedBins] = {}
         self._fields: dict[str, BinsArray] = {}
+        self._sources: dict[str, str] = {}
         for key, item in fields.items():
             # Density shorthands and manual aliases may retain the source name.
             # A numeric suffix identifies a collision between recorded labels.
@@ -167,6 +171,19 @@ class SavedBins(BinPlotMixin, BinValue, GridOperations[_FieldT]):
                 provenance=_CODEC.decode(item["provenance"]),
             )
 
+            if item.get("readonly", False):
+                self._fields[key].flags.writeable = False
+            self._index_source(key, self._fields[key])
+
+    def _index_source(self, key: str, field: BinsArray) -> None:
+        metadata = field.provenance
+        source = metadata.get("selected_source")
+        if isinstance(source, str):
+            self._sources.setdefault(source, key)
+        marker = metadata.get("per_bin")
+        if marker is not None and is_projection(marker):
+            self._sources.setdefault(column_name(marker), key)
+
     @classmethod
     def _from_payload(cls, data: dict[str, Any]) -> SavedBins:
         axes = BinAxisAccessor(tuple(_axis(axis) for axis in data["axes"]))
@@ -189,28 +206,37 @@ class SavedBins(BinPlotMixin, BinValue, GridOperations[_FieldT]):
         """Access profile operations on the saved one-dimensional grid."""
         return grid_profiles_type()(self)
 
-    def select(self, *keys: str | BinQuery[Any]) -> SavedBins[_FieldT]:
+    def select(self, *keys: ColumnKey, **named: ColumnKey) -> SavedBins[_FieldT]:
         """Return just these previously measured columns on a shared offline grid."""
-        return detach_columns(self, keys)
+        return detach_columns(self, keys, named)
 
     def keys(self) -> list[str]:
         """List the stored field names in sorted order."""
         return sorted(self._fields)
 
-    def __getitem__(self, key: str | BinQuery[Any]) -> _FieldT:
+    def __getitem__(self, key: ColumnKey) -> _FieldT:
         """Read a saved column by name or validate a typed query against its saved definition."""
         query = key
-        key = query_name(query)
-        if key in self._fields:
-            column = self._fields[key]
+        marker = None
+        if isinstance(query, (str, BinQuery)):
+            label = query_name(query)
+        else:
+            _, marker = projection(query)
+            label = column_name(marker)
+        label = self._sources.get(label, label)
+        if label in self._fields:
+            column = self._fields[label]
+            if marker is not None and not same_key(marker, column.provenance.get("per_bin")):
+                raise KeyError("Saved calculator column has different settings.")
             if isinstance(query, BinQuery):
                 recipe = column.provenance.get("bin_query")
                 if not recipe or not same_key(recipe[1:4], (query.name, query.version, query.params)):
                     raise KeyError(f"Saved definition for {key!r} does not match the requested version or parameters")
             return cast("_FieldT", column)
-        base = density_base(key) if isinstance(query, str) else None
+        base = density_base(query) if isinstance(query, str) else None
         if base is not None:
             canonical = canonical_density(base)
+            canonical = self._sources.get(canonical, canonical)
             if canonical in self._fields:
                 return cast("_FieldT", self._fields[canonical])
         raise KeyError(f"{key!r} was not saved in this version. Available fields: {self.keys()}")
@@ -232,7 +258,7 @@ class SavedBins(BinPlotMixin, BinValue, GridOperations[_FieldT]):
         return self._axis.edges
 
 
-def _detach(grid: Any, fields: dict[str, BinsArray]) -> SavedBins[Any]:
+def _detach(grid: Any, fields: dict[str, BinsArray], sources: dict[str, str] | None = None) -> SavedBins[Any]:
     """Copy geometry once and restrict downstream access to the requested columns."""
     if not fields:
         raise ValueError("Select at least one bin field.")
@@ -243,11 +269,13 @@ def _detach(grid: Any, fields: dict[str, BinsArray]) -> SavedBins[Any]:
         if field.bins is not grid:
             raise ValueError("All columns must come from the same grid.")
         values = SimArray(np.asarray(field), field.units, copy=False)
-        result = BinsArray(
-            detached, values, name=field.name, field=field.field, mode=field.mode, provenance=field.provenance
-        )
+        metadata = field.provenance
+        if sources and sources[key] != key:
+            metadata.setdefault("selected_source", sources[key])
+        result = BinsArray(detached, values, name=field.name, field=field.field, mode=field.mode, provenance=metadata)
         result.flags.writeable = False
         detached._fields[key] = result
+        detached._index_source(key, result)
     return detached
 
 
@@ -257,23 +285,44 @@ def detach_field(field: _FieldT) -> _FieldT:
     return cast("_FieldT", _detach(field.bins, {key: field})[key])
 
 
-def detach_columns(grid: Any, keys: Iterable[str | BinQuery[Any]]) -> SavedBins[Any]:
+def _selection(items: tuple[ColumnKey, ...], named: dict[str, ColumnKey]) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    if not items:
+        raise ValueError("Select at least one bin field.")
+    names = tuple(query_name(k) if isinstance(k, (str, BinQuery)) else column_name(projection(k)[1]) for k in items)
+    labels = (*names[: len(items) - len(named)], *named)
+    if len(set(labels)) != len(labels):
+        raise ValueError("Duplicate column label. Assign distinct output names.")
+    for alias, name in zip(named, names[len(items) - len(named) :], strict=True):
+        if not alias.isidentifier():
+            raise ValueError("Column aliases must be nonempty identifiers.")
+        if alias != name and (alias in names or DEFAULT_REGISTRY.definition(alias) is not None):
+            raise ValueError(f"Alias {alias!r} would hide a scientific column.")
+    return labels, names
+
+
+def detach_columns(grid: Any, keys: Iterable[ColumnKey], named: dict[str, ColumnKey] | None = None) -> SavedBins[Any]:
+    named = named or {}
+    items = (*keys, *named.values())
+    labels, names = _selection(items, named)
     columns = {}
-    for key in keys:
-        if not isinstance(key, (str, BinQuery)):
-            raise TypeError("Select columns using field names or bin queries.")
-        columns[query_name(key)] = grid[key]
-    return _detach(grid, columns)
+    for label, key in zip(labels, items, strict=True):
+        if isinstance(grid, SavedBins) or isinstance(key, (str, BinQuery)):
+            columns[label] = grid[key]
+        else:
+            columns[label] = grid[key if isinstance(key, PerBin) else PerBin(key)]
+    return _detach(grid, columns, dict(zip(labels, names, strict=True)))
 
 
 @dataclass(frozen=True)
-class AsColumns(Post[Any, SavedBins[Any]], name="bin_columns"):
+class AsColumns(Post[Any, SavedBins[Any]], name="bin_columns", version=2):
     """Bind versioned column requests for evaluation in the source grid's frame.
 
     Parameters
     ----------
     keys : tuple
         Encoded column names and queries selected on the grid.
+    labels : tuple
+        Ordered output labels retained alongside the original measurement identities.
 
     Returns
     -------
@@ -295,19 +344,33 @@ class AsColumns(Post[Any, SavedBins[Any]], name="bin_columns"):
     """
 
     keys: tuple[Any, ...]
+    labels: tuple[str, ...]
+
+    def __post_init__(self) -> None:
+        if not self.keys or len(self.labels) != len(self.keys) or len(set(self.labels)) != len(self.labels):
+            raise ValueError("Each selected column requires a unique label.")
+        names = tuple(column_name(k) for k in self.keys)
+        for label, name in zip(self.labels, names, strict=True):
+            if label != name and (
+                not label.isidentifier() or label in names or DEFAULT_REGISTRY.definition(label) is not None
+            ):
+                raise ValueError(f"Invalid or conflicting column label {label!r}.")
 
     def process(self, value: Any) -> SavedBins[Any]:
-        """Decode the requested queries and detach their columns on one shared grid."""
-        return detach_columns(value, (decode_key(key) for key in self.keys))
+        """Read the premeasured columns on one shared grid, retaining their original identities."""
+        items = dict(zip(self.labels, self.keys, strict=True))
+        fields = {label: measured_column(value, key) for label, key in items.items()}
+        return _detach(value, fields, {label: column_name(key) for label, key in items.items()})
 
 
-def select_columns(source: Any, keys: Iterable[str | BinQuery[Any]]) -> BoundPost[SavedBins[Any]]:
-    items = tuple(keys)
-    if not items:
-        raise ValueError("Select at least one bin field.")
-    if any(not isinstance(key, (str, BinQuery)) for key in items):
-        raise TypeError("Select columns using field names or bin queries.")
-    return AsColumns(tuple(encode_key(key) for key in items))(source._with_queries(items))
+def select_columns(
+    source: Any, keys: Iterable[ColumnKey], named: dict[str, ColumnKey] | None = None
+) -> BoundPost[SavedBins[Any]]:
+    named = named or {}
+    items = (*keys, *named.values())
+    labels, _ = _selection(items, named)
+    encoded = tuple(projection(k)[1] for k in items)
+    return AsColumns(encoded, labels)(source._with_queries(items))
 
 
 _register_builtin_factory("saved_bins", SavedBins._from_payload)

@@ -7,8 +7,7 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext._assembly import resolve_post
-from pynbodyext.calculate.bins._particle_inputs import particle_inputs
-from pynbodyext.calculate.bins._projection import _grid
+from pynbodyext.calculate.bins.measurements.projection import pixels
 from pynbodyext.calculate.bins.result import BinNDResult
 from pynbodyext.calculate.nodes._sequences import _resolve_sequence, freeze_axis
 from pynbodyext.calculate.nodes.post import BoundPost
@@ -117,7 +116,7 @@ class PPVCube(PropertyBase[dict[str, Any]]):
         edges = _velocity_edges(params.velocity_edges)
         systemic = _scalar(params.systemic_velocity, _SPEED, "systemic_velocity")
         widths = _line_widths(sim, params, params.atomic_mass is not None)
-        data, group = _grid(sim, particle_inputs(params.bins))
+        data, group, shape = pixels(sim, params.bins)
         velocity = gas_scalar(sim, "v" + data["los_axis"], _SPEED, signed=True, readonly=True, borrow_single=True)
         if systemic != 0:
             velocity = np.subtract(velocity, systemic, dtype=float)
@@ -127,9 +126,9 @@ class PPVCube(PropertyBase[dict[str, Any]]):
             unit = "erg s^-1"
         else:
             weights, unit = scalar_weights(sim, params.weight_field, readonly=True, borrow_single=True)
-        spectra = _spectral_sum(edges, velocity, widths, weights, group, params.bins.nbins)
+        spectra = _spectral_sum(edges, velocity, widths, weights, group, int(np.prod(shape)))
         data.update(
-            cube=SimArray(spectra.reshape(*params.bins.shape_bins, -1), unit, copy=False),
+            cube=SimArray(spectra.reshape(*shape, -1), unit, copy=False),
             velocity_edges=SimArray(edges, _SPEED),
             systemic_velocity=SimArray(systemic, _SPEED),
             instrumental_sigma=SimArray(params.instrumental_sigma, _SPEED),

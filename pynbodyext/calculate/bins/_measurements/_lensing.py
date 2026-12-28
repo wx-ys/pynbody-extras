@@ -11,6 +11,7 @@ from pynbodyext.kernels.lensing import _critical, _sheet, from_annuli
 from pynbodyext.util._particle_fields import gas_scalar
 
 from ._radial import _geometry
+from ._shared import grouped
 
 if TYPE_CHECKING:
     from pynbody.snapshot import SimSnap
@@ -18,9 +19,13 @@ if TYPE_CHECKING:
     from pynbodyext.calculate.bins._particle_inputs import ParticleInputs
 
 
-def measure(bins: ParticleInputs, params: Any, *, sim: SimSnap | None = None) -> dict[str, Any]:
-    if sim is None:
-        sim = bins.sim
+def annular(bins: ParticleInputs, params: Any, *, sim: SimSnap | None = None) -> dict[str, Any]:
+    """Share only the same critical density, background and requested lensing model."""
+    critical = None if params.sigma_crit is None else _critical(params.sigma_crit)
+    return grouped(bins.sim if sim is None else sim, bins, measure, critical, _sheet(params.background))
+
+
+def measure(sim: SimSnap, bins: ParticleInputs, critical: float | None, background: float) -> dict[str, Any]:
     geometry = _geometry(sim, bins, "rxy")
     if not bins.axes[0].is_continuous:
         raise ValueError("Use contiguous projected annuli.")
@@ -35,8 +40,7 @@ def measure(bins: ParticleInputs, params: Any, *, sim: SimSnap | None = None) ->
     annuli = _total(group[inside], mass[inside], bins.nbins)
     if not np.isfinite(annuli).all() or not np.isfinite(core):
         raise ValueError("Require finite annular and interior masses.")
-    critical = np.inf if params.sigma_crit is None else _critical(params.sigma_crit)
-    result = from_annuli(edges, annuli, float(core), critical, _sheet(params.background))
-    if params.sigma_crit is None:
+    result = from_annuli(edges, annuli, float(core), np.inf if critical is None else critical, background)
+    if critical is None:
         del result["kappa"], result["tangential_shear"]
     return result

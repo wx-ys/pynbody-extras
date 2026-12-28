@@ -627,13 +627,12 @@
       "ndim": 1,
       "particles": [
         "pos",
-        "mass",
-        "rho"
+        "mass"
       ],
       "requires": [],
       "scope": "derived",
       "selector": "cgm(temperature_cuts=[1e6], cooling_time_field=\"tcool\").phases[1].cooling_mass_fraction",
-      "version": 1
+      "version": 2
     },
     "cgm_cooling_time": {
       "allow_sph": false,
@@ -658,13 +657,12 @@
       "ndim": 1,
       "particles": [
         "pos",
-        "mass",
-        "rho"
+        "mass"
       ],
       "requires": [],
       "scope": "derived",
       "selector": "cgm(temperature_cuts=[1e6], cooling_time_field=\"tcool\").phases[1].cooling_time",
-      "version": 1
+      "version": 2
     },
     "cgm_count": {
       "allow_sph": false,
@@ -688,14 +686,12 @@
       "module": "pynbodyext.extensions.bin_derived.halo",
       "ndim": 1,
       "particles": [
-        "pos",
-        "mass",
-        "rho"
+        "pos"
       ],
       "requires": [],
       "scope": "derived",
-      "selector": "cgm(temperature_cuts=[1e6], cooling_time_field=\"tcool\").phases[1].count",
-      "version": 1
+      "selector": "cgm(temperature_cuts=[1e6]).phases[1].count",
+      "version": 2
     },
     "cgm_emission_measure": {
       "allow_sph": false,
@@ -725,8 +721,8 @@
       ],
       "requires": [],
       "scope": "derived",
-      "selector": "cgm(temperature_cuts=[1e6], cooling_time_field=\"tcool\").phases[1].emission_measure",
-      "version": 1
+      "selector": "cgm(temperature_cuts=[1e6]).phases[1].emission_measure",
+      "version": 2
     },
     "cgm_entropy": {
       "allow_sph": false,
@@ -751,13 +747,12 @@
       "ndim": 1,
       "particles": [
         "pos",
-        "mass",
-        "rho"
+        "mass"
       ],
       "requires": [],
       "scope": "derived",
-      "selector": "cgm(temperature_cuts=[1e6], cooling_time_field=\"tcool\").phases[1].entropy",
-      "version": 1
+      "selector": "cgm(temperature_cuts=[1e6]).phases[1].entropy",
+      "version": 2
     },
     "cgm_mass": {
       "allow_sph": false,
@@ -782,13 +777,12 @@
       "ndim": 1,
       "particles": [
         "pos",
-        "mass",
-        "rho"
+        "mass"
       ],
       "requires": [],
       "scope": "derived",
-      "selector": "cgm(temperature_cuts=[1e6], cooling_time_field=\"tcool\").phases[1].mass",
-      "version": 1
+      "selector": "cgm(temperature_cuts=[1e6]).phases[1].mass",
+      "version": 2
     },
     "cgm_mass_fraction": {
       "allow_sph": false,
@@ -813,13 +807,12 @@
       "ndim": 1,
       "particles": [
         "pos",
-        "mass",
-        "rho"
+        "mass"
       ],
       "requires": [],
       "scope": "derived",
-      "selector": "cgm(temperature_cuts=[1e6], cooling_time_field=\"tcool\").phases[1].mass_fraction",
-      "version": 1
+      "selector": "cgm(temperature_cuts=[1e6]).phases[1].mass_fraction",
+      "version": 2
     },
     "cgm_temperature": {
       "allow_sph": false,
@@ -844,13 +837,12 @@
       "ndim": 1,
       "particles": [
         "pos",
-        "mass",
-        "rho"
+        "mass"
       ],
       "requires": [],
       "scope": "derived",
-      "selector": "cgm(temperature_cuts=[1e6], cooling_time_field=\"tcool\").phases[1].temperature",
-      "version": 1
+      "selector": "cgm(temperature_cuts=[1e6]).phases[1].temperature",
+      "version": 2
     },
     "cgm_volume": {
       "allow_sph": false,
@@ -880,8 +872,8 @@
       ],
       "requires": [],
       "scope": "derived",
-      "selector": "cgm(temperature_cuts=[1e6], cooling_time_field=\"tcool\").phases[1].volume",
-      "version": 1
+      "selector": "cgm(temperature_cuts=[1e6]).phases[1].volume",
+      "version": 2
     },
     "cgm_volume_fraction": {
       "allow_sph": false,
@@ -911,8 +903,8 @@
       ],
       "requires": [],
       "scope": "derived",
-      "selector": "cgm(temperature_cuts=[1e6], cooling_time_field=\"tcool\").phases[1].volume_fraction",
-      "version": 1
+      "selector": "cgm(temperature_cuts=[1e6]).phases[1].volume_fraction",
+      "version": 2
     },
     "column_density": {
       "allow_sph": false,
@@ -1526,7 +1518,7 @@
       "requires": [],
       "scope": "derived",
       "selector": "equilibrium(cosmic_baryon_fraction=0.16, cooling_time_field=\"tcool\").baryon_fraction",
-      "version": 1
+      "version": 2
     },
     "equilibrium_baryon_retention": {
       "allow_sph": false,
@@ -1556,7 +1548,7 @@
       "requires": [],
       "scope": "derived",
       "selector": "equilibrium(cosmic_baryon_fraction=0.16, cooling_time_field=\"tcool\").baryon_retention",
-      "version": 1
+      "version": 2
     },
     "equilibrium_cooling_mass_fraction": {
       "allow_sph": false,
@@ -1586,7 +1578,7 @@
       "requires": [],
       "scope": "derived",
       "selector": "equilibrium(cosmic_baryon_fraction=0.16, cooling_time_field=\"tcool\").cooling_mass_fraction",
-      "version": 1
+      "version": 2
     },
     "equilibrium_cooling_time": {
       "allow_sph": false,
@@ -1616,7 +1608,7 @@
       "requires": [],
       "scope": "derived",
       "selector": "equilibrium(cosmic_baryon_fraction=0.16, cooling_time_field=\"tcool\").cooling_time",
-      "version": 1
+      "version": 2
     },
     "equilibrium_cooling_to_free_fall": {
       "allow_sph": false,
@@ -1646,7 +1638,7 @@
       "requires": [],
       "scope": "derived",
       "selector": "equilibrium(cosmic_baryon_fraction=0.16, cooling_time_field=\"tcool\").cooling_to_free_fall",
-      "version": 1
+      "version": 2
     },
     "equilibrium_density": {
       "allow_sph": false,
@@ -1676,7 +1668,7 @@
       "requires": [],
       "scope": "derived",
       "selector": "equilibrium(cosmic_baryon_fraction=0.16, cooling_time_field=\"tcool\").density",
-      "version": 1
+      "version": 2
     },
     "equilibrium_enclosed_gas_mass": {
       "allow_sph": false,
@@ -1706,7 +1698,7 @@
       "requires": [],
       "scope": "derived",
       "selector": "equilibrium(cosmic_baryon_fraction=0.16, cooling_time_field=\"tcool\").enclosed_gas_mass",
-      "version": 1
+      "version": 2
     },
     "equilibrium_enclosed_mass": {
       "allow_sph": false,
@@ -1736,7 +1728,7 @@
       "requires": [],
       "scope": "derived",
       "selector": "equilibrium(cosmic_baryon_fraction=0.16, cooling_time_field=\"tcool\").enclosed_mass",
-      "version": 1
+      "version": 2
     },
     "equilibrium_enclosed_stellar_mass": {
       "allow_sph": false,
@@ -1766,7 +1758,7 @@
       "requires": [],
       "scope": "derived",
       "selector": "equilibrium(cosmic_baryon_fraction=0.16, cooling_time_field=\"tcool\").enclosed_stellar_mass",
-      "version": 1
+      "version": 2
     },
     "equilibrium_free_fall_time": {
       "allow_sph": false,
@@ -1796,7 +1788,7 @@
       "requires": [],
       "scope": "derived",
       "selector": "equilibrium(cosmic_baryon_fraction=0.16, cooling_time_field=\"tcool\").free_fall_time",
-      "version": 1
+      "version": 2
     },
     "equilibrium_gas_mass": {
       "allow_sph": false,
@@ -1826,7 +1818,7 @@
       "requires": [],
       "scope": "derived",
       "selector": "equilibrium(cosmic_baryon_fraction=0.16, cooling_time_field=\"tcool\").gas_mass",
-      "version": 1
+      "version": 2
     },
     "equilibrium_hydrostatic_mass": {
       "allow_sph": false,
@@ -1856,7 +1848,7 @@
       "requires": [],
       "scope": "derived",
       "selector": "equilibrium(cosmic_baryon_fraction=0.16, cooling_time_field=\"tcool\").hydrostatic_mass",
-      "version": 1
+      "version": 2
     },
     "equilibrium_midpoint_mass": {
       "allow_sph": false,
@@ -1886,7 +1878,7 @@
       "requires": [],
       "scope": "derived",
       "selector": "equilibrium(cosmic_baryon_fraction=0.16, cooling_time_field=\"tcool\").midpoint_mass",
-      "version": 1
+      "version": 2
     },
     "equilibrium_pressure": {
       "allow_sph": false,
@@ -1916,7 +1908,7 @@
       "requires": [],
       "scope": "derived",
       "selector": "equilibrium(cosmic_baryon_fraction=0.16, cooling_time_field=\"tcool\").pressure",
-      "version": 1
+      "version": 2
     },
     "equilibrium_pressure_gradient": {
       "allow_sph": false,
@@ -1946,7 +1938,7 @@
       "requires": [],
       "scope": "derived",
       "selector": "equilibrium(cosmic_baryon_fraction=0.16, cooling_time_field=\"tcool\").pressure_gradient",
-      "version": 1
+      "version": 2
     },
     "equilibrium_pressure_support": {
       "allow_sph": false,
@@ -1976,7 +1968,7 @@
       "requires": [],
       "scope": "derived",
       "selector": "equilibrium(cosmic_baryon_fraction=0.16, cooling_time_field=\"tcool\").pressure_support",
-      "version": 1
+      "version": 2
     },
     "equilibrium_radius": {
       "allow_sph": false,
@@ -2006,7 +1998,7 @@
       "requires": [],
       "scope": "derived",
       "selector": "equilibrium(cosmic_baryon_fraction=0.16, cooling_time_field=\"tcool\").radius",
-      "version": 1
+      "version": 2
     },
     "extrema_group_id": {
       "allow_sph": false,
@@ -2374,7 +2366,7 @@
       "requires": [],
       "scope": "derived",
       "selector": "free_fall(cooling_time_field=\"tcool\").cooling_mass_fraction",
-      "version": 1
+      "version": 2
     },
     "free_fall_cooling_time": {
       "allow_sph": false,
@@ -2401,7 +2393,7 @@
       "requires": [],
       "scope": "derived",
       "selector": "free_fall(cooling_time_field=\"tcool\").cooling_time",
-      "version": 1
+      "version": 2
     },
     "free_fall_cooling_to_free_fall": {
       "allow_sph": false,
@@ -2428,7 +2420,7 @@
       "requires": [],
       "scope": "derived",
       "selector": "free_fall(cooling_time_field=\"tcool\").cooling_to_free_fall",
-      "version": 1
+      "version": 2
     },
     "free_fall_enclosed_mass": {
       "allow_sph": false,
@@ -2455,7 +2447,7 @@
       "requires": [],
       "scope": "derived",
       "selector": "free_fall(cooling_time_field=\"tcool\").enclosed_mass",
-      "version": 1
+      "version": 2
     },
     "free_fall_mean_cooling_to_free_fall": {
       "allow_sph": false,
@@ -2482,7 +2474,7 @@
       "requires": [],
       "scope": "derived",
       "selector": "free_fall(cooling_time_field=\"tcool\").mean_cooling_to_free_fall",
-      "version": 1
+      "version": 2
     },
     "free_fall_paired_mass": {
       "allow_sph": false,
@@ -2509,7 +2501,7 @@
       "requires": [],
       "scope": "derived",
       "selector": "free_fall(cooling_time_field=\"tcool\").paired_mass",
-      "version": 1
+      "version": 2
     },
     "free_fall_radius": {
       "allow_sph": false,
@@ -2536,7 +2528,7 @@
       "requires": [],
       "scope": "derived",
       "selector": "free_fall(cooling_time_field=\"tcool\").radius",
-      "version": 1
+      "version": 2
     },
     "free_fall_ratio_of_means": {
       "allow_sph": false,
@@ -2563,7 +2555,7 @@
       "requires": [],
       "scope": "derived",
       "selector": "free_fall(cooling_time_field=\"tcool\").ratio_of_means",
-      "version": 1
+      "version": 2
     },
     "free_fall_time": {
       "allow_sph": false,
@@ -2590,7 +2582,7 @@
       "requires": [],
       "scope": "derived",
       "selector": "free_fall(cooling_time_field=\"tcool\").free_fall_time",
-      "version": 1
+      "version": 2
     },
     "gas_depletion_time": {
       "allow_sph": false,
@@ -5693,10 +5685,11 @@
       "implementation": "pynbodyext.calculate.bins.archive.AsColumns",
       "keyword_only": [],
       "required_parameters": [
-        "keys"
+        "keys",
+        "labels"
       ],
       "variadic": [],
-      "version": 1
+      "version": 2
     },
     "value.conditional": {
       "defaults": {

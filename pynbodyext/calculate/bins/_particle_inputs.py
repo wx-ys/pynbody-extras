@@ -111,11 +111,14 @@ class ParticleInputs:
         return self._family("star")
 
 
-def particle_inputs(grid: BinNDResult, columns: dict[str, np.ndarray] | None = None) -> ParticleInputs:
+def particle_inputs(grid: BinNDResult, columns: dict[str, np.ndarray] | None = None, *, sim: SimSnap | None = None) -> ParticleInputs:
     """Borrow geometry once and defer any gas or star selection to the kernel."""
     model = getattr(grid, "model", None)
+    if sim is not None and (not isinstance(model, BinResultModel) or model.sim is not sim or model.particle_bin is None):
+        raise ValueError("bins must share the same particle view.")
     if not isinstance(model, BinResultModel):
         raise ValueError("bins must be a live bin result with particle membership.")
+    model.require_particle_frame()
     membership = ParticleMembership(
         _borrow(model.particle_bin),
         _borrow(model.bin_data),

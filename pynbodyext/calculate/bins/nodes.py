@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable  # noqa: TC003 - public annotations
 from typing import TYPE_CHECKING, Any, ClassVar, Generic, Self, TypeVar, cast, overload
 
+import numpy as np
 from numpy.typing import ArrayLike  # noqa: TC002 - public annotations
 from pynbody.array import SimArray  # noqa: TC002 - public annotations
 
@@ -26,9 +27,11 @@ from pynbodyext.util._type import UnitLike  # noqa: TC001 - runtime annotations
 from pynbodyext.util.arrays import _boundary_values
 
 from ._adapters import fields as _fields
+from ._scope import uses_transform
 from .arrays import Field1D, Field2D, Field3D, _FieldT
 from .axes import AxisPropertyFunc, BinAxis, register_bin_algorithm
-from .extensions import BinQuery, decode_key, describe, encode_key, query_method, same_key, validate_query_init
+from .columns import ColumnKey, PerBin, measured_column, projection
+from .extensions import BinQuery, describe, encode_key, query_method, same_key, validate_query_init
 from .registries import DEFAULT_REGISTRY
 from .result import BinNDResult
 from .science import ScienceQueries
@@ -38,6 +41,7 @@ __catalog_system__ = "binnd"
 if TYPE_CHECKING:
     from pynbodyext.calculate.runtime.context import ExecutionContext
     from pynbodyext.calculate.runtime.input import NodeInput
+    from pynbodyext.calculate.runtime.runtime import CalcRuntime
 
     from .executor import BinExecutor
     from .images import ImagePlan
@@ -64,9 +68,25 @@ TBinNode = TypeVar("TBinNode", bound="_BinNodeBase")
 
 
 def _active_keys(keys: Iterable[Any]) -> tuple[Any, ...]:
-    if isinstance(keys, (str, BinQuery)):
+    if isinstance(keys, (str, BinQuery, PerBin, CalculatorBase)):
         keys = (keys,)
-    return tuple(encode_key(key) for key in keys)
+    active: list[Any] = []
+    for key in keys:
+        if isinstance(key, PerBin):
+            active.extend(projection(key))
+        else:
+            active.append(encode_key(key))
+    return tuple(active)
+
+
+def _same_request(first: Any, second: Any) -> bool:
+    if isinstance(first, CalculatorBase) or isinstance(second, CalculatorBase):
+        return (
+            isinstance(first, CalculatorBase)
+            and isinstance(second, CalculatorBase)
+            and first._checked_signature().hash == second._checked_signature().hash
+        )
+    return same_key(first, second)
 
 
 class QueryFactories(ScienceQueries):
@@ -137,13 +157,14 @@ class FieldJob(PostprocessorBase[_FieldT], Generic[_FieldT]):
     signature_name = "pynbodyext.calculate.FieldJob"
     _source_method = staticmethod(query_method)
     _validate_recipe_init = staticmethod(validate_query_init)
+
     key: Any
 
     def process(self, value: Any) -> _FieldT:
         """Detach the field selected by the decoded query from its measured grid."""
         from .archive import detach_field
 
-        return detach_field(value[decode_key(self.key)])
+        return cast("_FieldT", detach_field(measured_column(value, self.key)))
 
     @property
     def volume(self: FieldJob[Field3D]) -> VolumePlan:
@@ -275,11 +296,11 @@ class _BinNodeBase(CalculatorBase[BinNDResult[_FieldT], BinNDResult[_FieldT]], G
         """Access query factories configured for the axes in this recipe."""
         return QueryFactories(self._axes_for_concat())
 
-    def select(self, *keys: str | BinQuery[Any]) -> BoundPost[_bins.SavedBins[_FieldT]]:
-        """Measure these fields before restoring the frame, retaining their common geometry."""
+    def select(self, *keys: ColumnKey, **named: ColumnKey) -> BoundPost[_bins.SavedBins[_FieldT]]:
+        """Select fields and named scalar calculators together before restoring the frame."""
         from .archive import select_columns
 
-        return select_columns(self, keys)
+        return select_columns(self, keys, named)
 
     def conditional(
         self,
@@ -297,31 +318,37 @@ class _BinNodeBase(CalculatorBase[BinNDResult[_FieldT], BinNDResult[_FieldT]], G
     def _with_queries(self, keys: Iterable[Any]) -> Self:
         active = list(self.active)
         for key in _active_keys(keys):
-            if not any(same_key(key, previous) for previous in active):
+            if not any(_same_request(key, previous) for previous in active):
                 active.append(key)
         return self.with_active(active)
 
     @overload
-    def __getitem__(self: _BinNodeBase[Field1D], key: str | BinQuery[Any]) -> CurveJob: ...
+    def __getitem__(self: _BinNodeBase[Field1D], key: ColumnKey) -> CurveJob: ...
     @overload
-    def __getitem__(self: _BinNodeBase[Field2D], key: str | BinQuery[Any]) -> MapJob: ...
+    def __getitem__(self: _BinNodeBase[Field2D], key: ColumnKey) -> MapJob: ...
     @overload
-    def __getitem__(self, key: str | BinQuery[Any]) -> FieldJob[_FieldT]: ...
-    def __getitem__(self, key: str | BinQuery[Any]) -> FieldJob[Any]:
+    def __getitem__(self, key: ColumnKey) -> FieldJob[_FieldT]: ...
+    def __getitem__(self, key: ColumnKey) -> FieldJob[Any]:
         """Build a field job for the selected query, specialized for one- or two-dimensional grids."""
-        if not isinstance(key, (str, BinQuery)):
-            raise TypeError("Select a field name or a query created by a derived factory")
+        _, encoded = projection(key)
         source = self._with_queries((key,))
         size = len(self._axes_for_concat())
         cls: type[FieldJob[Any]] = CurveJob if size == 1 else MapJob if size == 2 else FieldJob
-        return cls(encode_key(key), source=cast("Any", source))
+        return cls(encoded, source=cast("Any", source))
 
     kind: ClassVar[NodeKind] = BuiltinKinds.BINND
     active: tuple[Any, ...] = Param.static(default=(), kw_only=True)
 
     @property
-    def _bin_query_version(self) -> int:
-        """Preserve the address of unchanged additive measurements (ADR-054)."""
+    def _bin_query_version(self) -> int | None:
+        """Distinguish isolated frames while retaining ordinary grid and reduction identities."""
+        if isinstance(self, Bin1D) and any(uses_transform(dep) for dep in self._own_dependencies()):
+            # A temporary coordinate or bound transform used to leak into the next measurement.
+            return 3
+        if not self.active:
+            return None
+        if any(isinstance(key, CalculatorBase) and uses_transform(key) for key in self.active):
+            return 3
         for key in self.active:
             if isinstance(key, str) and (key == "count" or ("@" not in key and key.endswith((".sum", ".density")))):
                 continue
@@ -333,6 +360,19 @@ class _BinNodeBase(CalculatorBase[BinNDResult[_FieldT], BinNDResult[_FieldT]], G
 
     def _axes_for_concat(self) -> tuple[Bin1D, ...]:
         raise NotImplementedError
+
+    def _check_axis_scope(self) -> None:
+        if not self.scope.is_empty:
+            raise ValueError("Combine unscoped axes first, then apply filters and transforms to the complete grid.")
+
+    def _executor(self) -> BinExecutor:
+        from .executor import BinExecutor
+
+        return BinExecutor(self)
+
+    def execute(self, ctx: ExecutionContext, input: NodeInput) -> BinNDResult:
+        """Resolve the geometry once on the already scoped particle view."""
+        return self._executor().execute(ctx, input)
 
     @staticmethod
     def register_bin_algorithm(name: str, func: Any = None, *, overwrite: bool = False) -> Any:
@@ -484,19 +524,23 @@ class _BinNodeBase(CalculatorBase[BinNDResult[_FieldT], BinNDResult[_FieldT]], G
         (3, 3)
         """
         if isinstance(other, (Bin1D, BinND)):
+            # Check before flattening. A nested product has its own scope
+            # which is absent from the individual axes.
+            self._check_axis_scope()
+            other._check_axis_scope()
             return BinND((*self._axes_for_concat(), *other._axes_for_concat()), active=(*self.active, *other.active))
         return NotImplemented
 
     def with_active(self: TBinNode, keys: Iterable[Any]) -> TBinNode:
         """Replace the ordered queries measured in the run's coordinate frame.
 
-        These queries are part of the calculator signature. A later, lazy query
-        reads the live particles, which may already be back in their original frame.
+        These queries are part of the calculator signature. Their measured values
+        remain available after reversion, when new particle reads would mix frames.
 
         Parameters
         ----------
-        keys : iterable of str or callable
-            Query keys (e.g. ``"mass.sum"``) or callables to pre-resolve.
+        keys : iterable
+            Field names, typed queries, calculators, per_bin requests or callables.
 
         Returns
         -------
@@ -520,9 +564,9 @@ class _BinNodeBase(CalculatorBase[BinNDResult[_FieldT], BinNDResult[_FieldT]], G
         """Bind a transform and warn when reversion can change the frame seen by later bin queries."""
         if revert:
             self.warning(
-                f"{type(self).__name__} applies transform {transform} with revert=True; "
-                "the subsequent binned result will be derived from the original untransformed data. "
-                "Do you really want this? If so, consider setting revert=False to avoid such behavior."
+                f"{type(self).__name__} applies transform {transform} with revert=True. "
+                "After reversion, new particle measurements would use the original untransformed data "
+                "and are rejected. Request columns in this frame with select or with_active."
             )
         return super().transform(transform, revert=revert)
 
@@ -655,10 +699,6 @@ class Bin1D(_BinNodeBase[Field1D]):
         """Access profile planning operations on this single-axis bin recipe."""
         return _fields.grid_profile_plan_type()(self)
 
-    def execute(self, ctx: ExecutionContext, input: NodeInput) -> BinNDResult:
-        """Evaluate this axis through the multidimensional bin executor."""
-        return BinND((self,)).execute(ctx, input)
-
 
 @CalculatorBase.dataclass
 class BinND(_BinNodeBase[_FieldT]):
@@ -743,6 +783,10 @@ class BinND(_BinNodeBase[_FieldT]):
         self.axes_specs = tuple(self.axes_specs)
         if not self.axes_specs:
             raise ValueError("BinND requires at least one axis.")
+        for axis in self.axes_specs:
+            if not isinstance(axis, Bin1D):
+                raise TypeError("BinND expects individual Bin1D axes. Combine products with @.")
+            axis._check_axis_scope()
         # A query belongs to the product grid. Keep just one copy in the
         # constructor state, including for BinND((x.with_active(...), y)).
         self.active = _active_keys(self.active) or tuple(key for axis in self.axes_specs for key in axis.active)
@@ -756,14 +800,46 @@ class BinND(_BinNodeBase[_FieldT]):
     def _axes_for_concat(self) -> tuple[Bin1D, ...]:
         return self.axes_specs
 
-    def _executor(self) -> BinExecutor:
-        from .executor import BinExecutor
 
-        return BinExecutor(self)
+def resolve_spherical_axis(runtime: CalcRuntime, name: str = "bins") -> BinAxis:
+    """Resolve a spherical geometry parameter without building an unused membership table.
 
-    def execute(self, ctx: ExecutionContext, input: NodeInput) -> BinNDResult:
-        """Delegate grid construction and active queries to the bin executor."""
-        return self._executor().execute(ctx, input)
+    A plain one-axis plan resolves its bounds on the active particle view. A
+    named or recorded grid, explicit eager queries, scopes and custom nodes
+    retain the usual dependency lifecycle. A live grid must share this frame.
+    """
+    from .axis_materializer import AxisMaterializer
+
+    plan = getattr(runtime.node, name)
+    if (
+        type(plan) in (Bin1D, BinND)
+        and plan.scope.is_empty
+        and not plan.active
+        and plan.name is None
+        and plan.record_policy is None
+        and len(plan._axes_for_concat()) == 1
+    ):
+        plan.check_input(runtime.sim)
+        (spec,) = plan._axes_for_concat()
+        if spec.prop != "r":
+            raise ValueError(f"{name} must be a single spherical axis over r.")
+        # Keep the same selection-observation path as executing the grid node.
+        axis, _ = AxisMaterializer().materialize(
+            spec, runtime.sim, ctx=runtime.ctx, input=runtime.input, edge_prefix=("init", name)
+        )
+    else:
+        grid = runtime.node.resolve_dynamic_param(runtime.ctx, runtime.input, name)
+        if not isinstance(grid, BinNDResult) or grid.ndim != 1:
+            raise ValueError(f"{name} must be a single spherical axis over r.")
+        if grid.sim is not runtime.sim:
+            raise ValueError(f"{name} must use the same particle view.")
+        grid.model.require_particle_frame()
+        axis = grid.axes[0]
+    if axis.prop != "r" or np.any(axis.mins < 0) or not np.isfinite(axis.maxs).all():
+        raise ValueError(f"{name} must define finite nonnegative spherical radii.")
+    if getattr(axis.mins, "units", None) is None:
+        raise ValueError("Radial bins must have length units.")
+    return axis
 
 
 def Bin2D(x: Bin1D, y: Bin1D) -> BinND[Field2D]:

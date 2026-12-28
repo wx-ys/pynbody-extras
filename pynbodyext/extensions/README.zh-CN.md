@@ -28,6 +28,8 @@ axes = PrincipalAxes(source=InertiaTensor())
 
 接收数组、测量结果或已选粒子的数值函数放在[数值算法目录](../kernels/README.zh-CN.md)。例如，[剖面棒结构分析](profile_posts/bars.py)和[棒结构后处理](postprocessors/bars.py)各自准备输入，共用[棒结构检测函数](../kernels/bars.py)。
 
+通过[测量接口](../calculate/bins/measurements/)获取实时输入、像素几何和共用科学测量。查询和 Property 均可直接使用同一测量。缓存键必须反映物理配置。Property 返回前复制可变结果。拟合会重选粒子时优先只解析轴。见 [ADR-081](../../docs/adr/0081-composable-grid-measurements.zh-CN.md)。
+
 粒子归属和实时网格几何放在[分箱测量](../calculate/bins/_measurements/)，列标识和数据转换放在[适配器](../calculate/bins/_adapters/)。计算器共用的参数处理和数据源检查放在 [_shared](_shared/)。这些目录都不参与自动发现。
 
 ## 衍生列与可选快捷方法

@@ -38,6 +38,7 @@ class BinResultModel:
         owner: BinNDResult | None = None,
     ) -> None:
         self.sim = sim
+        self._particle_frame = self._current_frame()
         self.source_sim = source_sim
         self.axes = axes
         self.shape_bins = tuple(axis.nbins for axis in axes)
@@ -51,6 +52,20 @@ class BinResultModel:
         self.scope_signature = scope_signature
         self.parent = parent
         self._owner = owner
+
+    def _current_frame(self) -> Any:
+        # Pynbody views share the ancestor's transformation stack. Keep the
+        # handle itself so an object id cannot be recycled after reversion.
+        current = getattr(self.sim, "current_transformation", None)
+        return None if current is None else current()
+
+    def require_particle_frame(self) -> None:
+        """Only read particles in the transformation frame that assigned their bins."""
+        if self._current_frame() is not self._particle_frame:
+            raise ValueError(
+                "The particle frame has changed since bin assignment. "
+                "Build a new grid in this frame or measure columns with select or with_active before reversion."
+            )
 
     @property
     def is_root(self) -> bool:

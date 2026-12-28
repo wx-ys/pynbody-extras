@@ -53,6 +53,7 @@ class RadialMassFlux(PropertyBase[SimArray]):
     wrapping and any Hubble flow correction explicitly before measurement.
     The current view must supply finite positions, velocities and masses
     with units that allow conversion to a physical rate.
+    Shells use the r field. The velocity projection uses the geometric norm in double precision.
 
     Examples
     --------
@@ -64,9 +65,10 @@ class RadialMassFlux(PropertyBase[SimArray]):
     """
 
     signature_name = "pynbodyext.properties.RadialMassFlux"
+    signature_version = 1
 
-    rmin: Param[ValueLike] = Param(field_name="pos")
-    rmax: Param[ValueLike] = Param(field_name="pos")
+    rmin: Param[ValueLike]
+    rmax: Param[ValueLike]
     direction: Literal["net", "inflow", "outflow"] = "net"
     vmin: Param[ValueLike] = Param(default=0.0, field_name="vel")
     mass_field: Param[str | SimArray] = Param(default="mass")
@@ -74,6 +76,10 @@ class RadialMassFlux(PropertyBase[SimArray]):
     def __post_init__(self) -> None:
         _check_direction(self.direction)
         check_gas_input(self.mass_field, "mass")
+
+    def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
+        """Resolve both shell limits in the same precision and units as a transport profile."""
+        return resolve_shell_params(runtime, super().resolve_params(runtime), ("rmin", "rmax"))
 
     def calculate(self, sim: SimSnap, params: Any = None) -> SimArray:
         """Divide summed mass times signed radial speed by shell width to obtain the selected flux in Msol/yr."""
@@ -139,6 +145,7 @@ class RadialTransport(PropertyBase[dict[str, SimArray]]):
     -----
     Each particle transports its mass, metal mass or full kinetic energy
     (m |v|² / 2) times the signed radial velocity divided by the shell width.
+    The r field determines membership and double-precision positions define the velocity direction.
     Select the family, center, rest frame and periodic wrapping explicitly.
     A gas model can provide the mass, temperature or gas-normalized metal
     fraction in the same selection. The chosen mass also weights kinetic energy.
@@ -154,8 +161,9 @@ class RadialTransport(PropertyBase[dict[str, SimArray]]):
     """
 
     signature_name = "pynbodyext.properties.RadialTransport"
+    signature_version = 1
 
-    radial_edges: Param[Any] = Param(field_name="pos")
+    radial_edges: Param[Any]
     temperature_cuts: Param[Any] = Param(default=(), target_units="K", kw_only=True)
     temperature_field: Param[str | SimArray] = Param(default="temp", kw_only=True)
     metal_fraction_field: Param[str | SimArray] | None = Param(default=None, kw_only=True)
@@ -165,7 +173,7 @@ class RadialTransport(PropertyBase[dict[str, SimArray]]):
     mass_field: Param[str | SimArray] = Param(default="mass", kw_only=True)
 
     def __post_init__(self) -> None:
-        freeze_axis(self, "radial_edges", preserve_inline=True)
+        freeze_axis(self, "radial_edges", preserve_inline=True, preserve_unit_dtype=True)
         freeze_axis(self, "temperature_cuts", preserve_inline=True)
         _check_transport(self)
 
@@ -262,12 +270,16 @@ class PlanarTransport(PropertyBase[dict[str, SimArray]]):
 def _transport(sim: SimSnap, params: Any, *, planar: bool) -> dict[str, SimArray]:
     spatial_key = "height_edges" if planar else "radial_edges"
     axis, edges, cuts = shell_axis(params, spatial_key)
+    # Check supplied fields before deriving any geometry. An unsplit flow
+    # does not need a temperature field.
+    temperature = (
+        gas_scalar(sim, params.temperature_field, "K", role="temperature_field", readonly=True) if cuts.size else None
+    )
     flow = _crossings(sim, params, edges[0], edges[-1], planar=planar)
-    shells, _ = axis.assign(flow.distances)
+    shells, _ = axis.assign(flow.coordinates)
     phases = cuts.size + 1
     group = shells * phases
-    if cuts.size:
-        temperature = gas_scalar(sim, params.temperature_field, "K", role="temperature_field")
+    if temperature is not None:
         group += np.searchsorted(cuts, temperature[flow.rows], side="right")
 
     shape = (axis.nbins, phases)

@@ -12,13 +12,18 @@ def check_measurement_imports() -> None:
 
 
 def check(sim: object) -> None:
-    from pynbodyext.calculate import BoundPost, ImagePlan, VolumeData, VolumePlan
+    from pynbodyext.calculate import BoundPost, ImagePlan, VolumeData, VolumePlan, per_bin
+    from pynbodyext.properties import ParamSum
 
     x = Bin1D("x", 0, 2, 2)
     y = Bin1D("y", 0, 2, 2)
     z = Bin1D("z", 0, 2, 2)
     rings = Bin1D("rxy", 0, "10 kpc", 40)
     xy = x @ y
+    total = ParamSum("mass")
+    assert_type(x[total](sim), Field1D)
+    assert_type(xy[per_bin(total, unit="Msol")](sim), Field2D)
+    assert_type(x.select(total=total)(sim)["total"], Field1D)
     assert_type(rings(sim).query("count", "mass.mean"), dict[str, Field1D])
     assert_type(xy(sim).query("mass.sum")["mass.sum"], Field2D)
     assert_type(xy(sim).stat("mass", "mean"), Field2D)

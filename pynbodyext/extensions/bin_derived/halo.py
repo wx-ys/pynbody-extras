@@ -3,20 +3,25 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from pynbodyext.calculate.bins._column_docs import ColumnGroup, column_metadata
 from pynbodyext.calculate.bins._groups import column_names, register_columns, requests
 from pynbodyext.calculate.bins._measurements._freefall import _shells, shell_geometry
-from pynbodyext.calculate.bins._measurements._halo import measure_cgm, measure_equilibrium, validate_equilibrium
 from pynbodyext.calculate.bins.arrays import BinsArray  # noqa: TC001 - public result annotations
 from pynbodyext.calculate.bins.extensions import BinQuery  # noqa: TC001 - public result annotations
+from pynbodyext.calculate.bins.measurements.halo import CGM, measure_equilibrium, validate_equilibrium
 from pynbodyext.calculate.bins.science import query_factory
 from pynbodyext.kernels.gas import kelvin_cuts, temperature_cuts as _cuts
 from pynbodyext.util._particle_fields import check_field_names as _check_names
 
 if TYPE_CHECKING:
-    from pynbodyext.calculate.bins._particle_inputs import ParticleInputs
+    from collections.abc import Callable
+
+    import numpy as np
+
+    from pynbodyext.calculate.bins.measurements import ParticleInputs
 
 
 @dataclass(frozen=True)
@@ -381,7 +386,11 @@ def cgm(
     On continuous half-open spherical shells, cuts in K divide gas into ordered phases with
     equality assigned to the hotter phase. Each mass fraction divides a phase's mass by the
     total gas mass of its own shell. Volume fractions instead use sums of mass/rho. Select
-    gas only and set include_rightmost=False on the r axis.
+    gas only and set include_rightmost=False on the r axis. Only the requested
+    quantities load particle fields. For example, mass requires temperature
+    only when cuts are supplied. Volume needs density, entropy needs temperature
+    and electron density, and emission measure needs density and both number
+    densities.
 
     Examples
     --------
@@ -412,17 +421,15 @@ def _equilibrium(grid: ParticleInputs, params: _Equilibrium) -> dict[str, Any]:
     return measure_equilibrium(grid.sim, params, edges, gas_membership=membership[gas.get_index_list(grid.sim)])
 
 
-def _all_phases(grid: ParticleInputs, params: _CGM) -> dict[str, Any]:
-    edges, membership = shell_geometry(grid)
-    return measure_cgm(grid.sim, params, grid.axes[0], edges, _cuts(params.temperature_cuts), membership=membership)
-
-
-def _phase(grid: ParticleInputs, params: _CGM) -> dict[str, Any]:
-    # Partition once per gas selection and set of cuts, independently of the
-    # phase and of the number of scalar columns the user actually selects.
+def _phase(grid: ParticleInputs, params: _CGM, *, measure: Callable[[CGM], dict[str, np.ndarray]]) -> dict[str, Any]:
+    """Evaluate one group across every phase, then pick the requested scalar fields."""
     base = replace(params, phase=0)
-    maps = grid.queries.group((_all_phases, base), lambda: _all_phases(grid, base))
-    return {key: maps[key][:, params.phase] for key in _PHASE if key in maps}
+
+    def compute() -> dict[str, np.ndarray]:
+        return measure(CGM(grid.sim, base, grid.axes[0], _cuts(base.temperature_cuts), grid))
+
+    maps = grid.queries.group((measure, base), compute)
+    return {key: field[:, params.phase] for key, field in maps.items()}
 
 
 def register() -> None:
@@ -430,7 +437,7 @@ def register() -> None:
         _EQ,
         _Equilibrium,
         _equilibrium,
-        version=1,
+        version=2,
         ndim=1,
         axis=("r",),
         condition=_shells,
@@ -446,24 +453,53 @@ def register() -> None:
             "first edge. Ratios with nonpositive denominators give NaN.",
         ),
     )
-    register_columns(
-        _PHASE,
-        _CGM,
-        _phase,
-        version=1,
-        ndim=1,
-        axis=("r",),
-        condition=_shells,
-        particles=("pos", "mass", "rho"),
-        hidden=("cooling_time", "cooling_mass_fraction"),
-        docs=ColumnGroup(
-            axis="r",
-            factory=cgm,
-            arguments='(temperature_cuts=[1e6], cooling_time_field="tcool").phases[1]',
-            result=CGMPhaseQueries,
-            sample="sim.gas",
-            inputs="gas mass, density rho, temperature temp, number densities ne and nH and cooling time tcool",
-            notes="Use contiguous half-open spherical shells on gas. Temperature cuts in K assign ties to the "
-            "hotter phase. The example selects T ≥ 10⁶ K.",
+    # Static particle requirements describe fixed field names. The option
+    # fields below (temperature, electrons, hydrogen and cooling) are configurable.
+    for columns, measure, fields, inputs in (
+        (("count",), CGM.counts, ("pos",), "temperature temp"),
+        (("mass", "mass_fraction"), CGM.mass_budget, ("pos", "mass"), "mass and temperature temp"),
+        (
+            ("volume", "volume_fraction"),
+            CGM.volume_budget,
+            ("pos", "mass", "rho"),
+            "mass, density rho and temperature temp",
         ),
-    )
+        (("temperature",), CGM.mean_temperature, ("pos", "mass"), "mass and temperature temp"),
+        (("entropy",), CGM.entropy, ("pos", "mass"), "mass, temperature temp and electron density ne"),
+        (
+            ("emission_measure",),
+            CGM.emission,
+            ("pos", "mass", "rho"),
+            "mass, density rho, temperature temp and number densities ne and nH",
+        ),
+        (
+            ("cooling_time", "cooling_mass_fraction"),
+            CGM.cooling,
+            ("pos", "mass"),
+            "mass, temperature temp and cooling time tcool",
+        ),
+    ):
+        cooling = measure is CGM.cooling
+        register_columns(
+            {key: _PHASE[key] for key in columns},
+            _CGM,
+            partial(_phase, measure=measure),
+            version=2,
+            ndim=1,
+            axis=("r",),
+            condition=_shells,
+            particles=fields,
+            hidden=("cooling_time", "cooling_mass_fraction"),
+            docs=ColumnGroup(
+                axis="r",
+                factory=cgm,
+                arguments='(temperature_cuts=[1e6], cooling_time_field="tcool").phases[1]'
+                if cooling
+                else "(temperature_cuts=[1e6]).phases[1]",
+                result=CGMPhaseQueries,
+                sample="sim.gas",
+                inputs="gas " + inputs,
+                notes="Use contiguous half-open spherical shells on gas. Temperature cuts in K assign ties to the "
+                "hotter phase. The example selects T ≥ 10⁶ K.",
+            ),
+        )

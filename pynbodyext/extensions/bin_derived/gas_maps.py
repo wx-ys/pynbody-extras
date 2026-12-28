@@ -9,9 +9,9 @@ from typing import TYPE_CHECKING, Any, ClassVar
 from pynbodyext.calculate.bins import _projection
 from pynbodyext.calculate.bins._column_docs import Column, ColumnGroup, column_metadata
 from pynbodyext.calculate.bins._measurements import _gas_maps as _maps
-from pynbodyext.calculate.bins._particle_inputs import ParticleColumn, particle_kernel
 from pynbodyext.calculate.bins.arrays import BinsArray  # noqa: TC001 - public query annotations
 from pynbodyext.calculate.bins.extensions import BinQuery, _named_request as _query, derived
+from pynbodyext.calculate.bins.measurements import ParticleColumn, particle_kernel
 from pynbodyext.calculate.bins.science import query_factory
 from pynbodyext.kernels.gas import kelvin_cuts, temperature_cuts
 from pynbodyext.util._particle_fields import check_field_names as _require_field
@@ -20,7 +20,7 @@ from pynbodyext.util.arrays import scalar_in_units
 if TYPE_CHECKING:
     from pynbody.array import SimArray
 
-    from pynbodyext.calculate.bins._particle_inputs import ParticleInputs
+    from pynbodyext.calculate.bins.measurements import ParticleInputs
 
 
 _SZ = {

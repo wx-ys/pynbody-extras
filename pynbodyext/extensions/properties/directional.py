@@ -7,16 +7,15 @@ from pynbody import units
 from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
-from pynbodyext.calculate.bins.axes import BinAxis
 from pynbodyext.calculate.nodes._sequences import freeze_axis
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param, record_init_value
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
 from pynbodyext.extensions.properties._directional import _cell_groups
-from pynbodyext.extensions.properties._gas import resolve_shell_params
+from pynbodyext.extensions.properties._gas import resolve_shell_params, shell_axis
 from pynbodyext.kernels.vectors import direction_grid
 from pynbodyext.util._particle_fields import _ratio, check_field_names as _check_names, gas_scalar
-from pynbodyext.util.arrays import increasing_edges as _boundaries, scalar_in_units as _scalar
+from pynbodyext.util.arrays import scalar_in_units as _scalar
 
 __all__ = ["DirectionalCGM"]
 
@@ -97,7 +96,7 @@ class DirectionalCGM(PropertyBase[dict[str, Any]]):
     Notes
     -----
     Centre, unwrap and select gas upstream. Bare radial_edges use position
-    units. Half-open shells exclude the final edge. The origin has no
+    units. Half-open shells on the r field exclude the final edge. The origin has no
     direction and is omitted. Particles go to the nearest supplied unit
     three-vector by angle, with ties resolved in input order. solid_angles
     are positive quadrature weights in sr. They affect coverage and votes,
@@ -129,8 +128,9 @@ class DirectionalCGM(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.DirectionalCGM"
+    signature_version = 1
 
-    radial_edges: Param[Any] = Param(field_name="pos")
+    radial_edges: Param[Any]
     directions: Any = Param.static()
     solid_angles: Any = Param.static()
     field: str = Param.static(default="temp", kw_only=True)
@@ -139,7 +139,7 @@ class DirectionalCGM(PropertyBase[dict[str, Any]]):
     min_jump: float = Param.static(default=2.0, kw_only=True)
 
     def __post_init__(self) -> None:
-        freeze_axis(self, "radial_edges")
+        freeze_axis(self, "radial_edges", preserve_unit_dtype=True)
         _check_names(self.field, self.field_units)
         if _scalar(self.min_jump, "1", "min_jump") <= 1:
             raise ValueError("min_jump must exceed one.")
@@ -158,17 +158,13 @@ class DirectionalCGM(PropertyBase[dict[str, Any]]):
         """Measure gas mass and field means by shell and direction and identify candidate transition radii."""
         if len(sim.gas) != len(sim):
             raise ValueError("Select gas before measuring directional profiles.")
-        edges = _boundaries(params.radial_edges, "radial_edges")
-        if len(edges) < 2 or edges[0] < 0:
-            raise ValueError("Supply at least two nonnegative radial_edges.")
-        axis = BinAxis("r", "r", edges[:-1], edges[1:], include_rightmost=False)
+        axis, edges, _ = shell_axis(params)
         axes = np.asarray(params.directions)
         axes /= np.linalg.norm(axes, axis=1)[:, None]
         omega = np.asarray(params.solid_angles)
         weights = omega / omega.sum()
         pos = sim["pos"]
-        xyz = np.asarray(pos, dtype=float)
-        inside, group = _cell_groups(xyz, axis, axes)
+        inside, group = _cell_groups(sim, axis, axes)
         shape = (axis.nbins, len(axes))
         size = axis.nbins * len(axes)
         mass = gas_scalar(sim, "mass", "Msol")[inside]

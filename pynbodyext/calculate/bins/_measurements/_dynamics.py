@@ -15,6 +15,7 @@ from pynbodyext.util import deps
 from pynbodyext.util._particle_fields import _physical, _ratio, _real_scalar, gas_scalar
 
 from ._radial import _geometry
+from ._shared import grouped
 
 if TYPE_CHECKING:
     from pynbody.snapshot import SimSnap
@@ -102,12 +103,24 @@ def softening_kpc(method: str, softening: Any) -> float:
     return float(softening)
 
 
+def circular(sim: SimSnap, bins: ParticleInputs, method: str, softening: Any) -> dict[str, Any]:
+    """Use one curve for equivalent physical softenings, after validating the model."""
+    return grouped(sim, bins, rotation_curve, method, softening_kpc(method, softening))
+
+
 def rotation_curve(sim: SimSnap, bins: ParticleInputs, method: str, softening: float) -> dict[str, Any]:
     """Evaluate the selected mass distribution at the original radial centres."""
-    softening = softening_kpc(method, softening)
     result = _geometry(sim, bins)
     _curve(sim, bins, result, method, softening)
     return result
+
+
+def tracer(
+    sim: SimSnap, bins: ParticleInputs, family: str, sound_speed_field: str, *, diagnostics: bool
+) -> dict[str, Any]:
+    """Stellar moments always use velocities. Gas diagnostics require additional inputs."""
+    sound = sound_speed_field if family == "gas" else "cs"
+    return grouped(sim, bins, tracer_moments, family, sound, diagnostics=family == "gas" and diagnostics)
 
 
 def tracer_moments(

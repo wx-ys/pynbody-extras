@@ -10,7 +10,6 @@ from pynbody.array import SimArray
 from pynbody.units import NoUnit, UnitsException, has_unit
 
 from pynbodyext.calculate.nodes.base import CalculatorBase
-from pynbodyext.calculate.runtime.options import RunOptions
 from pynbodyext.util.arrays import (
     array_unit_context,
     array_unit_source,
@@ -24,36 +23,17 @@ from ._adapters.query_metadata import canonical_density
 from ._particle_inputs import ParticleColumn, borrow_axes, borrow_values, particle_inputs
 from ._query_cache import DerivedKey, PipelineStatKey, QueryCache
 from ._query_forms import query_form
+from ._scope import scoped_bin_calculator
 from .arrays import BinsArray
+from .columns import require_exact_integer_promotion
 from .extensions import density_base, density_numerator
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from pynbodyext.calculate.runtime.context import ExecutionContext
-
     from .model import BinResultModel
     from .registries import BinDerivedSpec
     from .result import BinNDResult
-
-
-# Minimal RunOptions for per-bin apply loops: no cache, no progress, no perf,
-# no observer.  Created once and reused across all apply() calls.
-_BATCH_RUN_OPTIONS: RunOptions = RunOptions(
-    cache=False, progress=False, perf_time=False, perf_memory=False, observe=False
-)
-
-
-def scoped_bin_calculator(query: CalculatorBase, parent: ExecutionContext) -> Callable[[Any], Any]:
-    """Prepare a per-subset call that restores the current eager Pipeline frame."""
-    node_key = query.to_signature().cache_key()
-
-    def run_one(subset: Any) -> Any:
-        return parent.engine.run_light(
-            query, subset, _BATCH_RUN_OPTIONS, _precomputed_node_sig=node_key, _pipeline_parent=parent
-        )
-
-    return run_one
 
 
 class _DerivedInputs:
@@ -66,6 +46,7 @@ class _DerivedInputs:
         self.nbins = model.nbins
         self._fields = {key: borrow_values(model[key]) for key in spec.requires}
         if spec.particles:
+            model.require_particle_frame()
             valid = model.valid_mask
             self.particles = {key: borrow_values(model.sim[key][valid]) for key in spec.particles}
             self.particle_bin = borrow_values(model.particle_bin[valid])
@@ -81,6 +62,11 @@ def evaluate_derived(
 ) -> BinsArray:
     """Supply the registered input view and validate the shape promised by the field."""
     name = name or spec.name
+    # Whole-model callbacks can read arbitrary particle fields. The host's
+    # own count and geometry use stored membership, and reductions guard
+    # their own reads. Declared column-only callbacks remain usable offline.
+    if spec.inputs in ("model", "grid") and not spec._builtin:
+        owner.model.require_particle_frame()
     if spec.inputs == "model":
         values = spec.func(model)
         result = values if isinstance(values, BinsArray) else BinsArray(owner, values, name=name)
@@ -353,9 +339,12 @@ class StatPipeline:
     def _particles(self, field: str, weight: str | Callable[[Any], Any] | Any | None) -> tuple[Any, np.ndarray | None]:
         """The sampled array and the weight array (if any), in the snapshot's units."""
         model = self._model
+        model.require_particle_frame()
         values = model.sim[field]
         if isinstance(weight, str):
             weights: np.ndarray | None = model.sim[weight]
+        elif isinstance(weight, CalculatorBase):
+            weights = scoped_bin_calculator(weight, self._owner.root._eager_context)(model.sim)
         elif callable(weight):
             weights = weight(model.sim)
         else:
@@ -484,10 +473,11 @@ def _apply_values(
     model: BinResultModel,
     owner: BinNDResult,
     query: Callable[..., Any] | CalculatorBase,
-    empty: float,
+    empty: float | None,
     vectorized: bool,
 ) -> np.ndarray:
     """Apply once to the full index or independently to nonempty particle subsets."""
+    model.require_particle_frame()
     if vectorized:
         assert model.particle_bin is not None
         if isinstance(query, CalculatorBase):
@@ -498,15 +488,11 @@ def _apply_values(
             raise TypeError(f"Vectorized apply callable must return shape ({model.nbins},), got {values.shape}.")
         return values
     if isinstance(query, CalculatorBase):
-        parent = owner.root._eager_context
-        if parent is not None:
-            return _per_bin(model, scoped_bin_calculator(query, parent), empty)
-        with query.batch(_BATCH_RUN_OPTIONS) as run_one:
-            return _per_bin(model, run_one, empty)
+        return _per_bin(model, scoped_bin_calculator(query, owner.root._eager_context), empty)
     return _per_bin(model, query, empty)
 
 
-def _per_bin(model: BinResultModel, run: Callable[[Any], Any], empty: float) -> np.ndarray:
+def _per_bin(model: BinResultModel, run: Callable[[Any], Any], empty: float | None) -> np.ndarray:
     """Call *run* once per non-empty bin; every output must have the same shape."""
     assert model.bin_indptr is not None
     assert model.bin_data is not None
@@ -520,23 +506,57 @@ def _per_bin(model: BinResultModel, run: Callable[[Any], Any], empty: float) -> 
     return _assemble(model, outputs, empty)
 
 
-def _assemble(model: BinResultModel, outputs: list[Any], empty: float, *, vectorized: bool = False) -> np.ndarray:
+def _stack_rows(
+    outputs: list[Any], sample_shape: tuple[int, ...] | None, empty: float, has_integers: bool
+) -> np.ndarray:
+    """Keep integer bins exact when the fill or a second dtype promotes the column."""
+    # A Python integer zero must fit uint64 without promoting the column
+    # to float64. Conversely, a wide positive int64 fill can require a sign.
+    fill_type = np.min_scalar_type(empty) if isinstance(empty, (int, np.integer)) else None
+    if (
+        fill_type == np.dtype("uint64")
+        and empty < 2**63
+        and any(row is not None and row.dtype.kind == "i" for row in outputs)
+    ):
+        fill_type = np.dtype("int64")
+    fill = np.full(sample_shape or (), empty, dtype=fill_type)
+    rows = [out if out is not None else fill for out in outputs]
+    result = np.array(rows)
+    if result.dtype.kind in "fc" and (has_integers or fill_type is not None):
+        for row in rows:
+            require_exact_integer_promotion(row, result.dtype)
+    return result
+
+
+def _assemble(
+    model: BinResultModel, outputs: list[Any], empty: float | None, *, vectorized: bool = False
+) -> np.ndarray:
     """Keep units and missing components before stacking scalar or vector observations."""
     unit = None
     bare = False
+    has_integers = False
+    integer_column = empty is None
     sample_shape: tuple[int, ...] | None = None
     context = dict(model.sim.conversion_context())
     for index, value in enumerate(outputs):
         if value is None:
+            if integer_column:
+                assert model.bin_indptr is not None
+                integer_column = model.bin_indptr[index] == model.bin_indptr[index + 1]
             continue
         source = array_unit_context(value, context)
         arr = np.asarray(source)
+        if arr.dtype.kind not in "biufc":
+            raise TypeError("A per-bin measurement requires a numeric scalar or a fixed-size numeric array.")
         if sample_shape is None:
             sample_shape = arr.shape
         elif arr.shape != sample_shape:
             raise TypeError(f"Inconsistent output shape from query: expected {sample_shape}, got {arr.shape}.")
         if np.ma.is_masked(value):
-            arr = np.where(np.ma.getmaskarray(value), np.nan, arr)
+            mask = np.ma.getmaskarray(value)
+            if arr.dtype.kind in "iu":
+                require_exact_integer_promotion(arr[~mask])
+            arr = np.where(mask, np.nan, arr)
         if has_unit(source):
             if unit is None:
                 unit = source.units
@@ -545,15 +565,22 @@ def _assemble(model: BinResultModel, outputs: list[Any], empty: float, *, vector
                     scale = source.units.ratio(unit, **context)
                 except UnitsException as exc:
                     raise ValueError("Incompatible units in per-bin apply results.") from exc
+                if scale != 1:
+                    require_exact_integer_promotion(arr)
                 arr = scaled_values(arr, scale)
         elif not (np.ma.isMaskedArray(value) and np.ma.getmaskarray(value).all()):
             bare = True
         if bare and unit is not None:
             raise ValueError("Cannot combine values with and without units in per-bin apply results.")
         outputs[index] = arr
+        has_integers |= arr.dtype.kind in "iu"
+        integer_column &= arr.dtype.kind in "iu"
     if vectorized:
         result = np.asarray(outputs[0])
     else:
-        fill = np.full(sample_shape or (), empty)
-        result = np.array([out if out is not None else fill for out in outputs])
+        # Private scalar measurements use the existing CSR mask for empty
+        # cells. A zero placeholder keeps exact IDs until the user chooses a fill.
+        if empty is None:
+            empty = 0 if integer_column and sample_shape == () else np.nan
+        result = _stack_rows(outputs, sample_shape, empty, has_integers)
     return SimArray(result, unit, sim=model.sim) if unit is not None else result

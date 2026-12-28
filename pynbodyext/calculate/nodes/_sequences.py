@@ -1,6 +1,6 @@
 """Preserve unit-bearing sequences and resolve dynamic scalar parameters."""
 
-from typing import Any
+from typing import Any, Literal
 
 import numpy as np
 from pynbody import units
@@ -49,16 +49,33 @@ def freeze_axis(
     record_init_value(calculator, name, edges)
 
 
-def _resolve_sequence(runtime: CalcRuntime, values: dict[str, Any], name: str, unit: Any) -> None:
+def _resolve_sequence(
+    runtime: CalcRuntime,
+    values: dict[str, Any],
+    name: str,
+    unit: Any,
+    *,
+    deferred: Literal["native", "float64"] | None = None,
+) -> None:
+    """Convert deferred coordinates once, in the same precision as the axis they delimit."""
     raw = values[name]
-    if np.ma.isMaskedArray(raw):
-        resolver = RuntimeValueResolver(runtime.ctx, runtime.input, ("init", name))
-        values[name] = resolve_value_for(resolver, _boundary_values(raw, name), target_units=unit)
-    elif isinstance(raw, (list, tuple)):
-        resolver = RuntimeValueResolver(runtime.ctx, runtime.input, ("init", name))
-        resolved = []
-        for edge in raw:
-            # Check a dynamic scalar's mask before the unit resolver extracts .item().
-            value = resolve_value_for(resolver, edge) if callable(edge) else edge
-            resolved.append(resolve_value_for(resolver, _boundary_values(value, name), target_units=unit))
-        values[name] = resolved
+    sequence = isinstance(raw, (list, tuple))
+    if raw is None or not (sequence or deferred or np.ma.isMaskedArray(raw)):
+        return
+    resolver = RuntimeValueResolver(runtime.ctx, runtime.input, ("init", name))
+
+    def convert(value: Any) -> Any:
+        # Check a dynamic scalar's mask before the unit resolver extracts .item().
+        value = _boundary_values(value, name)
+        if deferred and isinstance(value, SimArray) and value.dtype.kind in "iuf":
+            if deferred == "float64":
+                value = value.astype(float, copy=False)
+            if units.has_unit(value) and value.units == unit:
+                # A composite unit divided by itself can round just below 1.
+                return value.item() if value.size == 1 else value
+        return resolve_value_for(resolver, value, target_units=unit)
+
+    if sequence:
+        values[name] = [convert(resolve_value_for(resolver, edge) if callable(edge) else edge) for edge in raw]
+    else:
+        values[name] = convert(raw)

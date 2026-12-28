@@ -2,7 +2,8 @@
 
 [简体中文](MIGRATION.zh-CN.md) · [Bin guide](README.md) · [Property guide](../../properties/README.md) · [Calculator contracts](../REFERENCE.md)
 
-Existing property recipes remain supported. Choose an entry point based on the data your analysis needs.
+Choose an entry point based on the data your analysis needs. The word
+`Profile` describes a scientific result. Its data dependencies determine the host.
 
 - For one scalar per cell, use `grid[key]`. Configure queries with `plan.queries` or `grid.queries`.
   Related columns on the same grid can share a measurement. `queries.names()` filters candidates
@@ -15,6 +16,13 @@ Existing property recipes remain supported. Choose an entry point based on the d
   inputs, uses another coordinate system or produces a specialized data product. For example,
   `DehnenBar` recomputes particle fluxes after choosing a window, and `EllipsoidProfile` updates
   membership during iteration.
+
+## Moving a recipe to the shared measurement contract
+
+- Move a filter or transform on an axis to the complete product. Replace `x.filter(stars) @ y` with `(x @ y).filter(stars)`. A coordinate calculator can still have its own reversible scope.
+- Use `plan.select(total="mass.sum", custom=calc)` for named columns. A scalar calculator and `per_bin(calc, unit="Msol", empty=0)` can share an evaluation. Choose `grid.queries.apply(calc, empty=0)` to preserve very large integers when NaN would force a lossy cast.
+- Select only the CGM moments you need. The hot gas mass with a temperature cut reads temperature and mass. Entropy also needs electron density. A full `CGMProfile` requests the complete product.
+- Fixed physical radial membership follows the supplied `r` or `rxy` coordinate. This affects some float32 particles on edges. Direction, velocity, integrated light radii and evolving ellipsoidal membership have their own numerical definitions. Remeasure changed recipes from the original particles and keep previously pinned results separate. See [ADR-081](../../../docs/adr/0081-composable-grid-measurements.md).
 
 ## Three common workflows
 

@@ -14,7 +14,7 @@ from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
 from pynbodyext.extensions.properties._flows import _crossings
-from pynbodyext.extensions.properties._gas import resolve_shell_params
+from pynbodyext.extensions.properties._gas import resolve_shell_params, shell_axis
 from pynbodyext.filters.filt import ValueLike
 from pynbodyext.kernels.vectors import _unit_vector
 from pynbodyext.kernels.weighted_quantiles import weighted_percentiles
@@ -120,8 +120,9 @@ class WindProfile(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.WindProfile"
+    signature_version = 1
 
-    radial_edges: Param[Any] = Param(field_name="pos")
+    radial_edges: Param[Any]
     axis: Param[Any] = Param(default=(0.0, 0.0, 1.0), kw_only=True)
     polar_angle_deg: float = Param.static(default=45.0, kw_only=True)
     vmin: Param[ValueLike] = Param(default=0.0, field_name="vel", kw_only=True)
@@ -132,7 +133,7 @@ class WindProfile(PropertyBase[dict[str, Any]]):
     percentiles: tuple[float, ...] = Param.static(default=(10.0, 50.0, 90.0), kw_only=True)
 
     def __post_init__(self) -> None:
-        freeze_axis(self, "radial_edges")
+        freeze_axis(self, "radial_edges", preserve_unit_dtype=True)
         if not 0 < self.polar_angle_deg < 90 or not 0 <= self.min_v200 < np.inf:
             raise ValueError("Require 0 < polar_angle_deg < 90 and a finite nonnegative min_v200.")
         p = _boundaries(self.percentiles, "percentiles")
@@ -148,9 +149,7 @@ class WindProfile(PropertyBase[dict[str, Any]]):
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
         """Measure mass and momentum fluxes and speed percentiles in polar and equatorial zones by shell."""
-        edges = _boundaries(params.radial_edges, "radial_edges")
-        if edges.size < 2 or edges[0] < 0:
-            raise ValueError("radial_edges must contain at least two nonnegative radii.")
+        shells, edges, _ = shell_axis(params)
         if not np.isfinite(float(params.hubble_rate)):
             raise ValueError("hubble_rate must be finite.")
         context = sim.conversion_context()
@@ -158,13 +157,13 @@ class WindProfile(PropertyBase[dict[str, Any]]):
         kms = sim["vel"].units.ratio("km s^-1", **context)
         msol = sim["mass"].units.ratio("Msol", **context)
         hubble = float(params.hubble_rate) * units.Unit("kpc Gyr^-1").ratio("km s^-1") * kpc / kms
-        # Select both signs before adding a possible expansion velocity.
-        flow = _crossings(sim, SimpleNamespace(vmin=0.0, mass_field="mass", direction="net"), edges[0], edges[-1])
-        radial = flow.normal_speed + hubble * flow.distances
+        options = SimpleNamespace(vmin=0.0, mass_field="mass", direction="net")
+        flow = _crossings(sim, options, edges[0], edges[-1], hubble=hubble)
+        radial = flow.normal_speed
         cut = _speed_cut(params)
         keep = (np.abs(radial) >= cut) & (radial != 0) & (flow.mass > 0)
         velocity = radial[keep] * kms
-        distance = flow.distances[keep]
+        shell, _ = shells.assign(flow.coordinates[keep])
         rows = flow.rows[keep]
         mass = flow.mass[keep].astype(float) * msol
         xyz = np.asarray(sim["pos"], float)[rows]
@@ -172,10 +171,9 @@ class WindProfile(PropertyBase[dict[str, Any]]):
         # atan2 includes diagonal particles exactly on a 45-degree cone.
         angles = np.arctan2(np.linalg.norm(np.cross(axis, xyz), axis=1), np.abs(xyz @ axis))
         belt = angles > np.deg2rad(params.polar_angle_deg)
-        shell = np.searchsorted(edges, distance, side="right") - 1
         groups = 2 * shell + belt
-        count = 2 * (len(edges) - 1)
-        width = np.diff(edges) * kpc
+        count = 2 * shells.nbins
+        width = shells.widths * kpc
         rates = mass * velocity / width[shell] * units.Unit("km s^-1 kpc^-1").ratio("yr^-1")
         pct = np.asarray(params.percentiles, float)
         result: dict[str, Any] = {

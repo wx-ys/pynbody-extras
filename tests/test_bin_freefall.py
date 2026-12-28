@@ -101,6 +101,19 @@ def test_gravitating_mass_below_first_edge_and_exactly_at_midpoint(halo):
     np.testing.assert_allclose(grid[inclusive.enclosed_mass], [52])
 
 
+def test_scaled_identical_units_preserve_exact_free_fall_midpoint():
+    sim = pynbody.new(dm=3)
+    sim["pos"].units, sim["mass"].units = "49 kpc", "Msol"
+    sim["x"][:] = [0.5, 1.0, 1.5]
+    sim["mass"][:] = [1.0, 3.0, 5.0]
+    plan = Bin1D("r", edges=[0, 2], include_rightmost=False)
+    grid = plan(sim)
+    for boundary, expected in (("strict", 1), ("inclusive", 4)):
+        query = plan.queries.free_fall(boundary=boundary)
+        np.testing.assert_array_equal(grid[query.radius], [49.0])
+        np.testing.assert_array_equal(grid[query.enclosed_mass], [expected])
+
+
 def test_actual_gadget_gravity_from_unbinned_inner_matter(subfind):
     halo = subfind.halos()[0]
     radii = np.linalg.norm(np.asarray(halo["pos"], dtype=float), axis=1)

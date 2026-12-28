@@ -10,9 +10,8 @@ from pynbody import units
 from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
-from pynbodyext.calculate.bins._particle_inputs import particle_inputs
-from pynbodyext.calculate.bins._projection import _grid
 from pynbodyext.calculate.bins.images import ImagePlan, ProjectionImage
+from pynbodyext.calculate.bins.measurements.projection import pixels
 from pynbodyext.calculate.bins.result import BinNDResult
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param, record_init_value
@@ -595,11 +594,11 @@ class XRayBands(PropertyBase[dict[str, Any]]):
         bins = params.bins
         result: dict[str, Any] = {"redshift": table["redshift"], "bands": {}}
         if bins is not None:
-            grid, group = _grid(sim, particle_inputs(bins))
+            grid, group, pixel_shape = pixels(sim, bins)
             result.update(grid)
             inside = group >= 0
             indices = group[inside]
-            result["count"] = np.bincount(indices, minlength=bins.nbins).reshape(bins.shape_bins)
+            result["count"] = np.bincount(indices, minlength=int(np.prod(pixel_shape))).reshape(pixel_shape)
             area = np.asarray(grid["pixel_area"].in_units("cm^2"))
         else:
             result["count"] = len(sim)
@@ -608,7 +607,7 @@ class XRayBands(PropertyBase[dict[str, Any]]):
             if bins is None:
                 sums = values.sum()
             else:
-                sums = np.bincount(indices, weights=values[inside], minlength=bins.nbins).reshape(bins.shape_bins)
+                sums = np.bincount(indices, weights=values[inside], minlength=int(np.prod(pixel_shape))).reshape(pixel_shape)
             if not np.isfinite(sums).all():
                 raise ValueError("Non-finite luminosity.")
             return SimArray(np.asarray(sums, dtype=float), unit)

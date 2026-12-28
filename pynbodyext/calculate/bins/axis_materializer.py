@@ -2,17 +2,20 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 from pynbody import units as pynbody_units
 from pynbody.array import SimArray
 
+from pynbodyext.calculate.nodes.base import CalculatorBase
+from pynbodyext.calculate.runtime.transform_scope import PipelineTransformScope
 from pynbodyext.util._integers import as_integer
 from pynbodyext.util.arrays import _boundary_values
 
 from ._query_forms import query_form
+from ._scope import require_reversible, scoped_bin_calculator
 from .axes import BIN_ALGORITHMS, BinAxis, _as_1d_array
 
 if TYPE_CHECKING:
@@ -73,20 +76,68 @@ def infer_alias(prop: Any, alias: str | None, index: int = 0) -> str:
     return f"dim{index}"
 
 
-def resolve_axis_values(
-    prop: Any, sim: Any, ctx: ExecutionContext | None = None, input: NodeInput | None = None
-) -> Any:
-    from pynbodyext.calculate.nodes.base import CalculatorBase
+@dataclass(frozen=True, slots=True)
+class _AxisResolver:
+    """Read a coordinate or bound without changing the frame of its siblings."""
 
-    if isinstance(prop, str):
-        return sim[prop]
-    if isinstance(prop, CalculatorBase):
-        if ctx is None or input is None:
-            return prop(sim)
-        return ctx.public_value(prop, input)
-    if callable(prop):
-        return prop(sim)
-    raise TypeError("Bin1D prop must be a string, callable, or CalculatorBase.")
+    active_sim: Any
+    ctx: ExecutionContext | None
+    input: NodeInput | None
+    edge: tuple[str, ...] | None = None
+
+    def calculator_value(self, node: CalculatorBase) -> Any:
+        if self.ctx is None or self.input is None:
+            return scoped_bin_calculator(node, self.ctx)(self.active_sim)
+        require_reversible(node)
+        # A direct transform parameter needs an owner too. Restore it before
+        # evaluating the next bound or coordinate, even in an outer Pipeline.
+        owner = PipelineTransformScope(restore=True)
+        work = replace(self.input, pipeline_managed=True, transform_owner=owner)
+        with owner.lifetime(self.ctx, node):
+            return self.ctx.public_value(node, work, edge=self.edge)
+
+
+@dataclass(frozen=True, slots=True)
+class _AxisSpec:
+    """Resolved geometry only. A grid owns selection, transforms and eager fields."""
+
+    prop: Any
+    include_rightmost: bool
+    units: Any
+    mode: Any
+    edges: Any = None
+    lows: Any = None
+    highs: Any = None
+    nbins: Any = None
+    vmin: Any = None
+    vmax: Any = None
+
+    @classmethod
+    def resolve(
+        cls, plan: Bin1D, sim: Any, ctx: ExecutionContext | None, input: NodeInput | None, edge_prefix: tuple[str, ...]
+    ) -> _AxisSpec:
+        def value(name: str) -> Any:
+            if not plan.has_dynamic_param(name):
+                return getattr(plan, name)
+            resolver = _AxisResolver(sim, ctx, input, (*edge_prefix, "init", name))
+            return _boundary_values(plan.resolve_param_with(resolver, name), name)
+
+        generated = any(x is not None for x in (plan.vmin, plan.vmax, plan.nbins))
+        paired = plan.lows is not None or plan.highs is not None
+        common = (plan.prop, plan.include_rightmost, plan.units, plan.mode)
+        if plan.edges is not None:
+            if generated:
+                raise ValueError("edges cannot be mixed with vmin/vmax/nbins.")
+            if paired:
+                raise ValueError("edges cannot be mixed with lows/highs.")
+            return cls(*common, edges=value("edges"))
+        if paired:
+            if generated:
+                raise ValueError("lows/highs cannot be mixed with vmin/vmax/nbins.")
+            if plan.lows is None or plan.highs is None:
+                raise ValueError("lows and highs must be provided together.")
+            return cls(*common, lows=value("lows"), highs=value("highs"))
+        return cls(*common, nbins=value("nbins"), vmin=value("vmin"), vmax=value("vmax"))
 
 
 @dataclass(frozen=True)
@@ -99,23 +150,22 @@ class ResolvedAxisSource:
 class AxisMaterializer:
     def materialize(
         self,
-        spec: Bin1D,
+        plan: Bin1D,
         sim: Any,
         *,
         ctx: ExecutionContext | None = None,
         input: NodeInput | None = None,
         index: int = 0,
+        edge_prefix: tuple[str, ...] = (),
     ) -> tuple[BinAxis, Any]:
         """Resolve an axis source and construct bins from edges, paired bounds or generated limits."""
-        source = self._resolve_source(spec, sim, ctx=ctx, input=input, index=index)
-
-        if spec.edges is not None:
-            return self._materialize_from_edges(spec, sim, source, ctx=ctx, input=input)
-
-        if spec.lows is not None or spec.highs is not None:
-            return self._materialize_from_bounds(spec, sim, source, ctx=ctx, input=input)
-
-        return self._materialize_generated(spec, sim, source, ctx=ctx, input=input)
+        source = self._resolve_source(plan, sim, ctx=ctx, input=input, index=index)
+        spec = _AxisSpec.resolve(plan, sim, ctx, input, edge_prefix)
+        if plan.edges is not None:
+            return self._materialize_from_edges(spec, source)
+        if plan.lows is not None:
+            return self._materialize_from_bounds(spec, source)
+        return self._materialize_generated(spec, sim, source)
 
     def _resolve_source(
         self,
@@ -126,7 +176,15 @@ class AxisMaterializer:
         input: NodeInput | None = None,
         index: int = 0,
     ) -> ResolvedAxisSource:
-        values = resolve_axis_values(spec.prop, sim, ctx, input)
+        prop = spec.prop
+        if isinstance(prop, str):
+            values = sim[prop]
+        elif isinstance(prop, CalculatorBase):
+            values = _AxisResolver(sim, ctx, input).calculator_value(prop)
+        elif callable(prop):
+            values = prop(sim)
+        else:
+            raise TypeError("Bin1D prop must be a string, callable, or CalculatorBase.")
         values_arr = _as_1d_array(values, name=f"axis {index} prop")
         alias = infer_alias(spec.prop, spec.alias, index)
 
@@ -135,17 +193,8 @@ class AxisMaterializer:
 
         return ResolvedAxisSource(alias=alias, values=values, values_arr=values_arr)
 
-    def _resolve_spec_value(
-        self, spec: Bin1D, name: str, *, sim: Any, ctx: ExecutionContext | None, input: NodeInput | None
-    ) -> Any:
-        if ctx is not None and input is not None and spec.has_dynamic_param(name):
-            return _boundary_values(spec.resolve_dynamic_param(ctx, input, name), name)
-        if spec.has_dynamic_param(name):
-            return _boundary_values(spec.resolve_param_for_sim(sim, name), name)
-        return getattr(spec, name)
-
     @staticmethod
-    def _explicit_bounds(spec: Bin1D, source: ResolvedAxisSource, name: str, bounds: Any) -> np.ndarray:
+    def _explicit_bounds(spec: _AxisSpec, source: ResolvedAxisSource, name: str, bounds: Any) -> np.ndarray:
         # Assignment uses raw coordinates. Check the resolved bounds before
         # np.asarray drops their units and a detached field loses the spec.
         target = getattr(source.values, "units", None)
@@ -167,7 +216,7 @@ class AxisMaterializer:
                 raise ValueError(message)
         return _as_1d_array(bounds, name=name)
 
-    def _build_axis(self, spec: Bin1D, source: ResolvedAxisSource, *, mins: Any, maxs: Any) -> tuple[BinAxis, Any]:
+    def _build_axis(self, spec: _AxisSpec, source: ResolvedAxisSource, *, mins: Any, maxs: Any) -> tuple[BinAxis, Any]:
         return (
             BinAxis(
                 alias=source.alias,
@@ -180,22 +229,8 @@ class AxisMaterializer:
             source.values,
         )
 
-    def _materialize_from_edges(
-        self,
-        spec: Bin1D,
-        sim: Any,
-        source: ResolvedAxisSource,
-        *,
-        ctx: ExecutionContext | None,
-        input: NodeInput | None,
-    ) -> tuple[BinAxis, Any]:
-        if any(value is not None for value in (spec.vmin, spec.vmax, spec.nbins)):
-            raise ValueError("edges cannot be mixed with vmin/vmax/nbins.")
-        if spec.lows is not None or spec.highs is not None:
-            raise ValueError("edges cannot be mixed with lows/highs.")
-
-        edges = self._resolve_spec_value(spec, "edges", sim=sim, ctx=ctx, input=input)
-        edges = self._explicit_bounds(spec, source, "edges", edges)
+    def _materialize_from_edges(self, spec: _AxisSpec, source: ResolvedAxisSource) -> tuple[BinAxis, Any]:
+        edges = self._explicit_bounds(spec, source, "edges", spec.edges)
         if edges.shape[0] < 2:
             raise ValueError("edges must contain at least two values.")
         if not np.all(np.asarray(edges)[1:] > np.asarray(edges)[:-1]):
@@ -204,37 +239,14 @@ class AxisMaterializer:
 
         return self._build_axis(spec, source, mins=edges[:-1], maxs=edges[1:])
 
-    def _materialize_from_bounds(
-        self,
-        spec: Bin1D,
-        sim: Any,
-        source: ResolvedAxisSource,
-        *,
-        ctx: ExecutionContext | None,
-        input: NodeInput | None,
-    ) -> tuple[BinAxis, Any]:
-        if any(value is not None for value in (spec.vmin, spec.vmax, spec.nbins)):
-            raise ValueError("lows/highs cannot be mixed with vmin/vmax/nbins.")
-        if spec.lows is None or spec.highs is None:
-            raise ValueError("lows and highs must be provided together.")
-
-        lows = self._resolve_spec_value(spec, "lows", sim=sim, ctx=ctx, input=input)
-        highs = self._resolve_spec_value(spec, "highs", sim=sim, ctx=ctx, input=input)
-        lows = _coerce_edges_like(self._explicit_bounds(spec, source, "lows", lows), source.values)
-        highs = _coerce_edges_like(self._explicit_bounds(spec, source, "highs", highs), source.values)
+    def _materialize_from_bounds(self, spec: _AxisSpec, source: ResolvedAxisSource) -> tuple[BinAxis, Any]:
+        lows = _coerce_edges_like(self._explicit_bounds(spec, source, "lows", spec.lows), source.values)
+        highs = _coerce_edges_like(self._explicit_bounds(spec, source, "highs", spec.highs), source.values)
 
         return self._build_axis(spec, source, mins=lows, maxs=highs)
 
     @query_form("axes", "algorithms")
-    def _materialize_generated(
-        self,
-        spec: Bin1D,
-        sim: Any,
-        source: ResolvedAxisSource,
-        *,
-        ctx: ExecutionContext | None,
-        input: NodeInput | None,
-    ) -> tuple[BinAxis, Any]:
+    def _materialize_generated(self, spec: _AxisSpec, sim: Any, source: ResolvedAxisSource) -> tuple[BinAxis, Any]:
         """Choose linear, logarithmic or quantile spacing for bin edges.
 
         Notes
@@ -255,13 +267,12 @@ class AxisMaterializer:
         >>> grid = Bin1D("x", 0.1, 10, 2, mode="log")(sim)
         >>> np.testing.assert_allclose(grid.edges, [0.1, 1, 10])
         """
-        nbins = self._resolve_spec_value(spec, "nbins", sim=sim, ctx=ctx, input=input)
+        nbins = spec.nbins
         if nbins is None:
             raise ValueError("nbins is required when edges or lows/highs are not provided.")
         nbins = as_integer(nbins, "nbins")
 
-        vmin = self._resolve_spec_value(spec, "vmin", sim=sim, ctx=ctx, input=input)
-        vmax = self._resolve_spec_value(spec, "vmax", sim=sim, ctx=ctx, input=input)
+        vmin, vmax = spec.vmin, spec.vmax
 
         if vmin is None or vmax is None:
             low, high = _finite_minmax(source.values_arr)

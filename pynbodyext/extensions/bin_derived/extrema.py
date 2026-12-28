@@ -7,10 +7,10 @@ from functools import cache
 from typing import TYPE_CHECKING
 
 from pynbodyext.calculate.bins._column_docs import Column, ColumnGroup
-from pynbodyext.calculate.bins._particle_inputs import particle_kernel
 from pynbodyext.calculate.bins.arrays import BinsArray  # noqa: TC001 - public ExtremaQueries annotations
 from pynbodyext.calculate.bins.extensions import BinQuery, derived
 from pynbodyext.calculate.bins.extrema import _measure
+from pynbodyext.calculate.bins.measurements import particle_kernel
 from pynbodyext.calculate.bins.science import query_factory
 from pynbodyext.kernels.extrema import _gather, _integer_column
 from pynbodyext.kernels.values import _reject_masked
@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 
     import numpy as np
 
-    from pynbodyext.calculate.bins._particle_inputs import ParticleInputs
+    from pynbodyext.calculate.bins.measurements import ParticleInputs
 
 
 _COLUMNS = {

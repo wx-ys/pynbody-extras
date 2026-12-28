@@ -8,9 +8,9 @@ import numpy as np
 
 from pynbodyext.calculate.bins._column_docs import ColumnGroup, column_metadata
 from pynbodyext.calculate.bins._groups import column_names, register_columns, requests
-from pynbodyext.calculate.bins._measurements._lensing import measure
 from pynbodyext.calculate.bins.arrays import BinsArray  # noqa: TC001 - public result annotations
 from pynbodyext.calculate.bins.extensions import BinQuery  # noqa: TC001 - public result annotations
+from pynbodyext.calculate.bins.measurements.lensing import annular
 from pynbodyext.calculate.bins.science import query_factory
 from pynbodyext.kernels.lensing import _critical, _sheet
 
@@ -126,7 +126,7 @@ def register() -> None:
     register_columns(
         _NAMES,
         _Options,
-        measure,
+        annular,
         version=1,
         ndim=1,
         axis=("rxy",),

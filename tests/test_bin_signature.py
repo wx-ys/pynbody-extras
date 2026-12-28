@@ -1,4 +1,4 @@
-"""An eager bin measurement can observe a different frame from a lazy query."""
+"""Eager bin measurements survive reversion without mixing coordinate frames."""
 
 import numpy as np
 import pynbody
@@ -30,7 +30,8 @@ def test_rebuilt_pipeline_measures_before_position_is_restored():
     bins = rebuilt.run(sim).value["profile"]
     np.testing.assert_allclose(sim["x"], [1.0, 2.0, 4.0])
     np.testing.assert_allclose(bins["x.sum"], [1.0, 3.0])
-    np.testing.assert_allclose(bins["x.mean"], [1.5, 4.0])
+    with pytest.raises(ValueError, match="frame"):
+        bins["x.mean"]
 
 
 def test_product_keeps_ordered_queries_once_across_axis_and_grid_composition():

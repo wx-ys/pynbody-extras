@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+from functools import cached_property
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -19,10 +21,12 @@ from pynbodyext.util._particle_fields import (
 )
 from pynbodyext.util.arrays import increasing_edges as _boundaries
 
-from ._freefall import _G, _cooling, _radii_and_mass
+from ._freefall import _G, _cooling, _radii_and_mass, shell_geometry
 
 if TYPE_CHECKING:
     from pynbody.snapshot import SimSnap
+
+    from pynbodyext.calculate.bins._particle_inputs import ParticleInputs
 
 
 _PRESSURE = "Msol kpc^-1 Gyr^-2"
@@ -127,55 +131,135 @@ def measure_equilibrium(
     return result
 
 
-def measure_cgm(
-    sim: SimSnap,
-    params: Any,
-    axis: BinAxis,
-    edges: np.ndarray,
-    cuts: np.ndarray,
-    *,
-    membership: np.ndarray | None = None,
-) -> dict[str, np.ndarray]:
-    volume = gas_volume(sim)
-    mass = gas_scalar(sim, "mass", "Msol")
-    temperature = gas_scalar(sim, params.temperature_field, "K")
-    ne = gas_scalar(sim, params.electron_field, "cm^-3")
-    nh = gas_scalar(sim, params.hydrogen_field, "cm^-3")
-    pos = sim["pos"]
-    radius = shell_radii(sim)
-    if membership is None:
-        shells, inside = axis.assign(radius)
-    else:
-        shells, inside = membership, membership >= 0
-    phases = cuts.size + 1
-    group = shells[inside] * phases + np.searchsorted(cuts, temperature[inside], side="right")
-    shape = (axis.nbins, phases)
-    size = axis.nbins * phases
+@dataclass(frozen=True, slots=True)
+class _Cells:
+    """Flat temperature phase within each shell. Reserve label zero for excluded particles."""
 
-    def total(values: np.ndarray) -> np.ndarray:
-        summed = np.bincount(group, weights=values[inside], minlength=size)
-        return summed.astype(float, copy=False).reshape(shape)
+    labels: np.ndarray
+    shape: tuple[int, int]
 
-    masses = total(mass)
-    volumes = total(volume)
-    kt = temperature * units.k.in_units("keV K^-1")
-    entropy = _ratio(kt, np.cbrt(ne) ** 2)
-    entropy[mass == 0] = 0.0
-    result = {
-        "radial_edges": SimArray(edges, pos.units, sim=sim.ancestor).in_units("kpc"),
+    def total(self, values: np.ndarray | None = None) -> np.ndarray:
+        size = self.shape[0] * self.shape[1]
+        summed = np.bincount(self.labels, weights=values, minlength=size + 1)[1:]
+        # np.bincount returns integer zeros on empty input even with weights.
+        return (summed if values is None else summed.astype(float, copy=False)).reshape(self.shape)
+
+
+class CGM:
+    """Load only inputs used by a group, sharing labels across groups on one live grid.
+
+    The full Property uses a single instance. Queries retain labels and reduced
+    arrays only. Per-particle physical quantities expire with this short-lived
+    instance, including any dynamic arrays supplied to the Property.
+    """
+
+    def __init__(self, sim: SimSnap, params: Any, axis: BinAxis, cuts: np.ndarray, grid: ParticleInputs | None = None):
+        self.sim = sim
+        self.params = params
+        self.axis = axis
+        self.cuts = cuts
+        self.grid = grid
+
+    def _partition(self) -> _Cells:
+        if len(self.sim.gas) != len(self.sim):
+            raise ValueError("Select gas particles before measuring gas shells.")
+        # The full property promises temperatures even without phase cuts.
+        # Validate that supplied field before deriving any radial coordinate.
+        temperature = self.temperature if self.grid is None or self.cuts.size else None
+        radius = shell_radii(self.sim)
+        if self.grid is None:
+            shells, _ = self.axis.assign(radius)
+        else:
+            _, shells = shell_geometry(self.grid)
+        phases = self.cuts.size + 1
+        labels = shells * phases + 1
+        if self.cuts.size and temperature is not None:
+            labels += np.searchsorted(self.cuts, temperature, side="right")
+            labels[shells < 0] = 0
+        labels.flags.writeable = False
+        return _Cells(labels, (self.axis.nbins, phases))
+
+    @cached_property
+    def cells(self) -> _Cells:
+        if self.grid is None:
+            return self._partition()
+        key = (CGM._partition, self.params.temperature_cuts, self.params.temperature_field if self.cuts.size else None)
+        return self.grid.queries.group(key, self._partition)
+
+    @cached_property
+    def mass(self) -> np.ndarray:
+        return gas_scalar(self.sim, "mass", "Msol", readonly=True)
+
+    @cached_property
+    def masses(self) -> np.ndarray:
+        if self.grid is None:
+            return self.cells.total(self.mass)
+        return self.grid.queries.group(
+            (CGM, "mass", self.params.temperature_cuts, self.params.temperature_field),
+            lambda: self.cells.total(self.mass),
+        )
+
+    @cached_property
+    def temperature(self) -> np.ndarray:
+        return gas_scalar(self.sim, self.params.temperature_field, "K", readonly=True)
+
+    @cached_property
+    def volume(self) -> np.ndarray:
+        return gas_volume(self.sim)
+
+    @cached_property
+    def electrons(self) -> np.ndarray:
+        return gas_scalar(self.sim, self.params.electron_field, "cm^-3", readonly=True)
+
+    def counts(self) -> dict[str, np.ndarray]:
+        return {"count": self.cells.total()}
+
+    def mass_budget(self) -> dict[str, np.ndarray]:
+        masses = self.masses
+        return {"mass": SimArray(masses, "Msol"), "mass_fraction": _ratio(masses, masses.sum(axis=1, keepdims=True))}
+
+    def volume_budget(self) -> dict[str, np.ndarray]:
+        volumes = self.cells.total(self.volume)
+        return {
+            "volume": SimArray(volumes, "cm^3").in_units("kpc^3"),
+            "volume_fraction": _ratio(volumes, volumes.sum(axis=1, keepdims=True)),
+        }
+
+    def emission(self) -> dict[str, np.ndarray]:
+        nh = gas_scalar(self.sim, self.params.hydrogen_field, "cm^-3", readonly=True)
+        return {"emission_measure": SimArray(self.cells.total(self.electrons * nh * self.volume), "cm^-3")}
+
+    def mean_temperature(self) -> dict[str, np.ndarray]:
+        return {"temperature": SimArray(_ratio(self.cells.total(self.temperature * self.mass), self.masses), "K")}
+
+    def entropy(self) -> dict[str, np.ndarray]:
+        kt = self.temperature * units.k.in_units("keV K^-1")
+        entropy = _ratio(kt, np.cbrt(self.electrons) ** 2)
+        entropy[self.mass == 0] = 0.0
+        return {"entropy": SimArray(_ratio(self.cells.total(entropy * self.mass), self.masses), "keV cm^2")}
+
+    def cooling(self) -> dict[str, np.ndarray]:
+        if self.params.cooling_time_field is None and self.params.cooling_rate_field is None:
+            return {}
+        time, cooling = _cooling(self.sim, self.params)
+        cooling_mass = self.cells.total(self.mass * cooling)
+        return {
+            "cooling_time": SimArray(_ratio(self.cells.total(time * self.mass), cooling_mass), "Gyr"),
+            "cooling_mass_fraction": _ratio(cooling_mass, self.masses),
+        }
+
+
+def measure_cgm(sim: SimSnap, params: Any, axis: BinAxis, edges: np.ndarray, cuts: np.ndarray) -> dict[str, np.ndarray]:
+    """Evaluate the complete product with one partition and one set of physical inputs."""
+    gas = CGM(sim, params, axis, cuts)
+    return {
+        "radial_edges": SimArray(edges, sim["pos"].units, sim=sim.ancestor).in_units("kpc"),
         "temperature_cuts": SimArray(cuts.copy(), "K"),
-        "count": np.bincount(group, minlength=size).reshape(shape),
-        "mass": SimArray(masses, "Msol"),
-        "volume": SimArray(volumes, "cm^3").in_units("kpc^3"),
-        "mass_fraction": _ratio(masses, masses.sum(axis=1, keepdims=True)),
-        "volume_fraction": _ratio(volumes, volumes.sum(axis=1, keepdims=True)),
-        "emission_measure": SimArray(total(ne * nh * volume), "cm^-3"),
-        "temperature": SimArray(_ratio(total(temperature * mass), masses), "K"),
-        "entropy": SimArray(_ratio(total(entropy * mass), masses), "keV cm^2"),
+        **gas.counts(),
+        **gas.mass_budget(),
+        **gas.volume_budget(),
+        **gas.mean_temperature(),
+        **gas.entropy(),
+        **gas.emission(),
+        **gas.cooling(),
     }
-    if params.cooling_time_field is not None or params.cooling_rate_field is not None:
-        time, cooling = _cooling(sim, params)
-        cooling_mass = total(mass * cooling)
-        result["cooling_time"] = SimArray(_ratio(total(time * mass), cooling_mass), "Gyr")
-        result["cooling_mass_fraction"] = _ratio(cooling_mass, masses)
-    return result

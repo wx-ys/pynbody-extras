@@ -11,11 +11,17 @@ from pynbody.array import SimArray
 from pynbodyext.kernels.vectors import _direction, angles
 
 from ._radial import _radial_groups
+from ._shared import grouped
 
 if TYPE_CHECKING:
     from pynbody.snapshot import SimSnap
 
     from pynbodyext.calculate.bins._particle_inputs import ParticleInputs
+
+
+def moments(sim: SimSnap, bins: ParticleInputs, reference: ArrayLike) -> dict[str, Any]:
+    """Reuse complete-view spin only for the same normalized directed reference."""
+    return grouped(sim, bins, measure, tuple(map(float, _direction(reference))))
 
 
 def measure(

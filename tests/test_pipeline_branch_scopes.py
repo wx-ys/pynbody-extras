@@ -318,7 +318,7 @@ def test_partial_transform_chain_unwinds_known_steps():
     np.testing.assert_allclose(sim["pos"], before)
 
 
-def test_bins_eager_queries_use_transformed_frame_and_lazy_queries_use_restored_particles():
+def test_bins_eager_queries_retain_transformed_values_and_lazy_reads_require_the_same_frame():
     from pynbodyext.calculate.bins.nodes import Bin1D
     from pynbodyext.transforms import ShiftPosTo
 
@@ -328,7 +328,10 @@ def test_bins_eager_queries_use_transformed_frame_and_lazy_queries_use_restored_
     shifted = calc.transform(ShiftPosTo(np.array([1.0, 0.0, 0.0])))
     bins = Pipeline({"profile": shifted}).run(sim).value["profile"]
     np.testing.assert_allclose(bins["x.sum"], [1.0, 3.0])
-    np.testing.assert_allclose(bins["x.mean"], [1.5, 4.0])
+    with pytest.raises(ValueError, match="frame"):
+        bins["x.mean"]
+    # Rebuild on the restored particles to avoid mixing memberships and positions.
+    np.testing.assert_allclose(calc(sim)["x.mean"], [1.0, 2.0])
     np.testing.assert_allclose(sim["x"], [1.0, 2.0, 4.0])
 
 

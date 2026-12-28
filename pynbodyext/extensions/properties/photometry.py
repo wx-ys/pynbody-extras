@@ -13,8 +13,9 @@ from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
 from pynbodyext.extensions.properties._axes import stellar_axis
+from pynbodyext.kernels.intervals import stable_rows
 from pynbodyext.kernels.photometry import bands, validate
-from pynbodyext.util._particle_fields import gas_scalar
+from pynbodyext.util._particle_fields import gas_scalar, profile_radii
 from pynbodyext.util._stellar_inputs import band_columns
 
 __all__ = ["StellarPhotometry"]
@@ -83,7 +84,9 @@ class StellarPhotometry(PropertyBase[dict[str, Any]]):
     -----
     Select and centre stars upstream. projected=True uses the current xy plane,
     False the spherical radius. Bare radial_edges are physical kpc. Bins are
-    left-closed and include the very last edge. Edges restrict colours only.
+    left-closed and include the very last edge. Binned light uses the rxy
+    or r coordinate. The growth curve uses full-sample double-precision
+    distances from the positions, including stars outside the bins.
     The radius enclosing a fraction is the first sampled radius reaching it,
     without interpolation. All stars at a tied radius enter together.
 
@@ -108,9 +111,10 @@ class StellarPhotometry(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.StellarPhotometry"
+    signature_version = 1
 
     fields: tuple[str, ...] = Param.static()
-    radial_edges: Param[Any] = Param(target_units="kpc")
+    radial_edges: Param[Any]
     magnitudes: bool = Param.static(default=False, kw_only=True)
     projected: bool = Param.static(default=True, kw_only=True)
     zero_points: tuple[float, ...] | None = Param.static(default=None, kw_only=True)
@@ -124,7 +128,7 @@ class StellarPhotometry(PropertyBase[dict[str, Any]]):
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
         """Resolve each stellar photometry bin edge as a physical radius in kpc."""
         values = super().resolve_params(runtime)
-        _resolve_sequence(runtime, values, "radial_edges", "kpc")
+        _resolve_sequence(runtime, values, "radial_edges", "kpc", deferred="float64")
         return values
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
@@ -141,19 +145,23 @@ class StellarPhotometry(PropertyBase[dict[str, Any]]):
             raise ValueError("Stellar radii must be finite.")
         order = np.argsort(r, kind="stable")
         distance = r[order]
+        del r
         half_mass = _radii(distance, gas_scalar(sim, "mass", "Msol")[order], ((1, 2),))[0]
-        ring, inside = axis.assign(distance)
-        count = np.bincount(ring[inside], minlength=len(axis.mins))
-        starts = np.searchsorted(distance, axis.edges[0]) + np.r_[0, count.cumsum()]
+        # Field precision can put a star in a different ring than its
+        # geometric norm. Group photometry independently of the global CDF.
+        ring, inside = axis.assign(profile_radii(sim, projected=params.projected))
+        count, grouped = stable_rows(ring, inside, axis.nbins)
+        del ring, inside
+        starts = np.r_[0, count.cumsum()]
         radii = np.empty((len(params.fields), 3))
 
         def measure_radius(i: int, weights: np.ndarray) -> None:
-            radii[i] = _radii(distance, weights, ((1, 5), (1, 2), (4, 5)))
+            radii[i] = _radii(distance, weights[order], ((1, 5), (1, 2), (4, 5)))
 
         columns, target = band_columns(sim, params.fields, params.magnitudes)
         mags = bands(
             columns,
-            order,
+            grouped,
             count,
             starts,
             magnitudes=params.magnitudes,

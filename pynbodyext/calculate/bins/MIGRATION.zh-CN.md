@@ -2,7 +2,7 @@
 
 [English](MIGRATION.md) · [分箱入门](README.zh-CN.md) · [原属性说明](../../properties/README.zh-CN.md) · [计算器契约](../REFERENCE.md)
 
-已有的属性配方仍可使用。新分析按所需的数据选入口。
+`Profile` 描述科学结果。按计算需要的数据选择入口。
 
 - 每个格子对应一个标量，用 `grid[key]`。选择参数时用 `plan.queries` 或 `grid.queries`，
   结果中同配置的多列共享一次测量。`queries.names()` 按几何条件列出候选量，不能保证快照含有所需字段。
@@ -11,6 +11,13 @@
   一次取得同一网格的只读副本，之后可脱离粒子多次处理。
 - 需要重新选粒子、动态上游物理输入、替代坐标系或完整专用数据产品时，继续使用属性计算器。
   例如 `DehnenBar` 在确定窗口后重新计算粒子通量，`EllipsoidProfile` 在迭代中重选成员。
+
+## 迁移到共享测量
+
+- 把单轴的筛选和变换移到完整网格。将 `x.filter(stars) @ y` 改为 `(x @ y).filter(stars)`。坐标计算器仍可有独立的可逆变换。
+- 用 `plan.select(total="mass.sum", custom=calc)` 命名列。标量计算器与 `per_bin(calc, unit="Msol", empty=0)` 可共享一次测量。超大整数与 NaN 同列会损失精度时，可用 `grid.queries.apply(calc, empty=0)` 保留整数。
+- 按需选择 CGM 统计量。有温度切分的热气体质量需要温度和质量。熵还需要电子密度。完整的 `CGMProfile` 仍需全部测量输入。
+- 固定物理径向网格以 `r` 或 `rxy` 坐标判定成员。这会改变部分恰落边界的单精度粒子归属。方向、速度、整体光度半径和迭代椭球成员各自保留原有数值定义。请从原始粒子重测口径改变的配方，单独保留原已固定结果。见 [ADR-081](../../../docs/adr/0081-composable-grid-measurements.zh-CN.md)。
 
 ## 三个常用入口
 

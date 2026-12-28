@@ -4,8 +4,8 @@ from typing import Any
 
 from pynbody.snapshot import SimSnap
 
-from pynbodyext.calculate.bins._measurements._lensing import measure
-from pynbodyext.calculate.bins._particle_inputs import particle_inputs
+from pynbodyext.calculate.bins.measurements import owned, particle_inputs
+from pynbodyext.calculate.bins.measurements.lensing import annular
 from pynbodyext.calculate.bins.result import BinNDResult
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
@@ -74,4 +74,4 @@ class LensingProfile(PropertyBase[dict[str, Any]]):
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
         """Measure annular surface density, excess density, convergence and tangential shear."""
-        return measure(particle_inputs(params.bins), params, sim=sim)
+        return owned(annular(particle_inputs(params.bins), params, sim=sim))

@@ -64,10 +64,7 @@ def test_stellar_axes_do_not_depend_on_gas_calculators(graph):
 def test_particle_fields_and_sph_geometry_are_independent_of_calculators(graph):
     radial = f"{BINS}._measurements._radial"
     assert radial not in graph[PROPERTIES]
-    assert {m for m, targets in graph.items() if m.startswith(PARTICLES + ".") and radial in targets} == {
-        f"{PARTICLES}.shape",
-        f"{PARTICLES}.dynamics",
-    }
+    assert not any(m.startswith(PARTICLES + ".") and radial in targets for m, targets in graph.items())
     assert "pynbodyext.util._particle_fields" in graph[f"{PARTICLES}.spectroscopy"]
     rays = "pynbodyext.util._sph_chords"
     assert rays in graph["pynbodyext.viz.sph_camera"]
@@ -101,10 +98,13 @@ def test_projection_geometry_is_independent_of_gas_physics(graph):
         f"{BINS}._measurements._kinematics",
         f"{BINS}._measurements._formation",
         f"{BINS}.volumes",
-        "pynbodyext.extensions.properties.ppv",
-        f"{PARTICLES}.xray",
+        f"{BINS}.measurements.projection",
     ):
         assert geometry in graph[module] and gas not in graph[module], module
+    for name in ("ppv", "xray", "spectroscopy"):
+        dependencies = graph[f"{PARTICLES}.{name}"]
+        assert f"{BINS}.measurements.projection" in dependencies
+        assert geometry not in dependencies and gas not in dependencies
 
 
 def test_pickle_in_a_fresh_process_loads_interactive_records_by_current_path():

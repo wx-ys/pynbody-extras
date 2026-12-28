@@ -18,6 +18,19 @@ def test_comparison_help_does_not_require_a_built_checkout(name):
         assert flag in help_text
 
 
+def test_grid_measurements_report_calls_and_membership():
+    script = ROOT / "benchmarks" / "compare" / "grid_measurements.py"
+    help_text = subprocess.check_output([sys.executable, "-S", str(script), "--help"], text=True)
+    assert all(flag in help_text for flag in ("--source", "--particles", "--repeats"))
+    report = subprocess.check_output(
+        [sys.executable, str(script), "--particles", "128", "--repeats", "1"], cwd=ROOT, text=True
+    )
+    assert "mismatched shells 0" in report and "mismatched rings 0" in report
+    assert report.count("assign=1 spin=1") == 3
+    assert "assign=2 spin=2" in report
+    assert "partition=1 extra_gas_reads=0" in report
+
+
 def test_saved_measurements_remain_comparable(tmp_path, monkeypatch):
     from benchmarks.compare._comparison import run_comparison
 
@@ -63,8 +76,8 @@ def test_comparison_rejects_missing_units_or_collapsed_dimensions(tmp_path, monk
 
 
 def test_aggregate_slab_builds_include_fused_path(monkeypatch, capsys):
-    from pynbodyext.calculate.bins._sph import scatter
     from pynbodyext.calculate.bins import sph_render
+    from pynbodyext.calculate.bins._sph import scatter
 
     monkeypatch.syspath_prepend(str(ROOT / "benchmarks" / "compare"))
     from benchmarks.compare.sph_fields import measure_fields
@@ -99,7 +112,8 @@ def test_asv_commands_keep_options_and_target_the_code_owner():
 
 
 def test_asv_uninstalls_the_code_owner():
-    import json, re
+    import json
+    import re
 
     conf = json.loads(re.sub(r"(?m)^\s*//.*$", "", (ROOT / "asv.conf.json").read_text()))
     assert "pynbodyext-core" in conf["uninstall_command"][0].format(project=conf["project"])

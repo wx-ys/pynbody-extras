@@ -6,16 +6,7 @@ from typing import Any
 import numpy as np
 from pynbody.snapshot import SimSnap
 
-from pynbodyext.calculate.bins._measurements._bars import fourier_modes
-from pynbodyext.calculate.bins._measurements._dynamics import (
-    _curve,
-    rotation_curve,
-    stability,
-    tracer_moments,
-    velocity_anisotropy,
-)
-from pynbodyext.calculate.bins._measurements._radial import _geometry
-from pynbodyext.calculate.bins._particle_inputs import particle_inputs
+from pynbodyext.calculate.bins.measurements import dynamics, owned, particle_inputs
 from pynbodyext.calculate.bins.result import BinNDResult
 from pynbodyext.calculate.nodes._sequences import _resolve_sequence, freeze_axis
 from pynbodyext.calculate.nodes.properties import PropertyBase
@@ -85,7 +76,7 @@ class RotationCurve(PropertyBase[dict[str, Any]]):
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
         """Evaluate circular speed and epicyclic frequency at the supplied radial bin centres."""
-        return rotation_curve(sim, particle_inputs(params.bins), params.method, params.softening)
+        return owned(dynamics.circular(sim, particle_inputs(params.bins), params.method, params.softening))
 
 
 def _use_curve(curve: Any, result: dict[str, Any]) -> None:
@@ -176,14 +167,18 @@ class ToomreQ(PropertyBase[dict[str, Any]]):
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
         """Combine tracer surface density and velocity support with epicyclic frequency to estimate Toomre Q."""
         bins = particle_inputs(params.bins)
-        result = _geometry(sim, bins, "rxy")
         if params.rotation_curve is None:
-            _curve(sim, bins, result, "spherical", 0.0)
+            if bins.ndim != 1 or bins.axes[0].prop != "rxy":
+                raise ValueError("Use a Bin1D axis over rxy.")
+            result = owned(dynamics.circular(sim, bins, "spherical", 0.0))
         else:
+            result = dynamics.geometry(sim, bins, "rxy")
             _use_curve(params.rotation_curve, result)
 
-        result.update(tracer_moments(sim, bins, params.family, params.sound_speed_field))
-        result["Q"] = stability(result, params.family, result["kappa"])
+        tracer = dynamics.tracer(sim, bins, params.family, params.sound_speed_field, diagnostics=True)
+        result.update(owned(tracer))
+        result.pop("positive_count", None)
+        result["Q"] = dynamics.stability(result, params.family, result["kappa"])
         return result
 
 
@@ -234,7 +229,7 @@ class VelocityAnisotropy(PropertyBase[dict[str, Any]]):
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
         """Combine mass-weighted radial and tangential dispersions into a shell anisotropy profile."""
-        return velocity_anisotropy(sim, particle_inputs(params.bins))
+        return owned(dynamics.anisotropy(sim, particle_inputs(params.bins)))
 
 
 @PropertyBase.dataclass
@@ -319,6 +314,8 @@ class FourierModes(PropertyBase[dict[str, Any]]):
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
         """Compute mass-weighted harmonics in each annulus and optionally their instantaneous pattern speeds."""
-        return fourier_modes(
-            sim, particle_inputs(params.bins), params.modes, params.min_particles, params.pattern_speed
+        return owned(
+            dynamics.fourier(
+                sim, particle_inputs(params.bins), params.modes, params.min_particles, params.pattern_speed
+            )
         )

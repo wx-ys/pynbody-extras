@@ -22,6 +22,38 @@
 用 `bins[key]` 选列。对结果选列会立即取值，对计算器选列会构造配方。下面假定 `sim`
 已居中、扣除系统速度并把盘面对齐到 xy 平面，含位置、质量、速度和所需的粒子族。
 
+## 一次取多列
+
+以下示例假设快照已经居中、对齐盘面，恒星有位置、速度和质量。最后一列用逐箱计算器核对原生求和，常规分析可省略。
+
+```python
+import numpy as np
+
+from pynbodyext.calculate import Bin1D, per_bin
+from pynbodyext.properties import ParamSum
+
+rings = Bin1D("rxy", 0, "10 kpc", 40)
+spin = rings.queries.spin(reference=(0, 0, 1))
+total = ParamSum("mass")
+job = rings.select(
+    "count",
+    mass="mass.sum",
+    retro=spin.retrograde_fraction,
+    check=per_bin(total, unit="Msol", empty=0),
+)
+table = job(sim.star)
+assert table["retro"] is table[spin.retrograde_fraction]
+
+occupied = table["count"] > 0
+np.testing.assert_allclose(table["mass"].in_units("Msol")[occupied], table["check"][occupied])
+```
+
+`rings[total]` 构建单列配方。选列时，同一计算器配方在每个非空箱执行一次，返回值应为数值标量。大网格优先使用原生统计。空箱默认是 NaN。本例中 `mass.sum` 的空箱保留 NaN，`check` 的空箱填 0。指定的填充值只作用于空箱，按输出单位解释。非空箱内未定义的值保持原样。整个样本为空且需要物理单位时，请显式指定单位。已测值缺少物理单位时不能直接换算。每箱返回固定形状数组可用 `grid.queries.apply`。
+
+`select` 返回脱离粒子的只读表。列名不能重复或遮盖已注册的科学列。归档后仍能用别名和原始查询读取。若多个分支要操作实时网格，把同一个 `rings.with_active([spin.angle_deg, spin.retrograde_fraction])` 计划传给各分支。分别建计划可能重复分配粒子。
+
+先组合轴再统一筛选或变换，例如 `(x @ y).filter(stars)`。逐箱变换必须可逆。临时坐标系还原后可读已测列，要测量新粒子量请重新建网格。原地修改粒子数据后也要重新建网格。
+
 ## 在实时网格上指定测量方式
 
 修改参数时请新建计算器或筛选器。实时网格会在复用缓存列或粒子选区前检查配方。
