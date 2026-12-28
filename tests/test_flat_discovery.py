@@ -69,7 +69,7 @@ for axes in (("r",), ("rxy",), ("x",), ("x", "y"), ("y", "x"), ("x", "y", "z")):
 def temporary_counts(grid):
     return grid["count"]
 
-assert "temporary_counts" in Bin1D("x").queries.names()
+assert "temporary_counts" in Bin1D("x", nbins=1).queries.names()
 assert "binnd/derived/temporary_counts" not in disclose(include_hidden=True)
 """
     subprocess.run([sys.executable, "-c", code], check=True)

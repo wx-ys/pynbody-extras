@@ -993,7 +993,7 @@ class GridProfilePlan:
 
         Notes
         -----
-        Use a ``Bin1D("rxy")`` plan on a centred, face-on stellar selection.
+        Use a ``Bin1D("rxy", nbins=20)`` plan on a centred, face-on stellar selection.
         The plan requests the columns before applying ``PeakBar``. Physical
         angles are compared modulo 180 degrees around the peak. Gaps break
         coherence and too few qualifying rings give ``detected=False``.

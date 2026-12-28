@@ -23,6 +23,7 @@ from pynbodyext.calculate.nodes.post import BoundPost, PostNamespace
 from pynbodyext.calculate.nodes.postprocessors import PostprocessorBase
 from pynbodyext.calculate.params.fields import Param, declarative_dependencies, record_init_value
 from pynbodyext.calculate.result.enums import BuiltinKinds, NodeKind
+from pynbodyext.util._integers import as_integer
 from pynbodyext.util._type import UnitLike  # noqa: TC001 - runtime annotations
 from pynbodyext.util.arrays import _boundary_values
 
@@ -584,7 +585,7 @@ class Bin1D(_BinNodeBase[Field1D]):
         Range of the generated edges, inferred from finite extrema when omitted.
         Bare numbers use the field units. Unit strings such as "30 kpc" are
         converted to those units.
-    nbins : int or calculator, optional
+    nbins : int, callable or calculator, optional
         Positive interval count, required when generating edges.
     mode : str or callable, default "linear"
         Edge algorithm, including linear, lin, log, equaln, quantile and
@@ -613,6 +614,13 @@ class Bin1D(_BinNodeBase[Field1D]):
     BinNDResult
         .run(sim).value is the live one-dimensional grid. A scalar query such as
         "mass.sum" gives a Field1D aligned with the bins.
+
+    Raises
+    ------
+    ValueError
+        Construction requires exactly one of a positive bin count, explicit
+        edges or paired lows and highs. Only generated bins accept vmin and
+        vmax. Deferred counts and field-dependent bounds are checked at run time.
 
     See Also
     --------
@@ -679,6 +687,9 @@ class Bin1D(_BinNodeBase[Field1D]):
     def __post_init__(self) -> None:
         if self.out_of_range != "drop":
             raise ValueError("The only supported out_of_range policy is 'drop'.")
+        self._check_axis_definition()
+        if self.nbins is not None and not self.has_dynamic_param("nbins"):
+            as_integer(self.nbins, "nbins")
         for name in ("edges", "lows", "highs", "vmin", "vmax"):
             raw = getattr(self, name)
             value = _boundary_values(raw, name)
@@ -687,6 +698,35 @@ class Bin1D(_BinNodeBase[Field1D]):
                 record_init_value(self, name, value)
         self.active = _active_keys(self.active)
         record_init_value(self, "active", self.active)
+
+    def _check_axis_definition(self) -> None:
+        """Check the declared geometry without resolving any particle-dependent values."""
+        generated = any(x is not None for x in (self.vmin, self.vmax, self.nbins))
+        paired = self.lows is not None or self.highs is not None
+        if self.edges is not None:
+            if generated:
+                raise ValueError("edges cannot be mixed with vmin/vmax/nbins.")
+            if paired:
+                raise ValueError("edges cannot be mixed with lows/highs.")
+        elif paired:
+            if generated:
+                raise ValueError("lows/highs cannot be mixed with vmin/vmax/nbins.")
+            if self.lows is None or self.highs is None:
+                raise ValueError("lows and highs must be provided together.")
+        elif self.nbins is None:
+            raise ValueError("nbins is required when edges or lows/highs are not provided.")
+
+    def _repr_init_text(self) -> str:
+        """Name supplied options so an inferred range doesn't need positional placeholders."""
+        from pynbodyext.calculate.result.signature import calculator_parameter_rows
+
+        parts = []
+        for key, value, default in calculator_parameter_rows(self):
+            if default:
+                continue
+            text = value if len(value) <= 64 else value[:61] + "..."
+            parts.append(text if key == "prop" else f"{key}={text}")
+        return ", ".join(parts)
 
     def _own_dependencies(self) -> list[CalculatorBase[Any, Any]]:
         return declarative_dependencies(self)

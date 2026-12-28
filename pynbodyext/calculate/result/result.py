@@ -63,7 +63,16 @@ from pynbodyext.calculate.diagnostics.observer import (
     render_observer_report,
 )
 from pynbodyext.calculate.diagnostics.perf import PerfSummary, PhaseRecord
-from pynbodyext.calculate.display import Block, Card, InfoView, Pre, TextReport, compact_repr, format_time
+from pynbodyext.calculate.display import (
+    Block,
+    Card,
+    InfoView,
+    Pre,
+    TextReport,
+    _requested_bundle,
+    compact_repr,
+    format_time,
+)
 from pynbodyext.util._type import register_annotation_names
 
 from .enums import NodeKind, NodeStatus, RecordPolicy
@@ -315,7 +324,7 @@ class ResultNode:
         return self._repr_card().html()
 
     def _repr_mimebundle_(self, include: Any = None, exclude: Any = None) -> dict[str, str]:
-        return self._repr_card().mimebundle(repr(self))
+        return _requested_bundle(lambda: repr(self), self._repr_html_, include, exclude)
 
 
 @dataclass(slots=True, repr=False)
@@ -499,7 +508,7 @@ class Result(Generic[T]):
         return self._repr_card().html()
 
     def _repr_mimebundle_(self, include: Any = None, exclude: Any = None) -> dict[str, str]:
-        return self._repr_card().mimebundle(repr(self))
+        return _requested_bundle(lambda: repr(self), self._repr_html_, include, exclude)
 
     @property
     def ok(self) -> bool:

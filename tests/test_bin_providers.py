@@ -68,7 +68,7 @@ def test_query_factories_protect_view_methods_and_other_providers():
 
     from pynbodyext.calculate import Bin1D, query_factory
 
-    original = Bin1D("r").queries.jeans
+    original = Bin1D("r", nbins=1).queries.jeans
 
     def jeans():
         pass
@@ -85,7 +85,7 @@ def test_query_factories_protect_view_methods_and_other_providers():
     for function in (jeans, describe, group, mro):
         with pytest.raises(ValueError, match=function.__name__):
             query_factory(function)
-    assert Bin1D("r").queries.jeans is original
+    assert Bin1D("r", nbins=1).queries.jeans is original
 
     def misplaced():
         pass
@@ -121,7 +121,7 @@ def test_existing_factory_qualifications_and_runtime_types_are_preserved():
     from pynbodyext.calculate.bins import science
 
     factories = dict(inspect.getmembers(science.ScienceQueries, inspect.isfunction))
-    queries = Bin1D("rxy").queries
+    queries = Bin1D("rxy", nbins=1).queries
     from pynbodyext.extensions.bin_derived import radial
 
     assert factories["fourier"] is radial.fourier is queries.fourier
@@ -146,7 +146,7 @@ except ValueError as exc:
     assert "jeans" in str(exc)
 else:
     raise AssertionError("A manual registration hid the built-in factory")
-assert Bin1D("r").queries.jeans is not jeans
+assert Bin1D("r", nbins=1).queries.jeans is not jeans
 @query_factory
 def late_example():
     return "count"

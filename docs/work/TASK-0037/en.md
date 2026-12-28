@@ -1,0 +1,56 @@
+# TASK-0037: Compact calculator and result displays and validate bin declarations early
+
+## Context
+
+Notebook examples show repeated identity rows, long lists of defaults and a nested chain printed as a single step. An incomplete bin declaration survives until evaluation.
+
+## Goal
+
+Keep distinguishing settings, frame order and result feedback visible in a compact card. Reject incomplete static axis declarations at construction.
+
+## Actual behavior
+
+The nested steps read `WrapBox -> TransformChain`. Running a bare radial bin raises `nbins is required when edges or lows/highs are not provided.`
+
+## Expected behavior
+
+Fold verbose metadata and parameters. Show ordered leaf steps without changing the executable graph. Keep data-dependent checks at evaluation.
+
+## Reproduction
+
+```python
+from pynbodyext.calculate import Bin1D
+from pynbodyext.transforms import WrapBox
+chain = WrapBox().then(WrapBox().then(WrapBox()))
+chain._repr_html_()
+Bin1D("r")
+```
+
+## Non-goals
+
+No changes to scientific definitions, serialization, recipe identity, execution order or cache policy.
+
+## Acceptance criteria
+
+- [x] Rich cards fold calculator details and parameters. Results, related views and plain text remain informative and escaped where applicable.
+- [x] Nested chains list all steps in order, including repeats. Dependency trees retain their structure.
+- [x] Missing bin definitions fail immediately. Explicit edges, paired bounds and deferred inputs continue to work.
+- [x] Reject mixed definitions, incomplete pairs and invalid static counts without evaluating dynamic inputs. Migrate query-only examples to valid axes.
+- [x] Keep saved bins and axis previews short, deterministic and metadata-only. Avoid dumping boundary arrays or accessing measurements.
+- [x] Label store reads separately from fresh runs. Flag signatures that cannot reconstruct a calculator. Keep array previews lazy and respect text-only requests.
+
+## Design notes
+
+Use the existing Card blocks and rendering styles. Preserve access to detail through the simple renderer and existing attributes.
+
+## Test plan
+
+Reproduce notebook cases, inspect example output, run display, bin, graph and replay tests, followed by repository checks and the full suite.
+
+## Outcome
+
+Ready for review. Calculator cards show distinguishing inputs and scope. Result cards preview measurements, flag store reads and open errors. The display tests cover repeated steps, escaping, complete diagnostics and indexed particle views. The [bin guide](../../../pynbodyext/calculate/bins/README.md) explains how to update query-only examples.
+
+## Limits
+
+Rich HTML still embeds the folded content. Preview lengths and browser heights are presentation choices. The full signature and dependency graph remain available for identity and inspection.

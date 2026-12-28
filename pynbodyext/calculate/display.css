@@ -7,20 +7,10 @@
  * `tests/test_calculate_render.py::test_card_css_is_a_packaged_file_defining_every_emitted_class`.
  */
 .pynbodyext-calc-card {
-    --pyn-calc-bg:
-        var(--vscode-editor-background,
-        var(--jp-layout-color0,
-        #f7f8fa));
-
     --pyn-calc-panel:
         var(--vscode-editorWidget-background,
         var(--jp-layout-color1,
         rgba(255, 255, 255, 0.72)));
-
-    --pyn-calc-panel-strong:
-        var(--vscode-sideBar-background,
-        var(--jp-layout-color1,
-        rgba(255, 255, 255, 0.9)));
 
     --pyn-calc-panel-muted:
         color-mix(in srgb, var(--pyn-calc-text) 4%, transparent);
@@ -58,16 +48,13 @@
         color-mix(in srgb, var(--pyn-calc-accent) 14%, transparent);
 
     --pyn-calc-ok:
-        var(--jp-success-color1,
-        #15803d);
+        var(--vscode-testing-iconPassed, var(--jp-success-color1, #166534));
 
     --pyn-calc-warn:
-        var(--jp-warn-color1,
-        #b45309);
+        var(--vscode-editorWarning-foreground, var(--jp-warn-color1, #92400e));
 
     --pyn-calc-error:
-        var(--jp-error-color1,
-        #b91c1c);
+        var(--vscode-errorForeground, var(--jp-error-color1, #b91c1c));
 
     --pyn-calc-ok-soft:
         color-mix(in srgb, var(--pyn-calc-ok) 14%, transparent);
@@ -85,16 +72,11 @@
     display: block;
     box-sizing: border-box;
     max-width: min(640px, 100%);
-    margin: 0.18rem 0;
-    padding: 0.62rem 0.74rem;
+    margin: 0.2rem 0;
+    padding: 0.58rem 0.78rem;
     border: 1px solid var(--pyn-calc-border);
     border-radius: 10px;
-    background:
-        linear-gradient(
-            180deg,
-            color-mix(in srgb, var(--pyn-calc-panel-strong) 92%, var(--pyn-calc-bg)) 0%,
-            color-mix(in srgb, var(--pyn-calc-panel) 96%, var(--pyn-calc-bg)) 100%
-        );
+    background: var(--pyn-calc-panel);
     box-shadow: var(--pyn-calc-shadow);
     color: var(--pyn-calc-text);
     overflow: hidden;
@@ -119,17 +101,71 @@
 
 @media (prefers-color-scheme: dark) {
     .pynbodyext-calc-card {
-        --pyn-calc-ok: #4ade80;
-        --pyn-calc-warn: #fbbf24;
-        --pyn-calc-error: #f87171;
+        --pyn-calc-panel: var(--vscode-editorWidget-background, var(--jp-layout-color1, #20242b));
+        --pyn-calc-text: var(--vscode-foreground, var(--jp-ui-font-color1, #e2e8f0));
+        --pyn-calc-title: var(--vscode-editor-foreground, var(--jp-ui-font-color0, #f8fafc));
+        --pyn-calc-text-muted: var(--vscode-descriptionForeground, var(--jp-ui-font-color2, #aeb9c8));
+        --pyn-calc-border: var(--vscode-widget-border, var(--jp-border-color2, #3d4552));
+        --pyn-calc-accent: var(--vscode-textLink-foreground, var(--jp-brand-color1, #7dc8ff));
+        --pyn-calc-ok: var(--vscode-testing-iconPassed, var(--jp-success-color1, #4ade80));
+        --pyn-calc-warn: var(--vscode-editorWarning-foreground, var(--jp-warn-color1, #fbbf24));
+        --pyn-calc-error: var(--vscode-errorForeground, var(--jp-error-color1, #ff8989));
     }
 }
 
 .pynbodyext-calc-title {
-    margin: 0 0 0.32rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.32rem;
+    margin: 0;
+    overflow-wrap: anywhere;
     color: var(--pyn-calc-title);
-    font-weight: 750;
-    letter-spacing: 0.01em;
+    font-size: 14px;
+    font-weight: 680;
+}
+.pynbodyext-calc-title + .pynbodyext-calc-table {
+    margin-top: 0.34rem;
+}
+.pynbodyext-calc-title + .pynbodyext-calc-table .pynbodyext-calc-kv-row {
+    grid-template-columns: min(26%, 5rem) minmax(0, 1fr);
+}
+.pynbodyext-calc-title + .pynbodyext-calc-table .pynbodyext-calc-kv-value {
+    max-height: 5.6em;
+    overflow: auto;
+}
+.pynbodyext-calc-details > .pynbodyext-calc-table {
+    max-height: 18rem;
+    overflow: auto;
+}
+.pynbodyext-calc-card code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    font-size: 0.94em;
+    color: inherit;
+    background: var(--pyn-calc-panel-muted);
+    border-radius: 4px;
+    padding: 0.08em 0.28em;
+    white-space: inherit;
+    overflow-wrap: inherit;
+}
+/* Closed summaries share a line. An expanded panel has the full card width. */
+.pynbodyext-calc-blocks {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0.2rem 0.92rem;
+    margin-top: 0.42rem;
+    padding-top: 0.34rem;
+    border-top: 1px solid var(--pyn-calc-border-soft);
+}
+.pynbodyext-calc-blocks > * {
+    flex: 1 0 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    max-width: 100%;
+}
+.pynbodyext-calc-blocks > .pynbodyext-calc-details:not([open]) {
+    flex: 0 1 auto;
 }
 
 .pynbodyext-calc-table,
@@ -141,7 +177,7 @@
 
 .pynbodyext-calc-kv-row {
     display: grid;
-    grid-template-columns: minmax(4.1rem, max-content) minmax(0, 1fr);
+    grid-template-columns: minmax(4.1rem, min(30%, 8rem)) minmax(0, 1fr);
     column-gap: 0.62rem;
     align-items: start;
     padding: 2px 0;
@@ -150,10 +186,16 @@
     border-top: 1px solid var(--pyn-calc-border-soft);
 }
 .pynbodyext-calc-kv-key {
-    white-space: nowrap;
+    overflow-wrap: anywhere;
     color: var(--pyn-calc-text-muted);
     font-weight: 600;
     line-height: 1.28;
+}
+.pynbodyext-calc-table-nowrap .pynbodyext-calc-kv-row {
+    grid-template-columns: minmax(4.1rem, max-content) minmax(0, 1fr);
+}
+.pynbodyext-calc-table-nowrap .pynbodyext-calc-kv-key {
+    white-space: nowrap;
 }
 .pynbodyext-calc-kv-value {
     min-width: 0;
@@ -259,27 +301,49 @@
 }
 
 .pynbodyext-calc-details {
-    margin-top: 0.56rem;
+    margin: 0;
 }
-.pynbodyext-calc-details summary {
+.pynbodyext-calc-details > summary {
     cursor: pointer;
-    color: var(--pyn-calc-text);
-    font-weight: 650;
-    user-select: none;
-    line-height: 1.25;
+    color: var(--pyn-calc-text-muted);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 0.16rem 0;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
 }
-.pynbodyext-calc-details summary:hover {
+.pynbodyext-calc-details > summary::marker,
+.pynbodyext-calc-details > summary:hover {
     color: var(--pyn-calc-accent);
 }
-.pynbodyext-calc-details[open] summary {
+.pynbodyext-calc-details > summary:focus-visible {
+    outline: 2px solid var(--pyn-calc-accent);
+    outline-offset: 1px;
+}
+.pynbodyext-calc-details[open] > summary {
     color: var(--pyn-calc-title);
+    margin-bottom: 0.28rem;
 }
 
 .pynbodyext-calc-metric-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(82px, 1fr));
-    gap: 0.35rem;
-    margin-top: 0.68rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.22rem 0.85rem;
+    margin-bottom: 0.24rem;
+}
+.pynbodyext-calc-metric-grid .pynbodyext-calc-metric {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.24rem;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+}
+.pynbodyext-calc-metric-grid .pynbodyext-calc-metric-label {
+    text-transform: none;
+    font-size: 12px;
+    letter-spacing: normal;
 }
 .pynbodyext-calc-metric-strip {
     display: inline-flex;
@@ -309,11 +373,13 @@
 
 .pynbodyext-calc-badge {
     display: inline-block;
-    margin: 0 0.22rem 0.22rem 0;
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow-wrap: anywhere;
     padding: 0.1rem 0.42rem;
     border-radius: 999px;
-    font-size: 10px;
-    font-weight: 700;
+    font-size: 11px;
+    font-weight: 620;
     line-height: 1.2;
     border: 1px solid transparent;
     vertical-align: middle;

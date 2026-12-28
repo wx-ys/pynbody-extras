@@ -1,0 +1,30 @@
+{
+  "id": "TASK-0037",
+  "type": "task",
+  "status": "review",
+  "title_en": "Compact calculator and result displays and validate bin declarations early",
+  "title_zh": "精简计算器和结果展示并提前校验分箱声明",
+  "owner": "codex",
+  "issue": 0,
+  "created": "2026-12-28",
+  "updated": "2026-12-28",
+  "completed": null,
+  "promoted": [
+    "pynbodyext/calculate/README.md",
+    "pynbodyext/calculate/README.zh-CN.md",
+    "pynbodyext/calculate/REFERENCE.md",
+    "pynbodyext/calculate/bins/README.md",
+    "pynbodyext/calculate/bins/README.zh-CN.md",
+    "tests/test_calculate_render.py",
+    "tests/test_display_styles.py",
+    "tests/test_bin_geometry_integrity.py",
+    "tests/test_bin_repr.py"
+  ],
+  "resolution": null,
+  "pr": null,
+  "related": [],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

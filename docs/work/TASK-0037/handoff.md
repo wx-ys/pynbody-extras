@@ -1,0 +1,32 @@
+## 2026-12-28 — (agent / device)
+
+- State: draft
+- Done: created the work item
+- Next: fill in the acceptance criteria
+- Commands:
+- Failing test: none
+- Blockers: none
+- Files:
+- Env:
+
+## 2026-12-28 — Codex
+
+- State: review
+- Done: reproduced the three notebook examples. Separated calculator inputs and scope from folded sections, preserved all declared leaf steps including repeats, and distinguished stored results and non-reconstructible recipes. Bounded grid, array and diagnostic previews. Moved static checks to Bin1D construction and migrated query-only examples. Regenerated the disclosure catalogue.
+- Next: review the constructor migration, then integrate and regenerate shared outputs.
+- Commands: ran the display, bin, result and replay tests, built the offline catalogue and checked the repository using the Makefile equivalents.
+- Failing test: initial tests exposed late geometry errors, verbose axes and address-only saved grids. The new lazy-array test first blocked its own setup. It now instruments only rendering. A stale catalogue was refreshed and the sandboxed local Git clone was rerun outside the sandbox.
+- Blockers: none for review. Rich output still contains the expanded reports. Browser heights depend on host styles and fonts.
+- Files: see the promoted guides and tests in meta.json.
+- Env: Windows, managed Python 3.11.15 with existing native binaries and local snapshot fixtures. At 640 CSS pixels in headless Chrome, the filtered property, nested frame and 25-bin radial grid changed from 389/254/608 to 101/100/124 pixels high. At 320 pixels the 12 examples retained the card width when opening each section.
+
+## 2026-12-28 — Verification
+
+- State: review
+- Done: 540 final focused and integration cases passed. Seven valid recipes matched main at 3bc3dc1 for the full hash, signature JSON, pretty expression and dependency tree. Included the original right-nested chain, its scoped radial bin and all three ways of declaring bins.
+- Next: review and integrate on main. The new construction requirement applies to discovery-only axes too.
+- Commands: distribution version and lock checks, Ruff, both mypy checks, the fast suite, all pytest markers, disclosure refresh and check, and the work item index and checks against origin/main. With no Make executable, used uv run --no-sync python in the managed environment.
+- Failing test: fast run 9,295 passed and 2 failed. Full run 9,370 passed and 1 failed. Regenerating the packaged catalogue fixed the fast run's stale guide check. Git for Windows could not create its MSYS process object for a local shallow clone in the sandbox in both runs. Both complete affected modules passed outside the sandbox, 62 tests. The long runs started before the final display refinements and extra regressions, covered in the final focused run.
+- Blockers: none for review. Full suite reported 15 warnings from SQLite, the empty-selection example and upstream pynbody usage and HDF units.
+- Files: tests/test_disclosure.py, tests/test_docs_work_items.py and the promoted tests.
+- Env: same Windows environment, using cached build dependencies for the full run.

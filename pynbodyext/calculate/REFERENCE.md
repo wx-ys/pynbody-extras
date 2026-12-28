@@ -91,10 +91,12 @@ Use these terms exactly. Don't drift to synonyms.
   *Not* a data property: every style shows the same fields, only the markup
   differs.
 - **`Card`** (`display.py`) — the style-neutral description of what an object
-  shows: a title, `label -> value` rows and blocks (`Fields`, `Table`, `Metrics`,
+  shows: a title, optional badges, `label -> value` rows and blocks (`Fields`, `Table`, `Metrics`,
   `Pre`, `Section`). Values are fragments (plain values, `Code`, `Badge`), never
   pre-rendered HTML. Objects build a card in `_repr_card()`; one renderer per repr
-  style turns it into markup (`register_repr_style` adds a dialect).
+  style turns it into markup (`register_repr_style` adds a dialect). Notebook objects
+  honor MIME filters. Requesting only `text/plain` skips all HTML report builders.
+  Rich HTML includes the contents of folded sections for offline inspection.
 - **`InfoView`** (`display.py`) — mixin for a value object that renders itself.
   The subclass defines `_display_rows()` once; the mixin derives the compact
   `__repr__` and the per-style HTML. Adopted by `ProvenanceInfo`, `PerfSummary`,

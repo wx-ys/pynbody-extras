@@ -211,7 +211,7 @@ except (RuntimeError, ValueError) as exc:
     assert "zz_invalid" in str(exc) and reason in str(exc), str(exc)
 else:
     raise AssertionError("invalid provider was accepted")
-Bin1D("x")["count"]
+Bin1D("x", nbins=1)["count"]
 """,
         group,
         str(tmp_path),
@@ -246,7 +246,7 @@ except KeyError as exc:
     assert 'already registered' in str(exc)
 else:
     raise AssertionError('unexpected replacement of A2')
-assert Bin1D('rxy').queries.fourier().amplitude.name == 'A2'
+assert Bin1D('rxy', nbins=1).queries.fourier().amplitude.name == 'A2'
 """)
 
 

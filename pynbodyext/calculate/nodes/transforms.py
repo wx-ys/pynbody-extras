@@ -123,6 +123,7 @@ from pynbodyext.calculate.result.enums import (
 )
 from pynbodyext.calculate.runtime import CalcRuntime, TransformRuntime
 from pynbodyext.calculate.runtime.input import NodeInput, TransformResult
+from pynbodyext.calculate.runtime.scopes import _filter_label
 from pynbodyext.calculate.runtime.transform_scope import PipelineTransformScope
 
 from .runtime_base import RuntimeCalculatorBase
@@ -257,6 +258,17 @@ class TransformBase(RuntimeCalculatorBase[TransformResult[HandleT], HandleT], Ge
         if self.measure_filter is not None:
             fields.append(("measure", self.measure_filter))
         return fields
+
+    def _step_labels(self) -> tuple[str, ...]:
+        return (self.log_label,)
+
+    def _repr_summary_rows(self) -> list[tuple[str, Any]]:
+        rows = super()._repr_summary_rows()
+        if self.revert_policy != RevertPolicy.ALWAYS:
+            rows.append(("revert", display_value(self.revert_policy)))
+        if self.measure_filter is not None:
+            rows.append(("measure", _filter_label(self.measure_filter)))
+        return rows
 
     def revert(self, policy: RevertPolicy | str | bool = RevertPolicy.ALWAYS) -> TransformBase[HandleT]:
         """Return a copy with a different revert policy."""
@@ -482,15 +494,24 @@ class TransformChain(TransformBase[tuple[TransformStep, ...]]):
             raise TypeError("Apply measurement filters to individual transforms before chaining.")
         return list(self.transforms)
 
+    def _step_labels(self) -> tuple[str, ...]:
+        """Walk the declared sequence for display only. A repeated step runs again."""
+        labels: list[str] = []
+        pending = list(reversed(self.transforms))
+        while pending:
+            step = pending.pop()
+            if isinstance(step, TransformChain):
+                pending.extend(reversed(step.transforms))
+            else:
+                labels.append(step.log_label)
+        return tuple(labels)
+
     def _repr_fields(self) -> list[tuple[str | None, Any]]:
-        fields: list[tuple[str | None, Any]] = [("steps", len(self.transforms))]
-        if self.name is not None:
-            fields.append(("name", self.name))
-        return fields
+        return [("steps", len(self._step_labels())), *super()._repr_fields()]
 
     def _repr_summary_rows(self) -> list[tuple[str, Any]]:
         rows = super()._repr_summary_rows()
-        rows.append(("steps", " -> ".join(transform.log_label for transform in self.transforms)))
+        rows.append(("steps", " -> ".join(self._step_labels())))
         return rows
 
     def build_handle(self, sim: SimSnap, target: TransformTarget, params: Any = None) -> tuple[TransformStep, ...]:

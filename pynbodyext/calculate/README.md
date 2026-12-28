@@ -44,6 +44,26 @@ includes the root and visits a shared child under each parent.
 | Reuse a result or retrieve a saved version | [ResultStore](store/README.md) |
 | Compare objects and measurements | [SampleTable](sample.py) or [StudyTable](study/table.py) |
 
+## Inspect a recipe or result in a notebook
+
+The rich card previews non-default inputs and the active scope. Expand
+**Overview** for cache and dependency information, **Parameters** for all
+settings including defaults, and **Signature** for the expression and full hash.
+The `not reconstructible` badge means the signature alone cannot rebuild this recipe.
+Nested transform chains show their steps in declaration order. The dependency tree
+keeps the original grouping, so its direct child count can differ from the step count.
+
+Results show the status and a short value preview. Larger arrays show their
+shape, dtype and available units. Expand **Named values** to inspect outputs.
+Collected errors open automatically. Select a node to see its traceback.
+The `from store` badge marks a read from storage. A version ID also appears on
+a freshly saved result. Use `result.store_ref` to retrieve the exact version.
+For the measured data use `result.value` or `result.get("total")`.
+
+When publishing a notebook to GitHub, use `with display.repr_style("simple"):`
+after `from pynbodyext.calculate import display`. This style lists report
+attributes such as `result.execution_tree` for separate inspection.
+
 ## Pass a value or a recipe to a calculator
 
 Suppose a property declares `value: Param[object]` and reads `params["value"]`

@@ -570,6 +570,8 @@ class Card:
         Ordered label and value pairs in the header.
     blocks : Sequence[Block]
         Content blocks and nested sections in display order.
+    badges : Sequence[Badge]
+        Short labels next to the title, such as the node kind or run status.
 
     See Also
     --------
@@ -591,6 +593,7 @@ class Card:
     title: str
     rows: Sequence[tuple[str, Fragment]] = ()
     blocks: Sequence[Block] = field(default_factory=tuple)
+    badges: Sequence[Badge] = ()
 
     def sections(self) -> list[Section]:
         """Every section of the card, nested ones included, in document order."""
@@ -780,11 +783,13 @@ class RichRenderer(_BlockDispatch):
     def card(self, card: Card) -> str:
         """Render the card title, rows and blocks with the notebook stylesheet."""
         rows = self.fields(Fields(card.rows), scroll=False) if card.rows else ""
+        badges = "".join(self.fragment(badge) for badge in card.badges)
+        blocks = f"<div class='{self._cls('blocks')}'>{self.blocks(card.blocks)}</div>" if card.blocks else ""
         return (
             f"{HTML_STYLE}"
             f"<div class='{self._cls('card')}'>"
-            f"<div class='{self._cls('title')}'>{html_escape(card.title)}</div>"
-            f"{rows}{self.blocks(card.blocks)}"
+            f"<div class='{self._cls('title')}'>{html_escape(card.title)}{badges}</div>"
+            f"{rows}{blocks}"
             "</div>"
         )
 
@@ -861,7 +866,8 @@ class SimpleRenderer(_BlockDispatch):
     def card(self, card: Card) -> str:
         """Render a basic HTML card with headings, tables and attribute hints for further details."""
         rows = self.fields(Fields(card.rows)) if card.rows else ""
-        return f"<h4>{html_escape(card.title)}</h4>{rows}{self.blocks(card.blocks)}{self.drilldowns(card)}"
+        badges = "".join(f" {self.fragment(badge)}" for badge in card.badges)
+        return f"<h4>{html_escape(card.title)}{badges}</h4>{rows}{self.blocks(card.blocks)}{self.drilldowns(card)}"
 
 
 _RENDERERS: dict[str, CardRenderer] = {"rich": RichRenderer(), "simple": SimpleRenderer()}
@@ -959,6 +965,17 @@ def mimebundle(text: str, html: str) -> dict[str, str]:
 # ---------------------------------------------------------------------------
 
 
+def _requested_bundle(
+    text: Callable[[], str], html: Callable[[], str], include: Any, exclude: Any
+) -> dict[str, str]:
+    """Build only the requested formats. A text-only client never needs the HTML reports."""
+    return {
+        mime: render()
+        for mime, render in (("text/plain", text), ("text/html", html))
+        if (include is None or mime in include) and (exclude is None or mime not in exclude)
+    }
+
+
 class ViewObject:
     """A sectioned view of a container (named values, warnings, errors).
 
@@ -997,14 +1014,14 @@ class ViewObject:
 
     def _repr_card(self) -> Card:
         summary = self._summary()
-        blocks = [Section(label or summary, [Pre(body)]) for label, body in self._sections() if body]
+        blocks = [Section(label or "Details", [Pre(body)]) for label, body in self._sections() if body]
         return Card(self._title(), [("value", Code(summary))], blocks)
 
     def _repr_html_(self) -> str:
         return self._repr_card().html()
 
     def _repr_mimebundle_(self, include: Any = None, exclude: Any = None) -> dict[str, str]:
-        return self._repr_card().mimebundle(self._summary())
+        return _requested_bundle(self._summary, self._repr_html_, include, exclude)
 
 
 class InfoView:
@@ -1057,7 +1074,10 @@ class InfoView:
         return []
 
     def _display_summary(self) -> str:
-        parts = ", ".join(f"{key}={compact_repr(value, max_length=48)}" for key, value in self._display_rows())
+        rows = self._display_rows()
+        parts = ", ".join(f"{key}={compact_repr(value, max_length=48)}" for key, value in rows[:6])
+        if len(rows) > 6:
+            parts += f", +{len(rows) - 6} more"
         return f"{self._display_title()}({parts})"
 
     def __repr__(self) -> str:
@@ -1069,13 +1089,18 @@ class InfoView:
         return repr(self)
 
     def _repr_card(self) -> Card:
-        return Card(self._display_title(), self._display_rows(), self._display_blocks())
+        rows = self._display_rows()
+        blocks = self._display_blocks()
+        if len(rows) > 6:
+            blocks = [Section(f"More fields ({len(rows) - 3})", [Fields(rows[3:])]), *blocks]
+            rows = rows[:3]
+        return Card(self._display_title(), rows, blocks)
 
     def _repr_html_(self) -> str:
         return self._repr_card().html()
 
     def _repr_mimebundle_(self, include: Any = None, exclude: Any = None) -> dict[str, str]:
-        return self._repr_card().mimebundle(repr(self))
+        return _requested_bundle(lambda: repr(self), self._repr_html_, include, exclude)
 
 
 class TextReport(str):
@@ -1111,7 +1136,7 @@ class TextReport(str):
         return self._repr_card().html()
 
     def _repr_mimebundle_(self, include: Any = None, exclude: Any = None) -> dict[str, str]:
-        return self._repr_card().mimebundle(str(self))
+        return _requested_bundle(lambda: str(self), self._repr_html_, include, exclude)
 
     def _repr_pretty_(self, printer: Any, cycle: bool) -> None:
         printer.text(str(self))

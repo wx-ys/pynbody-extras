@@ -4,6 +4,15 @@
 
 可以先运行[三颗恒星的示例](../../../README.zh-CN.md#第一次分箱)，无需快照文件。
 
+每个 `Bin1D` 轴在构造时须选定一种分箱方式。可以指定正整数箱数，如
+`Bin1D("r", nbins=25)`，也可以传入 `edges`，或成对传入 `lows` 和 `highs`。
+仅按箱数生成边界时能设置 `vmin` 和 `vmax`，缺省端点在运行时从有限值推断。
+由计算器或函数给出的箱数也在运行时校验。如果只想查列名，原来的
+`Bin1D("r").queries` 请改成 `Bin1D("r", nbins=1).queries`，再调用 `names()` 或 `describe()`。
+
+轴预览只列首个下界与末个上界。可通过 `axis.mins` 和 `axis.maxs` 检查区间之间的空隙。
+已保存网格只预览部分列名，用 `saved.keys()` 查看完整列表。
+
 | 任务 | 入口 |
 | --- | --- |
 | 执行前检查某个量的定义 | `axis.queries.describe("mass.mean")` |

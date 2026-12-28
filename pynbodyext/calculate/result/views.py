@@ -13,9 +13,62 @@ These views use the owning result for name resolution without importing the resu
 
 from __future__ import annotations
 
-from typing import Any
+from itertools import islice
+from typing import TYPE_CHECKING, Any
+
+import numpy as np
+from pynbody.array import IndexedSimArray
 
 from pynbodyext.calculate.display import InfoView, ViewObject, compact_repr
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+
+def _named_preview(values: Mapping[str, Any]) -> str:
+    names = tuple(islice(values, 6))
+    preview = compact_repr(names, max_length=96)
+    return f"{preview} +{len(values) - len(names)} more" if len(values) > len(names) else preview
+
+
+def _array_preview(value: np.ndarray | IndexedSimArray, max_length: int) -> str:
+    """IndexedSimArray.__repr__ materializes the particle selection, even for a short preview."""
+    try:
+        description = f"shape={value.shape}, dtype={value.dtype}"
+        small = isinstance(value, np.ndarray) and value.size <= 6 and not value.dtype.hasobject
+    except Exception:
+        return f"<{type(value).__name__}>"
+    try:
+        units = getattr(value, "units", None)
+        unit_label = str(units) if units is not None else ""
+    except Exception:
+        unit_label = "unavailable"
+    if small:
+        text = compact_repr(value, max_length=max_length + 1)
+        if len(text) <= max_length and (not unit_label or unit_label in text):
+            return text
+    suffix = f", units={unit_label}" if unit_label else ""
+    return f"{type(value).__name__}({description}{suffix})"
+
+
+def _value_preview(value: Any, *, max_length: int = 180, _depth: int = 0) -> str:
+    """Keep small pipeline outputs readable without calling repr on nested lazy arrays."""
+    if isinstance(value, (np.ndarray, IndexedSimArray)):
+        return _array_preview(value, max_length)
+    if type(value) in (dict, list, tuple):
+        if _depth >= 2 or len(value) > 6:
+            return f"{type(value).__name__}(len={len(value)})"
+
+        def preview(item: Any) -> str:
+            return _value_preview(item, max_length=max_length, _depth=_depth + 1)
+
+        if isinstance(value, dict):
+            text = "{" + ", ".join(f"{preview(k)}: {preview(v)}" for k, v in value.items()) + "}"
+        else:
+            left, right = ("[", "]") if isinstance(value, list) else ("(", ",)" if len(value) == 1 else ")")
+            text = left + ", ".join(map(preview, value)) + right
+        return text if len(text) <= max_length else text[: max_length - 3] + "..."
+    return compact_repr(value, max_length=max_length)
 
 
 def _line_count(text: str) -> str:
@@ -44,10 +97,10 @@ class NamedView(ViewObject, dict[str, Any]):
         return "Named"
 
     def _summary(self) -> str:
-        return f"named={tuple(self.keys())!r}"
+        return f"named={_named_preview(self)}"
 
     def _sections(self) -> list[tuple[str | None, str]]:
-        return [(None, ", ".join(compact_repr(value, max_length=80) for value in self.values()))]
+        return [(None, "\n".join(f"{key}: {compact_repr(value)}" for key, value in self.items()))]
 
 
 class _MessageList(ViewObject, list[Any]):
@@ -68,6 +121,15 @@ class ErrorListView(_MessageList):
 
     def _title(self) -> str:
         return "Errors"
+
+    def _sections(self) -> list[tuple[str | None, str]]:
+        messages = [
+            f"{error.phase or '-'} | {error.error_type}: {error.message}"
+            if hasattr(error, "error_type")
+            else str(error)
+            for error in self
+        ]
+        return [(None, "\n".join(messages))]
 
 
 class WarningListView(_MessageList):
@@ -95,7 +157,7 @@ class NamedValuesView(InfoView, dict[str, Any]):
     def _display_rows(self) -> list[tuple[str, Any]]:
         if not self:
             return [("values", "-")]
-        return [(name, compact_repr(value, max_length=180)) for name, value in self.items()]
+        return [(name, _value_preview(value)) for name, value in self.items()]
 
 
 class ReportsView(InfoView, dict[str, str]):

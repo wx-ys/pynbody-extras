@@ -24,6 +24,7 @@ from pynbodyext.calculate.display import (
     Pre,
     Section,
     TextReport,
+    _requested_bundle,
     compact_repr,
     display_value,
 )
@@ -450,59 +451,82 @@ class _CalculatorDisplayMixin(_CalculatorContract):
         printer.text(f"{self.__class__.__name__}(...)" if cycle else repr(self))
 
     #: Summary rows rendered as badges, and their tone.
-    _REPR_BADGE_TONES: ClassVar[dict[str, str]] = {
-        "kind": "info",
-        "cache": "neutral",
-        "record": "neutral",
-        "scope": "neutral",
-    }
+    _REPR_BADGE_TONES: ClassVar[dict[str, str]] = {"kind": "info", "cache": "neutral", "record": "neutral"}
 
-    def _repr_parameter_blocks(self) -> list[Block]:
-        """The *Parameters* section: every signature parameter and its value."""
-        from pynbodyext.calculate.result.signature import calculator_parameter_rows
+    @staticmethod
+    def _input_preview(parameters: list[tuple[str, str, bool]]) -> tuple[Code | Badge, ...]:
+        """Show distinguishing arguments within a small budget. Keep the full table below."""
+        inputs = [f"{key}={value}" for key, value, default in parameters if not default]
+        preview: list[Code | Badge] = []
+        remaining = 96
+        for item in inputs:
+            text = item if len(item) <= 44 else item[:41] + "..."
+            if len(text) > remaining or len(preview) == 5:
+                preview.append(Badge(f"+{len(inputs) - len(preview)} more"))
+                break
+            preview.append(Code(text))
+            remaining -= len(text) + 1
+        return tuple(preview)
 
-        rows = [
-            (name, (Code(value), Badge("default")) if is_default else Code(value))
-            for name, value, is_default in calculator_parameter_rows(self)
-        ]
-        if not rows:
-            return []
-        return [Section("Parameters", [Fields(rows, monospace=True)], collapsible=False)]
-
-    def _repr_signature_blocks(self) -> list[Block]:
+    @staticmethod
+    def _signature_section(signature: CalculatorSignature, expression: str) -> Section:
         """The *Signature* section: the identity a result is stored under."""
-        signature = self.to_signature()
         rows: list[tuple[str, Any]] = [
-            ("expression", Code(signature.pretty())),
+            ("expression", Code(expression)),
             ("hash", Code(signature.hash)),
             ("reconstructible", Badge("yes", "ok") if signature.constructible else Badge("no", "warn")),
         ]
         if signature.non_constructible_paths:
             rows.append(("not reconstructible at", ", ".join(signature.non_constructible_paths)))
-        return [Section("Signature", [Fields(rows, nowrap=True, monospace=True)])]
+        return Section("Signature", [Fields(rows, monospace=True)])
 
     def _repr_card(self) -> Card:
         """What this calculator shows in a notebook, in every repr style."""
-        rows: list[tuple[str, Any]] = []
-        for key, value in self._repr_summary_rows():
-            if key == "signature":
-                rows.append((key, Code(value)))
+        from pynbodyext.calculate.result.signature import calculator_parameter_rows
+
+        preview: list[tuple[str, Any]] = []
+        metadata: list[tuple[str, Any]] = []
+        badges: list[Badge] = []
+        signature = self.to_signature()
+        expression = signature.pretty()
+        parameters = calculator_parameter_rows(self)
+        inputs = self._input_preview(parameters)
+        if self.kind == BuiltinKinds.OP:
+            preview.append(("expression", Code(expression if len(expression) <= 96 else expression[:93] + "...")))
+        elif inputs:
+            preview.append(("inputs", inputs))
+        for key, raw in self._repr_summary_rows():
+            value = raw
+            if key in {"signature", "scope"}:
+                value = Code(raw)
             elif key in self._REPR_BADGE_TONES:
-                rows.append((key, Badge(display_value(value), self._REPR_BADGE_TONES[key])))
+                value = Badge(display_value(raw), self._REPR_BADGE_TONES[key])
+            if key == "kind":
+                badges.append(value)
+            elif key in {"steps", "scope", "outputs", "measure", "revert"}:
+                preview.append((key, value))
+            elif key == "label" and value != type(self).__name__:
+                preview.insert(0, (key, value))
             else:
-                rows.append((key, value))
-        blocks: list[Block] = [
-            *self._repr_parameter_blocks(),
-            *self._repr_signature_blocks(),
-            Section.drilldown("Dependency tree", "dependency_tree", lambda: Pre(self.dependency_tree)),
-        ]
-        return Card(self.__class__.__name__, rows, blocks)
+                metadata.append((key, value))
+        if not signature.constructible:
+            badges.append(Badge("not reconstructible", "warn"))
+        blocks: list[Block] = [Section("Overview", [Fields(metadata)])]
+        if parameters:
+            rows = [
+                (name, (Code(value), Badge("default")) if default else Code(value))
+                for name, value, default in parameters
+            ]
+            blocks.append(Section("Parameters", [Fields(rows, monospace=True)]))
+        blocks.append(self._signature_section(signature, expression))
+        blocks.append(Section.drilldown("Dependency tree", "dependency_tree", lambda: Pre(self.dependency_tree)))
+        return Card(type(self).__name__, preview, blocks, badges)
 
     def _repr_html_(self) -> str:
         return self._repr_card().html()
 
     def _repr_mimebundle_(self, include: Any = None, exclude: Any = None) -> dict[str, str]:
-        return self._repr_card().mimebundle(repr(self))
+        return _requested_bundle(lambda: repr(self), self._repr_html_, include, exclude)
 
     @property
     def dependency_tree(self) -> TextReport:

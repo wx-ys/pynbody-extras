@@ -24,7 +24,7 @@ assert not any(m.startswith("pynbodyext.properties.") for m in sys.modules)
 from pynbodyext.calculate import CalculatorBase, PropertyBase, Post
 assert not any(m.startswith("pynbodyext.calculate.bins.") for m in sys.modules)
 from pynbodyext.calculate import Bin1D
-p = Bin1D("x")["count"]
+p = Bin1D("x", nbins=1)["count"]
 assert CalculatorBase.from_key(p.signature_key).signature_key == p.signature_key
 assert not any(m.startswith("pynbodyext.extensions.") for m in sys.modules)
 """)
@@ -110,7 +110,7 @@ class Broken:
             raise ImportError("unrelated provider")
 sys.meta_path.insert(0,Broken())
 from pynbodyext.calculate import Bin1D,CalculatorBase
-x,y,z = map(Bin1D,"xyz")
+x, y, z = (Bin1D(axis, nbins=1) for axis in "xyz")
 for obj in (x["count"], x["count"].profile,(x@y)["count"].image,(x@y@z)["count"].volume):
     assert CalculatorBase.from_key(obj.signature_key).signature_key == obj.signature_key
 """)

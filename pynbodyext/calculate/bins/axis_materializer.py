@@ -122,20 +122,12 @@ class _AxisSpec:
             resolver = _AxisResolver(sim, ctx, input, (*edge_prefix, "init", name))
             return _boundary_values(plan.resolve_param_with(resolver, name), name)
 
-        generated = any(x is not None for x in (plan.vmin, plan.vmax, plan.nbins))
-        paired = plan.lows is not None or plan.highs is not None
+        # A mutable plan can change after construction.
+        plan._check_axis_definition()
         common = (plan.prop, plan.include_rightmost, plan.units, plan.mode)
         if plan.edges is not None:
-            if generated:
-                raise ValueError("edges cannot be mixed with vmin/vmax/nbins.")
-            if paired:
-                raise ValueError("edges cannot be mixed with lows/highs.")
             return cls(*common, edges=value("edges"))
-        if paired:
-            if generated:
-                raise ValueError("lows/highs cannot be mixed with vmin/vmax/nbins.")
-            if plan.lows is None or plan.highs is None:
-                raise ValueError("lows and highs must be provided together.")
+        if plan.lows is not None:
             return cls(*common, lows=value("lows"), highs=value("highs"))
         return cls(*common, nbins=value("nbins"), vmin=value("vmin"), vmax=value("vmax"))
 
@@ -267,10 +259,7 @@ class AxisMaterializer:
         >>> grid = Bin1D("x", 0.1, 10, 2, mode="log")(sim)
         >>> np.testing.assert_allclose(grid.edges, [0.1, 1, 10])
         """
-        nbins = spec.nbins
-        if nbins is None:
-            raise ValueError("nbins is required when edges or lows/highs are not provided.")
-        nbins = as_integer(nbins, "nbins")
+        nbins = as_integer(spec.nbins, "nbins")
 
         vmin, vmax = spec.vmin, spec.vmax
 

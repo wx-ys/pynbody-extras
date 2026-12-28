@@ -580,7 +580,7 @@ def test_calculator_card_sections() -> None:
     calc = Sphere("30 kpc")
     with repr_style("rich"):
         titles = _card_titles(calc._repr_html_())
-    assert titles == ["Parameters", "Signature", "Dependency tree"]
+    assert titles == ["Overview", "Parameters", "Signature", "Dependency tree"]
 
     card = calc._repr_card()
     assert card.drilldown_attrs() == ("dependency_tree",)
@@ -617,7 +617,198 @@ def test_a_pipeline_card_has_no_parameter_section() -> None:
 
     with repr_style("rich"):
         titles = _card_titles(make_pipeline()._repr_html_())
-    assert titles == ["Signature", "Dependency tree"]
+    assert titles == ["Overview", "Signature", "Dependency tree"]
+
+
+def test_compact_calculator_previews_distinguish_settings_without_expanding_defaults() -> None:
+    from pynbodyext.calculate import Bin1D
+    from pynbodyext.filters import FamilyFilter
+    from pynbodyext.properties import ParamContain
+
+    default = ParamContain().filter(FamilyFilter("star"))
+    card = default._repr_card()
+    assert all(section.collapsible and not section.open for section in card.sections())
+    rich = card.html("rich")
+    header, details = rich.split("<details", 1)
+    assert "property" in header and "FamilyFilter" in header and "star" in header
+    assert "legacy" not in header and "legacy" in details
+    assert default.signature_hash() in details
+    assert "inputs" not in header
+
+    grid = Bin1D("r", nbins=25).with_active(["vz.mean@mass"])
+    assert repr(grid) == 'Bin1D("r", nbins=25, active=("vz.mean@mass",))'
+    rich = grid._repr_card().html("rich")
+    header, details = rich.split("<details", 1)
+    assert all(key in header for key in ("prop=", "nbins=25", "vz.mean@mass"))
+    assert "include_rightmost" not in header and "include_rightmost" in details
+    assert "<summary>Parameters</summary>" in rich
+    assert " open><summary>" not in rich
+
+
+def test_nested_transform_steps_in_scope_and_card_keep_repeats_and_recipe() -> None:
+    from pynbodyext.calculate import Bin1D, TransformChain, TransformPlan
+    from pynbodyext.calculate.display import html_escape
+    from pynbodyext.transforms import ShiftPosTo, ShiftVelTo, WrapBox
+
+    pair = TransformPlan(ShiftPosTo("ssc"), ShiftVelTo("com"), name="centre")
+    chain = WrapBox().then(TransformChain(pair, pair, WrapBox().named("last <step>")))
+    signature = chain.signature_text()
+    tree = chain.dependency_tree
+    order = "WrapBox -> ShiftPosTo -> ShiftVelTo -> ShiftPosTo -> ShiftVelTo -> last <step>"
+    assert "steps=6" in repr(chain)
+    assert dict(chain._repr_summary_rows())["steps"] == order
+    scope = Bin1D("r", nbins=2).transform(chain).scope
+    assert order in scope.short_label()
+    for obj in (chain, scope):
+        for style in ("rich", "simple"):
+            html = obj._repr_card().html(style)
+            assert html_escape(order) in html
+            assert "<step>" not in html
+    assert len(chain.transforms) == 2
+    assert "centre" in tree and chain.dependency_tree == tree
+    assert chain.signature_text() == signature
+
+
+def test_scope_keeps_named_chains_and_transform_measurement_selection() -> None:
+    from pynbodyext.filters import FamilyFilter
+    from pynbodyext.transforms import ShiftPosTo, WrapBox
+
+    shift = ShiftPosTo("ssc").filter(FamilyFilter("gas"))
+    chain = WrapBox().then(shift).named("disk <frame>")
+    scope = MassSum().transform(chain).scope
+    assert "disk <frame> (WrapBox -> ShiftPosTo)" in scope.short_label()
+    assert "gas" in shift._repr_card().html("rich").split("<details", 1)[0]
+
+
+def test_operation_and_unreconstructible_signature_are_visible_when_closed() -> None:
+    from pynbodyext.calculate import LambdaProperty
+
+    op = MassSum() * 2
+    assert "MassSum() * 2" in op._repr_card().html("rich").split("<details", 1)[0]
+    opaque = LambdaProperty(lambda sim: 1)
+    assert "not reconstructible" in opaque._repr_card().html("rich").split("<details", 1)[0]
+
+
+def test_result_distinguishes_writing_a_version_from_reading_it() -> None:
+    from pynbodyext.calculate import InMemoryResultStore
+    from pynbodyext.properties import ParamSum
+
+    options = {"store": InMemoryResultStore(), "sim_identity": lambda sim: ("sim", "fixture")}
+    calc = ParamSum("mass")
+    fresh = calc.run(make_sim(), **options)
+    loaded = calc.run(make_sim(), **options)
+    assert fresh.store_ref == loaded.store_ref and fresh.store_ref.version_id
+    assert "from_store=True" in repr(loaded) and "from_store" not in repr(fresh)
+    for style in ("rich", "simple"):
+        assert fresh.store_ref.version_id in fresh._repr_card().html(style)
+        assert "from store" not in fresh._repr_card().html(style)
+        assert "from store" in loaded._repr_card().html(style)
+
+
+def test_bin_edges_preview_is_bounded_without_losing_the_parameters() -> None:
+    from pynbodyext.calculate import Bin1D
+
+    plan = Bin1D("r", edges=list(range(2000)))
+    assert len(repr(plan)) < 120 and "..." in repr(plan)
+    header, details = plan._repr_card().html("rich").split("<details", 1)
+    assert "1999" not in header and "1999" in details
+    grid = Bin1D("r", nbins=2).run(make_sim())
+    assert "shape=(2,)" in repr(grid) and "axes=r" in grid._repr_html_()
+
+
+def test_rich_result_folds_success_but_opens_complete_errors() -> None:
+    from pynbodyext.calculate.result.result import ErrorInfo
+
+    result = _result()
+    node = result.get_named("m")
+    assert " open><summary>" not in result._repr_card().html("rich")
+    assert " open><summary>" not in node._repr_card().html("rich")
+    result.warnings.append("particle <cut>")
+    for index in range(10):
+        result.errors.append(ErrorInfo("ValueError", "x" * 70 + f" <bad {index}>", phase="calculate"))
+    rich = result._repr_card().html("rich")
+    assert " open><summary>Errors</summary>" in rich
+    assert " open><summary>Execution tree</summary>" not in rich
+    assert "particle &lt;cut&gt;" in rich
+    assert "&lt;bad 9&gt;" in rich and "&lt;bad 9&gt;" in result.errors._repr_html_()
+    assert "<bad 9>" not in rich
+
+
+def test_array_previews_keep_units_and_shape_without_rendering_elements() -> None:
+    import numpy as np
+    from pynbody.array import SimArray
+
+    from pynbodyext.calculate.result.views import NamedValuesView
+
+    class NoRepr(SimArray):
+        def __repr__(self):
+            raise AssertionError("rendered all array elements")
+
+    values = SimArray(np.arange(200.0), "Msol").view(NoRepr)
+    result = _result()
+    result.value = values
+    result.root.record.value = values
+    result.root.record.stored_value = True
+    for obj in (result, result.root, NamedValuesView({"m": values})):
+        for style in ("rich", "simple"):
+            html = obj._repr_card().html(style)
+            assert "Msol" in html and "(200,)" in html and "float64" in html
+    assert "Msol" in repr(result) and "Msol" in repr(result.root)
+
+
+def test_previews_do_not_materialize_indexed_particles_even_in_pipeline_outputs(monkeypatch) -> None:
+    import numpy as np
+    from pynbody.array import IndexedSimArray
+
+    from pynbodyext.calculate.result.views import NamedValuesView
+
+    sim = make_sim()
+    sim["mass"].units = "Msol"
+    selection = sim[np.array([4, 1])]["mass"]
+    assert isinstance(selection, IndexedSimArray)
+    calls = []
+
+    def unexpected(*args, **kwargs):
+        calls.append(1)
+        raise AssertionError("preview requested a dense particle array")
+
+    result = _result()
+    monkeypatch.setattr(IndexedSimArray, "__array__", unexpected)
+    result.value = result.root.record.value = selection
+    result.root.record.stored_value = True
+    values = NamedValuesView({"pipeline": {"mass": selection}})
+    for obj in (result, result.root, values):
+        assert "IndexedSimArray" in repr(obj)
+        assert "Msol" in obj._repr_html_()
+    assert not calls
+
+
+def test_preview_handles_unavailable_units_and_overlong_small_arrays() -> None:
+    import numpy as np
+    from pynbody.array import SimArray
+
+    class Detached(np.ndarray):
+        @property
+        def units(self):
+            raise ValueError("detached")
+
+    result = _result()
+    result.value = np.arange(9).view(Detached)
+    assert "units=unavailable" in repr(result)
+    assert "units=unavailable" in result._repr_html_()
+    result.root.record.value = SimArray(np.arange(6) * np.pi, "Msol")
+    result.root.record.stored_value = True
+    assert "Msol" in repr(result.root)
+
+
+def test_long_info_and_named_views_keep_every_row_in_html() -> None:
+    from pynbodyext.calculate.result.views import NamedValuesView
+
+    values = NamedValuesView({f"mass{i}": i for i in range(80)})
+    assert "+74 more" in repr(values)
+    header, details = values._repr_card().html("rich").split("<details", 1)
+    assert "mass0" in header and "mass79" not in header
+    assert "mass79" in details and "mass79" in values._repr_card().html("simple")
 
 
 def _emitted_card_classes(html: str) -> set[str]:

@@ -264,8 +264,8 @@ def test_external_extensions_replay_conditions_discovery_and_cache():
     axis = Bin1D("rxy", edges=[0, 1, 2, 3])
     query = probe_large(threshold=3)
     assert {"probe_large", "A2", "toomre_q_star"} <= set(axis.queries.names())
-    assert "probe_large" not in Bin1D("x", alias="rxy").queries.names()
-    assert "A2" not in (axis @ Bin1D("y")).queries.names()
+    assert "probe_large" not in Bin1D("x", nbins=1, alias="rxy").queries.names()
+    assert "A2" not in (axis @ Bin1D("y", nbins=1)).queries.names()
     plan = axis.with_active([query, "probe_large"])
     sig = plan.to_signature()
     assert sig.stable and sig.constructible

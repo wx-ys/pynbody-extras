@@ -15,9 +15,11 @@ from typing import Any, overload
 import numpy as np
 from pynbody.array import SimArray
 
+from pynbodyext.calculate.display import compact_repr
 from pynbodyext.kernels.intervals import assign_intervals
 from pynbodyext.util._integers import is_integer
 from pynbodyext.util._type import register_annotation_names
+from pynbodyext.util.arrays import unit_label_for_storage
 
 from ._axis_edges import (
     BIN_ALGORITHMS as BIN_ALGORITHMS,
@@ -409,6 +411,18 @@ class BinAxis:
     def nbins(self) -> int:
         """Number of bins along this axis."""
         return int(len(self.mins))
+
+    def __repr__(self) -> str:
+        prop = ""
+        if isinstance(self.prop, str) and self.prop != self.alias:
+            prop = f", prop={compact_repr(self.prop, max_length=36)}"
+        units = unit_label_for_storage(getattr(self.mins, "units", None)) or unit_label_for_storage(self.units)
+        # Endpoints do not imply continuous coverage. Preserve integer precision.
+        return (
+            f"{type(self).__name__}(alias={compact_repr(self.alias, max_length=36)}{prop}, nbins={self.nbins}, "
+            f"first_low={np.asarray(self.mins)[0]}, last_high={np.asarray(self.maxs)[-1]}, "
+            f"units={units!r}, include_rightmost={self.include_rightmost})"
+        )
 
     def _bounds(self) -> tuple[np.ndarray, np.ndarray]:
         """Promote before arithmetic, preserving SimArray units and native membership edges."""

@@ -4,6 +4,17 @@
 
 Start with the [three-star example](../../../README.md#your-first-two-bins) to try the API without a snapshot file.
 
+When constructing `Bin1D`, supply one definition per axis. Use a positive integer
+count such as `Bin1D("r", nbins=25)`, explicit `edges`, or both `lows` and `highs`.
+Only generated edges accept `vmin` and `vmax`. Missing limits are inferred from
+finite values at execution. A count supplied by a calculator or callable is checked
+then too. To inspect queries without running a measurement, replace a bare
+`Bin1D("r")` with `Bin1D("r", nbins=1).queries` and use its `names()` or `describe()`.
+
+An axis preview reports its first lower and last upper bounds. Inspect
+`axis.mins` and `axis.maxs` to check gaps. A saved grid previews a few stored
+columns. Use `saved.keys()` for the full list.
+
 | Task | Entry point |
 | --- | --- |
 | Inspect an available quantity before running it | `axis.queries.describe("mass.mean")` |

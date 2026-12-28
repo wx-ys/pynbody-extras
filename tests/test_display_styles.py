@@ -127,6 +127,18 @@ def test_both_styles_render_every_object() -> None:
             assert bundle["text/html"]
 
 
+def test_plain_only_bundle_never_builds_html_reports(monkeypatch) -> None:
+    def unexpected(self):
+        raise AssertionError("built an unrequested notebook card")
+
+    for obj in _renderables():
+        with monkeypatch.context() as patch:
+            patch.setattr(type(obj), "_repr_card", unexpected)
+            assert set(obj._repr_mimebundle_(include={"text/plain"})) == {"text/plain"}
+            assert set(obj._repr_mimebundle_(exclude={"text/html"})) == {"text/plain"}
+            assert obj._repr_mimebundle_(include={"text/html"}, exclude={"text/html"}) == {}
+
+
 def test_unknown_style_is_refused() -> None:
     with pytest.raises(ValueError, match="unknown repr style"):
         set_repr_style("fancy")

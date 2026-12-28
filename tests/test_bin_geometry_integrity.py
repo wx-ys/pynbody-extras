@@ -9,7 +9,7 @@ from native_helpers import require_native
 from pynbody import units
 from pynbody.array import SimArray
 
-from pynbodyext.calculate import Bin1D, BinAxis, BinsArray
+from pynbodyext.calculate import Bin1D, BinAxis, BinsArray, PropertyBase
 from pynbodyext.calculate.bins import registries
 from pynbodyext.calculate.bins._adapters.profiles import _detach as detach_profile_value
 from pynbodyext.calculate.bins.archive import detach_field
@@ -131,11 +131,56 @@ def test_fully_specified_axis_needs_no_finite_input(cloud):
 
 
 @pytest.mark.parametrize(
-    "kwargs", [{"nbins": 2, "units": "pc"}, {"nbins": True}, {"nbins": 1.9}, {"nbins": 2, "out_of_range": "raise"}]
+    "kwargs, message",
+    [
+        ({}, "nbins is required"),
+        ({"vmin": 0, "vmax": 2}, "nbins is required"),
+        ({"lows": [0]}, "lows and highs"),
+        ({"highs": [2]}, "lows and highs"),
+        ({"edges": [0, 2], "nbins": 1}, "edges cannot be mixed with vmin/vmax/nbins"),
+        ({"edges": [0, 2], "lows": [0], "highs": [2]}, "edges cannot be mixed with lows/highs"),
+        ({"lows": [0], "highs": [2], "vmin": 0}, "lows/highs cannot be mixed"),
+        ({"nbins": 2, "out_of_range": "raise"}, "out_of_range"),
+    ],
 )
-def test_invalid_generated_axis_is_rejected(cloud, kwargs):
-    with pytest.raises(ValueError, match="current units|nbins|out_of_range"):
-        Bin1D("x", 0, 2, **kwargs)(cloud)
+def test_invalid_axis_declaration_fails_at_construction(kwargs, message):
+    with pytest.raises(ValueError, match=message):
+        Bin1D("r", **kwargs)
+
+
+@pytest.mark.parametrize("count", [True, 1.9, 0, np.int32(-1)])
+def test_bin_count_is_checked_as_soon_as_known(cloud, count):
+    with pytest.raises(ValueError, match="nbins"):
+        Bin1D("x", nbins=count)
+    plan = Bin1D("x", nbins=lambda sim: count)
+    with pytest.raises(ValueError, match="nbins"):
+        plan(cloud)
+
+
+def test_axis_resolution_stays_lazy(cloud):
+    calls = []
+
+    @PropertyBase.dataclass
+    class Count(PropertyBase):
+        def calculate(self, sim, params=None):
+            calls.append("count")
+            return np.int64(2)
+
+    def edges(sim):
+        calls.append("edges")
+        return [0, 1, 2]
+
+    generated = Bin1D("x", nbins=Count())
+    fixed = Bin1D("x", edges=edges)
+    paired = Bin1D("x", lows=lambda sim: [0, 1], highs=lambda sim: [1, 2])
+    assert not calls
+    for plan in (generated, fixed, paired):
+        np.testing.assert_array_equal(plan(cloud)["count"], [2, 2])
+    assert calls == ["count", "edges"]
+
+    incompatible = Bin1D("x", 0, 2, nbins=2, units="pc")
+    with pytest.raises(ValueError, match="current units"):
+        incompatible(cloud)
 
 
 def test_axis_normalizes_list_bounds():

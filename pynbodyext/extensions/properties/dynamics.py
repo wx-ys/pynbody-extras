@@ -284,7 +284,7 @@ class FourierModes(PropertyBase[dict[str, Any]]):
 
     Examples
     --------
-    For a face-on stellar sample ``sim`` and a ``Bin1D("rxy")`` plan ``rings``,
+    For a face-on stellar sample ``sim`` and a ``Bin1D("rxy", nbins=20)`` plan ``rings``,
     request only the second harmonic without reading velocities.
 
     >>> from pynbodyext.properties import FourierModes
