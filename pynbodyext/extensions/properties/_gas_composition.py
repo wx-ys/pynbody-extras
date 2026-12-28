@@ -9,9 +9,9 @@ from pynbody.snapshot import SimSnap
 
 from pynbodyext._assembly import builtin_calculator
 from pynbodyext.extensions._shared.species import _check_name
-from pynbodyext.kernels.thermochemistry import PROTON as _MP
+from pynbodyext.kernels.thermochemistry import hydrogen_nuclei
 from pynbodyext.util._integers import check_integer
-from pynbodyext.util._particle_fields import gas_scalar
+from pynbodyext.util._particle_fields import gas_scalar, mass_fraction, particle_field
 
 if TYPE_CHECKING:
     from pynbodyext.extensions.postprocessors.species import GasSpeciesField
@@ -38,27 +38,9 @@ def _check_fraction_source(x: Any) -> None:
         raise ValueError("Use a mass fraction in [0,1], field name or (table, column).")
 
 
-def _mass_fraction(sim: SimSnap, source: Any, element: str) -> np.ndarray:
-    if isinstance(source, tuple):
-        field, i = source
-        with sim.lazy_derive_off:
-            table = sim[field]
-        if table.ndim != 2 or table.shape[1] <= i:
-            raise ValueError(f"Expected an element table with column {i} in {field}.")
-        values = gas_scalar(sim, table[:, i], "1", role=field)
-    elif isinstance(source, str):
-        values = gas_scalar(sim, source, "1")
-    else:
-        values = np.full(len(sim), source, dtype=float)
-    if np.any(values > 1):
-        raise ValueError(f"{element} mass fraction exceeds unity.")
-    return values
-
-
 def _physical_field(sim: SimSnap, field: str, raw_units: str | None) -> SimArray:
     """A declared unit fills missing dimensions but never overwrites a physical unit."""
-    with sim.lazy_derive_off:
-        raw = sim[field]
+    raw = particle_field(sim, field)
     if units.has_unit(raw) and not raw.units.is_dimensionless():
         if raw_units is not None:
             raise ValueError(f"Cannot override physical units for {field}.")
@@ -71,13 +53,8 @@ def _physical_field(sim: SimSnap, field: str, raw_units: str | None) -> SimArray
 def _composition(gas: SimSnap, params: Any) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     raw = _physical_field(gas, params.density_field, params.density_units)
     rho = gas_scalar(gas, raw, "g cm^-3", positive=True, role=params.density_field)
-    x = _mass_fraction(gas, params.hydrogen_fraction, "Hydrogen")
-    return rho, x, x * rho / _MP
-
-
-def _hydrogen_density(name: str, nuclei: np.ndarray, fraction: np.ndarray) -> np.ndarray:
-    """A molecular number counts two hydrogen nuclei."""
-    return nuclei * fraction / (2 if name == "nH2" else 1)
+    x = mass_fraction(gas, params.hydrogen_fraction, "Hydrogen")
+    return rho, x, hydrogen_nuclei(rho, x)
 
 
 def _specific_rate(loss: np.ndarray, basis: str, rho: np.ndarray, densities: dict[str, np.ndarray]) -> np.ndarray:

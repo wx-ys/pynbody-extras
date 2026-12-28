@@ -3047,9 +3047,13 @@ pynbodyext.kernels.thermochemistry,source,module,,pynbodyext/kernels/thermochemi
 pynbodyext.kernels.thermochemistry.attenuate,candidate,function,,pynbodyext/kernels/thermochemistry.py,,density temperature incident cross_section z0,,,one-line,"Attenuate an incident ionizing background, excluding local sources."
 pynbodyext.kernels.thermochemistry.background_rate,candidate,function,,pynbodyext/kernels/thermochemistry.py,,name redshift,,,one-line,Interpolate log photoionization rate and linear cross section in redshift.
 pynbodyext.kernels.thermochemistry.hydrogen_balance,candidate,function,,pynbodyext/kernels/thermochemistry.py,,density temperature photo heat,,,one-line,Pure-H Case A equilibrium and optional volumetric rates for a heat yield in eV.
+pynbodyext.kernels.thermochemistry.hydrogen_nuclei,candidate,function,,pynbodyext/kernels/thermochemistry.py,,density hydrogen,,,one-line,Return H nuclei per cm³ from gas density in g/cm³ and hydrogen mass fraction.
 pynbodyext.kernels.thermochemistry.ideal_temperature,candidate,function,,pynbodyext/kernels/thermochemistry.py,,energy hydrogen electrons,,,one-line,Monatomic gas with all non-hydrogen mass assigned to helium.
+pynbodyext.kernels.thermochemistry.ionized_fraction,candidate,function,,pynbodyext/kernels/thermochemistry.py,,neutral,,,one-line,"Complement the stored total neutral fraction, including neutral molecules."
 pynbodyext.kernels.thermochemistry.molecular_column,candidate,function,,pynbodyext/kernels/thermochemistry.py,,column dust radiation resolution,,,one-line,"Atomic and molecular shares of neutral nuclei, following Diemer et al. (2018), C2–C10."
 pynbodyext.kernels.thermochemistry.molecular_density,candidate,function,,pynbodyext/kernels/thermochemistry.py,,density metallicity radiation,,,one-line,"Atomic and molecular shares from Polzin et al. (2024), equations 1–8, for dense gas."
+pynbodyext.kernels.thermochemistry.species_density,candidate,function,,pynbodyext/kernels/thermochemistry.py,,name nuclei fraction,,,one-line,A molecular number counts two hydrogen nuclei.
+pynbodyext.kernels.thermochemistry.species_mass,candidate,function,,pynbodyext/kernels/thermochemistry.py,,mass fraction,,,one-line,"Apply a mass fraction relative to its reservoir, including both nuclei of H2."
 pynbodyext.kernels.values,source,module,,pynbodyext/kernels/values.py,,,,,one-line,Shared scalar units and array validation for measured grid products.
 pynbodyext.kernels.vectors,source,module,,pynbodyext/kernels/vectors.py,,,,,one-line,Direction checks and stable angular comparisons for three-component vectors.
 pynbodyext.kernels.vectors.angles,candidate,function,,pynbodyext/kernels/vectors.py,,momentum reference,,,one-line,"Directed angles in degrees, leaving cancelled and empty shells undefined."
@@ -3321,6 +3325,36 @@ pynbodyext.products.particle_chunks.iter_hdf5_particles,export,function,pynbodye
 pynbodyext.products.ppv,source,module,,pynbodyext/products/ppv.py,,,,,one-line,HDF5 export for velocity-resolved projections.
 pynbodyext.products.ppv.write_ppv,export,function,pynbodyext.products.ppv.write_ppv pynbodyext.properties.write_ppv,pynbodyext/products/ppv.py,,result path,,Parameters|Returns|See Also|Notes|Examples,multi-line,Write a PPV cube with physical edges and units to a new HDF5 file.
 pynbodyext.properties,source,module,,pynbodyext/properties/__init__.py,,,,,multi-line,"Curated particle measurements, catalogue analyses and data products."
+pynbodyext.snapshots,source,module,,pynbodyext/snapshots/__init__.py,,,,,one-line,Opt-in extensions to pynbody snapshots and family views.
+pynbodyext.snapshots._arepo_schema,private,module,,pynbodyext/snapshots/_arepo_schema.py,,,,,one-line,The cosmological AREPO conventions shared by lazy snapshots and bounded reads.
+pynbodyext.snapshots._loader,private,module,,pynbodyext/snapshots/_loader.py,,,,,one-line,Native AREPO snapshot loading with checked cosmological units and field coverage.
+pynbodyext.snapshots._loader.load_arepo,export,function,pynbodyext.snapshots.load_arepo,pynbodyext/snapshots/_loader.py,,path take,,Parameters|Returns|Notes|Examples,multi-line,Open a checked cosmological AREPO snapshot with lazy pynbody fields.
+pynbodyext.snapshots.arepo,source,module,,pynbodyext/snapshots/arepo.py,,,,,one-line,Checked cosmological AREPO input through pynbody's Gadget HDF5 file manager.
+pynbodyext.snapshots.arepo.ArepoFiles,candidate,class,,pynbodyext/snapshots/arepo.py,,path streaming,,,multi-line,Extend the native file set with whole-snapshot checks and bounded row access.
+pynbodyext.snapshots.arepo.ArepoFiles.boxsize_kpc,member,property,,pynbodyext/snapshots/arepo.py,,,,,one-line,Return the physical side length using the same unit as streaming positions.
+pynbodyext.snapshots.arepo.ArepoFiles.check_columns,member,method,,pynbodyext/snapshots/arepo.py,,ptype specs aliases,,,one-line,"Require a single schema in every contributing shard, including header masses."
+pynbodyext.snapshots.arepo.ArepoFiles.close,member,method,,pynbodyext/snapshots/arepo.py,,,,,one-line,Release both direct-reader handles and the manager's HDF handles.
+pynbodyext.snapshots.arepo.ArepoFiles.constant_mass_msol,member,method,,pynbodyext/snapshots/arepo.py,,family,,,one-line,Return the physical header mass for a material family when present.
+pynbodyext.snapshots.arepo.ArepoFiles.inspect,member,method,,pynbodyext/snapshots/arepo.py,,family names extra,,,one-line,Validate all requested and implicit selection columns before yielding rows.
+pynbodyext.snapshots.arepo.ArepoFiles.sources,member,method,,pynbodyext/snapshots/arepo.py,,family standard,,,one-line,Open each column once per contributing shard with pynbody's checked bulk reader.
+pynbodyext.snapshots.arepo.particle_type,candidate,function,,pynbodyext/snapshots/arepo.py,,family,,,one-line,Resolve a raw type without conflating distinct dark matter resolutions.
+pynbodyext.snapshots.arepo.selection_fields,candidate,function,,pynbodyext/snapshots/arepo.py,,family names,,,one-line,Include the type-4 discriminator once for both checks and streaming.
+pynbodyext.snapshots.derived,source,module,,pynbodyext/snapshots/derived.py,,,,,one-line,"Gas-only quantities with native, class-scoped pynbody derivation and invalidation."
+pynbodyext.snapshots.derived.GasFieldSnap,export,class,pynbodyext.snapshots.GasFieldSnap,pynbodyext/snapshots/derived.py,,,,Notes|Examples,multi-line,"Use with pynbody.new(class_=GasFieldSnap, ...) to enable local gas fields."
+pynbodyext.snapshots.derived.GasFieldSnap.__getitem__,member,method,,pynbodyext/snapshots/derived.py,,item,,,one-line,Use the shared guarded view for families and native indexing elsewhere.
+pynbodyext.snapshots.derived.GasFieldSnap.find_deriving_function,member,method,,pynbodyext/snapshots/derived.py,,name,,,one-line,Resolve native recipes before local gas definitions on a collision.
+pynbodyext.snapshots.derived.GasFieldSnap.get_copy_on_access_simsnap,member,method,,pynbodyext/snapshots/derived.py,,,,,one-line,Keep the same definitions with a fresh dependency graph and cache.
+pynbodyext.snapshots.derived.mH,candidate,function,,pynbodyext/snapshots/derived.py,,gas,,,one-line,Total hydrogen mass from the first GFM element mass fraction.
+pynbodyext.snapshots.derived.mH2,candidate,function,,pynbodyext/snapshots/derived.py,,gas,,,one-line,Mass of both nuclei of neutral H2 from its gas mass fraction.
+pynbodyext.snapshots.derived.mHI,candidate,function,,pynbodyext/snapshots/derived.py,,gas,,,one-line,Atomic H mass from an explicit HI mass fraction of gas.
+pynbodyext.snapshots.derived.mHII,candidate,function,,pynbodyext/snapshots/derived.py,,gas,,,one-line,Ionized H from a supplied gas mass fraction or the complement of total neutral H.
+pynbodyext.snapshots.derived.mNeutral,candidate,function,,pynbodyext/snapshots/derived.py,,gas,,,one-line,"Total neutral reservoir, without choosing a molecular partition."
+pynbodyext.snapshots.derived.nH,candidate,function,,pynbodyext/snapshots/derived.py,,gas,,,one-line,Hydrogen nuclei per cubic centimetre from stored density and hydrogen mass fraction.
+pynbodyext.snapshots.derived.nH2,candidate,function,,pynbodyext/snapshots/derived.py,,gas,,,one-line,Molecular hydrogen number density counting one molecule per two nuclei.
+pynbodyext.snapshots.derived.nHI,candidate,function,,pynbodyext/snapshots/derived.py,,gas,,,one-line,Atomic hydrogen number density from its gas mass fraction.
+pynbodyext.snapshots.derived.nHII,candidate,function,,pynbodyext/snapshots/derived.py,,gas,,,one-line,Ionized hydrogen number density using the same reservoir as mHII.
+pynbodyext.snapshots.derived.temp_ideal,candidate,function,,pynbodyext/snapshots/derived.py,,gas,,,one-line,"Monatomic energy-equivalent temperature, including effective EOS energies."
+pynbodyext.snapshots.derived.with_gas_fields,export,function,pynbodyext.snapshots.with_gas_fields,pynbodyext/snapshots/derived.py,,sim,,Parameters|Returns|Notes|Examples,multi-line,Make an isolated copy-on-access snapshot with local gas fields.
 pynbodyext.sql,source,module,,pynbodyext/sql/__init__.py,,,,,one-line,"Optional SQL adapters shared by Database, ORM and standalone result stores."
 pynbodyext.sql.backends,source,module,,pynbodyext/sql/backends.py,,,,,one-line,Resolve policies for Database-owned engines and standalone SQL adapters.
 pynbodyext.sql.backends.backend_for,export,function,pynbodyext.sql.backend_for,pynbodyext/sql/backends.py,,bind,,Parameters|Returns|See Also|Notes|Examples,multi-line,Resolve the dialect policy for a SQLAlchemy engine or connection.
@@ -3435,6 +3469,7 @@ pynbodyext.util.arrays.physical_quantity,unlisted,function,,pynbodyext/util/arra
 pynbodyext.util.arrays.physical_unit,unlisted,function,,pynbodyext/util/arrays.py,,source,,,one-line,Resolve cosmological factors before releasing the input snapshot.
 pynbodyext.util.arrays.scalar_in_units,unlisted,function,,pynbodyext/util/arrays.py,,value target name context,,,one-line,Validate a finite scalar and convert an explicit unit to the target frame.
 pynbodyext.util.arrays.scaled_values,unlisted,function,,pynbodyext/util/arrays.py,,values scale,,,one-line,Borrow unchanged values and promote before multiplication for physical units.
+pynbodyext.util.arrays.split_cosmological_unit,unlisted,function,,pynbodyext/util/arrays.py,,source,,,one-line,Return the physical unit and the original rational powers of a and h.
 pynbodyext.util.arrays.unit_label_for_storage,unlisted,function,,pynbodyext/util/arrays.py,,unit,,,one-line,Retain readable unit labels and the exact numeric scale on re-parsing.
 pynbodyext.util.camera,source,module,,pynbodyext/util/camera.py,,,,,one-line,Camera geometry shared by scientific projections and volume displays.
 pynbodyext.util.camera.Camera,export,record,pynbodyext.imaging.volume.Camera pynbodyext.plot.volume.Camera pynbodyext.properties.Camera pynbodyext.util.camera.Camera pynbodyext.viz.Camera,pynbodyext/util/camera.py,,center normal width depth resolution north,axes edges center normal horizontal vertical depth near projection,Parameters|Returns|See Also|Notes|Examples,multi-line,Orthographic view of a slab centered on a physical xyz position.

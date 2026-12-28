@@ -8,6 +8,7 @@ with the contract for the boundary it crosses.
 
 | Change | Focused tests |
 | --- | --- |
+| Snapshot I/O and gas fields | [Bounded reads](test_arepo.py), [native reads](test_arepo_snapshot.py), [dependencies and access order](test_snapshot_fields.py), [persistent forks](test_particle_cache_gadget.py) |
 | Public imports and installation | [Package layers](test_package_layers_contract.py), [fresh imports](test_flat_packages.py), [distribution ownership](test_installation_contract.py) |
 | Calculator node or recipe | [Graph contracts](test_calculate_contract.py), [signature round trip](test_signature_roundtrip.py), [transform scopes](test_pipeline_branch_scopes.py) |
 | A profile or grid measurement | [Measurement composition](test_composable_measurements.py), [units](test_bin_scientific_units.py), [archived values](test_saved_bins.py) |

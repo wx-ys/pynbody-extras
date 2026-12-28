@@ -6,6 +6,7 @@
 
 | 变更内容 | 维护入口 |
 | --- | --- |
+| 读取快照、访问粒子族与派生数组 | [快照扩展](snapshots/AGENTS.zh-CN.md) · [粒子输入校验](util/_particle_fields.py) |
 | 新增计算器、结果后处理或注册操作 | [按角色选扩展点](../docs/agent/implementation.zh-CN.md) · [扩展宿主](extensions/AGENTS.zh-CN.md) |
 | 轨迹、时间轴、原始数值或独立文件 | [历史分析](analysis/AGENTS.zh-CN.md) · [内核](kernels/AGENTS.zh-CN.md) · [数据产品](products/AGENTS.zh-CN.md) |
 | 计算节点、执行、分箱查询或内存存储 | [计算框架](calculate/AGENTS.zh-CN.md) |

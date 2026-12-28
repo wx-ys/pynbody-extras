@@ -12,17 +12,22 @@ from pynbodyext.extensions.properties._gas_composition import (
     _BUDGET_LIMIT,
     _SPECIFIC,
     _check_fraction_source,
-    _hydrogen_density,
-    _mass_fraction,
     _net_rates,
     _physical_field,
     _specific_rate,
 )
 from pynbodyext.kernels.abundance import ATOMIC_MASSES
 from pynbodyext.kernels.ionization import HYDROGEN, SPECIAL, ion_stage
-from pynbodyext.kernels.thermochemistry import attenuate, background_rate, hydrogen_balance, ideal_temperature
+from pynbodyext.kernels.thermochemistry import (
+    attenuate,
+    background_rate,
+    hydrogen_balance,
+    ideal_temperature,
+    species_density,
+    species_mass,
+)
 from pynbodyext.products.ionization import interpolate_ionization
-from pynbodyext.util._particle_fields import check_field_names, gas_scalar
+from pynbodyext.util._particle_fields import check_field_names, gas_scalar, mass_fraction, stored_field
 from pynbodyext.util.arrays import scalar_in_units
 
 if TYPE_CHECKING:
@@ -91,8 +96,7 @@ def gas_temperature(gas: SimSnap, p: Any, x: np.ndarray) -> tuple[np.ndarray, np
         t = gas_scalar(gas, p.temperature_field, "K")
     flagged = np.zeros(len(gas), dtype=bool)
     if p.star_forming_field is not None:
-        with gas.lazy_derive_off:
-            marker = gas[p.star_forming_field]
+        marker = stored_field(gas, p.star_forming_field)
         target = marker.units if units.has_unit(marker) else "1"
         if marker.dtype.kind == "b" and marker.shape == (len(gas),):
             flagged = np.array(marker, dtype=bool)
@@ -114,7 +118,7 @@ def metal_budget(
     metal = sum(v for element, v in abundances.items() if element != "He")
     total = None
     if source is not None:
-        total = _mass_fraction(gas, source, "Metal")
+        total = mass_fraction(gas, source, "Metal")
         if np.any(metal > total * _BUDGET_LIMIT):
             raise ValueError("Gas-phase element masses exceed the metal budget.")
     if np.any(hydrogen + abundances.get("He", 0.0) + (metal if total is None else total) > _BUDGET_LIMIT):
@@ -193,9 +197,9 @@ def hydrogen_fields(
     for key, f in group.items():
         data["f" + key] = SimArray(f, "1")
         data["X" + key] = SimArray(x * f, "1")
-        data["n" + key] = SimArray(_hydrogen_density("n" + key, nh, f), "cm^-3")
+        data["n" + key] = SimArray(species_density("n" + key, nh, f), "cm^-3")
         if mh is not None:
-            data["m" + key] = SimArray(mh * f, "Msol")
+            data["m" + key] = SimArray(species_mass(mh, f), "Msol")
     return data
 
 
@@ -203,11 +207,11 @@ def equilibrium_output(gas: SimSnap, p: Any, rho: np.ndarray, x: np.ndarray, nh:
     if np.any(nh <= 0):
         raise ValueError("Equilibrium requires positive hydrogen density.")
     t, energy, flagged = gas_temperature(gas, p, x)
-    abundances = {e: _mass_fraction(gas, src, e) for e, src in p.elements.items()}
+    abundances = {e: mass_fraction(gas, src, e) for e, src in p.elements.items()}
     metallicity = metal_budget(gas, p.metallicity, x, abundances)
     channels = equilibrium_fractions(gas, p, nh, t, metallicity)
     mass = gas_mass(gas, p.mass_field)
-    data = hydrogen_fields(x, nh, None if mass is None else mass * x, channels)
+    data = hydrogen_fields(x, nh, None if mass is None else species_mass(mass, x), channels)
     data.update(temperature=SimArray(t, "K"), eos_replaced=flagged, valid=channels.pop("valid"))
     if "photo_rate" in channels:
         data["photo_rate"] = SimArray(channels.pop("photo_rate"), "s^-1")

@@ -17,6 +17,7 @@ Use the following detailed contracts only for the layers you change.
 
 | Concept | Owner and boundary | Detailed contracts |
 | --- | --- | --- |
+| Live particles | pynbody owns snapshot data, views, arrays, units and field dependencies. Opt-in readers and local fields share the same particle space. | [Snapshots](pynbodyext/snapshots/README.md) · [ADR-080](docs/adr/0080-snapshot-boundary.md) |
 | Calculator DAG | EvalEngine evaluates nodes and produces a Result. A CalculatorSignature identifies the recipe using its full hash. | [Nodes, transformations, observations, bins and display](pynbodyext/calculate/REFERENCE.md) |
 | Pipeline and postprocessing | Pipeline shares selection and execution scopes. A Postprocessor reads a single source value. A Post accepts a measured value or binds a graph. | [Extension roles](docs/agent/implementation.md) |
 | Particle histories | A timeline retains gap reasons and receipts. Validate identity, sampling coverage and physical validity independently. | [Local contracts](pynbodyext/analysis/AGENTS.md) |

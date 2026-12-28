@@ -16,7 +16,7 @@ from pynbodyext.extensions._shared.contracts import is_measurement
 from pynbodyext.kernels.clump_catalogue import _members
 from pynbodyext.kernels.extrema import label_indices, samples
 from pynbodyext.kernels.values import _array
-from pynbodyext.util._particle_fields import particle_column
+from pynbodyext.util._particle_fields import particle_column, stored_field
 
 __all__ = ["ParticleExtrema", "sample_at_extrema"]
 
@@ -176,8 +176,7 @@ class ParticleExtrema(PropertyBase[dict[str, Any]]):
         """Sample all requested fields at the same extremal particle in each bin or clump."""
         if not isinstance(params.groups, BinNDResult) and not is_measurement(self.groups, "ParticleClumps"):
             raise ValueError("Supply bins or ParticleClumps.")
-        with sim.lazy_derive_off:
-            ids = sim[params.id_field] if params.id_field else None
+        ids = stored_field(sim, params.id_field) if params.id_field else None
 
         def read(name: str) -> Any:
             return ids if name == params.id_field else particle_column(sim, name)

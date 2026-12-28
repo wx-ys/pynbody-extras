@@ -4,12 +4,11 @@ from collections.abc import Iterable, Iterator, Mapping
 from os import PathLike
 from typing import Any, TypeAlias
 
-import numpy as np
 from pynbody import units
 from pynbody.array import SimArray
 
 from pynbodyext.util._integers import check_integer
-from pynbodyext.util.arrays import physical_unit as _physical_unit
+from pynbodyext.util.arrays import physical_unit, scaled_values
 
 from ._chunks import _DEFAULT_SIZE, _Chunk, _names, _slices
 
@@ -118,7 +117,7 @@ def iter_hdf5_particles(
     conversion = {}
     for name in names:
         unit = units.Unit(field_units[name])
-        target = _physical_unit(unit)
+        target = physical_unit(unit)
         conversion[name] = target, unit.ratio(target, **(conversion_context or {}))
     files = (paths,) if isinstance(paths, (str, PathLike)) else paths
     for path in files:
@@ -132,6 +131,6 @@ def iter_hdf5_particles(
                 for name, (ds, component) in columns.items():
                     raw = ds[part] if component is None else ds[part, component]
                     unit, scale = conversion[name]
-                    values = raw if scale == 1 else np.multiply(raw, scale, dtype=float)
+                    values = scaled_values(raw, scale)
                     chunk[name] = SimArray(values, unit, copy=False)
                 yield chunk

@@ -6,6 +6,7 @@ First [locate a symbol, module or question](../docs/agent/locate.md). Read the m
 
 | Change | Owner |
 | --- | --- |
+| Snapshot I/O, family access and derived arrays | [Snapshots](snapshots/AGENTS.md) · [Particle input checks](util/_particle_fields.py) |
 | New calculator, result postprocessor or registered operation | [Choose by role](../docs/agent/implementation.md) · [Host contracts](extensions/AGENTS.md) |
 | Trajectories, timeline, array computation or independent files | [Analysis](analysis/AGENTS.md) · [Kernels](kernels/AGENTS.md) · [Products](products/AGENTS.md) |
 | Graph nodes, execution, bin queries or in-memory stores | [Calculate](calculate/AGENTS.md) |

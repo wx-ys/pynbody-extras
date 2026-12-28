@@ -15,6 +15,7 @@ from pynbodyext.analysis.torque import TORQUE, _errors
 from pynbodyext.calculate.store.measurements import Measurement
 from pynbodyext.kernels._orbit_units import ACCELERATION, GRAVITY, SPEED, physical, vectors
 from pynbodyext.kernels.neighbourhood import minimum_image
+from pynbodyext.util._particle_fields import stored_field
 from pynbodyext.util.arrays import box_length, integer_ids, scalar_in_units
 from pynbodyext.util.camera import _unit_vector
 
@@ -88,8 +89,7 @@ def _lengths(sim: SimSnap, length: Any) -> np.ndarray:
             raise ValueError("Specify a softening length for every family in the active view.")
         length = lengths
     if isinstance(length, str) and (length in sim.keys() or length in sim.loadable_keys()):
-        with sim.lazy_derive_off:
-            length = sim[length]
+        length = stored_field(sim, length)
         if not units.has_unit(length):
             raise ValueError("Snapshot softening lengths require units.")
     if np.ndim(length) == 0:
@@ -116,14 +116,14 @@ def _target_ids(sim: SimSnap, rows: np.ndarray, field: str) -> np.ndarray:
     if not len(rows):
         return np.empty(0, dtype=np.int64)
     if field in sim.keys() or field in sim.loadable_keys():
-        return integer_ids(sim[field], field)[rows]
+        return integer_ids(stored_field(sim, field), field)[rows]
     selected = sim[rows]
     parts = []
     for family in selected.families():
         view = selected[family]
         if field not in view.keys() and field not in view.loadable_keys():
             raise ValueError(f"Target family {family.name} is missing ID field {field!r}.")
-        parts.append((view.get_index_list(selected), integer_ids(view[field], field)))
+        parts.append((view.get_index_list(selected), integer_ids(stored_field(view, field), field)))
     dtype = np.result_type(*(part.dtype for _, part in parts))
     if dtype.kind not in "iu":
         if any(np.any(part < 0) for _, part in parts):
@@ -137,9 +137,8 @@ def _target_ids(sim: SimSnap, rows: np.ndarray, field: str) -> np.ndarray:
 
 def tracking(sim: SimSnap, rows: np.ndarray, field: str) -> tuple[np.ndarray, SimArray]:
     """Store exact IDs and detached physical velocities only when requested."""
-    with sim.lazy_derive_off:
-        ids = _target_ids(sim, rows, field)
-        vel = sim["vel"]
+    ids = _target_ids(sim, rows, field)
+    vel = stored_field(sim, "vel")
     if len(np.unique(ids)) != len(ids):
         raise ValueError("Tracking requires unique target IDs.")
     if not units.has_unit(vel) or vel.shape != (len(sim), 3):

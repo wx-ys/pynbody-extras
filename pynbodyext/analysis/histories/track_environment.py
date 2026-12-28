@@ -16,7 +16,7 @@ from pynbodyext.kernels.gas import kelvin_cuts, temperature_cuts as _temperature
 from pynbodyext.kernels.grids import sample_grid
 from pynbodyext.kernels.neighbourhood import minimum_image
 from pynbodyext.kernels.sampling import _sample_sph
-from pynbodyext.util._particle_fields import _read, coordinates
+from pynbodyext.util._particle_fields import _read, coordinates, stored_field
 from pynbodyext.util._sph_inputs import particle_supports
 from pynbodyext.util.arrays import box_length, integer_ids, scalar_in_units
 
@@ -180,8 +180,7 @@ def _sample_frame(
     box = None if size is None else box_length(scalar_in_units(size, "kpc", "box_size", **gas.conversion_context()))
     if method == "nearest":
         chosen, dist = _nearest(gas, points, box)
-        with gas.lazy_derive_off:
-            ids = integer_ids(gas[id_field], id_field)[chosen].tolist()
+        ids = integer_ids(stored_field(gas, id_field), id_field)[chosen].tolist()
         samples = {name: _read(gas, name, unit)[0][chosen] for name, unit in targets.items()}
         return _Samples(samples, np.ones(len(points)), dist, ids)
     return _Samples(*_sph(gas, points, targets, smooth_field, box))

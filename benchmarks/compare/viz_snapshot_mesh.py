@@ -9,7 +9,6 @@ The snapshot is opened read-only and grid files live in a temporary directory.
 
 import argparse
 import json
-import re
 from dataclasses import dataclass
 from math import fsum
 from pathlib import Path
@@ -18,10 +17,11 @@ from time import perf_counter
 
 import h5py
 import numpy as np
+import pynbody
 from pynbody.array import SimArray
-from pynbody.units import Unit
 
 from pynbodyext import viz
+from pynbodyext.properties import inspect_arepo
 
 _UNITS = {"vx": "km s^-1", "u": "km^2 s^-2", "density": "Msol kpc^-3"}
 _SEED = 6181
@@ -54,35 +54,6 @@ class Snapshot:
         )
 
 
-def _shards(path):
-    """Require one snapshot family with contiguous numeric suffixes."""
-    paths = sorted(path.glob("*.hdf5")) if path.is_dir() else [path]
-    if not paths:
-        raise FileNotFoundError("No HDF5 snapshot shards found.")
-    first = paths[0]
-    match = re.fullmatch(r"(.+)\.(\d+)\.hdf5", first.name)
-    if not match and len(paths) == 1:
-        return paths
-    if not match:
-        raise ValueError("Select a directory containing one split snapshot.")
-    with h5py.File(first, "r") as f:
-        count = int(f["Header"].attrs["NumFilesPerSnapshot"])
-    parts = [first.with_name(f"{match[1]}.{i}.hdf5") for i in range(count)]
-    if not parts or (path.is_dir() and set(paths) != set(parts)) or not all(p.is_file() for p in parts):
-        raise ValueError("Missing or unexpected snapshot shards.")
-    return parts
-
-
-def _factor(dataset, a, h, unit, cgs):
-    """Apply each dataset's cosmological scaling before converting from CGS."""
-    attrs = dataset.attrs
-    factor = float(attrs["to_cgs"]) * a ** float(attrs["a_scaling"]) * h ** float(attrs["h_scaling"])
-    factor /= Unit(unit).ratio(cgs)
-    if not np.isfinite(factor) or factor <= 0:
-        raise ValueError(f"Invalid conversion factor for {dataset.name}.")
-    return float(factor)
-
-
 def _fold_and_check(sites, boxsize, mass, label):
     """Count exact periodic duplicates and refuse to silently discard any source."""
     sites %= boxsize
@@ -103,56 +74,32 @@ def _fold_and_check(sites, boxsize, mass, label):
 
 def load_snapshot(path):
     """Read gas from a snapshot directory or shard. Validate all particle totals."""
-    paths = _shards(Path(path))
-    start = 0
-    factors = None
-    for i, part in enumerate(paths):
-        with h5py.File(part, "r") as f:
-            header = f["Header"].attrs
-            counts = np.asarray(header["NumPart_ThisFile"], dtype=np.int64)
-            totals = np.asarray(header["NumPart_Total"], dtype=np.int64)
-            totals += np.asarray(header.get("NumPart_Total_HighWord", 0), dtype=np.int64) << 32
-            params = tuple(float(header[k]) for k in ("Time", "HubbleParam", "BoxSize"))
-            if i == 0:
-                expected = totals
-                seen = np.zeros_like(expected)
-                a, h, box = params
-                if not np.all(np.isfinite(params)) or min(params) <= 0 or expected[0] <= 0:
-                    raise ValueError("Expected gas and a positive scale factor, Hubble parameter and box length.")
-                sites = np.empty((expected[0], 3))
-                mass, vx, u = (np.empty(expected[0]) for _ in range(3))
-            if (
-                params != (a, h, box)
-                or int(header["NumFilesPerSnapshot"]) != len(paths)
-                or not np.array_equal(totals, expected)
-                or counts.shape != expected.shape
-                or np.any(counts < 0)
-            ):
-                raise ValueError(f"Inconsistent snapshot header in {part.name}.")
-            seen += counts
-            if np.any(seen > expected):
-                raise ValueError("The shard counts exceed the snapshot totals.")
-            n = int(counts[0])
-            if not n:
-                continue
-            gas = f["PartType0"]
-            xyz, m, vel, energy = (gas[key] for key in ("Coordinates", "Masses", "Velocities", "InternalEnergy"))
-            if xyz.shape != (n, 3) or vel.shape != (n, 3) or m.shape != (n,) or energy.shape != (n,):
-                raise ValueError(f"Gas arrays disagree with the header in {part.name}.")
-            scales = {
-                "kpc": _factor(xyz, a, h, "kpc", "cm"),
-                "Msol": _factor(m, a, h, "Msol", "g"),
-                "km_s": _factor(vel, a, h, _UNITS["vx"], "cm s^-1"),
-                "km2_s2": _factor(energy, a, h, _UNITS["u"], "cm^2 s^-2"),
-            }
-            if factors is not None and factors != scales:
-                raise ValueError(f"Inconsistent dataset scales in {part.name}.")
-            factors = scales
-            sl = slice(start, start + n)
-            sites[sl], mass[sl], vx[sl], u[sl] = xyz[:], m[:], vel[:, 0], energy[:]
-            start += n
-    if not np.array_equal(seen, expected) or factors is None:
-        raise ValueError("Shard counts do not add up to the snapshot totals.")
+    info = inspect_arepo(path, fields=("Coordinates", "Masses", "Velocities", "InternalEnergy"))
+    first = info.paths[0]
+    # This reference benchmark uses the original CGS attributes. Ask the
+    # ordinary pynbody reader for the standard split stem or the single file.
+    sim = pynbody.load(first if len(info.paths) == 1 else first.with_suffix("").with_suffix(""))
+    gas = sim.gas
+    if sim.is_partially_loaded() or len(gas) != info.counts[0]:
+        raise ValueError("The benchmark requires a complete gas family.")
+    factors = {}
+
+    def values(field, unit, label):
+        with sim.lazy_derive_off:
+            column = gas[field]
+        factor = column.units.ratio(unit, **sim.conversion_context())
+        if not np.isfinite(factor) or factor <= 0:
+            raise ValueError(f"Invalid conversion factor for {field}.")
+        factors[label] = float(factor)
+        return np.asarray(column, dtype=float)
+
+    # This snapshot belongs to the benchmark. Fold and scale its buffers
+    # in place when the native dtype is already double precision.
+    sites = values("pos", "kpc", "kpc")
+    mass = values("mass", "Msol", "Msol")
+    vx = values("vx", _UNITS["vx"], "km_s")
+    u = values("u", _UNITS["u"], "km2_s2")
+    box = float(sim.properties["boxsize"].ratio(gas["pos"].units, **sim.conversion_context()))
     mass *= factors["Msol"]
     vx *= factors["km_s"]
     u *= factors["km2_s2"]
@@ -163,10 +110,10 @@ def load_snapshot(path):
     sites *= factors["kpc"]
     physical_duplicates = _fold_and_check(sites, box, mass, "Physical")
     metadata = {
-        "shards": len(paths),
-        "particle_counts": seen.tolist(),
-        "scale_factor": a,
-        "h": h,
+        "shards": len(info.paths),
+        "particle_counts": list(info.counts),
+        "scale_factor": info.a,
+        "h": info.h,
         "physical_factors": factors,
         "box_kpc": box,
         "gas_mass_msol": float(mass.sum()),

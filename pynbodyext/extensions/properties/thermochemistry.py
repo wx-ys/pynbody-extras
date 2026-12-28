@@ -19,7 +19,6 @@ from pynbodyext.extensions.properties._gas_composition import (
     _SPECIFIC,
     _check_fraction_source,
     _composition,
-    _mass_fraction,
     _SpeciesFields,
 )
 from pynbodyext.extensions.properties._thermochemistry import (
@@ -34,10 +33,17 @@ from pynbodyext.extensions.properties._thermochemistry import (
 )
 from pynbodyext.kernels.abundance import ATOMIC_MASSES
 from pynbodyext.kernels.ionization import HYDROGEN, SPECIAL, ion_stage
-from pynbodyext.kernels.thermochemistry import PC_CM, UV_BACKGROUNDS, molecular_column, molecular_density
+from pynbodyext.kernels.thermochemistry import (
+    PC_CM,
+    UV_BACKGROUNDS,
+    ionized_fraction,
+    molecular_column,
+    molecular_density,
+    species_mass,
+)
 from pynbodyext.products.ionization import _inline_grid, _validate
 from pynbodyext.util._integers import check_integer
-from pynbodyext.util._particle_fields import check_field_names, gas_scalar, shell_radii
+from pynbodyext.util._particle_fields import check_field_names, gas_scalar, mass_fraction, shell_radii
 from pynbodyext.util.arrays import scalar_in_units
 
 __all__ = ["HydrogenPartition", "IonizationEquilibrium", "SpeciesBudget"]
@@ -480,17 +486,17 @@ class HydrogenPartition(_SpeciesFields, PropertyBase[dict[str, np.ndarray]]):
         if isinstance(p.neutral, str):
             _, x, nh = _composition(gas, p)
             mass = gas_mass(gas, p.mass_field)
-            mh = None if mass is None else mass * x
-            neutral = _mass_fraction(gas, p.neutral, "Neutral hydrogen")
+            mh = None if mass is None else species_mass(mass, x)
+            neutral = mass_fraction(gas, p.neutral, "Neutral hydrogen")
             valid = np.ones(len(gas), dtype=bool)
-            ionized = 1 - neutral
+            ionized = ionized_fraction(neutral)
         else:
             src = p.neutral
             x, nh, neutral, ionized = (np.asarray(src[k]) for k in ("XH", "nH", "fNeutral", "fHII"))
             mh = np.asarray(src["mH"]) if "mH" in src else None
             valid = src["valid"].copy()
         if p.molecular == "stored":
-            h2 = _mass_fraction(gas, p.molecular_fraction, "Molecular hydrogen")
+            h2 = mass_fraction(gas, p.molecular_fraction, "Molecular hydrogen")
             if p.neutral_basis == "atomic":
                 atomic = neutral
                 total = atomic + h2

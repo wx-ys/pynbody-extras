@@ -121,6 +121,7 @@ at the repository root. The test links open the corresponding pytest modules.
 
 | Change | Source files | First tests |
 | --- | --- | --- |
+| Load particles and derive gas fields | [snapshots/](../../pynbodyext/snapshots/README.md), [boundary and audit](../adr/0080-snapshot-boundary.md) | [native reads](../../tests/test_arepo_snapshot.py), [fields](../../tests/test_snapshot_fields.py) |
 | Define a particle measurement or reduction | [extensions/properties/](../../pynbodyext/extensions/properties/), [extensions/postprocessors/](../../pynbodyext/extensions/postprocessors/), [public exports](../../pynbodyext/properties/) | [property_providers](../../tests/test_property_providers.py) |
 | Select particles and transform a frame | [filters/filt.py](../../pynbodyext/filters/filt.py), [transforms/](../../pynbodyext/transforms/), [calculate/nodes/pipeline.py](../../pynbodyext/calculate/nodes/pipeline.py) | [calculate_contract](../../tests/test_calculate_contract.py) |
 | Load a family of extensions | [host declarations](../../pynbodyext/_wiring.py), [loader](../../pynbodyext/_assembly.py), [providers](../../pynbodyext/extensions/README.md) | [extension_discovery](../../tests/test_extension_discovery.py), [host_lifecycle](../../tests/test_host_lifecycle.py) |

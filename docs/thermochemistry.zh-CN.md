@@ -2,6 +2,8 @@
 
 [English](thermochemistry.md) · [测量索引](../pynbodyext/properties/README.zh-CN.md) · [验证报告](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0088/zh-CN.md) · [设计决策](adr/0078-thermochemistry.zh-CN.md)
 
+对约定明确的逐粒子量，如 `gas["mNeutral"]` 或 `gas["temp_ideal"]`，可直接使用[原生气体派生字段](../pynbodyext/snapshots/README.zh-CN.md)。下列计算器负责模型选择、联合校验和配方记录。
+
 先根据已有信息和研究问题选择模型。
 
 | 已有信息 | 测量入口 | 主要限制 |

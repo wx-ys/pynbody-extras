@@ -6,6 +6,7 @@ Import readers and writers directly or through the public measurement index. Ope
 
 | Data | Module |
 | --- | --- |
+| Live simulation particles | [Snapshot readers and gas fields](../snapshots/README.md) |
 | Split cosmological snapshots | [AREPO headers and particle columns](arepo.py) |
 | Selected HDF5 columns | [Particle chunks](particle_chunks.py) |
 | Equilibrium ions and cooling grids | [Table binding and evaluation](ionization.py) · [Published formats](_equilibrium_files.py) |

@@ -7,7 +7,6 @@ single-file non-comoving disk snapshot with EMP or GFM stellar fields.
 from argparse import ArgumentParser
 from pathlib import Path
 
-import h5py
 import numpy as np
 import pynbody
 from matplotlib.backends.backend_agg import FigureCanvasAgg
@@ -19,9 +18,9 @@ from scipy.ndimage import gaussian_filter
 from pynbodyext.imaging.volume import JointScene, RenderResult, StellarLayer, TransferFunction, VoronoiVolume
 
 if __package__:
-    from .evolve_volume import elapsed_time, fixed_camera
+    from .evolve_volume import elapsed_time, fixed_camera, isolated_clock
 else:
-    from evolve_volume import elapsed_time, fixed_camera
+    from evolve_volume import elapsed_time, fixed_camera, isolated_clock
 
 # Direct-beam C_ext/H divided by dust mass/H for Draine's MW R_V=3.1 model.
 # Interpolated at pynbody's approximate i,r,g central wavelengths. These are
@@ -31,36 +30,28 @@ REFERENCE = "1e24 erg s^-1 Hz^-1"
 
 
 def load_population_scene(path: Path) -> tuple[JointScene, np.ndarray]:
-    """Keep every generator. Verify identity before reading code-unit birth properties."""
-    now = float(elapsed_time(path).in_units("s"))
-    sim = pynbody.load(str(path))
+    """Use the native family order for both birth properties and present positions."""
+    header, seconds = isolated_clock(path)
+    if header.get("NumFilesPerSnapshot", 1) != 1 or header.get("HubbleParam", 1) != 1:
+        raise ValueError("The example expects one complete isolated snapshot with h=1.")
+    sim = pynbody.load(path)
+    if not len(sim.s):
+        raise ValueError("The stellar comparison requires at least one stellar population.")
+    # Keep code time until after subtraction to preserve zero ages at the
+    # last step. Capture birth mass before persistent unit conversion.
+    emp = "EMP_StellarFormationTime" in sim.s.loadable_keys()
+    with sim.lazy_derive_off:
+        formation = np.asarray(sim.s["EMP_StellarFormationTime" if emp else "aform"], dtype=float)
+        initial = np.asarray(sim.s["EMP_InitialStellarMass" if emp else "GFM_InitialMass"], dtype=float)
+    if np.any(formation < 0):
+        raise ValueError("Negative formation times require an explicit wind-particle selection.")
+    age = SimArray((header["Time"] - formation) * seconds, "s")
+    birth_mass = SimArray(initial * header["UnitMass_in_g"], "g")
     sim.physical_units()
-    with h5py.File(path, "r") as file:
-        h = file["Header"].attrs
-        if h.get("NumFilesPerSnapshot", 1) != 1 or h.get("HubbleParam", 1) != 1:
-            raise ValueError("The example expects one complete isolated snapshot with h=1.")
-        if not len(sim.s):
-            raise ValueError("The stellar comparison requires at least one stellar population.")
-        for group, particles in (("PartType0", sim.gas), ("PartType4", sim.s)):
-            if not np.array_equal(particles["iord"], file[group]["ParticleIDs"][:]):
-                raise ValueError("Particle order does not match the input file.")
-        star = file["PartType4"]
-        emp = "EMP_StellarFormationTime" in star
-        formation = star["EMP_StellarFormationTime" if emp else "GFM_StellarFormationTime"][:].astype(float)
-        initial = star["EMP_InitialStellarMass" if emp else "GFM_InitialMass"][:].astype(float)
-        t_unit = h["UnitLength_in_cm"] / h["UnitVelocity_in_cm_per_s"]
-        if np.any(formation < 0):
-            raise ValueError("Negative formation times require an explicit wind-particle selection.")
-        # Subtract in code units to preserve zero ages at the last step.
-        if not np.isclose(now, h["Time"] * t_unit):
-            raise ValueError("Inconsistent time conversion.")
-        age = SimArray((h["Time"] - formation) * t_unit, "s")
-        birth_mass = SimArray(initial * h["UnitMass_in_g"], "g")
-        name = "Metallicity" if emp else "GFM_Metallicity"
-        stars = StellarLayer.from_population(
-            sim.s, age=age, initial_mass=birth_mass, metallicity=star[name][:], reference=REFERENCE
-        )
-        metals = file["PartType0"][name][:]
+    stars = StellarLayer.from_population(
+        sim.s, age=age, initial_mass=birth_mass, metallicity=np.asarray(sim.s["metals"]), reference=REFERENCE
+    )
+    metals = np.asarray(sim.gas["metals"])
     mass = sim.gas["mass"].in_units("Msol")
     cells = VoronoiVolume(sim.gas["pos"], boxsize=sim.properties["boxsize"], rho=sim.gas["rho"], metals=metals)
     gas = cells.with_gradients("rho", conservative=True, cell_integrals={"rho": mass}, neighbors=12)

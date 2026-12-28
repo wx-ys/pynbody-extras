@@ -1,6 +1,34 @@
-# 按区域读取宇宙学 AREPO 快照
+# 读取宇宙学 AREPO 快照与区域
 
 [English](arepo.md) · [测量索引](../pynbodyext/properties/README.zh-CN.md) · [分块计算剖面](grids_and_lightcones.zh-CN.md)
+
+## 按需读取快照
+
+常规文件和非共动 AGORA 快照使用 `pynbody.load`。遵循下述代码单位约定的宇宙学模拟可以选择 [load_arepo](../pynbodyext/snapshots/README.zh-CN.md)。它校验文件集合并扩展 [pynbody 原生 AREPO 读取器](https://pynbody.readthedocs.io/latest/reference/_autosummary/pynbody.snapshot.gadgethdf.html)。导入 pynbodyext 保持原来的读取器分派。
+
+下例从带氢丰度列的 TNG 快照中选取前 10,000 个有质量的粒子。
+
+```python
+from pynbodyext.snapshots import load_arepo
+
+s = load_arepo("output/snapdir_099", take=slice(0, 10000))
+gas = s.gas
+ids = gas["iord"]
+positions = gas["pos"].in_units("kpc")
+neutral = gas["mNeutral"].in_units("Msol")
+```
+
+省略 `take` 得到完整快照。切片或严格递增且不重复的数组按有质量粒子的顺序取行，索引从零开始，**不能填粒子 ID**。pynbody 负责字段映射，如 `Coordinates` 对应 `pos`，`Velocities` 对应 `vel`，`ParticleIDs` 对应 `iord`，`InternalEnergy` 对应 `u`，`Density` 对应 `rho`。默认暗物质族包含低分辨率物质，恒星族包含风粒子。用 `s.star[s.star["aform"] > 0]` 选已形成的恒星。没有 ParticleIDs 的类型 3 示踪粒子使用下方分块接口。
+
+按需读取的数组在单位中保留 a 和 h。调用 `s.physical_units()` 可持续转换已读及后续加载的字段。pynbody 采用坐标数组的数据类型存储质量，包括常量质量。请求物种前请核对[气体字段输入表](../pynbodyext/snapshots/README.zh-CN.md)。[TNG 中性丰度](https://www.tng-project.org/data/docs/specifications/)给出总中性氢含量，原子氢需要显式分数或[划分模型](thermochemistry.zh-CN.md)。
+
+如果所有粒子族都要用同一列，先从根快照取整列。例如先取 `s["iord"]` 再取 `s.gas["iord"]`，各视图即可共享同一数组。先分族加载再取整列，合并期间会同时保留分族数组和整列结果。只分析一个族时，直接读取该族即可。
+
+`ParamSum("mass")` 保留输入单位。脱离快照的总量若仍有 h 因子，使用原快照提供的 `total.in_units("Msol", **s.conversion_context())` 换算。也可以在计算总量前调用 `s.physical_units()`。
+
+混合根快照不能返回仅属于气体的字段。按此类字段设阈值时，先进入气体视图，如 `gas[gas["mNeutral"] > 0]`。计算器交集的两个条件均在同一输入上求值，条件本身需要气体字段时应在上层先限定气体。
+
+## 限量分块读取物理列
 
 先用三个物理坐标指定绝对中心 `center_kpc`，再选择只含一个快照的目录。也可传入单个 HDF5 文件或任一编号分片。下例累计物理半径 30 kpc 内的气体质量与恒星形成率。
 
@@ -43,4 +71,24 @@ print(gas_mass, sfr)
 | InternalEnergy | km²/s² | 1 |
 | StarFormationRate | Msol/yr | 已为物理单位 |
 
-对有质量的粒子族，若没有 Masses 列且 MassTable 对应项为正，使用常量质量。两个质量来源冲突时会报错。形成时刻、丰度、GFM_Metallicity、GFM_Metals 与 Machnumber 均无量纲。附加字段需声明原始单位，例如快照实际存有开尔文温度时可传 `field_units={"Temperature": "K"}`。需要时写明 a 和 h 的幂次。适配器不推导温度、不推断晕的身份，也不指定冷却率约定。
+两条读取路径均按 pynbody 的格式映射解析标准列，如 Mass/Masses、Velocity/Velocities 和恒星形成时刻。不同分片可以使用不同拼写。分块接口保留请求时的键名，拒绝来源冲突或用别名重复请求同一列。对有质量的粒子族，若质量数据集缺失且 MassTable 对应项为正，使用常量质量。
+
+形成时刻、丰度、GFM_Metallicity、GFM_Metals、Machnumber 与[气体指南](../pynbodyext/snapshots/README.zh-CN.md)中的气体质量分数均无量纲。已存储的 Temperature 以 K 为单位，仍可显式指定一致的 `field_units={"Temperature": "K"}`。其他列请声明原始单位，需要时写明 a 和 h 的幂次。分块迭代器只返回请求的列。晕识别和冷却率约定由分析层处理。
+
+## 重放
+
+同一路径也可能由质量归一化或字段定义不同的原生读取器打开。扩展默认只使用会话身份。持久化结果时，请给完整读取器指定独立的逻辑名称，重新打开数据库进行新计算时再次绑定。
+
+```python
+from pynbodyext import Database
+from pynbodyext.filters import FamilyFilter
+from pynbodyext.properties import ParamSum
+
+root = load_arepo("output/snapdir_099")
+with Database("results.sqlite") as db:
+    db.bind_loader("cosmo-arepo-v1", load_arepo)
+    obj = db.register(root, simulation="zoom", snapshot="099", loader="cosmo-arepo-v1")
+    result = ParamSum("mNeutral").filter(FamilyFilter("gas")).run(obj)
+```
+
+对部分加载，应使用独立的读取器 ID，绑定能复现相同 `take` 选择的函数。计算期间保持输入和绑定不变。已存结果保留原始配方和单位。

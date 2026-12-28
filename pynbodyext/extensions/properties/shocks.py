@@ -16,7 +16,13 @@ from pynbodyext.extensions._shared.magnetism import _vector
 from pynbodyext.extensions.properties._directional import _cell_groups
 from pynbodyext.kernels.dynamics import _total
 from pynbodyext.kernels.neighbourhood import _physical
-from pynbodyext.util._particle_fields import _ratio, check_field_names as _check_names, gas_scalar, gas_volume
+from pynbodyext.util._particle_fields import (
+    _ratio,
+    check_field_names as _check_names,
+    gas_scalar,
+    gas_volume,
+    stored_field,
+)
 from pynbodyext.util.arrays import scalar_in_units as _scalar
 
 __all__ = ["ShockDiagnostics", "DirectionalShocks", "shock_jumps"]
@@ -34,10 +40,10 @@ def _normal(vector: np.ndarray) -> np.ndarray:
 
 
 def _dissipation(sim: SimSnap, field: str, basis: str) -> np.ndarray:
-    with sim.lazy_derive_off:
-        if not units.has_unit(sim[field]) or sim[field].units.is_dimensionless():
-            raise ValueError("Dissipation requires units including physical time.")
-    rate = gas_scalar(sim, field, _DISSIPATION[basis])
+    raw = stored_field(sim, field)
+    if not units.has_unit(raw) or raw.units.is_dimensionless():
+        raise ValueError("Dissipation requires units including physical time.")
+    rate = gas_scalar(sim, raw, _DISSIPATION[basis], role=field)
     if basis == "volume":
         return rate * gas_volume(sim)
     if basis == "specific":
@@ -119,8 +125,7 @@ class ShockDiagnostics(PropertyBase[dict[str, Any]]):
         """Summarize the supplied shock flags and dissipation measurements for the selected gas."""
         if len(sim.gas) != len(sim):
             raise ValueError("Select gas before reading shock diagnostics.")
-        with sim.lazy_derive_off:
-            raw = sim[params.flag_field]
+        raw = stored_field(sim, params.flag_field)
         if raw.shape != (len(sim),) or raw.dtype.kind not in "biuf" or not np.isfinite(raw).all():
             raise ValueError("Supply one finite flag per gas element.")
         if units.has_unit(raw):

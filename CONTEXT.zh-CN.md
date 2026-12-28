@@ -14,6 +14,7 @@
 
 | 概念 | 职责与边界 | 详细契约 |
 | --- | --- | --- |
+| 实时粒子数据 | 快照、视图、数组、单位和字段依赖由 pynbody 管理。按需选用的读取器和局部派生字段沿用同一粒子空间。 | [快照](pynbodyext/snapshots/README.zh-CN.md) · [ADR-080](docs/adr/0080-snapshot-boundary.zh-CN.md) |
 | 计算器有向无环图 | EvalEngine 执行节点并产生 Result。CalculatorSignature 通过完整哈希标识配方。 | [节点、变换、观测、分箱与展示](pynbodyext/calculate/REFERENCE.md) |
 | Pipeline 与后处理 | Pipeline 共享选择与执行作用域。Postprocessor 从一个源读取公开值，Post 接受已测量的值或绑定计算图。 | [扩展角色](docs/agent/implementation.zh-CN.md) |
 | 粒子历史 | 时间轴保留缺帧原因和回执。粒子身份、采样覆盖与物理量有效性分开验证。 | [局部契约](pynbodyext/analysis/AGENTS.zh-CN.md) |

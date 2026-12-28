@@ -12,6 +12,7 @@ ID in history to recover an earlier checkout.
 
 | Area | Implementation and tests | Decisions and evidence |
 | --- | --- | --- |
+| Snapshot readers and derived arrays | [Data layer](../../pynbodyext/snapshots/AGENTS.md) · [Native reads](../../tests/test_arepo_snapshot.py) | [ADR-080 and reuse audit](../adr/0080-snapshot-boundary.md) |
 | Local changes and shared contracts | [Validation and change scope](locality.md) | [ADR-079](../adr/0079-local-contracts.md) |
 | Imports, ownership and deferred cycles | [Package rules](../../pynbodyext/AGENTS.md), [layer tests](../../tests/test_package_layers_contract.py) | [Module ownership](../adr/0029-implementation-ownership.md), [framework boundaries](../adr/0067-framework-boundaries.md) |
 | Installed tool catalogue | [Reader](../agent/disclosure.md), [API audit](../agent/audit.md), [catalogue tests](../../tests/test_flat_discovery.py) | [ADR-069](../adr/0069-flat-disclosure.md) defines the flat map returned by `disclose()` |

@@ -6,8 +6,8 @@ from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Generic, TypeVar
 
 import numpy as np
-from pynbody.snapshot.copy_on_access import CopyOnAccessSimSnap
-from pynbody.snapshot.subsnap import FamilySubSnap
+
+from pynbodyext.util._particle_fields import ParticleFamilyView
 
 if TYPE_CHECKING:
     from weakref import ReferenceType
@@ -20,27 +20,6 @@ if TYPE_CHECKING:
     from .transform_scope import PipelineTransformScope
 
 HandleT = TypeVar("HandleT")
-
-
-class _SelectedFamilyView(FamilySubSnap):
-    """Keep native family reads, but reject a global array hiding the requested field."""
-
-    def _get_array(self, name: str, index: Any = None, always_writable: bool = False) -> Any:
-        # Check at read time, including reads delegated by a further slice.
-        # A sibling calculation can populate a global array after selection.
-        root = self.ancestor
-        while True:
-            if name in root.family_keys(self._unifamily) and name in root.keys():
-                raise ValueError(
-                    f"Global field {name!r} shadows the stored {self._unifamily.name} field. "
-                    "Run the family measurement separately on a freshly loaded snapshot."
-                )
-            if not isinstance(root, CopyOnAccessSimSnap):
-                break
-            # A cache fork can copy the shadowing value without copying both
-            # names. Check its source as well, without triggering field loads.
-            root = root._copy_from.ancestor
-        return super()._get_array(name, index, always_writable)
 
 
 @dataclass(slots=True)
@@ -114,9 +93,9 @@ class FilterResult:
             # subset of this family. Avoid an extra indexed view for a full
             # family. For a narrower selection keep the parent's order and
             # duplicates before requesting pynbody's native field lookup.
-            view = _SelectedFamilyView(self.source_sim, self.family)
+            view = ParticleFamilyView(self.source_sim, self.family)
             if len(view) != np.count_nonzero(mask):
-                view = _SelectedFamilyView(self.source_sim[mask], self.family)
+                view = ParticleFamilyView(self.source_sim[mask], self.family)
             self._filtered_sim = view
         self._filtered_sim_ready = True
         return self._filtered_sim

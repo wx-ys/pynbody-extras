@@ -6,6 +6,7 @@
 
 | 目标 | Python 入口 | 代码与用法 |
 | --- | --- | --- |
+| 读取快照或推导气体字段 | `pynbody.load`、`pynbodyext.snapshots` | [原生读取与气体字段](snapshots/README.zh-CN.md) |
 | 选择粒子并设置参考系 | `.filter(...)` 和 `.transform(...)` | [筛选](filters/README.zh-CN.md)和[变换](transforms/README.zh-CN.md) |
 | 测量星系、比较目录或分析气体 | `pynbodyext.properties` | [按研究主题查找物理量](properties/README.zh-CN.md) |
 | 制作径向剖面或二维地图 | `Bin1D`、`BinND` | [分箱查询](calculate/bins/README.zh-CN.md)和[逐项迁移对照](calculate/bins/MIGRATION.zh-CN.md) |

@@ -4,14 +4,15 @@ import numpy as np
 from pynbody import units
 from pynbody.snapshot import SimSnap
 
+from pynbodyext.util._particle_fields import stored_field
+
 _GAUSS = "g^1/2 cm^-1/2 s^-1"
 _TO_GAUSS = {"G": 1.0, "mG": 1e-3, "uG": 1e-6, "nG": 1e-9, "T": 1e4}
 
 
 def _vector(sim: SimSnap, field: str, unit: str, *, magnetic_unit: str | None = None) -> np.ndarray:
     """Read a physical three-vector, requiring a scale for raw magnetic data."""
-    with sim.lazy_derive_off:
-        array = sim[field]
+    array = stored_field(sim, field)
     if array.shape != (len(sim), 3) or np.asarray(array).dtype.kind not in "iuf":
         raise ValueError(f"{field} must contain one real three-vector per particle.")
     scale = 1.0

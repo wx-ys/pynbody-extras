@@ -11,6 +11,7 @@ from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param, record_init_value
+from pynbodyext.util._particle_fields import particle_field, stored_field
 from pynbodyext.util.arrays import integer_ids, match_ids
 
 __all__ = ["ParticleSample"]
@@ -95,15 +96,13 @@ class ParticleSample(PropertyBase[dict[str, Any]]):
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
         """Match particle IDs in query order and return positions, velocities, extra fields and a presence mask."""
-        with sim.lazy_derive_off:
-            source, rows = match_ids(sim[params.id_field], params.ids)
+        source, rows = match_ids(stored_field(sim, params.id_field), params.ids)
         present = np.zeros(len(params.ids), dtype=bool)
         present[rows] = True
         context = sim.conversion_context()
 
         def sample(name: str, target: str, shape: tuple[int, ...] = ()) -> SimArray:
-            with sim.lazy_derive_off:
-                field = sim[name]
+            field = particle_field(sim, name)
             raw = np.asarray(field)
             if raw.shape != (len(sim), *shape) or raw.dtype.kind not in "iuf":
                 raise ValueError(f"Expected a real {'vector' if shape else 'scalar'} per particle in {name!r}.")
