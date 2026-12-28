@@ -30,3 +30,14 @@
 - Blockers: none for implementation. The proposed reader and import decision awaits human review.
 - Files: snapshots, products, particle helpers, gas kernels and calculators, cache and identity, examples, benchmarks, packaging, bilingual guides, tests and generated disclosure.
 - Env: isolated Windows environments use CPython 3.11.15 with native kernels and 3.14.7 without them. Pynbody 2.8.0 and NumPy 2.3.5 stayed fixed during the h5py comparison.
+
+## 2026-12-28 — PR #176
+
+- State: review
+- Done: opened [PR #176](https://github.com/wx-ys/pynbody-extras/pull/176) from the isolated branch. Commit 0af04af changes only the dependency metadata and lock. Commit 0de9eba contains the implementation, tests and guides. Verified 755 focused tests, the Python 3.14 subset, the two clean installations and the real input comparisons. The installed core matched all 546 checked source, type and catalogue files.
+- Next: see the PR for the final full-suite totals and hosted checks. Review ADR-080 before merging, then verify the integrated main and record completion.
+- Commands: scripts/check_docs.py --base origin/main --check-retention, scripts/refresh_disclosure.py --check, scripts/check_installation_artifacts.py pair and separate installed probes. Run the fast suite and all markers with pandas, plus the P2 and P3 compatibility tiers.
+- Failing test: the native 2.8 unit cache grew on every repeated conversion. The scoped adapter now reuses the default basis without changing custom labels or scales. All five related cases passed. See the earlier entry for the other reproductions.
+- Blockers: none for review. Local elapsed times depend on file cache and background load. Family-first promotion can temporarily hold both arrays. Request a shared column on the root first.
+- Files: the metadata lists the durable guides, benchmark and regression tests.
+- Env: Windows, Python 3.11.15 with native kernels, 3.14.7 pure Python, h5py 3.16.0 and pynbody 2.8.0. The Python 3.14 subset passed 352 cases and skipped one native-only case.
