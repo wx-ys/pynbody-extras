@@ -22,7 +22,7 @@ See [ADR-081](../../adr/0081-composable-grid-measurements.md). Review science, c
 
 ## Outcome and review
 
-P0–P6 implemented on an independent branch. Review before integration.
+P0–P6 implemented and verified in [PR #177](https://github.com/wx-ys/pynbody-extras/pull/177).
 
 - P0 and C1 use one executor, resolve bound geometry separately, reject scoped axes in a product and restore nested reversible transforms. A live grid detects a changed pynbody transformation before new particle reads. The guard cannot detect arbitrary in-place edits.
 - P1 uses native coordinates for fixed radial membership. Only the projection of velocity uses the geometric norm. Explicit edges already in the destination unit bypass conversion. A unit divided by itself could previously shift a midpoint by one ULP.
@@ -69,4 +69,6 @@ Change `--source` to the comparison checkout. The script reports calls and discr
 
 The shared grid plus SpinProfile went from two spin evaluations to one. Independent branches still assign particles twice. Hot mass dropped three unrelated gas reads. Transport validates native membership separately from velocity projection. Photometry groups rings independently of the full light curve. These costs accompany a 14% and 9% increase respectively. In the boundary case the maximum absolute flux discrepancy went from 8 to 1.59e-11 Msol/Gyr. Two mismatched directional shells and two mismatched photometry rings went to zero. Timing changes depend on the sample and hardware.
 
-The final full suite reported 9,343 passed, 11 skipped because the managed environment lacked pandas, 4 warnings. All 101 tests in the six affected files passed using the existing optional pandas from the main checkout, including the 11 skipped tests. The 74 data or slow cases passed separately. The fast run caught a stale guide catalogue while the examples were being edited. Regenerated it, reran the affected checks and verified the entire suite on the final sources. Both typing checks, lint, package boundaries, version, lock, routes, discovery and documentation checks passed. No changes to stored observations or the main branch.
+The final full suite reported 9,343 passed, 11 skipped because the managed environment lacked pandas, 4 warnings. All 101 tests in the six affected files passed using the existing optional pandas from the main checkout, including the 11 skipped tests. The 74 data or slow cases passed separately. The fast run caught a stale guide catalogue while the examples were being edited. Regenerated it, reran the affected checks and verified the entire suite on the final sources. Both typing checks, lint, package boundaries, version, lock, routes, discovery and documentation checks passed. Stored observations are unchanged.
+
+The owner requested integration after the live-grid API check. Both grid.star[total] and grid.star["vz.mean@mass"] were verified on the base and feature branches. With fixed edges, plan execution on sim.star gave the same values. Equal-count edges depended on whether all particles or only stars defined the grid.

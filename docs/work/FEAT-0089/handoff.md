@@ -30,3 +30,14 @@
 - Blockers: implementation awaits human review before integration.
 - Files: see FEAT-0089 and ADR-081.
 - Env: same managed environment. Optional pandas loaded only in a separate process from the existing main checkout environment. The final full run was outside the Windows sandbox for the local Git fixture.
+
+## 2026-12-28 — Codex / PR #177
+
+- State: done
+- Done: the owner requested integration after reviewing the live stellar queries and the new plan syntax. The feature and base were compared on a mixed-family sample.
+- Next: verify the merge and fast-forward local main to the remote commit.
+- Commands: checked fixed and equal-count grids, verified the work index and compared the tested tree against the PR.
+- Failing test: none outstanding. The optional pandas cases passed in a separate process.
+- Blockers: none known. No separate GitHub reviewer approval is claimed.
+- Files: FEAT-0089, ADR-081 and the linked guides and benchmark.
+- Env: Windows, Python 3.11.15.
