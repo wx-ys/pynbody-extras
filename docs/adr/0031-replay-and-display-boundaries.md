@@ -1,6 +1,6 @@
 # ADR-031 · Replay and display boundaries / 回放与展示边界
 
-2026-12-13 · Implementation merged / 实现已合并 · [PR #64](https://github.com/wx-ys/pynbody-extras/pull/64) · [TASK-0007](../work/TASK-0007/en.md) · [Evidence / 验证](../work/TASK-0007/handoff.md)
+2026-12-13 · Implementation merged / 实现已合并 · [PR #64](https://github.com/wx-ys/pynbody-extras/pull/64) · TASK-0007 · [Evidence / 验证](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/TASK-0007/handoff.md)
 
 ## Decisions within existing contracts
 
@@ -25,6 +25,6 @@ For plots produced by earlier versions, check figures that supplied a one-sided 
 
 历史回执和已存载荷原样保留。损坏的身份会在返回引用前报错。单侧对数色限、拼图色条以及直接接收分箱掩码的反卷积与拼图入口按既有契约修正。旧图若使用了这些路径，应复核像素方向和色条。两种反卷积算法本身未变。
 
-[ADR-032](0032-flat-packages-and-sql-backends.md) subsequently moved the execution entry point as proposed in [SPIKE-0004](../work/SPIKE-0004/en.md). Sharing the identity decoder still needs a separate decision in [SPIKE-0005](../work/SPIKE-0005/en.md).
+[ADR-032](0032-flat-packages-and-sql-backends.md) subsequently moved the execution entry point as proposed in SPIKE-0004. Sharing the identity decoder still needs a separate decision in [SPIKE-0005](../work/INDEX.md).
 
-后续 [ADR-032](0032-flat-packages-and-sql-backends.md) 已按[运行时循环拆分方案](../work/SPIKE-0004/zh-CN.md)移动执行入口。[逻辑身份解析](../work/SPIKE-0005/zh-CN.md)仍需单独决策。
+后续 [ADR-032](0032-flat-packages-and-sql-backends.md) 已按[运行时循环拆分方案](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/SPIKE-0004/zh-CN.md)移动执行入口。[逻辑身份解析](../work/INDEX.md)仍需单独决策。

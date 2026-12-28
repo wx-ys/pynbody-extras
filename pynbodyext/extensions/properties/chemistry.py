@@ -11,7 +11,7 @@ from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
 from pynbodyext.extensions.properties._axes import stellar_axis
-from pynbodyext.kernels.abundance import _ATOMIC_MASSES
+from pynbodyext.kernels.abundance import ATOMIC_MASSES
 from pynbodyext.util._particle_fields import _ratio, check_field_names as _check_names, gas_scalar
 from pynbodyext.util._stellar_inputs import _population
 
@@ -148,10 +148,10 @@ class ChemicalEvolution(PropertyBase[dict[str, Any]]):
     oxygen_field: str = Param.static(default="O", kw_only=True)
     metallicity_field: str | None = Param.static(default=None, kw_only=True)
     solar_fe_h: float = Param.static(
-        default=10 ** (7.50 - 12) * _ATOMIC_MASSES["Fe"] / _ATOMIC_MASSES["H"], kw_only=True
+        default=10 ** (7.50 - 12) * ATOMIC_MASSES["Fe"] / ATOMIC_MASSES["H"], kw_only=True
     )
     solar_o_fe: float = Param.static(
-        default=10 ** (8.69 - 7.50) * _ATOMIC_MASSES["O"] / _ATOMIC_MASSES["Fe"], kw_only=True
+        default=10 ** (8.69 - 7.50) * ATOMIC_MASSES["O"] / ATOMIC_MASSES["Fe"], kw_only=True
     )
 
     def __post_init__(self) -> None:

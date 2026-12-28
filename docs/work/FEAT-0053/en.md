@@ -4,7 +4,7 @@
 
 ## Goal
 
-[FEAT-0052](../FEAT-0052/en.md) found a 7.7% difference in a sampled density map.
+[FEAT-0052](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0052/en.md) found a 7.7% difference in a sampled density map.
 Separate true cell integrals from detector sampling and field-of-view effects.
 Replace the stellar mass proxy when stellar ages, birth masses and metallicities
 are available, and model direct light through foreground dust.

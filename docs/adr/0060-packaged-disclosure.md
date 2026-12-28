@@ -1,6 +1,6 @@
 # ADR-060 · A read-only discovery function in core
 
-[简体中文](0060-packaged-disclosure.zh-CN.md) · [FEAT-0074](../work/FEAT-0074/en.md) · [Prior pilot](0059-progressive-disclosure.md)
+[简体中文](0060-packaged-disclosure.zh-CN.md) · FEAT-0074 · [Prior pilot](0059-progressive-disclosure.md)
 
 **Historical design. [ADR-069](0069-flat-disclosure.md) supersedes the catalogue interface.** The core package
 retains the lazy, read-only snapshot. For current queries use the [installed reader guide](../agent/disclosure.md).
@@ -19,7 +19,7 @@ Regenerate after editing indexed documents, entries, examples or declarations. F
 
 ## Schema 2 amendment
 
-[FEAT-0076](../work/FEAT-0076/en.md) defines the [installed levels](../agent/disclosure.md)
+FEAT-0076 defines the [installed levels](../agent/disclosure.md)
 independently of ADR-059's original checkout pilot. L0 lists names. L1, the default,
 adds summaries. L2 supplies contracts, L3 science, L4 examples and L5 implementation
 and extension guidance. Selection stays independent of the five possible actions.

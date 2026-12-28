@@ -15,5 +15,6 @@
   "locales": [
     "en",
     "zh-CN"
-  ]
+  ],
+  "promoted": ["docs/cosmic_web.md", "docs/cosmic_web.zh-CN.md"]
 }

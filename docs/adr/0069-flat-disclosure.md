@@ -1,6 +1,6 @@
 # ADR-069 · Discover by protocol and publish a flat catalogue
 
-[简体中文](0069-flat-disclosure.zh-CN.md) · [TASK-0027](../work/TASK-0027/en.md)
+[简体中文](0069-flat-disclosure.zh-CN.md) · TASK-0027
 
 The maintainer selected option B and the immediate default change after reviewing c735729.
 This supersedes the domain, action and hand-authored route interfaces of ADR-059/060.

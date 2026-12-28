@@ -1,6 +1,6 @@
 # ADR-052 · Adaptive traversal, reconstructed statistics and optically thin emission
 
-Original proposal / 原提案 · [FEAT-0063](../work/FEAT-0063/en.md) · Implementation merged / 实现已合并 · [PR #104](https://github.com/wx-ys/pynbody-extras/pull/104)
+Original proposal / 原提案 · FEAT-0063 · Implementation merged / 实现已合并 · [PR #104](https://github.com/wx-ys/pynbody-extras/pull/104)
 
 Supersedes the restrictions on reconstructed statistics in ADR-051 for supported linear reconstructions.
 

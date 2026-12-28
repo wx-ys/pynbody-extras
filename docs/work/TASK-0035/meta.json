@@ -1,0 +1,31 @@
+{
+  "id": "TASK-0035",
+  "type": "task",
+  "status": "review",
+  "title_en": "Local development, shared contracts and rolling work records",
+  "title_zh": "局部开发、共享契约与滚动工作记录",
+  "owner": "codex",
+  "issue": 0,
+  "created": "2026-12-28",
+  "updated": "2026-12-28",
+  "completed": null,
+  "resolution": null,
+  "pr": 175,
+  "related": [],
+  "locales": [
+    "en",
+    "zh-CN"
+  ],
+  "promoted": [
+    "docs/adr/0079-local-contracts.md",
+    "docs/adr/0079-local-contracts.zh-CN.md",
+    "docs/design/locality.md",
+    "docs/design/locality.zh-CN.md",
+    "docs/agent/locate.md",
+    "docs/agent/locate.zh-CN.md",
+    "docs/README.md",
+    "docs/README.zh-CN.md",
+    "tests/test_docs_work_items.py",
+    "tests/test_locate.py"
+  ]
+}

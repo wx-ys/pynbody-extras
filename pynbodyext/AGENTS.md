@@ -2,10 +2,12 @@
 
 [Simplified Chinese](AGENTS.zh-CN.md) · [Repository workflow](../AGENTS.md) · [Package map](README.md) · [Adding scientific providers](extensions/AGENTS.md)
 
-Read the guide for each affected area. It identifies the source files, contracts and focused tests.
+First [locate a symbol, module or question](../docs/agent/locate.md). Read the matching local guide, contract section and tests.
 
 | Change | Owner |
 | --- | --- |
+| New calculator, result postprocessor or registered operation | [Choose by role](../docs/agent/implementation.md) · [Host contracts](extensions/AGENTS.md) |
+| Trajectories, timeline, array computation or independent files | [Analysis](analysis/AGENTS.md) · [Kernels](kernels/AGENTS.md) · [Products](products/AGENTS.md) |
 | Graph nodes, execution, bin queries or in-memory stores | [Calculate](calculate/AGENTS.md) |
 | Particle selection, frame changes or a scientific measurement | [Filters](filters/AGENTS.md), [transforms](transforms/AGENTS.md), [properties](properties/AGENTS.md) |
 | Gravity, numerical imaging or figures | [Gravity](gravity/AGENTS.md), [imaging](imaging/AGENTS.md), [plotting](plot/AGENTS.md) |

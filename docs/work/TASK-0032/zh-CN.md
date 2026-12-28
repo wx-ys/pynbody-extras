@@ -1,6 +1,6 @@
 # TASK-0032: 预计算 Fast LIC 插值权重并向量化流线回放
 
-[English](en.md) · [FEAT-0079](../FEAT-0079/zh-CN.md)
+[English](en.md) · [FEAT-0079](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0079/zh-CN.md)
 
 ## 背景
 

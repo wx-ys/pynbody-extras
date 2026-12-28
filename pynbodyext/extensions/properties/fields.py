@@ -18,7 +18,7 @@ from pynbodyext.kernels import sampling
 from pynbodyext.kernels.grids import _points
 from pynbodyext.util._particle_fields import _read
 from pynbodyext.util._sph_inputs import particle_supports
-from pynbodyext.util.arrays import _box_length
+from pynbodyext.util.arrays import box_length
 
 __all__ = ["ParticleDeposit", "SPHSample"]
 
@@ -198,7 +198,7 @@ class SPHSample(PropertyBase[dict[str, SimArray]]):
                 raise ValueError("Use point_units only for bare coordinates.")
             points = points * units.Unit(params.point_units).ratio("kpc", **sim.conversion_context())
         values, unit = _read(sim, params.field, params.field_units)
-        box = None if params.box_size is None else _box_length(params.box_size)
+        box = None if params.box_size is None else box_length(params.box_size)
         sampled, norm = sampling._sample_sph(
             particle_supports(sim, params.smooth_field), points.reshape(-1, 3), values, box, params.normalize
         )

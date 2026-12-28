@@ -14,7 +14,7 @@ assert sample.counts.tolist() == [2, 1]
 | 输入 | 相关模块 |
 | --- | --- |
 | 星表列 | [匹配](catalogues/matching.py)、[样本统计](catalogues/population.py)和[聚类](catalogues/clustering.py) |
-| 快照或研究表 | [粒子轨迹](histories/trajectories.py)、[质量组装](histories/assembly.py)和[事件窗口](histories/windows.py) |
+| 快照或研究表 | [时刻与覆盖](histories/timeline.py)、[粒子轨迹](histories/trajectories.py)、[质量组装](histories/assembly.py)和[事件窗口](histories/windows.py) |
 | 多个时刻的骨架图 | [分支匹配与歧义](histories/filaments.py)、[测量指南](../../docs/filaments.zh-CN.md) |
 | 暗晕边界 | [首次轨道转向](histories/splashback.py)、[事件统计](histories/halo_boundary.py)和[密度测量](../../docs/splashback.zh-CN.md) |
 | 已定心粒子或已保存的势场 | [引力势拟合](potential.py)、[测试粒子轨道](orbits.py)和[频率图](frequencies.py) |
@@ -23,3 +23,11 @@ assert sample.counts.tolist() == [2, 1]
 | 投影结果 | [速度矩](kinematics.py)、[等光度线](photometry.py)、[谱线轮廓](line_profiles.py)和[光锥](lightcone.py) |
 
 粒子测量和依赖上游结果的计算器见[扩展](../extensions/README.zh-CN.md)。读写测量字段见[数据产品](../products/README.zh-CN.md)。
+
+## 解读采样覆盖
+
+带掩码的星表行沿用底层列的单位。源快照的换算上下文仍可用时，应将输出边界与距离转成物理单位。若以前分层抽样时使用了带掩码和单位的分箱边界，请用原始列和随机种子重新抽样，再计算下游加权结果。旧实现可能按错误单位的边界数值划分样本。
+
+帧缺失会中断轨迹。某个粒子在有效帧中缺失，可能只是它已离开选择范围。若以前脱离数据库使用的轨迹包含整数或带掩码的存在标记、非有限的实测位置，或同一帧同时标记为缺失和粒子存在，请从原始样本重新计算事件并保留原始回执。存储的配方和结果格式保持不变。
+
+孔径穿越的半径和时间默认使用 kpc 和 Gyr。带单位的量在比较前换算，边界点计入外侧。计算回收时长可用相对时钟，首次落入则使用非负的宇宙年龄。

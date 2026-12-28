@@ -11,6 +11,7 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
+from pynbodyext.kernels.neighbourhood import minimum_image
 from pynbodyext.util._integers import as_integer
 from pynbodyext.util.arrays import lengths_in_kpc, scalar_in_units
 
@@ -44,13 +45,6 @@ def _axes(axes: Sequence[str]) -> tuple[str, ...]:
     if len(a) not in (2, 3) or len(set(a)) != len(a) or not set(a).issubset(_XYZ):
         raise ValueError("Use two or three distinct spatial axes. Select a 2-D channel or moment from PPV first.")
     return tuple(k for k in _XYZ if k in a)
-
-
-def _delta(x: np.ndarray, box: np.ndarray | None) -> np.ndarray:
-    """Minimum image for a rectangular (possibly anisotropic) domain."""
-    if box is None:
-        return x
-    return x - box * np.rint(x / box)
 
 
 def _box(g: _Graph) -> np.ndarray | None:
@@ -96,7 +90,7 @@ def _prune(
             for path in paths:
                 if degree[path[0]] != 1 and degree[path[-1]] != 1:
                     continue
-                distance = np.linalg.norm(_delta(np.diff(vertices[path], axis=0), box), axis=1).sum()
+                distance = np.linalg.norm(minimum_image(np.diff(vertices[path], axis=0), box), axis=1).sum()
                 if distance < cut:
                     keep[path[1:-1]] = False
                     for end in (path[0], path[-1]):
@@ -107,6 +101,27 @@ def _prune(
                 break
         keep = np.bincount(links.ravel(), minlength=len(vertices)) > 0
     return keep, (np.cumsum(keep) - 1)[links]
+
+
+def _branch_geometry(
+    points: np.ndarray, ids: np.ndarray, ptr: np.ndarray, box: np.ndarray | None
+) -> tuple[np.ndarray, np.ndarray]:
+    """Check and measure each link once, keeping the traversal order for sums."""
+    # In the concatenated walks, each final vertex lacks an outgoing link.
+    starts = np.delete(np.arange(len(ids)), ptr[1:] - 1)
+    steps = minimum_image(points[ids[starts + 1]] - points[ids[starts]], box)
+    if np.any(np.all(steps == 0, axis=1)):
+        raise ValueError("A link cannot have zero physical length.")
+    lengths = np.linalg.norm(steps, axis=1)
+    offsets = ptr - np.arange(len(ptr))
+    length = np.empty(len(ptr) - 1)
+    winding = np.zeros((len(length), points.shape[1]), dtype=np.intp)
+    for k, (start, stop) in enumerate(zip(offsets[:-1], offsets[1:], strict=True)):
+        length[k] = lengths[start:stop].sum()
+        if box is not None:
+            endpoint = points[ids[ptr[k + 1] - 1]] - points[ids[ptr[k]]]
+            winding[k] = np.rint((steps[start:stop].sum(axis=0) - endpoint) / box)
+    return length, winding
 
 
 def filament_graph(
@@ -195,9 +210,6 @@ def filament_graph(
     pairs = pairs[np.lexsort((pairs[:, 1], pairs[:, 0]))]
     if np.any(np.all(pairs[1:] == pairs[:-1], axis=1)):
         raise ValueError("Duplicate graph link.")
-    delta = _delta(points[pairs[:, 1]] - points[pairs[:, 0]], box)
-    if np.any(np.all(delta == 0, axis=1)):
-        raise ValueError("A link cannot have zero physical length.")
     degree, paths = _paths(n, pairs)
     sparse = coo_matrix((np.ones(len(pairs)), (pairs[:, 0], pairs[:, 1])), shape=(n, n))
     _, component = connected_components(sparse, directed=False)
@@ -205,13 +217,7 @@ def filament_graph(
     closed = ends[:, 0] == ends[:, 1]
     ids = np.array([i for p in paths for i in p], dtype=np.intp)
     ptr = np.cumsum([0, *(len(p) for p in paths)], dtype=np.intp)
-    length = np.empty(len(paths))
-    winding = np.zeros((len(paths), d), dtype=np.intp)
-    for k, path in enumerate(paths):
-        steps = _delta(np.diff(points[path], axis=0), box)
-        length[k] = np.linalg.norm(steps, axis=1).sum()
-        if box is not None:
-            winding[k] = np.rint((steps.sum(axis=0) - (points[path[-1]] - points[path[0]])) / box)
+    length, winding = _branch_geometry(points, ids, ptr, box)
     return {
         "method": "supplied",
         "axes": names,
@@ -498,7 +504,7 @@ def filament_frame(
 
 def _project(q: np.ndarray, v: np.ndarray, box: np.ndarray | None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Project offsets from the first endpoint. Check other images near a box cut."""
-    q = _delta(q, box)
+    q = minimum_image(q, box)
     vv = np.sum(v * v, axis=-1)
 
     def project(x: np.ndarray, u: np.ndarray, l2: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -569,7 +575,7 @@ def _landmarks(g: _Graph, points: np.ndarray, branch: int | None, to: str) -> di
         for row in np.flatnonzero(tie):
             eligible = tree.query_ball_point(q[row], limit[row])
             index[row] = ids[min(eligible)]
-        offset = _delta(points - vertices[index], box)
+        offset = minimum_image(points - vertices[index], box)
     return {
         "vertex": index,
         "tie": tie,
@@ -598,7 +604,7 @@ class _Segments:
             owner = owner[owner == branch]
         self.owner = owner
         self.a = vertices[ids[index]]
-        self.v = _delta(vertices[ids[index + 1]] - self.a, self.box)
+        self.v = minimum_image(vertices[ids[index + 1]] - self.a, self.box)
         self.length = np.linalg.norm(self.v, axis=1)
         self.s = np.empty(len(index))
         cuts = np.flatnonzero(np.diff(owner)) + 1

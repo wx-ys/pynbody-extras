@@ -1,6 +1,6 @@
 # ADR-065 · 按框架发现科学扩展
 
-[English](0065-host-extensions.md) · [TASK-0023](../work/TASK-0023/zh-CN.md)
+[English](0065-host-extensions.md) · TASK-0023
 
 > **后续变更。** [ADR-067](0067-framework-boundaries.zh-CN.md) 和 [ADR-068](0068-scientific-inputs.zh-CN.md) 已取代下文关于保留旧模块别名和历史读取入口的要求。现行导入和扩展方式见[包导航](../../pynbodyext/README.zh-CN.md)。
 

@@ -2,7 +2,7 @@
 
 [Overview](README.md) · [Maintenance](AGENTS.md) · [Shared vocabulary](../../CONTEXT.md)
 
-See [FEAT-0044](../../docs/work/FEAT-0044/en.md) for typed bin queries, value operations and the migration from particle properties. The [bin guide](bins/README.md) includes examples for plugin authors. The [property inventory](bins/MIGRATION.md) maps the public exports to bin queries, postprocessors and specialized measurements.
+See [FEAT-0044](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0044/en.md) for typed bin queries, value operations and the migration from particle properties. The [bin guide](bins/README.md) includes examples for plugin authors. The [property inventory](bins/MIGRATION.md) maps the public exports to bin queries, postprocessors and specialized measurements.
 
 ## Glossary
 
@@ -135,12 +135,12 @@ The value-only batch path omits collection. [ADR-023](../../docs/adr/0023-select
 - Ordered eager queries belong to the grid recipe. Live bin caches are local
   to the parent selection path. A saved grid is a snapshot of materialized
   fields, including dependencies, at one pinned version.
-- [BUG-0022](../../docs/work/BUG-0022/en.md) records `bin_query_version=1`
+- [BUG-0022](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/BUG-0022/en.md) records `bin_query_version=1`
   for nonempty `active` queries. Recreate eager recipes from their constructors
   to calculate under the new key. Old keys still address historical values.
   A bare grid retains its key. To replace previously saved lazy measurements,
   rerun on the particles without reuse, request the fields and save a new version.
-- [FEAT-0065](../../docs/work/FEAT-0065/en.md) uses `bin_query_version=2` for
+- [FEAT-0065](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0065/en.md) uses `bin_query_version=2` for
   eager distributions and potentially dependent measurements. Grids materializing
   only counts, unweighted sums and density columns keep version 1.
   Recompute old ambiguous duplicate field labels on the particles before reuse.

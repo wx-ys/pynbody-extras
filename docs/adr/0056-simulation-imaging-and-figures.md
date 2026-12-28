@@ -1,8 +1,8 @@
 # ADR-056 · Simulation imaging and Matplotlib figures
 
-[简体中文](0056-simulation-imaging-and-figures.zh-CN.md) · [SPIKE-0007](../work/SPIKE-0007/en.md) · [Evidence](../work/SPIKE-0007/handoff.md) · [Issue #118](https://github.com/wx-ys/pynbody-extras/issues/118)
+[简体中文](0056-simulation-imaging-and-figures.zh-CN.md) · SPIKE-0007 · [Evidence](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/SPIKE-0007/handoff.md) · [Issue #118](https://github.com/wx-ys/pynbody-extras/issues/118)
 
-**Accepted · 2026-12-23** for [FEAT-0068](../work/FEAT-0068/en.md).
+**Accepted · 2026-12-23** for FEAT-0068.
 The maintainer approved the layer order, the single deferred display import
 and the pixel convention. During development the old implementation submodule
 paths may be removed. Preserve useful package exports and measurement identities.
@@ -37,7 +37,7 @@ the maps. Preserve it when world positions, detector links or replay matter.
 ### How the same figure consumes different measurements
 
 This is **current API** for an already selected gas sample in a common frame.
-The [worked check](../work/SPIKE-0007/en.md) supplies the inputs.
+The [worked check](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/SPIKE-0007/en.md) supplies the inputs.
 
 ```python
 bins = (x @ y)(gas)

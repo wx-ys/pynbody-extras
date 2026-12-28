@@ -1,6 +1,6 @@
 # ADR-071 · Fit radial isophotes at the image boundary
 
-[简体中文](0071-native-isophotes.zh-CN.md) · [FEAT-0080](../work/FEAT-0080/en.md) · [User guide](../isophotes.md)
+[简体中文](0071-native-isophotes.zh-CN.md) · FEAT-0080 · [User guide](../isophotes.md)
 
 Proposed for human review. Retain [image ownership](0056-simulation-imaging-and-figures.md)
 and [native array lifetimes](0038-native-array-ownership.md).
@@ -66,7 +66,7 @@ loading them never runs a fit.
 
 ## Execution policy for version 4
 
-[TASK-0033](../work/TASK-0033/en.md) retains the model and stopping
+TASK-0033 retains the model and stopping
 conditions. Reuse a factorization only for unchanged, fully retained
 angular samples. Defer residuals and scatter until clipping, a gradient
 retry or convergence needs them. Check analytic aperture boundaries

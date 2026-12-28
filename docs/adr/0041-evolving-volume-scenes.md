@@ -1,6 +1,6 @@
 # ADR-041 · Native Voronoi geometry and evolving stellar scenes
 
-Original proposal / 原提案 · [FEAT-0052](../work/FEAT-0052/en.md) · Implementation merged / 实现已合并 · [PR #94](https://github.com/wx-ys/pynbody-extras/pull/94)
+Original proposal / 原提案 · FEAT-0052 · Implementation merged / 实现已合并 · [PR #94](https://github.com/wx-ys/pynbody-extras/pull/94)
 
 Extends [ADR-040](0040-voronoi-and-animation.md).
 

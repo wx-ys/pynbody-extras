@@ -6,6 +6,8 @@ import json
 import shutil
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -155,7 +157,7 @@ def test_archive_round_trip_preserves_one_row_per_language(ledger: Path, tmp_pat
     assert created.returncode == 0, created.stderr
     path = tmp_path / "docs/work/TASK-0001/meta.json"
     meta = json.loads(path.read_text(encoding="utf-8"))
-    meta.update(status="done", completed="2026-11-12")
+    meta.update(status="done", completed="2026-11-12", promoted=[])
     path.write_text(json.dumps(meta), encoding="utf-8")
 
     # Exercise the real writer and index rebuild in the fixture, without requiring a Git checkout.
@@ -245,7 +247,7 @@ def test_invalid_identity_fails_before_history_or_index_writes(ledger: Path, tmp
     assert created.returncode == 0, created.stderr
     path = work / "TASK-0001/meta.json"
     meta = json.loads(path.read_text(encoding="utf-8"))
-    meta.update(status="done", completed="2026-11-12")
+    meta.update(status="done", completed="2026-11-12", promoted=[])
     if defect == "wrong-type":
         meta["type"] = "bug"
         invalid = "TASK-0001"
@@ -280,7 +282,7 @@ def test_archiving_does_not_restore_a_stale_queue_after_git_checks(ledger: Path,
     assert result.returncode == 0, result.stderr
     path = tmp_path / "docs/work/TASK-0001/meta.json"
     meta = json.loads(path.read_text(encoding="utf-8"))
-    meta.update(status="done", completed="2026-11-12")
+    meta.update(status="done", completed="2026-11-12", promoted=[])
     path.write_text(json.dumps(meta), encoding="utf-8")
     script = """import json, shutil, sys
 from scripts import archive_work_item as archive, render_index
@@ -331,7 +333,7 @@ archive.append_row = append_row
 archive.main()
 """
     saved = run(tmp_path, "-c", script, stage, "--id", "TASK-0001")
-    if stage in ("source","second"):
+    if stage in ("source", "second"):
         assert saved.returncode != 0
         assert path.exists()
         if stage == "source":
@@ -354,7 +356,15 @@ def test_reject_invalid_publication_metadata(tmp_path, bad):
 
     folder = tmp_path / "TASK-0001"
     folder.mkdir()
-    meta = dict(status="done", type="task", id=folder.name, completed="2026-10-31", title_en="Work", title_zh="工作")
+    meta = {
+        "status": "done",
+        "type": "task",
+        "id": folder.name,
+        "completed": "2026-10-31",
+        "title_en": "Work",
+        "title_zh": "工作",
+        "promoted": [],
+    }
     (folder / "meta.json").write_text(json.dumps(meta | bad))
     for filename in ("en.md", "zh-CN.md", "handoff.md"):
         (folder / filename).write_text("example")
@@ -366,3 +376,214 @@ def test_one_logical_table_row():
     from scripts.work_items import table_row
 
     assert table_row("one\rtwo\r\nthree\u2028four") == "| one two three four |"
+
+
+@pytest.mark.parametrize(("age", "due"), [(-1, False), (0, False), (6, False), (7, True), (8, True)])
+def test_retention_counts_completion_day_and_six_more(age, due):
+    from scripts import work_items as work
+
+    today = date(2028, 3, 1)
+    meta = {"status": "done", "completed": (today - timedelta(days=age)).isoformat()}
+    assert work.expired(meta, today) is due
+    for status in ("ready", "draft", "blocked", "in-progress", "review", "archived"):
+        assert not work.expired(meta | {"status": status}, today)
+
+
+def git(root, *args):
+    result = subprocess.run(
+        ["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid", *args],
+        cwd=root,
+        capture_output=True,
+        encoding="utf-8",
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    return result.stdout.strip()
+
+
+def create(root):
+    result = run(root, "scripts/new_work_item.py", "--type", "task", "--title-en", "Work", "--title-zh", "工作")
+    assert result.returncode == 0, result.stderr
+    return Path(result.stdout.strip())
+
+
+def set_meta(folder, **fields):
+    path = folder / "meta.json"
+    meta = json.loads(path.read_text(encoding="utf-8"))
+    path.write_text(json.dumps(meta | fields), encoding="utf-8")
+
+
+def commit_work(root):
+    assert run(root, "scripts/render_index.py").returncode == 0
+    git(root, "add", "docs", "scripts/*.py", "pyproject.toml")
+    git(root, "-c", "commit.gpgsign=false", "commit", "-qm", "record")
+    return git(root, "rev-parse", "HEAD")
+
+
+@pytest.fixture
+def checkout(ledger):
+    root = ledger.parents[1]
+    git(root, "init", "-q")
+    shutil.copyfile(ROOT / "pyproject.toml", root / "pyproject.toml")
+    return root
+
+
+def test_retention_command_prunes_only_expired_committed_records_and_reserves_ids(checkout):
+    from scripts.work_items import today
+
+    for suffix in (".md", ".zh-CN.md"):
+        (checkout / f"docs/history/README{suffix}").write_text("Header\n<!-- months -->\n")
+    pending, recent, expired = [create(checkout) for _ in range(3)]
+    set_meta(pending, status="blocked", completed="2001-01-01")
+    for folder, age in [(recent, 6), (expired, 7)]:
+        set_meta(
+            folder, status="done", completed=(today() - timedelta(days=age)).isoformat(), promoted=["pyproject.toml"]
+        )
+    head = commit_work(checkout)
+    check = ("scripts/check_docs.py", "--check-retention")
+    report = run(checkout, *check)
+    assert report.returncode == 1 and expired.name in report.stdout and recent.name not in report.stdout
+    assert run(checkout, "scripts/check_docs.py").returncode == 0
+    refused = run(checkout, "scripts/archive_work_item.py", "--id", recent.name)
+    assert refused.returncode and "retention" in refused.stderr
+    prune = ("scripts/archive_work_item.py", "--expired")
+    result = run(checkout, *prune)
+    assert result.returncode == 0, result.stderr
+    assert pending.is_dir() and recent.is_dir() and not expired.exists()
+    assert run(checkout, *check, "--base", head).returncode == 0
+    assert run(checkout, *prune).returncode == 0
+    for monthly in (checkout / "docs/history").glob("20*.md"):
+        assert monthly.read_text(encoding="utf-8").count("/commit/" + head) == 1
+        guide = monthly.with_name("README" + monthly.name[7:])
+        assert f"]({monthly.name})" in guide.read_text(encoding="utf-8")
+    commit_work(checkout)
+    clone = checkout / "shallow"
+    git(checkout, "clone", "-q", "--depth=1", checkout.as_uri(), str(clone))
+    assert git(clone, "rev-parse", "--is-shallow-repository") == "true"
+    assert create(clone).name == "TASK-0004"
+
+
+def test_concurrent_worktrees_reserve_ids_even_if_first_writer_drops_files(checkout):
+    commit_work(checkout)
+    siblings = [checkout / f"space {i}" for i in range(3)]
+    for sibling in siblings:
+        git(checkout, "worktree", "add", "--detach", str(sibling))
+    (checkout / "docs/work/TASK-0008").mkdir()
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        folders = list(pool.map(create, siblings))
+    assert {p.name for p in folders} == {"TASK-0009", "TASK-0010", "TASK-0011"}
+    for folder in folders:
+        folder.rename(folder.with_name("_discarded"))
+    assert create(checkout).name == "TASK-0012"
+
+
+def test_old_checkout_observes_fetched_main_even_without_live_worktree(checkout):
+    old = commit_work(checkout)
+    git(checkout, "switch", "--detach")
+    for suffix in (".md", ".zh-CN.md"):
+        (checkout / f"docs/history/2026-11{suffix}").write_text(row("TASK-0032"), encoding="utf-8")
+    git(checkout, "update-ref", "refs/remotes/origin/main", commit_work(checkout))
+    git(checkout, "switch", "--detach", old)
+    assert create(checkout).name == "TASK-0033"
+
+
+@pytest.mark.parametrize("winerror", [5, 32])
+def test_retirement_retries_busy_month_without_duplicating_rows(checkout, winerror):
+    folder = create(checkout)
+    set_meta(folder, status="done", completed="2001-01-01", promoted=[])
+    commit_work(checkout)
+    script = f"""from pathlib import Path
+from scripts import archive_work_item
+replace = Path.replace
+attempts = []
+def busy(self, target):
+    if target.name == '2001-01.zh-CN.md':
+        attempts.append(target)
+        if len(attempts) == 1:
+            error = PermissionError('locked')
+            error.winerror = {winerror}
+            raise error
+    return replace(self, target)
+Path.replace = busy
+archive_work_item.main()
+assert len(attempts) == 2
+"""
+    result = run(checkout, "-c", script, "--expired")
+    assert result.returncode == 0, result.stderr
+    assert not folder.exists()
+    for suffix in (".md", ".zh-CN.md"):
+        assert (checkout / f"docs/history/2001-01{suffix}").read_text(encoding="utf-8").count("| TASK-0001 |") == 1
+
+
+@pytest.mark.parametrize("promoted", [None, ["docs/work/TASK-0001/en.md"], ["missing"], ["../outside"]])
+def test_incomplete_promotion_blocks_retirement(checkout, promoted):
+    folder = create(checkout)
+    set_meta(folder, status="done", completed="2001-01-01", promoted=promoted)
+    commit_work(checkout)
+    report = run(checkout, "scripts/check_docs.py")
+    assert report.returncode and "promoted" in report.stdout
+    result = run(checkout, "scripts/archive_work_item.py", "--expired")
+    assert result.returncode and "promoted" in result.stderr
+    assert folder.is_dir()
+
+
+@pytest.mark.parametrize("changed", ["en.md", "extra.txt", "ignored.txt"])
+def test_prune_refuses_uncommitted_and_ignored_material(checkout, changed):
+    folder = create(checkout)
+    set_meta(folder, status="done", completed="2001-01-01", promoted=[])
+    commit_work(checkout)
+    (checkout / ".gitignore").write_text("ignored.txt\n")
+    (folder / changed).write_text("local notes")
+    result = run(checkout, "scripts/archive_work_item.py", "--expired")
+    assert result.returncode and "commit" in result.stderr
+    assert (folder / changed).read_text() == "local notes"
+
+
+@pytest.mark.parametrize("retired", [True, False])
+def test_review_comparison_detects_lost_and_reused_claims(checkout, retired):
+    path = checkout / "docs/history"
+    if retired:
+        for suffix in (".md", ".zh-CN.md"):
+            (path / f"2026-11{suffix}").write_text(row("TASK-0001"), encoding="utf-8")
+    else:
+        create(checkout)
+    base = commit_work(checkout)
+    if retired:
+        for monthly in path.glob("*.md"):
+            monthly.unlink()
+        create(checkout)
+    else:
+        (checkout / "docs/work/TASK-0001").rename(checkout / "_moved")
+    assert run(checkout, "scripts/render_index.py").returncode == 0
+    result = run(checkout, "scripts/check_docs.py", "--base", base)
+    assert result.returncode == 1 and "TASK-0001" in result.stdout, result.stderr
+
+
+def test_retention_blocks_incoming_links_but_accepts_fixed_references(checkout):
+    old, active = create(checkout), create(checkout)
+    set_meta(old, status="done", completed="2001-01-01", promoted=[])
+    commit_work(checkout)
+    guide = checkout / "README.md"
+    guide.write_text("[contract](docs/work/TASK-0001/en.md#outcome)")
+    assert "permanent commit" in run(checkout, "scripts/check_docs.py").stdout
+    prune = ("scripts/archive_work_item.py", "--expired")
+    assert "permanent commit" in run(checkout, *prune).stderr and old.is_dir()
+    guide.write_text("[old](https://example.invalid/tree/rev/docs/work/TASK-0001/en.md)")
+    (active / "en.md").write_text("[details](../TASK-0001/zh-CN.md)")
+    assert "TASK-0002" in run(checkout, *prune).stderr and old.is_dir()
+    (active / "en.md").write_text("Refer to TASK-0001")
+    assert run(checkout, *prune).returncode == 0 and not old.exists()
+
+
+def test_missing_promotion_key_cannot_bypass_review(checkout):
+    folder = create(checkout)
+    set_meta(folder, status="done", completed="2001-01-01")
+    path = folder / "meta.json"
+    meta = json.loads(path.read_text(encoding="utf-8"))
+    del meta["promoted"]
+    path.write_text(json.dumps(meta), encoding="utf-8")
+    commit_work(checkout)
+    report = run(checkout, "scripts/check_docs.py")
+    prune = run(checkout, "scripts/archive_work_item.py", "--expired")
+    assert report.returncode and "promoted" in report.stdout
+    assert prune.returncode and "promoted" in prune.stderr and folder.exists()

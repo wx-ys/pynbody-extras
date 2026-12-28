@@ -2,14 +2,15 @@
 
 [English](README.md) · [架构与状态归属](architecture.zh-CN.md) · [待办任务](../work/INDEX.md) · [历史记录](../history/README.zh-CN.md)
 
-当前契约见 [CONTEXT.zh-CN.md](../../CONTEXT.zh-CN.md)，使用示例见[包导航](../../pynbodyext/README.zh-CN.md)。
-下表按领域列出实现、测试和[架构决策](../adr/)。
-未完成的工作见[待办任务](../work/INDEX.md)，已归档的规格见[月度记录](../history/README.zh-CN.md)。
+按[模块地图](../../pynbodyext/AGENTS.zh-CN.md)选入口，用[源码查询](../agent/locate.zh-CN.md)找定义、调用者和测试。
+用法由专题指南维护，当前行为由所属模块的 REFERENCE 和测试定义。ADR 保留理由、科学假设与适用版本，
+后续决策优先。日期命名的设计稿仅说明当时的选择。进度查工作索引，过去的实施细节按编号查历史提交。
 
 ## 按变更查找实现
 
 | 领域 | 实现与测试 | 决策与依据 |
 | --- | --- | --- |
+| 局部开发和共享契约 | [验证与变更范围](locality.zh-CN.md) | [ADR-079](../adr/0079-local-contracts.zh-CN.md) |
 | 导入、模块归属与延迟循环 | [包级约定](../../pynbodyext/AGENTS.zh-CN.md)、[分层测试](../../tests/test_package_layers_contract.py) | [模块归属](../adr/0029-implementation-ownership.md)、[框架边界](../adr/0067-framework-boundaries.zh-CN.md) |
 | 随包工具目录 | [读取指南](../agent/disclosure.zh-CN.md)、[API 审计](../agent/audit.zh-CN.md)、[目录测试](../../tests/test_flat_discovery.py) | [ADR-069](../adr/0069-flat-disclosure.zh-CN.md) 定义了 `disclose()` 返回的扁平映射 |
 | 丝状结构与输运 | [指南](../filaments.zh-CN.md)、[数值检验](../../tests/test_filament_numerics.py)和[截面检验](../../tests/test_filament_measurements.py) | [ADR-077](../adr/0077-filaments.zh-CN.md) 区分几何骨架、密度脊线与连通分支持久性 |
@@ -26,7 +27,7 @@
 
 ## 复现科学结果
 
-- 解读新的 TNG50 时间轴前，先对照一棵独立核验过的子树，逐点检查主分支、缺测原因和固定版本。[TASK-0006](../work/TASK-0006/zh-CN.md) 追踪这项验证。参见 [SubLink 与粒子重叠](../adr/0026-particle-overlap-and-sublink.md)和[时间轴与批量分析](../adr/0027-study-timeline-and-batches.md)。
+- 解读新的 TNG50 时间轴前，先对照一棵独立核验过的子树，逐点检查主分支、缺测原因和固定版本。[TASK-0006](../work/INDEX.md) 追踪这项验证。参见 [SubLink 与粒子重叠](../adr/0026-particle-overlap-and-sublink.md)和[时间轴与批量分析](../adr/0027-study-timeline-and-batches.md)。
 - 复用历史结果前，先核对[粒子族视图中的气体字段](../adr/0030-filter-family-views.md)、[非默认引力设置](https://github.com/wx-ys/pynbody-extras/pull/63)和[输入修订](../adr/0062-scientific-consistency.zh-CN.md)。保留固定版本的观测。若读取器拒绝旧格式或缓存身份存疑，请用原始输入在新数据库中重新测量。详见[支持范围](../adr/0068-scientific-inputs.zh-CN.md#支持范围)。
 
 ## 已被替代的设计
@@ -39,16 +40,11 @@
 | 设计评审 | 决策与实施 |
 | --- | --- |
 | [计算、存储和查询](calculator-data-2026-12-12.zh-CN.md) | [结果存储](../../pynbodyext/calculate/store/README.zh-CN.md)与[现行数据库指南](../database.zh-CN.md) |
-| [粒子成员与输出检索](database-member-queries-2026-11-19.zh-CN.md) | [六阶段实施与验收](2026-11-19-pipeline-membership-and-result-queries-plan.zh-CN.md)、[ADR-024](../adr/0024-saved-members-and-output-discovery.md) |
+| [粒子成员与输出检索](database-member-queries-2026-11-19.zh-CN.md) | [六阶段实施与验收](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/design/2026-11-19-pipeline-membership-and-result-queries-plan.zh-CN.md)、[ADR-024](../adr/0024-saved-members-and-output-discovery.md) |
 | [研究与独立结果表](database-study-2026-11-16.zh-CN.md) | [ADR-021](../adr/0021-database-studies-and-detached-tables.md) 和 [PR #56](https://github.com/wx-ys/pynbody-extras/pull/56) 记录结果复用、失败单元和重新打开的处理规则 |
 | [数据库用户接口](database-ux-2026-11-14.zh-CN.md) | [ADR-020](../adr/0020-database-user-interface.md)、交付 FEAT-0013–0017 的 [PR #55](https://github.com/wx-ys/pynbody-extras/pull/55) 和[使用指南](../database.zh-CN.md) |
 
-## 2026-11-09 的 V1 记录
+## 早期设计
 
-[V1 设计](v1-2026-11-09.md)和[实现审查](review-2026-11-09.md)以 `5df15dd` 为基线，
-依据原设计文档第 21–22.7 节、项目需求、既有决策、源码与测试整理而成。
-10 月 22 日的 Workspace/Artifact 整体重建方案留作历史参考。
-
-- [实施计划](implementation-roadmap.md)、[既有决策索引](decisions.md)和[契约确认](implementation-approval.md)记录了 ADR-011–019 的由来。FEAT-0010 说明了粒子族分块的顺序约束。
-- [本地交付审查](local-delivery-review-2026-11-09.md)早于[集成记录](integration-2026-11-09.md)。集成记录列出 BUG-0010–0012、FEAT-0005–0012 和 TASK-0002 的合并与验证情况。
-- 对照[打包提案](packaging-decision.md)、[发行包归属](../adr/0019-full-core-distribution-ownership.md)与[实际安装矩阵](installation-matrix.md)。[11 月归档](../history/2026-11.zh-CN.md)链接到归档前的工作项和交接记录。
+[V1 设计](v1-2026-11-09.md)、[契约确认](implementation-approval.md)和[打包提案](packaging-decision.md)保留早期约束。
+当前行为见 ADR-011 至 019 及[安装矩阵](installation-matrix.md)。交付与验收细节可从[历史索引](../history/README.zh-CN.md)追溯。

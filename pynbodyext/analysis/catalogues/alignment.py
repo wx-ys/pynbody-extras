@@ -11,7 +11,14 @@ from pynbody.array import SimArray
 
 from pynbodyext.analysis.histories.windows import _matches
 from pynbodyext.calculate.study.table import SavedResultRef, StudyTable
-from pynbodyext.kernels.catalogue import _array, _levels, _missing, _number, _unit, _with_unit
+from pynbodyext.kernels.catalogue import (
+    column_unit,
+    column_values,
+    is_missing,
+    percentile_levels,
+    quantity_value,
+    with_unit,
+)
 from pynbodyext.util._integers import as_integer
 
 from .population import _aligned_profiles, _profile_percentiles, _profiles
@@ -135,7 +142,7 @@ def _labels(labels: Iterable[Hashable], n: int) -> dict[Hashable, list[int]]:
     if len(items) != n or not items:
         raise ValueError("Provide one label per row in a nonempty sample.")
     for i, key in enumerate(items):
-        if not isinstance(key, Hashable) or _missing(key):
+        if not isinstance(key, Hashable) or is_missing(key):
             raise ValueError("Labels must be nonmissing and hashable.")
         mapping.setdefault(key, []).append(i)
     return mapping
@@ -152,17 +159,17 @@ def _samples(rows: list[Any], field: str | None) -> tuple[np.ndarray, list[int]]
         if value is None:
             continue
         if not data:
-            unit = _unit(value)
-        if (unit is None) != (_unit(value) is None):
+            unit = column_unit(value)
+        if (unit is None) != (column_unit(value) is None):
             raise ValueError("All measurements must agree on whether they have units.")
-        item = _array(value, "measurement", unit, vector=False)
+        item = column_values(value, "measurement", unit, vector=False)
         if data and item.shape != data[0].shape:
             raise ValueError("Measurement shapes must match.")
         indices.append(i)
         data.append(item)
     if not data:
         raise ValueError("Need at least one measurement to establish shape and units.")
-    return _with_unit(np.stack(data), unit), indices
+    return with_unit(np.stack(data), unit), indices
 
 
 def _decimal(value: float) -> Decimal:
@@ -173,11 +180,11 @@ def _decimal(value: float) -> Decimal:
 def _coordinates(
     n: int, coordinates: Any, targets: Any, tolerance: Any
 ) -> tuple[np.ndarray, np.ndarray, tuple[Decimal, ...], Decimal | None]:
-    unit = _unit(coordinates)
-    source = np.zeros(n) if coordinates is None else _array(coordinates, "coordinates")
+    unit = column_unit(coordinates)
+    source = np.zeros(n) if coordinates is None else column_values(coordinates, "coordinates")
     if len(source) != n or not np.isfinite(source).all():
         raise ValueError("Provide one finite coordinate per row.")
-    if unit is None and _unit(targets) is not None:
+    if unit is None and column_unit(targets) is not None:
         raise ValueError("Dimensional targets need coordinate units.")
     if targets is None:
         # Match and deduplicate at the same precision, preserving the first
@@ -187,16 +194,16 @@ def _coordinates(
             union.setdefault(_decimal(value), value)
         grid = np.asarray([union[key] for key in sorted(union)])
     else:
-        grid = _array(targets, "targets", unit)
+        grid = column_values(targets, "targets", unit)
     requested = tuple(_decimal(v) for v in grid)
     if not grid.size or not np.isfinite(grid).all() or any(a >= b for a, b in pairwise(requested)):
         raise ValueError("Targets must be finite, nonempty and strictly increasing.")
-    limit = None if tolerance is None else _decimal(_number(tolerance, unit, "tolerance"))
+    limit = None if tolerance is None else _decimal(quantity_value(tolerance, unit, "tolerance"))
     if limit is not None and limit < 0:
         raise ValueError("tolerance must be nonnegative.")
     if targets is None:
         limit = Decimal(0)
-    return source, _with_unit(grid.copy(), unit), requested, limit
+    return source, with_unit(grid.copy(), unit), requested, limit
 
 
 def align_results(
@@ -277,9 +284,9 @@ def align_results(
     >>> assert stack_results(aligned).mean[0, 0] == 3
     """
     rows, refs = _profiles(results, label)
-    if isinstance(results, np.ndarray) and _unit(results) is not None:
+    if isinstance(results, np.ndarray) and column_unit(results) is not None:
         # Iterating a scalar StudyTable column drops its unit and mask.
-        rows = [SimArray(x, _unit(results)) for x in _array(results, "measurement", vector=False)]
+        rows = [SimArray(x, column_unit(results)) for x in column_values(results, "measurement", vector=False)]
     n = len(rows)
     if objects is None:
         objects = results.objects if isinstance(results, StudyTable) else range(n)
@@ -331,9 +338,9 @@ def align_results(
     return AlignedResults(
         tuple(grouped),
         grid,
-        _with_unit(actual, _unit(grid)),
+        with_unit(actual, column_unit(grid)),
         indices,
-        _with_unit(values, _unit(samples)),
+        with_unit(values, column_unit(samples)),
         tuple(failures),
         refs,
         edges,
@@ -426,14 +433,14 @@ def stack_results(
     if errors == "bootstrap":
         draws = as_integer(draws, "draws", 2)
         rng = np.random.default_rng(as_integer(seed, "seed", 0))
-    levels = _levels(percentiles)
+    levels = percentile_levels(percentiles)
     n = len(aligned.objects)
     grouped = _labels(["all"] * n if groups is None else groups, n)
     populations = np.array([len(index) for index in grouped.values()])
     arrays, means, counts, estimates = [], [], [], []
     for indices in grouped.values():
         data = np.asarray(aligned.values)[indices]
-        exponent = np.frexp(np.max(np.abs(data), axis=0, where=np.isfinite(data), initial=0.))[1]
+        exponent = np.frexp(np.max(np.abs(data), axis=0, where=np.isfinite(data), initial=0.0))[1]
         scaled = np.ldexp(data, -exponent)
         p, count = _profile_percentiles(data, levels)
         mean = _average(scaled, count)
@@ -444,14 +451,14 @@ def stack_results(
             estimates.append(np.ldexp(_errors(scaled, count, mean, draws, rng), exponent))
     total = np.stack(counts)
     coverage = total / populations.reshape((-1,) + (1,) * (total.ndim - 1))
-    unit = _unit(aligned.values)
+    unit = column_unit(aligned.values)
     return ResultStack(
         tuple(grouped),
         populations,
         total,
         coverage,
-        _with_unit(np.stack(means), unit),
+        with_unit(np.stack(means), unit),
         levels,
-        _with_unit(np.stack(arrays, axis=1), unit),
-        _with_unit(np.stack(estimates), unit) if estimates else None,
+        with_unit(np.stack(arrays, axis=1), unit),
+        with_unit(np.stack(estimates), unit) if estimates else None,
     )

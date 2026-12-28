@@ -4,7 +4,7 @@
 
 ## 结果
 
-[FEAT-0068](../FEAT-0068/zh-CN.md) 实现了本次评审提出的数值成像与 Matplotlib 绘图分离。
+[FEAT-0068](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0068/zh-CN.md) 实现了本次评审提出的数值成像与 Matplotlib 绘图分离。
 
 [PR #119](https://github.com/wx-ys/pynbody-extras/pull/119) 于 2026-12-23 合并（`bdb3692`）。[验证记录](handoff.md)
 
@@ -20,7 +20,7 @@
 - [x] 记录依赖顺序、兼容原绘图调用的选项、回放风险、分阶段迁移和各阶段的停止条件。
 - [x] 结合现有契约评估 yt 的相关设计，提供可运行的基准对照及后续实施检查。
 
-维护者于 2026-12-23 同意 ADR-056。实施与更新后的验证见 [FEAT-0068](../FEAT-0068/zh-CN.md)。
+维护者于 2026-12-23 同意 ADR-056。实施与更新后的验证见 [FEAT-0068](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0068/zh-CN.md)。
 
 ## 在 `1ff5ab9` 复现迁移前的基准
 

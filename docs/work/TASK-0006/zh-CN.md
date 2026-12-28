@@ -1,6 +1,6 @@
 # TASK-0006 · 用真实 TNG 子树核对 SubLink 主分支和 Study 时间轴
 
-[English](en.md) · [FEAT-0027](../FEAT-0027/zh-CN.md) · [FEAT-0028](../FEAT-0028/zh-CN.md) · [交接记录](handoff.md)
+[English](en.md) · [FEAT-0027](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0027/zh-CN.md) · [FEAT-0028](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0028/zh-CN.md) · [交接记录](handoff.md)
 
 ## 背景
 

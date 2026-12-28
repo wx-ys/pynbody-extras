@@ -126,3 +126,17 @@ database-qualified pinned receipts. Catalogue inventories and result hits share
   optional per-snapshot catalogue bindings. Tree traversal requires no particles.
   A missing target in a cutout raises KeyError when followed. A terminal
   pointer is -1. Keep external links out of foreign-key constraints.
+
+## Timeline access and interrupted registration
+
+`table.timeline.cells_for_label(label)` projects a fresh ordered mapping of
+`(SnapNum, SubfindID)` to detached cells in one pass. Each entry has the same
+status, reason, value availability and receipt as `cell(key, label)`. Unknown labels
+raise `KeyError`. A skipped catalogue node remains on the axis. A row removed
+by a table filter has reason `filtered_out`. Neither creates a cache entry.
+See [branch checks](../../tests/test_branch_study.py).
+
+Catalogue registration commits one object at a time. If the fourth write fails,
+the first three stay visible. Retry the ordered input to reuse the same keys.
+Read the catalogue and exact typed object in the same write transaction.
+See [registration checks](../../tests/test_database.py).

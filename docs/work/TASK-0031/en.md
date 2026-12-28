@@ -1,6 +1,6 @@
 # TASK-0031 · Validate identities, preserve axis replay and define blending and parameter contracts
 
-[简体中文](zh-CN.md) · [Audit ledger](../TASK-0030/audit.csv)
+[简体中文](zh-CN.md) · [Audit ledger](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/TASK-0030/audit.csv)
 
 ## Goal
 

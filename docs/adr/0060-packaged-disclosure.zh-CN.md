@@ -1,6 +1,6 @@
 # ADR-060 · 在核心包中提供只读披露函数
 
-[English](0060-packaged-disclosure.md) · [FEAT-0074](../work/FEAT-0074/zh-CN.md) · [前期试点](0059-progressive-disclosure.zh-CN.md)
+[English](0060-packaged-disclosure.md) · FEAT-0074 · [前期试点](0059-progressive-disclosure.zh-CN.md)
 
 **历史设计，目录接口已由 [ADR-069](0069-flat-disclosure.zh-CN.md) 更新。** 核心包继续提供延迟加载的只读快照。
 下文记录早期版本。请按[现行指南](../agent/disclosure.zh-CN.md)查询工具。
@@ -19,7 +19,7 @@
 
 ## 模式版本 2 修订
 
-[FEAT-0076](../work/FEAT-0076/zh-CN.md) 规定了独立于 ADR-059 仓库试点的[安装包层级](../agent/disclosure.zh-CN.md)。
+FEAT-0076 规定了独立于 ADR-059 仓库试点的[安装包层级](../agent/disclosure.zh-CN.md)。
 L0 列名称，默认 L1 增加摘要，L2 提供契约，L3 提供科学定义，L4 提供示例，L5 提供实现与扩展指引。
 层级选择与五种行动相互独立。过去依赖默认概览取得详情的调用者需明确选择层级。
 提供证据时默认用 L2。按小节查询保持独立。紧凑字典省略元数据，版本和翻页偏移量可从普通列表取得。

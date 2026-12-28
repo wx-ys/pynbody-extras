@@ -4,7 +4,7 @@
 
 ## 目标
 
-在 [FEAT-0063](../FEAT-0063/zh-CN.md) 上增加显式观测查询，解决合并后复核中可重现的问题。见 [ADR-053](../../adr/0053-sightline-distributions.md)。
+在 [FEAT-0063](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0063/zh-CN.md) 上增加显式观测查询，解决合并后复核中可重现的问题。见 [ADR-053](../../adr/0053-sightline-distributions.md)。
 
 ## 验收标准
 

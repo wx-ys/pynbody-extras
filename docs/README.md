@@ -33,152 +33,37 @@
 
 ## Work items and handoff
 
-This directory is the shared record for work that crosses devices, sessions, or
-agents. A new contributor should be able to pick up a task without reading a
-chat log.
+Find unfinished work in the [queue](work/INDEX.md). Read only its `meta.json`,
+paired specifications and latest handoff entry. Search [work](work/) for recent
+completions or use the [ID index](history/README.md) to retrieve older detail from Git.
 
-Use [Open work](work/INDEX.md) for outstanding tasks and [the design guide](design/README.md) for current decisions and historical proposals.
-The index omits `done` and `archived`. Completed records remain in [work](work/) during retention.
-Find older results in [monthly history](history/README.md). All IDs stay reserved.
-
-## Three records per work item
-
-| Record | File | Purpose |
-| --- | --- | --- |
-| State | `meta.json` | Machine-readable identity and status. The single source of truth for `id`, `type`, `status`, `owner`, and `issue`. |
-| Specification | `en.md` / `zh-CN.md` | Durable description of the requirement, with the same sections in both languages. |
-| Handoff | `handoff.md` | Append-only operational log: what was done, what is next, commands, blockers. |
-
-## Layout
-
-```text
-docs/work/
-  INDEX.md                 # generated bilingual table
-  _template/
-    meta.json
-    en.md
-    zh-CN.md
-    handoff.md
-  BUG-0001/
-    meta.json
-    en.md
-    zh-CN.md
-    handoff.md
-```
-
-IDs are global and never reused: `REQ-*`, `FEAT-*`, `BUG-*`, `TASK-*`, `SPIKE-*`.
-The directory name is the ID; the title lives in `meta.json`. This keeps paths
-stable when a title changes.
-
-## Create a work item
+### Start or resume
 
 ```bash
-make work-item TYPE=bug \
-  TITLE_EN="Short English title" \
-  TITLE_ZH="<Chinese title>"
+make work-item TYPE=bug TITLE_EN="Short English title" TITLE_ZH="<Chinese title>"
+make docs-index
 ```
 
-Then fill in both language files and the acceptance criteria. The item starts as
-`draft`.
+- Use an issue or specification and record the issue number if available. The directory name is permanent. The allocator checks retained IDs and both monthly indexes even in a shallow clone. It atomically reserves a number in the shared Git directory before writing. A failed creation can leave a gap.
+- Use the latest main. Separate clones cannot see each other's unpublished reservations. Reconcile additions before integration and allocate a fresh ID on conflict. Never fill gaps or reuse an old ID. Reopen as a new item and put the previous ID in `related`.
+- Update `meta.json` for identity, owner and status. Use `draft`, `ready`, `in-progress`, `blocked` or `review` while work remains. Keep the current goal, relevant facts, next step and acceptance criteria in `en.md` and `zh-CN.md`. Revise both before implementing a changed requirement.
+- Follow the [test and review workflow](../AGENTS.md). Append dated entries to `handoff.md` using the [template fields](work/_template/handoff.md). Include failing and passing checks, next action and blockers. Omit secrets and machine-specific paths.
 
-## Status
+### Completing and archiving
 
-```text
-draft -> ready -> in-progress -> review -> done
-                    |  ^
-                    v  |
-                  blocked
-```
+1. After merge and verification, move durable decisions to the [design record](design/README.md), supported behavior to the owning reference, scientific justification and usage to guides, and reproducible evidence to tests, examples or benchmarks. Record remaining limits and migration advice at the same source. Keep language pairs linked. Use an ID or a fixed commit link for historical context.
+2. Add outcomes to both specifications, close the acceptance criteria and append final evidence. Set `status` to `done` with `completed` (YYYY-MM-DD), `resolution`, `pr` when applicable and `promoted`. List repository-relative paths such as `["docs/database.md", "docs/database.zh-CN.md"]`. Use `[]` only after confirming nothing requires promotion. Commit the complete record.
+3. Keep **seven calendar dates** in UTC+08. Completion on December 21 stays through December 27 and expires on December 28. Only `done` expires. An old `updated` date or a stale completion date cannot close unfinished work.
+4. Run `make docs-index` during normal work. It refreshes the queue and removes expired, clean, committed records, recording only an ID index row per language pointing to Git. Review and commit the paired indexes and deletions together. Resolve uncommitted files or incoming links before retrying. Each successful retirement is independent.
 
-| Status | Meaning |
+| Operation | Project interpreter command |
 | --- | --- |
-| `draft` | Idea; needs triage or detail. |
-| `ready` | Acceptance criteria and test plan are complete; an agent can start. |
-| `in-progress` | Someone is working on it. |
-| `blocked` | Waiting on an external decision or dependency. |
-| `review` | A pull request is open. |
-| `done` | Merged and verified. |
-| `archived` | No longer relevant. |
+| Refresh and clean (`make docs-index`) | `python scripts/archive_work_item.py --expired` |
+| Inspect without writing (`make docs-check`) | `python scripts/check_docs.py` |
+| Require no expired records (`make docs-retention`) | `python scripts/check_docs.py --check-retention` |
+| Verify ID preservation against the integration tree | `python scripts/check_docs.py --base origin/main` |
+| Refresh only the queue during edits | `python scripts/render_index.py` |
 
-Status lives only in `meta.json`; do not duplicate it in `en.md` or `zh-CN.md`.
-
-## Workflow
-
-1. Create or link a GitHub issue. Put its number in `meta.json.issue`.
-2. Create the work item and write both language files.
-3. For a bug, reproduce it and record the actual and expected output.
-4. Write the failing test before changing implementation code.
-5. Implement the smallest fix and run `make check`. Run `make test-all` for data paths,
-   native code or public behaviour. After editing packaged guides, run
-   `uv run --no-sync python scripts/refresh_disclosure.py` before checking the catalogue.
-6. Set `status` to `review`, append a `handoff.md` entry, and open a PR.
-7. Update both languages in the same PR.
-
-## Completing and archiving
-
-1. Set `meta.json.status` to `done`, fill `completed`, `resolution`, and `pr`.
-2. Add an `Outcome` section to both language files and tick every acceptance
-   criterion.
-3. Append a final `handoff.md` entry with the verification evidence.
-4. Commit the completed item (**Commit A**). It must exist in that commit
-   before archiving.
-5. Keep it in `docs/work/` until the next release or for 30 days, so it can be
-   reopened without restoring files.
-6. Check for links to the directory. Point historical references at Commit A and current
-   instructions at maintained guides. The script checks the committed state and date format.
-   Check the retention period yourself before running it.
-
-   ```bash
-   make archive-item ID=BUG-0001
-   ```
-
-   The command appends one row to `docs/history/YYYY-MM.md` and
-   `docs/history/YYYY-MM.zh-CN.md`, pointing at Commit A, then deletes the
-   work-item directory and regenerates `docs/work/INDEX.md`.
-7. Review and commit the history row plus the deletion (**Commit B**).
-
-The history link must point at Commit A, because Commit B no longer contains
-the work item. IDs are never reused: a reopened item gets a new ID and lists the
-old one in `related`.
-
-## Handoff protocol
-
-Append a new section; do not rewrite earlier entries:
-
-```markdown
-## 2026-10-20 14:30 +08:00 — agent-name @ device
-
-- State: in-progress
-- Done: ...
-- Next: ...
-- Commands: ...
-- Failing test: ...
-- Blockers: ...
-- Files: ...
-- Env: Python ... / uv ... / pynbody ...
-```
-
-Field names stay in English so tools can parse them; the prose may be in either
-language. Never put tokens, absolute home paths, or machine-specific credentials
-in a handoff.
-
-## Bilingual policy
-
-- Use English for default guides and source introductions. Put Chinese translations in sibling `*.zh-CN.md` files. Link each pair and prefer the reader's language when linking to other guides.
-- Use `README` for usage and navigation, `AGENTS` for maintenance boundaries and tests, `REFERENCE` for contracts and `MIGRATION` for upgrade paths.
-- Work items retain `en.md` and `zh-CN.md`. Preserve the formats of generated indexes, recorded decisions and handoff logs.
-- Keep code identifiers, API names, and commands in English in both files.
-- `en.md` and `zh-CN.md` must be updated in the same change.
-- `docs-check` enforces pairing, IDs, status values, and index freshness; it
-  cannot judge translation quality.
-- When a requirement changes, update the acceptance criteria in both languages
-  before changing implementation code.
-
-## Commands
-
-```bash
-make work-item TYPE=bug TITLE_EN="..." TITLE_ZH="..."
-make docs-index     # regenerate docs/work/INDEX.md
-make docs-check     # validate pairs, metadata, and index freshness
-make archive-item ID=BUG-0001
-```
+[Daily checks](../.github/workflows/work-retention.yml) enforce the date boundary independently.
+PR checks report overdue items and reject lost IDs. The [retention tests](../tests/test_docs_work_items.py)
+exercise the calendar, shallow clones, concurrent worktrees and recovery from interrupted writes.

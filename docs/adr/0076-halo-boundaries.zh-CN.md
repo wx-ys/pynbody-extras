@@ -1,6 +1,6 @@
 # ADR-076 · 暗晕边界与轨道证据
 
-[English](0076-halo-boundaries.md) · [FEAT-0086](../work/FEAT-0086/zh-CN.md)
+[English](0076-halo-boundaries.md) · FEAT-0086
 
 已在 PR #170 中实现，遵循 [ADR-067](0067-framework-boundaries.zh-CN.md)。
 

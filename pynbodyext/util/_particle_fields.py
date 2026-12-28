@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from pynbody import units
 
-from pynbodyext.util.arrays import _box_length, physical_unit
+from pynbodyext.util.arrays import box_length, physical_unit
 
 if TYPE_CHECKING:
     from pynbody.array import SimArray
@@ -144,7 +144,7 @@ def coordinates(sim: SimSnap, box_size: Any) -> tuple[np.ndarray, float]:
     if xyz.shape != (len(sim), 3) or not np.isfinite(xyz).all():
         raise ValueError("Positions must be finite three-vectors.")
     if box_size is not None:
-        length = _box_length(box_size)
+        length = box_length(box_size)
         xyz = xyz % length
         # A tiny negative coordinate can round all the way up to the box edge.
         xyz[xyz == length] = 0

@@ -114,3 +114,33 @@ raise AssertionError("Route generation cannot import implementation modules")
     other.write_text(declaration.replace('"sample"', "settings.name"), encoding="utf-8")
     with pytest.raises(ValueError, match="literal"):
         refresh_routes._owners()
+
+
+def test_measurement_index_uses_routes_and_preserves_localized_prose():
+    from scripts.refresh_routes import measurement_index
+
+    routes = {"Mass": "pynbodyext.extensions.properties.base", "Mean": "pynbodyext.extensions.properties.base"}
+    header = "# Topic\n\n"
+    row = "| `base` | [name](../extensions/properties/base.py) | Local description | "
+    for suffix, separator in [("README.md", ", "), ("README.zh-CN.md", "、")]:
+        rendered = measurement_index(header + row + "`Removed` |\n", routes, suffix)
+        assert rendered == header + row + "`Mass`" + separator + "`Mean` |\n"
+        assert measurement_index(rendered, routes, suffix) == rendered
+        with pytest.raises(ValueError, match="owner"):
+            measurement_index(header, routes, suffix)
+        with pytest.raises(ValueError, match="duplicate"):
+            measurement_index(rendered + rendered, routes, suffix)
+
+
+def test_duplicate_facade_names_fail_before_routes_are_written(tmp_path, monkeypatch):
+    from scripts import refresh_routes
+
+    package = tmp_path / "pynbodyext"
+    (package / "properties").mkdir(parents=True)
+    monkeypatch.setattr(refresh_routes, "ROOT", tmp_path)
+    monkeypatch.setattr(refresh_routes, "PACKAGE", package)
+    (package / "properties/__init__.py").write_text(
+        "if TYPE_CHECKING:\n    from .first import Mass\n    from .second import Mass\n"
+    )
+    with pytest.raises(ValueError, match="Duplicate.*Mass"):
+        refresh_routes._facade("properties")

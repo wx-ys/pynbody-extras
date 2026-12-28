@@ -1,6 +1,6 @@
 # ADR-062 · Consistent scientific inputs and results
 
-[简体中文](0062-scientific-consistency.zh-CN.md) · [TASK-0020](../work/TASK-0020/en.md)
+[简体中文](0062-scientific-consistency.zh-CN.md) · TASK-0020
 
 ## Decision
 

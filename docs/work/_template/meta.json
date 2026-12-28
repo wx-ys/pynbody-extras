@@ -9,6 +9,7 @@
   "created": "{{DATE}}",
   "updated": "{{DATE}}",
   "completed": null,
+  "promoted": null,
   "resolution": null,
   "pr": null,
   "related": [],

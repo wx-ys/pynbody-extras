@@ -11,7 +11,10 @@ from __future__ import annotations
 import ast
 import re
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES = (
@@ -32,14 +35,8 @@ _FENCE = re.compile(r" {0,3}(`{3,}|~{3,})(.*)")
 _HEADING = re.compile(r" {0,3}##[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*")
 
 
-def _markdown(text: str) -> dict[str, Any]:
-    """Keep the H1 introduction, then split on unfenced H2 titles in reading order."""
-    first, *lines = text.splitlines()
-    if not first.startswith("# "):
-        raise ValueError(f"Expected a guide title on the first line, got {first!r}")
-    title = first[2:].strip()
-    body: list[str] = []
-    sections = {title: body}
+def markdown_lines(lines: list[str]) -> Iterator[tuple[str, bool]]:
+    """Keep every line and flag where a heading may start outside a fenced example."""
     fence = ""
     for line in lines:
         if marker := _FENCE.fullmatch(line):
@@ -49,7 +46,19 @@ def _markdown(text: str) -> dict[str, Any]:
                     fence = ""
             elif run.startswith("~") or "`" not in rest:
                 fence = run
-        if not fence and (match := _HEADING.fullmatch(line)):
+        yield line, not fence
+
+
+def _markdown(text: str) -> dict[str, Any]:
+    """Keep the H1 introduction, then split on unfenced H2 titles in reading order."""
+    first, *lines = text.splitlines()
+    if not first.startswith("# "):
+        raise ValueError(f"Expected a guide title on the first line, got {first!r}")
+    title = first[2:].strip()
+    body: list[str] = []
+    sections = {title: body}
+    for line, outside in markdown_lines(lines):
+        if outside and (match := _HEADING.fullmatch(line)):
             heading = key = match[1]
             suffix = 2
             while key in sections:

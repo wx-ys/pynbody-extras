@@ -1,6 +1,6 @@
 # SPIKE-0005 · Locate the owner of logical snapshot v1 identity decoding
 
-[中文](zh-CN.md) · [TASK-0004](../TASK-0004/en.md) · [Handoff](handoff.md)
+[中文](zh-CN.md) · [TASK-0004](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/TASK-0004/en.md) · [Handoff](handoff.md)
 
 ## Open decision
 

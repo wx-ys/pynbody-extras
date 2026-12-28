@@ -20,6 +20,6 @@
 
 ## 公开名称与验证
 
-在[公开入口](__init__.py)的 `__all__` 中声明选定的名称，在 `TYPE_CHECKING` 分支内从真实的定义模块导入。物理含义改变时评估 `signature_version`。检查[定义模块](../../tests/test_property_domains.py)、[计算器身份](../../tests/test_measurement_owners.py)和[运行时注解](../../tests/test_galaxy_runtime_hints.py)。
+选定的别名只在[公开入口](__init__.py)的 `TYPE_CHECKING` 中从定义模块导入一次。路由提供 `__all__` 及双语测量索引的名称列。仅新增归属模块需要补充双语主题行。物理含义改变时评估 `signature_version`。检查[定义模块](../../tests/test_property_domains.py)、[计算器身份](../../tests/test_measurement_owners.py)和[运行时注解](../../tests/test_galaxy_runtime_hints.py)。
 
 按改动范围检查[空选区](../../tests/test_properties.py)、[旋转与单位](../../tests/test_inertia.py)或[球壳边界及流率正负号](../../tests/test_radial_mass_flux.py)。修改随包签名或导入路径后，刷新[可信配方重建表](../../scripts/refresh_routes.py)。发布前遵循[披露规范](../../docs/agent/docstrings.zh-CN.md)并[刷新离线目录](../../scripts/refresh_disclosure.py)。中英文测量索引保持同步。

@@ -4,7 +4,7 @@
 
 ## 范围
 
-解决 [TASK-0013](../TASK-0013/zh-CN.md) 的四项遗留问题。保留选区掩码、有效的测量配方、扩展接口、引用顺序和存储格式。
+解决 [TASK-0013](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/TASK-0013/zh-CN.md) 的四项遗留问题。保留选区掩码、有效的测量配方、扩展接口、引用顺序和存储格式。
 
 ## 验收
 

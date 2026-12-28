@@ -3,7 +3,7 @@
 ## Context
 
 [Issue #159](https://github.com/wx-ys/pynbody-extras/issues/159) follows
-[FEAT-0080](../FEAT-0080/en.md). Iterative fits, pixel-noise projections
+[FEAT-0080](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0080/en.md). Iterative fits, pixel-noise projections
 and aperture sums share a single thread. Larger images and dense radial
 profiles amplify the cost.
 
@@ -78,3 +78,5 @@ returned 64 usable rings. The free fit took 650 iterations. The fixed
 profile measured supplied ellipses with zero iterations. The two rows
 represent separate measurements. Timings depend on the runtime and host
 load. Extra workers can slow short profiles.
+
+Merged in #160 (`c6c8645`).

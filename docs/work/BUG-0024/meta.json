@@ -15,5 +15,6 @@
   "locales": [
     "en",
     "zh-CN"
-  ]
+  ],
+  "promoted": ["docs/adr/0049-periodic-mesh-memory.md"]
 }

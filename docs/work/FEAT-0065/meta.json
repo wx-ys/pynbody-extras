@@ -15,5 +15,6 @@
   "locales": [
     "en",
     "zh-CN"
-  ]
+  ],
+  "promoted": ["docs/adr/0054-weighted-query-contract.md", "pynbodyext/calculate/bins/README.md", "pynbodyext/calculate/bins/README.zh-CN.md"]
 }

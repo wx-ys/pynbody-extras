@@ -1,6 +1,6 @@
 # BUG-0027 · 发布工作索引时重试短暂的 Windows 文件占用
 
-[English](en.md) · [集成验收](../TASK-0034/zh-CN.md)
+[English](en.md) · [集成验收](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/TASK-0034/zh-CN.md)
 
 ## 复现方式
 

@@ -4,7 +4,7 @@
 
 ## Scope
 
-Resolve the four findings from [TASK-0013](../TASK-0013/en.md). Keep the selection mask, valid measurement recipes, extension interfaces, reference ordering and persistence format.
+Resolve the four findings from [TASK-0013](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/TASK-0013/en.md). Keep the selection mask, valid measurement recipes, extension interfaces, reference ordering and persistence format.
 
 ## Acceptance
 

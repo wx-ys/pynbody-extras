@@ -1,8 +1,8 @@
 # ADR-056 · 模拟成像与 Matplotlib 绘图
 
-[English](0056-simulation-imaging-and-figures.md) · [SPIKE-0007](../work/SPIKE-0007/zh-CN.md) · [验证记录](../work/SPIKE-0007/handoff.md) · [议题 #118](https://github.com/wx-ys/pynbody-extras/issues/118)
+[English](0056-simulation-imaging-and-figures.md) · SPIKE-0007 · [验证记录](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/SPIKE-0007/handoff.md) · [议题 #118](https://github.com/wx-ys/pynbody-extras/issues/118)
 
-**已接受 · 2026-12-23**，实施见 [FEAT-0068](../work/FEAT-0068/zh-CN.md)。
+**已接受 · 2026-12-23**，实施见 FEAT-0068。
 维护者同意分层顺序、唯一一条延迟绘图导入和像素坐标约定。开发期允许移除旧实现子模块路径。
 保留常用包级导出和测量身份。历史 Python pickle 和已迁移文件的旧导入路径不保证兼容。
 
@@ -33,7 +33,7 @@ flowchart LR
 ### 同一张图怎样接收不同算法的结果
 
 下面使用**当前接口**，假设气体样本已选好且处于同一坐标系。
-[可运行的对照算例](../work/SPIKE-0007/zh-CN.md)给出了输入。
+[可运行的对照算例](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/SPIKE-0007/zh-CN.md)给出了输入。
 
 ```python
 bins = (x @ y)(gas)

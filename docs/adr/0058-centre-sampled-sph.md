@@ -1,6 +1,6 @@
 # ADR-058 · Stable slab indexing and fused reductions for centre-sampled SPH
 
-[简体中文](0058-centre-sampled-sph.zh-CN.md) · [SPIKE-0008](../work/SPIKE-0008/en.md) · [Issue #127](https://github.com/wx-ys/pynbody-extras/issues/127)
+[简体中文](0058-centre-sampled-sph.zh-CN.md) · SPIKE-0008 · [Issue #127](https://github.com/wx-ys/pynbody-extras/issues/127)
 
 **Approved by the maintainer on 2026-12-23.** Implement and verify P4 and P5 in stages.
 The reference is the existing 2-D `sampling="center"` calculation on a fixed grid.

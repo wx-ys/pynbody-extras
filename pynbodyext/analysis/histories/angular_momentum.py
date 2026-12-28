@@ -10,8 +10,9 @@ from pynbodyext.analysis.torque import TORQUE
 from pynbodyext.calculate.store.measurements import Measurement
 from pynbodyext.kernels._orbit_units import FREQUENCY, KPC_PER_MYR, SPEED
 from pynbodyext.util._integers import check_integer
+from pynbodyext.util.arrays import integer_ids
 
-from ._angular import MOMENTUM, Samples, changes, channels, series, surface_rates, times_myr, unique_ids
+from ._angular import MOMENTUM, Samples, changes, channels, series, surface_rates, times_myr
 from ._kicks import Impulses
 
 __all__ = ["AngularMomentumBudget", "angular_momentum_budget"]
@@ -111,7 +112,7 @@ def _cohort(samples: Samples, mode: str, ids: Any, volume: bool) -> np.ndarray |
         raise ValueError("mode must be lagrangian or eulerian.")
     if volume:
         raise ValueError("Surface transport requires an eulerian budget.")
-    fixed = samples.cohort if ids is None else unique_ids(ids)
+    fixed = samples.cohort if ids is None else integer_ids(ids, "ids", unique=True)
     if not len(fixed):
         raise ValueError("The fixed cohort must contain at least one ID.")
     return fixed

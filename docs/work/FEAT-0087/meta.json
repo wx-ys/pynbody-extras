@@ -15,5 +15,6 @@
   "locales": [
     "en",
     "zh-CN"
-  ]
+  ],
+  "promoted": ["docs/filaments.md", "docs/filaments.zh-CN.md"]
 }

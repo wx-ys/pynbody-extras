@@ -1,6 +1,6 @@
 # Ionization, self-shielding, molecules and cooling
 
-[简体中文](thermochemistry.zh-CN.md) · [Measurements](../pynbodyext/properties/README.md) · [Validation](work/FEAT-0088/en.md) · [Decision](adr/0078-thermochemistry.md)
+[简体中文](thermochemistry.zh-CN.md) · [Measurements](../pynbodyext/properties/README.md) · [Validation](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0088/en.md) · [Decision](adr/0078-thermochemistry.md)
 
 Choose the least demanding model that answers the question.
 
@@ -154,7 +154,7 @@ particle fields or constants. Check the source's abundance and dust scale.
   that file. Supply redshift planes in the axis definition if present.
   [Gnat & Sternberg (2007)](https://doi.org/10.1086/509786) provide CIE for
   optically thin, low-density, dust-free gas without incident radiation.
-  The [validation script](work/FEAT-0088/validate.py) demonstrates the
+  The [validation script](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0088/validate.py) demonstrates the
   charge sum and `ne_nH` convention for their electronic tables.
 
 ### Published files
@@ -207,7 +207,7 @@ still specifies how to read the original knots.
 
 Choose a scale from the smallest fraction of scientific interest. For
 example, test `asinh_scale=1e-7` for an analysis above 10⁻⁶. Check
-[withheld knots](work/FEAT-0088/en.md) and repeat without the transform.
+[withheld knots](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0088/en.md) and repeat without the transform.
 Smaller fractions can be biased high. The scale is part of the calculator
 recipe and the file cache key.
 

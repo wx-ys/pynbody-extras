@@ -210,3 +210,14 @@ def test_gadget_oxygen_budget_and_number_ratio(subfind):
     assert float(out["numerator_mass"]) == pytest.approx(oxygen, rel=2e-13)
     assert float(out["denominator_mass"]) == pytest.approx(hydrogen, rel=2e-13)
     assert out["number_ratio"] == pytest.approx((oxygen / 15.999) / (hydrogen / 1.008), rel=2e-13)
+
+def test_element_defaults_are_read_only_and_overrides_stay_local(particles):
+    from pynbodyext.kernels.abundance import ATOMIC_MASSES
+
+    with pytest.raises(TypeError):
+        ATOMIC_MASSES["O"] = 16.0
+    gas = particles.gas
+    original = AbundanceProfile("O", "H")(gas)["number_ratio"]
+    custom = AbundanceProfile("O", "H", atomic_masses=(16.0, 1.0))(gas)["number_ratio"]
+    assert original == pytest.approx(custom * 16.0 * 1.008 / 15.999)
+    assert AbundanceProfile("O", "H")(gas)["number_ratio"] == original

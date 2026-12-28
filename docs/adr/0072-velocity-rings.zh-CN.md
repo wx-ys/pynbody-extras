@@ -1,6 +1,6 @@
 # ADR-072 · 运动学椭圆与投影速度矩
 
-[English](0072-velocity-rings.md) · [FEAT-0081](../work/FEAT-0081/zh-CN.md)
+[English](0072-velocity-rings.md) · FEAT-0081
 
 提案，待人工审查。沿用[原生数组所有权](0038-native-array-ownership.md)和[等光度线拟合](0071-native-isophotes.zh-CN.md)的边界。
 

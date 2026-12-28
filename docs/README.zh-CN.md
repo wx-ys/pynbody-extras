@@ -33,140 +33,35 @@
 
 ## 工作项与交接
 
-这个目录用于记录跨设备、跨会话、跨 agent 的工作。新的开发者或 agent 应该能
-只读仓库就接手任务，而不需要翻聊天记录。
+先从[待办列表](work/INDEX.md)定位未完成工作，只读该项的 `meta.json`、双语规格和最新交接条目。
+近期完成的工作在[工作目录](work/)，更早的详情通过[编号索引](history/README.zh-CN.md)回到 Git 查阅。
 
-从[待办任务](work/INDEX.md)查看未完成事项，从[设计索引](design/README.zh-CN.md)查阅现行决策和历史提案。
-索引隐藏 `done` 和 `archived`。保留期内可在[工作目录](work/)按编号找到完整记录，
-归档后从[月度历史](history/README.zh-CN.md)查阅。所有编号都继续保留。
-
-## 每个工作项的三类记录
-
-| 记录 | 文件 | 作用 |
-| --- | --- | --- |
-| 状态 | `meta.json` | 机器可读的身份和状态；`id`、`type`、`status`、`owner`、`issue` 的唯一来源。 |
-| 规格 | `en.md` / `zh-CN.md` | 稳定的需求描述，中英文使用相同章节。 |
-| 交接 | `handoff.md` | 追加式操作日志：做了什么、下一步、命令、阻塞。 |
-
-## 目录结构
-
-```text
-docs/work/
-  INDEX.md                 # 自动生成的双语总表
-  _template/
-    meta.json
-    en.md
-    zh-CN.md
-    handoff.md
-  BUG-0001/
-    meta.json
-    en.md
-    zh-CN.md
-    handoff.md
-```
-
-ID 全局递增、永不复用：`REQ-*`、`FEAT-*`、`BUG-*`、`TASK-*`、`SPIKE-*`。
-目录名就是 ID，标题放在 `meta.json`，这样改标题不会改变路径。
-
-## 创建工作项
+### 新建或接手
 
 ```bash
-make work-item TYPE=bug \
-  TITLE_EN="Short English title" \
-  TITLE_ZH="简短中文标题"
+make work-item TYPE=bug TITLE_EN="Short English title" TITLE_ZH="简短中文标题"
+make docs-index
 ```
 
-然后填写中英文正文和验收标准。新工作项默认是 `draft`。
+- 按议题或规格开始，有议题时填入编号。目录名永久不变。即使在浅克隆中，分配器也会检查现存工作项和双语月度索引，写入文件前在共享 Git 目录中原子预留编号。创建中断可能留下空号。
+- 从最新 main 开始。独立克隆无法看到彼此尚未发布的预留，集成前核对新增项，冲突时另取新号。不要填补空号或复用旧号。重新开启时分配新号并在 `related` 中写明原编号。
+- 编号、负责人和状态以 `meta.json` 为准。未完成时使用 `draft`、`ready`、`in-progress`、`blocked` 或 `review`。在 `en.md` 和 `zh-CN.md` 中保留当前目标、必要事实、下一步和验收要求。需求变更先同步更新双语规格。
+- 按[测试与评审流程](../AGENTS.zh-CN.md)执行。使用[模板字段](work/_template/handoff.md)向 `handoff.md` 按日期追加记录，写明失败和通过的检查、下一步和阻塞。不要写入密钥或机器专属路径。
 
-## 状态机
+### 完成与归档
 
-```text
-draft -> ready -> in-progress -> review -> done
-                    |  ^
-                    v  |
-                  blocked
-```
+1. 合并并验证后，把长期决策写入[设计记录](design/README.zh-CN.md)，行为契约写入所属参考文档，科学依据和用法写入指南，可复现证据写入测试、示例或基准。局限和迁移建议留在同一权威来源。保持双语互链，历史背景用编号或固定提交链接引用。
+2. 在双语规格中补充结果，逐项验收并追加最终证据。把 `status` 改为 `done`，填写 `completed`（YYYY-MM-DD）、`resolution`、适用时的 `pr` 以及 `promoted`。列出相对仓库根目录的长期路径，例如 `["docs/database.md", "docs/database.zh-CN.md"]`。确认无内容需要提炼后才可填 `[]`。提交完整记录。
+3. 按 UTC+08 保留**七个自然日**。12 月 21 日完成的工作保留至 12 月 27 日结束，12 月 28 日到期。只清理 `done`。未完成项即使 `updated` 很早或残留完成日期，也不会因此关闭。
+4. 日常执行 `make docs-index` 刷新待办并清理已提交、无本地改动的到期记录。每种语言只留一行指向 Git 的编号索引。一起核对并提交双语索引和删除操作。遇到未提交文件或入链时，先处理再重试。已成功清理的各项独立生效。
 
-| 状态 | 含义 |
+| 操作 | 在项目环境中运行 |
 | --- | --- |
-| `draft` | 想法，待评估或补充。 |
-| `ready` | 验收标准和测试计划已完整，agent 可以开始。 |
-| `in-progress` | 正在处理。 |
-| `blocked` | 等待外部决定或依赖。 |
-| `review` | PR 已开。 |
-| `done` | 已合并并验证。 |
-| `archived` | 不再相关。 |
+| 刷新并清理（`make docs-index`） | `python scripts/archive_work_item.py --expired` |
+| 只读检查（`make docs-check`） | `python scripts/check_docs.py` |
+| 严格排查到期记录（`make docs-retention`） | `python scripts/check_docs.py --check-retention` |
+| 对照集成基线核验编号保留 | `python scripts/check_docs.py --base origin/main` |
+| 编辑中仅刷新待办 | `python scripts/render_index.py` |
 
-状态只写在 `meta.json`，不要在中英文正文里重复。
-
-## 工作流
-
-1. 创建或关联 GitHub issue，把编号写进 `meta.json.issue`。
-2. 创建工作项，填写中英文两份文件。
-3. bug 要先复现，记录实际行为和期望行为。
-4. 先写失败测试，再改实现。
-5. 做最小修复并运行 `make check`。涉及数据路径、原生代码或公开行为时还要运行 `make test-all`。
-   改动随包指南后，先执行 `uv run --no-sync python scripts/refresh_disclosure.py`，再检查工具目录。
-6. 把 `status` 改成 `review`，追加 `handoff.md`，开 PR。
-7. 同一个 PR 里同时更新中英文。
-
-## 完成与归档
-
-1. 把 `meta.json.status` 改成 `done`，填写 `completed`、`resolution` 和 `pr`。
-2. 在中英文正文里增加 `结果` / `Outcome` 一节，并勾选全部验收标准。
-3. 在 `handoff.md` 追加最终记录，写清验证证据。
-4. 提交完成后的工作项（**Commit A**）。归档前它必须已经存在于该 commit。
-5. 让它继续留在 `docs/work/`，直到下一个 release 或 30 天，方便复查或重新打开。
-6. 检查哪些文档链接到该目录。历史引用指向 Commit A，现行说明指向仍在维护的指南。
-   脚本检查提交状态和日期格式，执行前需自行核对保留期。
-
-   ```bash
-   make archive-item ID=BUG-0001
-   ```
-
-   命令会向 `docs/history/YYYY-MM.md` 和
-   `docs/history/YYYY-MM.zh-CN.md` 各追加一行，指向 Commit A，然后删除工作项
-   目录并重新生成 `docs/work/INDEX.md`。
-7. 审核并提交 history 行和删除操作（**Commit B**）。
-
-History 必须指向 Commit A，因为 Commit B 里工作项文件已经不存在。ID 永不复用：
-重新打开的事项使用新 ID，并在 `related` 里引用旧 ID。
-
-## 交接协议
-
-每次追加新的一节，不要改写历史：
-
-```markdown
-## 2026-10-20 14:30 +08:00 — agent-name @ device
-
-- State: in-progress
-- Done: ...
-- Next: ...
-- Commands: ...
-- Failing test: ...
-- Blockers: ...
-- Files: ...
-- Env: Python ... / uv ... / pynbody ...
-```
-
-字段名保持英文，方便工具解析；正文可以用中文或英文。不要在 handoff 里写
-token、绝对家目录路径或机器专属凭据。
-
-## 双语约定
-
-- 默认指南和代码介绍使用英文，中文使用同目录下的 `*.zh-CN.md`。每对文档相互链接，跨目录时优先链接同一语言的页面。
-- `README` 说明用途和入口，`AGENTS` 说明维护边界和测试，`REFERENCE` 记录行为契约，`MIGRATION` 说明迁移路径。
-- 工作项沿用 `en.md` 与 `zh-CN.md`。生成的索引、已记录的决策与交接日志保留原格式。
-- 代码标识符、API 名称、命令在两种语言里都保持英文。
-- `en.md` 和 `zh-CN.md` 必须在同一次修改中一起更新。
-- `docs-check` 检查配对、ID、状态和索引是否最新；它无法判断翻译质量。
-- 需求变化时，先同时更新中英文验收标准，再改实现。
-
-## 常用命令
-
-```bash
-make work-item TYPE=bug TITLE_EN="..." TITLE_ZH="..."
-make docs-index     # 重新生成 docs/work/INDEX.md
-make docs-check     # 检查配对、元数据和索引
-make archive-item ID=BUG-0001
-```
+[每日检查](../.github/workflows/work-retention.yml)单独核验保留边界。PR 检查会列出到期项并拒绝丢失编号。
+[保留机制测试](../tests/test_docs_work_items.py)覆盖日期边界、浅克隆、并行工作树和写入中断恢复。

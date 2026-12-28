@@ -258,4 +258,4 @@ reference density can cause apparent mass growth.
   stability. The discretization cannot establish a continuous caustic.
 
 For numerical controls and measured sensitivities see
-[the verification record](work/FEAT-0086/en.md#verification).
+[the verification record](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0086/en.md#verification).

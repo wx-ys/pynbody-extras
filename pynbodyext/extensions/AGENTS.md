@@ -18,3 +18,9 @@ in direct provider modules by their role. Keep intermediate classes private or d
 on that class. A catalogue entry needs no new facade export. Curated public imports and recipe replay
 use trusted names in the [generated routes](../_routes.py). The installed reader serves a snapshot.
 Registering a new operation in the current process changes live host lookups only.
+
+## Local checks by role
+
+- `measurement` providers use [explicit imports and discovery](../../tests/test_property_providers.py).
+- `postprocessor` providers share the [source and replay contract](../../tests/test_postprocessors.py) and [discovery checks](../../tests/test_property_providers.py).
+- `post` declarations need a stable operation ID and [host checks](../../tests/test_host_posts.py).

@@ -15,5 +15,6 @@
   "locales": [
     "en",
     "zh-CN"
-  ]
+  ],
+  "promoted": ["docs/adr/0042-conservative-stellar-rendering.md", "docs/conservative_starlight.md", "docs/conservative_starlight.zh-CN.md"]
 }

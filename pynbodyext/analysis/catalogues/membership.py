@@ -8,10 +8,10 @@ import numpy as np
 from numpy.typing import ArrayLike
 from pynbody.array import SimArray
 
-from pynbodyext.kernels.catalogue import _array
-from pynbodyext.kernels.catalogue_groups import _axis, _group_rows
+from pynbodyext.kernels.catalogue import column_values
+from pynbodyext.kernels.catalogue_groups import group_rows, sample_axis
 from pynbodyext.util._integers import as_integer
-from pynbodyext.util.arrays import _id_array, match_ids
+from pynbodyext.util.arrays import integer_ids, match_ids
 
 __all__ = [
     "ParticleMembership",
@@ -110,7 +110,7 @@ class ParticleMembership:
 
 
 def _indices(values: ArrayLike, name: str, minimum: int, maximum: int) -> np.ndarray:
-    raw = _id_array(values, name)
+    raw = integer_ids(values, name)
     if raw.size and (int(raw.min()) < minimum or int(raw.max()) > maximum):
         raise ValueError(f"{name} must lie in [{minimum}, {maximum}].")
     return raw.astype(np.int64, copy=False)
@@ -337,10 +337,10 @@ def zoom_contamination(
     >>> z = zoom_contamination([1, 2], [3, 1], [False, True], [0, 2])
     >>> assert z.nearest_row == 1 and z.low_over_total[0] == 0.25
     """
-    r = _array(radii, "radii", "kpc")
-    mass = _array(masses, "masses", "Msol")
+    r = column_values(radii, "radii", "kpc")
+    mass = column_values(masses, "masses", "Msol")
     low = np.asarray(low_resolution)
-    bounds, axis = _axis(edges, "kpc")
+    bounds, axis = sample_axis(edges, "kpc")
     if low.dtype.kind != "b" or np.ma.is_masked(low_resolution) or low.shape != r.shape or mass.shape != r.shape:
         raise ValueError("Provide one boolean resolution flag and one mass per radius.")
     if np.any(mass < 0) or np.any(r < 0) or bounds[0] < 0 or not np.isfinite(mass).all() or not np.isfinite(r).all():
@@ -349,7 +349,7 @@ def zoom_contamination(
     nearest = int(candidates[r[candidates].argmin()]) if candidates.size else None
     distance = np.nan if nearest is None else r[nearest]
     index, _ = axis.assign(r)
-    _, groups = _group_rows(index, axis.nbins)
+    _, groups = group_rows(index, axis.nbins)
     lo, hi = np.zeros(axis.nbins), np.zeros(axis.nbins)
     for i, rows in enumerate(groups):
         flags = low[rows]
@@ -466,8 +466,8 @@ def map_tracer_parents(
     >>> a, b = map_tracer_parents([42, 99], [8, 9], {"gas": [7, 8]})
     >>> assert a.row == 1 and b.row is None
     """
-    tracers = tuple(map(int, _id_array(tracer_ids, "tracer_ids")))
-    parents = tuple(map(int, _id_array(parent_ids, "parent_ids")))
+    tracers = tuple(map(int, integer_ids(tracer_ids, "tracer_ids")))
+    parents = tuple(map(int, integer_ids(parent_ids, "parent_ids")))
     if len(tracers) != len(parents) or len(set(tracers)) != len(tracers):
         raise ValueError("Each unique tracer needs one parent ID.")
     hosts = {} if membership is None else membership
@@ -479,7 +479,7 @@ def map_tracer_parents(
             raise ValueError("Family names must be nonempty strings.")
         rows, queries = match_ids(ids, parents)
         labels = hosts.get(name)
-        if labels is not None and not np.array_equal(labels.rows, np.arange(len(_id_array(ids, name)))):
+        if labels is not None and not np.array_equal(labels.rows, np.arange(len(integer_ids(ids, name)))):
             raise ValueError("Membership must follow all family rows in order.")
         for row, i in zip(rows, queries, strict=True):
             if result[i].family is not None:

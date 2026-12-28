@@ -2,19 +2,18 @@
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from itertools import pairwise
 from typing import Any
 
 import numpy as np
 from pynbody import units
 
-from pynbodyext.analysis.histories.trajectories import ParticleTrajectories, _timeline_values, particle_trajectories
+from pynbodyext.analysis.histories.timeline import timeline_values
+from pynbodyext.analysis.histories.trajectories import ParticleTrajectories, assemble_tracks, validate_tracks
 from pynbodyext.analysis.torque import TORQUE, TorqueResult, _sum_xyz
-from pynbodyext.calculate.study.table import SavedResultRef, StudyTable
+from pynbodyext.calculate.study.table import StudyTable
 from pynbodyext.kernels._orbit_units import SPEED, physical
 from pynbodyext.kernels.neighbourhood import minimum_image
-from pynbodyext.util._integers import is_integer
-from pynbodyext.util.arrays import _id_array, match_ids, scalar_in_units
+from pynbodyext.util.arrays import integer_ids, match_ids, scalar_in_units
 
 MOMENTUM = "Msol kpc km s^-1"
 
@@ -74,13 +73,6 @@ def _exact(ids: np.ndarray) -> Any:
     return tuple(ids.tolist()) if ids.dtype.kind == "O" else ids
 
 
-def unique_ids(values: Any) -> np.ndarray:
-    ids = _id_array(values, "ids")
-    if len(np.unique(ids)) != len(ids):
-        raise ValueError("Budget IDs must be unique.")
-    return ids
-
-
 def _same_origin(a: np.ndarray, b: np.ndarray, period: float | None) -> bool:
     """Allow continuous and wrapped representations of the same physical centre."""
     error = minimum_image(a - b, period)
@@ -106,44 +98,6 @@ class Frame:
         return self.mass @ self.position, self.mass @ self.velocity
 
 
-def _validate_tracks(t: ParticleTrajectories) -> tuple[np.ndarray, np.ndarray]:
-    """Check both axes before indexing and return unique IDs and measured velocities."""
-    if t.velocity is None:
-        raise ValueError(
-            "Angular momentum budgets require measured velocity. Use ParticleSample(..., include_velocity=True)."
-        )
-    if not isinstance(t.id_field, str) or not t.id_field:
-        raise ValueError("Supply the trajectory id_field.")
-    ids = unique_ids(t.ids)
-    if (
-        not isinstance(t.snapshots, (tuple, list))
-        or any(not is_integer(s, 0) for s in t.snapshots)
-        or any(int(a) >= int(b) for a, b in pairwise(t.snapshots))
-    ):
-        raise ValueError("Trajectory snapshot numbers must be strictly increasing nonnegative integers.")
-    shape = (len(t.snapshots), len(ids))
-    if (
-        any(not isinstance(items, (tuple, list)) or len(items) != shape[0] for items in (t.reasons, t.refs))
-        or any(reason is not None and not isinstance(reason, str) for reason in t.reasons)
-        or any(ref is not None and not isinstance(ref, SavedResultRef) for ref in t.refs)
-    ):
-        raise ValueError("Supply one frame status and reference per trajectory snapshot.")
-    mass = t.fields.get("mass") if isinstance(t.fields, Mapping) else None
-    if not isinstance(mass, np.ndarray) or mass.shape != shape:
-        raise ValueError("Include a mass field in ParticleSample aligned with trajectory snapshots and IDs.")
-    if (
-        not isinstance(t.present, np.ndarray)
-        or t.present.shape != shape
-        or t.present.dtype.kind != "b"
-        or np.ma.is_masked(t.present)
-    ):
-        raise ValueError("Supply a boolean presence mask without missing values aligned with snapshots and IDs.")
-    for name, vectors in (("position", t.position), ("velocity", t.velocity)):
-        if not isinstance(vectors, np.ndarray) or vectors.shape != (*shape, 3):
-            raise ValueError(f"Align {name} vectors with trajectory snapshots and IDs.")
-    return ids, t.velocity
-
-
 class Samples:
     """Read one epoch at a time and retain timeline gaps and pinned receipts."""
 
@@ -161,7 +115,7 @@ class Samples:
         else:
             if isinstance(source, Sequence) and not isinstance(source, str):
                 source = dict(enumerate(source))
-            frames, reasons, refs = _timeline_values(source, label)
+            frames, reasons, refs = timeline_values(source, label)
             first = frames[min(frames)]
             if isinstance(first, TorqueResult):
                 self.frames = frames
@@ -173,7 +127,7 @@ class Samples:
                 if first.ids is None:
                     raise ValueError("Measure GravitationalTorque with id_field to track particles.")
                 self.id_field = first["id_field"]
-                self.cohort = unique_ids(first.ids)
+                self.cohort = integer_ids(first.ids, "ids", unique=True)
                 self.sources = first.sources
                 for value in frames.values():
                     if (
@@ -188,10 +142,15 @@ class Samples:
                     if value["source_overlap"]:
                         raise ValueError("Overlapping gravity sources would count a contribution twice.")
             else:
-                self.tracks = particle_trajectories(source, label)
+                self.tracks = assemble_tracks(frames, reasons, refs)
         if self.tracks is not None:
             t = self.tracks
-            self.cohort, self._track_velocity = _validate_tracks(t)
+            if t.velocity is None:
+                raise ValueError(
+                    "Angular momentum budgets require measured velocity. Use ParticleSample(..., include_velocity=True)."
+                )
+            self.cohort = validate_tracks(t, unique=True, require_mass=True)
+            self._track_velocity = t.velocity
             self.snapshots = t.snapshots
             self.reasons = t.reasons
             self.receipts = tuple(ref.as_dict() if ref is not None else None for ref in t.refs)
@@ -280,7 +239,7 @@ class Samples:
             gravity = np.empty((0, len(ids), 3))
         else:
             value = self.frames[self.snapshots[i]]
-            ids = unique_ids(value.ids)
+            ids = integer_ids(value.ids, "ids", unique=True)
             mass = physical(value.mass, "Msol", "mass")
             r = physical(value.position, "kpc", "position")
             v = physical(value.velocity, SPEED, "velocity")
@@ -353,7 +312,7 @@ def surface_rates(
         if isinstance(fluxes, str) or len(fluxes) != n:
             raise ValueError("Supply one surface measurement or None per epoch.")
         fluxes = dict(zip(samples.snapshots, fluxes, strict=True))
-    values, reasons, refs = _timeline_values(fluxes, label, allow_empty=True)
+    values, reasons, refs = timeline_values(fluxes, label, allow_empty=True)
     if not samples.snapshots or not set(samples.snapshots).intersection(values.keys() | reasons.keys()):
         raise ValueError("Surface snapshots must correspond to the particle timeline.")
     if not all(isinstance(value, Mapping) and "angular_momentum" in value for value in values.values()):

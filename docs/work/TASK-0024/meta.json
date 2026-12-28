@@ -18,5 +18,6 @@
   "locales": [
     "en",
     "zh-CN"
-  ]
+  ],
+  "promoted": ["docs/adr/0066-explicit-calculators.md", "docs/adr/0066-explicit-calculators.zh-CN.md", "pynbodyext/extensions/README.md", "pynbodyext/extensions/README.zh-CN.md"]
 }

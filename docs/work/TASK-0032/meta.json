@@ -15,5 +15,6 @@
   "locales": [
     "en",
     "zh-CN"
-  ]
+  ],
+  "promoted": ["docs/line_integral_convolution.md", "docs/line_integral_convolution.zh-CN.md"]
 }

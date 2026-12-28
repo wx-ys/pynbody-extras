@@ -1,6 +1,6 @@
 # ADR-059 · Task navigation and progressive disclosure
 
-[简体中文](0059-progressive-disclosure.zh-CN.md) · [TASK-0016](../work/TASK-0016/en.md) · [Pilot](../agent/README.md)
+[简体中文](0059-progressive-disclosure.zh-CN.md) · TASK-0016 · [Pilot](../agent/README.md)
 
 **Historical pilot, superseded by [ADR-069](0069-flat-disclosure.md).** This record preserves the original
 selection rules and levels. The [installed reader](../agent/disclosure.md) now uses a flat

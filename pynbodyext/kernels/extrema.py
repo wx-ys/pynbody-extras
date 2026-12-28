@@ -9,7 +9,7 @@ from pynbody import units
 from pynbody.array import SimArray
 
 from pynbodyext.kernels.values import _array, _reject_masked
-from pynbodyext.util.arrays import _id_array
+from pynbodyext.util.arrays import integer_ids
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -19,7 +19,7 @@ _Winners = tuple[np.ndarray, np.ndarray, np.ndarray]
 
 
 def _integer_column(values: Any, name: str) -> np.ndarray:
-    ids = _id_array(values, name)
+    ids = integer_ids(values, name)
     if ids.dtype.kind == "O":
         # Python lists can mix small and unsigned 64-bit IDs, which
         # np.asarray would otherwise promote to floating point.

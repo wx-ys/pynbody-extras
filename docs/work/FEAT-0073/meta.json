@@ -20,5 +20,6 @@
   "locales": [
     "en",
     "zh-CN"
-  ]
+  ],
+  "promoted": ["docs/adr/0058-centre-sampled-sph.md", "docs/adr/0058-centre-sampled-sph.zh-CN.md", "benchmarks/README.md", "benchmarks/README.zh-CN.md"]
 }

@@ -15,5 +15,6 @@
   "locales": [
     "en",
     "zh-CN"
-  ]
+  ],
+  "promoted": ["docs/adr/0041-evolving-volume-scenes.md", "docs/evolving_volumes.md", "docs/evolving_volumes.zh-CN.md"]
 }

@@ -1,6 +1,6 @@
 # ADR-076 · Halo boundaries and orbital evidence
 
-[简体中文](0076-halo-boundaries.zh-CN.md) · [FEAT-0086](../work/FEAT-0086/en.md)
+[简体中文](0076-halo-boundaries.zh-CN.md) · FEAT-0086
 
 Implemented in PR #170 under [ADR-067](0067-framework-boundaries.md).
 

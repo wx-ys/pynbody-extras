@@ -1,6 +1,6 @@
 # ADR-042 · Cell means and direct stellar light
 
-Original proposal / 原提案 · [FEAT-0053](../work/FEAT-0053/en.md) · Implementation merged / 实现已合并 · [PR #95](https://github.com/wx-ys/pynbody-extras/pull/95)
+Original proposal / 原提案 · FEAT-0053 · Implementation merged / 实现已合并 · [PR #95](https://github.com/wx-ys/pynbody-extras/pull/95)
 
 Extends [ADR-041](0041-evolving-volume-scenes.md).
 

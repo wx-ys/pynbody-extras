@@ -15,5 +15,6 @@
   "locales": [
     "en",
     "zh-CN"
-  ]
+  ],
+  "promoted": ["docs/adr/0078-thermochemistry.md", "docs/adr/0078-thermochemistry.zh-CN.md", "docs/thermochemistry.md", "docs/thermochemistry.zh-CN.md", "benchmarks/compare/thermochemistry/validate.py", "benchmarks/compare/thermochemistry/observations.py"]
 }

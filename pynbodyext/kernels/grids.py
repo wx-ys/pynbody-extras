@@ -10,6 +10,7 @@ import numpy as np
 from pynbody import units
 from pynbody.array import SimArray
 
+from pynbodyext.kernels.neighbourhood import minimum_image
 from pynbodyext.util.arrays import array_unit_source, lengths_in_kpc as _lengths
 
 if TYPE_CHECKING:
@@ -109,9 +110,7 @@ def _kernel_pairs(pos: np.ndarray, h: np.ndarray, targets: np.ndarray, box: Any,
         source = active[first:last]
         row = np.repeat(source, sizes[first:last])
         dest = np.concatenate(tree.query_ball_point(pos[source], 2 * h[source])).astype(np.intp, copy=False)
-        delta = pos[row] - targets[dest]
-        if box is not None:
-            delta -= box * np.rint(delta / box)
+        delta = minimum_image(pos[row] - targets[dest], box)
         d = np.linalg.norm(delta, axis=1)
         if projected is None:
             w = kernel.value(d / h[row], 1.0) / h[row] ** 3

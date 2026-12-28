@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""Archive a completed work item into the monthly bilingual history ledger."""
+"""Remove expired records and keep one bilingual index row pointing to Git."""
 
 from __future__ import annotations
 
 import argparse
 import re
 import shutil
-import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING, Any
@@ -18,13 +17,7 @@ else:
     import work_items as work
 
 PYPROJECT = work.ROOT / "pyproject.toml"
-
-
-def run_git(*args: str) -> str:
-    result = subprocess.run(["git", *args], check=False, cwd=work.ROOT, capture_output=True, text=True)
-    if result.returncode != 0:
-        raise SystemExit(f"git {' '.join(args)} failed: {result.stderr.strip()}")
-    return result.stdout.strip()
+run_git = work.run_git
 
 
 def repo_url() -> str:
@@ -67,7 +60,7 @@ def append_row(path: Path, row: str, month: str, *, chinese: bool) -> None:
 def archive_commit(folder: Path) -> str:
     """Verify that the current commit contains this clean work item."""
     relative = folder.relative_to(work.ROOT)
-    if run_git("status", "--porcelain", "--", str(relative)):
+    if run_git("status", "--porcelain", "--ignored", "--untracked-files=all", "--", str(relative)):
         raise SystemExit("refusing to archive: commit the completed work item first")
     head = run_git("rev-parse", "HEAD")
     run_git("cat-file", "-e", f"{head}:{relative.as_posix()}/meta.json")
@@ -76,7 +69,7 @@ def archive_commit(folder: Path) -> str:
 
 def completed_item(folder: Path) -> dict[str, Any]:
     """Validate the source before doing any Git, ledger or index work."""
-    if not folder.is_dir():
+    if not folder.is_dir() or folder.is_symlink() or folder.resolve() != folder:
         raise SystemExit(f"unknown work item: {folder}")
     try:
         meta = work.load_item(folder / "meta.json")
@@ -88,6 +81,12 @@ def completed_item(folder: Path) -> dict[str, Any]:
     completed = str(meta.get("completed") or "")
     if not work.valid_date(completed):
         raise SystemExit("refusing to archive: meta.completed must be YYYY-MM-DD")
+    if not work.expired(meta, work.today()):
+        raise SystemExit(f"refusing to archive: {folder.name} is within the seven-day retention period")
+    try:
+        work.validate_promotion(meta)
+    except (OSError, ValueError) as exc:
+        raise SystemExit(f"refusing to archive {folder.name}: {exc}") from exc
     for filename in ("en.md", "zh-CN.md", "handoff.md"):
         if not (folder / filename).is_file():
             raise SystemExit(f"refusing to archive: {folder / filename} is missing")
@@ -99,30 +98,15 @@ def _snapshot(folder: Path) -> dict[Path, bytes]:
     return {p.relative_to(folder): p.read_bytes() for p in folder.rglob("*") if p.is_file()}
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--id", required=True, dest="item_id")
-    args = parser.parse_args()
-
-    if not work.ID_RE.fullmatch(args.item_id):
-        raise SystemExit(f"refusing to archive: invalid work item ID {args.item_id!r}")
-    folder = work.WORK / args.item_id
-    meta = completed_item(folder)
-    source = _snapshot(folder)
-    head = archive_commit(folder)
-    for path in work.HISTORY.glob("*.md"):
-        if path.name.startswith("README"):
-            continue
-        if re.search(rf"\b{re.escape(args.item_id)}\b", path.read_text(encoding="utf-8")):
-            raise SystemExit(f"refusing to archive: {args.item_id} is already in {path}")
-
+def _stage_rows(staged: Path, meta: dict[str, Any], head: str) -> dict[Path, bytes | None]:
+    item_id = meta["id"]
     month = meta["completed"][:7]
     en_path, zh_path = work.history_paths(month)
     base = repo_url()
     short = head[:7]
     commit_link = f"[{short}]({base}/commit/{head})"
-    details_en = f"[work item]({base}/tree/{head}/docs/work/{args.item_id})"
-    details_zh = f"[工作项]({base}/tree/{head}/docs/work/{args.item_id})"
+    details_en = f"[work item]({base}/tree/{head}/docs/work/{item_id})"
+    details_zh = f"[工作项]({base}/tree/{head}/docs/work/{item_id})"
     if meta.get("pr"):
         pr_number = int(meta["pr"])
         pr_link = f"[#{pr_number}]({base}/pull/{pr_number})"
@@ -131,13 +115,48 @@ def main() -> None:
         pr_link = f"[#{pr_number}]({base}/issues/{pr_number})"
     else:
         pr_link = "—"
+    originals = {p: p.read_bytes() if p.exists() else None for p in (en_path, zh_path)}
+    for path, chinese, title, details in (
+        (en_path, False, meta["title_en"], details_en),
+        (zh_path, True, meta["title_zh"], details_zh),
+    ):
+        row = work.table_row(meta["completed"], item_id, meta["type"], title, commit_link, details, pr_link)
+        if path.exists():
+            shutil.copyfile(path, staged / path.name)
+        append_row(staged / path.name, row, month, chinese=chinese)
+    for path, text in work.history_navigation(set(work.history_months()) | {month}):
+        originals[path] = path.read_bytes()
+        (staged / path.name).write_text(text, encoding="utf-8")
+    return originals
+
+
+def _publish(pending: Path, path: Path, original: bytes | None) -> None:
+    def check() -> None:
+        if (path.read_bytes() if path.exists() else None) != original:
+            raise SystemExit(f"{path.name} changed during archive")
+
+    check()
+    work.replace_staged(pending, path, check)
+
+
+def archive(item_id: str, *, refresh: bool) -> None:
+    if not work.ID_RE.fullmatch(item_id):
+        raise SystemExit(f"refusing to archive: invalid work item ID {item_id!r}")
+    folder = work.WORK / item_id
+    meta = completed_item(folder)
+    source = _snapshot(folder)
+    head = archive_commit(folder)
+    for path in work.HISTORY.glob("[0-9]*.md"):
+        if re.search(rf"\b{re.escape(item_id)}\b", path.read_text(encoding="utf-8")):
+            raise SystemExit(f"refusing to archive: {item_id} is already in {path}")
 
     # A done item is already invisible in the open queue. Publish before
     # touching history and never replay that snapshot after other writers.
     try:
-        render_index.write_index()
+        if refresh:
+            render_index.write_index()
         if work.load_item(folder / "meta.json") != meta:
-            raise ValueError(f"{args.item_id} changed during archive checks")
+            raise ValueError(f"{item_id} changed during archive checks")
     except (ValueError, KeyError) as exc:
         raise SystemExit(f"refusing to archive: {exc}") from exc
 
@@ -145,29 +164,19 @@ def main() -> None:
     # bytes for rollback if the second replacement or source check fails.
     with TemporaryDirectory(dir=work.HISTORY) as stage:
         staged = Path(stage)
-        originals = {p: p.read_bytes() if p.exists() else None for p in (en_path, zh_path)}
-        for path, chinese, title, details in (
-            (en_path, False, meta["title_en"], details_en),
-            (zh_path, True, meta["title_zh"], details_zh),
-        ):
-            row = work.table_row(meta["completed"], args.item_id, meta["type"], title, commit_link, details, pr_link)
-            if path.exists():
-                shutil.copyfile(path, staged / path.name)
-            append_row(staged / path.name, row, month, chinese=chinese)
+        originals = _stage_rows(staged, meta, head)
 
         if _snapshot(folder) != source:
-            raise SystemExit(f"{args.item_id} changed during archive")
-        moved = folder.with_name(f"_{staged.name}-{args.item_id}")
+            raise SystemExit(f"{item_id} changed during archive")
+        moved = folder.with_name(f"_{staged.name}-{item_id}")
         folder.rename(moved)
         published = []
         try:
             for path, original in originals.items():
-                if (path.read_bytes() if path.exists() else None) != original:
-                    raise SystemExit(f"{path.name} changed during archive")
-                (staged / path.name).replace(path)
+                _publish(staged / path.name, path, original)
                 published.append(path)
             if _snapshot(moved) != source:
-                raise SystemExit(f"{args.item_id} changed during archive")
+                raise SystemExit(f"{item_id} changed during archive")
         except BaseException:
             if not folder.exists():
                 moved.rename(folder)
@@ -180,11 +189,37 @@ def main() -> None:
             raise
         shutil.rmtree(moved)
 
-    print(f"archived {args.item_id} at {head}")
-    print(f"history: {en_path.relative_to(work.ROOT)}")
-    print(f"history: {zh_path.relative_to(work.ROOT)}")
-    print(f"deleted: {folder.relative_to(work.ROOT)}")
-    print("review `git diff` and commit the history row plus the deletion.")
+    print(f"retired {item_id} at {head}")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument("--id", dest="item_id")
+    group.add_argument("--expired", action="store_true", help="refresh the queue and retire all expired records")
+    args = parser.parse_args()
+    if args.item_id is not None:
+        if work.ID_RE.fullmatch(args.item_id):
+            check_links({args.item_id})
+        archive(args.item_id, refresh=True)
+        return
+    try:
+        today = work.today()
+        due = [meta["id"] for meta in render_index.load_items() if work.expired(meta, today)]
+        if due:
+            check_links(set(due))
+        render_index.write_index()
+    except (KeyError, ValueError) as exc:
+        raise SystemExit(str(exc)) from exc
+    for item_id in due:
+        archive(item_id, refresh=False)
+    print(f"retired {len(due)} work items")
+
+
+def check_links(retiring: set[str]) -> None:
+    blockers = list(work.temporary_links(retiring))
+    if blockers:
+        raise SystemExit("\n".join(blockers))
 
 
 if __name__ == "__main__":

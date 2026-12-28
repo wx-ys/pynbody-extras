@@ -2,14 +2,18 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from itertools import pairwise
 from typing import Any
 
 import numpy as np
+from pynbody import units
 from pynbody.array import SimArray
 
 from pynbodyext.calculate.study.table import SavedResultRef, StudyTable
 from pynbodyext.util._integers import is_integer
-from pynbodyext.util.arrays import _id_array
+from pynbodyext.util.arrays import integer_ids, scaled_values
+
+from .timeline import clock_gyr, coverage_breaks, lengths_kpc, timeline_values
 
 __all__ = ["ParticleTrajectories", "RecyclingEvent", "particle_trajectories"]
 
@@ -122,22 +126,6 @@ class ParticleTrajectories:
     reasons: tuple[str | None, ...]
     refs: tuple[SavedResultRef | None, ...]
 
-    def _coordinates(self, values: Mapping[int, float] | float, name: str) -> np.ndarray:
-        coordinates = np.full(len(self.snapshots), np.nan)
-        for i, snap in enumerate(self.snapshots):
-            if isinstance(values, Mapping):
-                if snap not in values:
-                    if self.reasons[i] is not None:
-                        continue
-                    raise ValueError(f"{name} missing for snapshot {snap}.")
-                value = values[snap]
-            else:
-                value = values
-            if not np.isscalar(value) or np.asarray(value).dtype.kind not in "iuf" or not np.isfinite(value):
-                raise ValueError(f"{name} requires finite real numbers.")
-            coordinates[i] = value
-        return coordinates
-
     def recycling_events(
         self,
         radius_kpc: float | Mapping[int, float],
@@ -193,20 +181,12 @@ class ParticleTrajectories:
         >>> bounds = (times[3] - times[2], times[4] - times[1])
         >>> assert np.allclose(event.duration_bounds_gyr, bounds)
         """
-        radii = self._coordinates(radius_kpc, "radius_kpc")
-        if np.any(radii <= 0):
-            raise ValueError("radius_kpc must be positive.")
-        times = None
-        if times_gyr is not None:
-            times = self._coordinates(times_gyr, "times_gyr")
-            if np.any(np.diff(times[np.isfinite(times)]) <= 0):
-                raise ValueError("times_gyr must be strictly increasing.")
-        if max_snapshot_gap is not None and not is_integer(max_snapshot_gap, 1):
-            raise ValueError("max_snapshot_gap must be a positive integer or None.")
-
+        validate_tracks(self)
         snaps = self.snapshots
-        distance = np.hypot.reduce(np.asarray(self.position), axis=-1)
-        inside = distance < SimArray(radii, "kpc").in_units(self.position.units).view(np.ndarray)[:, None]
+        distance, radii = aperture_distances(self, radius_kpc)
+        times = None if times_gyr is None else clock_gyr(snaps, self.reasons, times_gyr)
+        breaks = coverage_breaks(snaps, self.reasons, max_snapshot_gap)
+        inside = distance < radii[:, None]
         events = []
         for row, particle_id in enumerate(self.ids):
             start = None
@@ -216,8 +196,8 @@ class ParticleTrajectories:
                     reason = "not_returned"
                 elif not (self.present[i - 1, row] and self.present[i, row]):
                     reason = self.reasons[i] or self.reasons[i - 1] or "particle_missing"
-                elif max_snapshot_gap is not None and snaps[i] - snaps[i - 1] > max_snapshot_gap:
-                    reason = "snapshot_gap"
+                elif breaks[i] is not None:
+                    reason = breaks[i]
                 elif inside[i - 1, row] == inside[i, row]:
                     continue
                 elif inside[i - 1, row]:
@@ -235,53 +215,69 @@ class ParticleTrajectories:
         return tuple(events)
 
 
-def _timeline_values(
-    source: StudyTable | Mapping[int, dict[str, Any] | None], label: str | None, *, allow_empty: bool = False
-) -> tuple[dict[int, dict[str, Any]], dict[int, str], dict[int, SavedResultRef | None]]:
-    reasons: dict[int, str] = {}
-    refs: dict[int, SavedResultRef | None] = {}
-    frames: dict[int, dict[str, Any]] = {}
-    if isinstance(source, StudyTable):
-        axis = source.timeline
-        if axis is None or label is None:
-            raise ValueError("A StudyTable requires a branch timeline and column label.")
-        for (snap, _), cell in axis._cells_for_label(label).items():
-            if cell.has_value:
-                frames[snap] = cell.value
-                refs[snap] = cell.ref
-            else:
-                reasons[snap] = cell.reason or cell.status
-    else:
-        if label is not None or not isinstance(source, Mapping):
-            raise ValueError("Provide a snapshot mapping without a column label.")
-        for snap, frame in source.items():
-            if not is_integer(snap, 0):
-                raise ValueError("Snapshot numbers must be nonnegative integers.")
-            if frame is None:
-                reasons[int(snap)] = "missing"
-            else:
-                frames[int(snap)] = frame
-    if not frames and not allow_empty:
-        raise ValueError("At least one sample is required to construct trajectories.")
-    return frames, reasons, refs
+def validate_tracks(t: ParticleTrajectories, *, unique: bool = False, require_mass: bool = False) -> np.ndarray:
+    """Validate detachable axes and coverage before indexing, returning exact query IDs.
 
+    Query rows may repeat. Estimators that sum a physical cohort must require
+    uniqueness. Measured values are checked by the methods that consume them.
+    """
+    if not isinstance(t.id_field, str) or not t.id_field:
+        raise ValueError("Supply the trajectory id_field.")
+    ids = integer_ids(t.ids, "ids", unique=unique)
+    if (
+        not isinstance(t.snapshots, (tuple, list))
+        or not t.snapshots
+        or any(not is_integer(s, 0) for s in t.snapshots)
+        or any(int(a) >= int(b) for a, b in pairwise(t.snapshots))
+    ):
+        raise ValueError("Trajectory snapshot numbers must be strictly increasing nonnegative integers.")
+    shape = (len(t.snapshots), len(ids))
+    if (
+        any(not isinstance(items, (tuple, list)) or len(items) != shape[0] for items in (t.reasons, t.refs))
+        or any(reason is not None and not isinstance(reason, str) for reason in t.reasons)
+        or any(ref is not None and not isinstance(ref, SavedResultRef) for ref in t.refs)
+    ):
+        raise ValueError("Supply one frame status and reference per trajectory snapshot.")
+    if (
+        not isinstance(t.present, np.ndarray)
+        or t.present.shape != shape
+        or t.present.dtype.kind != "b"
+        or np.ma.is_masked(t.present)
+    ):
+        raise ValueError("Supply a boolean presence mask without missing values aligned with snapshots and IDs.")
+    for i, reason in enumerate(t.reasons):
+        if reason is not None and t.present[i].any():
+            raise ValueError("A missing snapshot cannot contain present particles.")
+    if not isinstance(t.fields, Mapping) or (require_mass and "mass" not in t.fields):
+        raise ValueError("Supply a mapping of sampled fields including mass when required.")
 
-def _collect_frames(
-    source: StudyTable | Mapping[int, dict[str, Any] | None], label: str | None
-) -> tuple[dict[int, dict[str, Any]], dict[int, str], dict[int, SavedResultRef | None]]:
-    frames, reasons, refs = _timeline_values(source, label)
-    required = {"ids", "id_field", "present", "position", "velocity", "fields"}
-    for snap, frame in frames.items():
+    def check_array(name: str, data: Any, expected: tuple[int, ...]) -> None:
         if (
-            not isinstance(frame, dict)
-            or set(frame) != required
-            or not isinstance(frame["id_field"], str)
-            or not frame["id_field"]
-            or not isinstance(frame["fields"], dict)
-            or not all(isinstance(v, SimArray) for v in frame["fields"].values())
+            not isinstance(data, np.ndarray)
+            or data.shape != expected
+            or data.dtype.kind not in "iuf"
+            or np.ma.is_masked(data)
         ):
-            raise ValueError(f"Expected a ParticleSample value at snapshot {snap}.")
-    return frames, reasons, refs
+            raise ValueError(f"Expected unmasked real {name} samples with shape {expected}.")
+
+    for field, data in t.fields.items():
+        check_array(field, data, shape)
+    check_array("position", t.position, (*shape, 3))
+    if t.velocity is not None:
+        check_array("velocity", t.velocity, (*shape, 3))
+    return ids
+
+
+def aperture_distances(
+    tracks: ParticleTrajectories, radius_kpc: float | Mapping[int, float]
+) -> tuple[np.ndarray, np.ndarray]:
+    """Compare in native position units to keep a point on a converted boundary outside."""
+    radii = lengths_kpc(tracks.snapshots, tracks.reasons, radius_kpc, "radius_kpc")
+    radii *= units.kpc.ratio(tracks.position.units)
+    distance = np.hypot.reduce(np.asarray(tracks.position, dtype=float), axis=-1)
+    if not np.isfinite(distance[tracks.present]).all():
+        raise ValueError("Observed distances must be finite.")
+    return distance, radii
 
 
 def particle_trajectories(
@@ -327,10 +323,27 @@ def particle_trajectories(
     >>> assert tracks.position.shape == (2, 1, 3)
     >>> assert tracks.present[:, 0].tolist() == [False, True]
     """
-    frames, reasons, refs = _collect_frames(source, label)
+    return assemble_tracks(*timeline_values(source, label))
+
+
+def assemble_tracks(
+    frames: Mapping[int, dict[str, Any]], reasons: Mapping[int, str], refs: Mapping[int, SavedResultRef | None]
+) -> ParticleTrajectories:
+    """Stack one projection of the input, sharing it with callers that inspect the first frame."""
+    required = {"ids", "id_field", "present", "position", "velocity", "fields"}
+    for snap, frame in frames.items():
+        if (
+            not isinstance(frame, dict)
+            or set(frame) != required
+            or not isinstance(frame["id_field"], str)
+            or not frame["id_field"]
+            or not isinstance(frame["fields"], dict)
+            or not all(isinstance(v, SimArray) for v in frame["fields"].values())
+        ):
+            raise ValueError(f"Expected a ParticleSample value at snapshot {snap}.")
     snapshots = tuple(sorted(frames.keys() | reasons.keys()))
     first = frames[min(frames)]
-    ids = tuple(map(int, _id_array(first["ids"], "ids")))
+    ids = tuple(map(int, integer_ids(first["ids"], "ids")))
     id_field = first["id_field"]
     shape = (len(snapshots), len(ids))
     present = np.zeros(shape, dtype=bool)
@@ -343,7 +356,7 @@ def particle_trajectories(
         frame = frames[snap]
         if (
             frame["id_field"] != id_field
-            or tuple(map(int, _id_array(frame["ids"], "ids"))) != ids
+            or (frame is not first and tuple(map(int, integer_ids(frame["ids"], "ids"))) != ids)
             or frame["fields"].keys() != fields.keys()
         ):
             raise ValueError(f"Inconsistent ParticleSample IDs or fields at snapshot {snap}.")
@@ -360,7 +373,7 @@ def particle_trajectories(
         for output, value in pairs:
             if not isinstance(value, SimArray) or value.shape != output.shape[1:] or value.dtype.kind not in "iuf":
                 raise ValueError(f"Invalid particle measurement at snapshot {snap}.")
-            observed = np.asarray(value)[mask] * value.units.ratio(output.units)
+            observed = scaled_values(np.asarray(value)[mask], value.units.ratio(output.units))
             if not np.isfinite(observed).all():
                 raise ValueError(f"Particle measurements must be finite at snapshot {snap}.")
             np.asarray(output)[i, mask] = observed

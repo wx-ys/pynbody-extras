@@ -8,6 +8,8 @@ historical reviews and proposals. Use this glossary, accepted ADRs and the
 corresponding tests for current behavior. The Workspace/Artifact rebuild
 remains a historical alternative.
 
+Read the applicable row and invariants. [Locate consumers and tests](docs/agent/locate.md) for the symbol you change.
+
 ## Shared vocabulary and reading paths
 
 The [package map](pynbodyext/README.md) links each task to a short guide.
@@ -16,6 +18,8 @@ Use the following detailed contracts only for the layers you change.
 | Concept | Owner and boundary | Detailed contracts |
 | --- | --- | --- |
 | Calculator DAG | EvalEngine evaluates nodes and produces a Result. A CalculatorSignature identifies the recipe using its full hash. | [Nodes, transformations, observations, bins and display](pynbodyext/calculate/REFERENCE.md) |
+| Pipeline and postprocessing | Pipeline shares selection and execution scopes. A Postprocessor reads a single source value. A Post accepts a measured value or binds a graph. | [Extension roles](docs/agent/implementation.md) |
+| Particle histories | A timeline retains gap reasons and receipts. Validate identity, sampling coverage and physical validity independently. | [Local contracts](pynbodyext/analysis/AGENTS.md) |
 | ResultStore | A typed sim_signature and the calculator hash identify the current pointer. RecordRef can pin an immutable version. ValueCodec owns the encoded payload. | [Identity, persistence and replay](pynbodyext/calculate/store/REFERENCE.md) |
 | SQL backend | A per-engine SQLBackend governs connection policy, snapshots, registration, DDL and writes. SQLite paths and PostgreSQL URLs share one Database API. | [Backend extension points](pynbodyext/sql/AGENTS.md) |
 | AnalysisRepository | DataObject identifies an input. A Selection captures membership. A Run tracks one invocation. ResultLink associates its pinned result. The repository owns loader and store bindings. | [ORM, loaders, jobs and recorded studies](pynbodyext/orm/REFERENCE.md) |

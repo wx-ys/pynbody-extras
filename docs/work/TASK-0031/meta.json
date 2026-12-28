@@ -17,5 +17,6 @@
   "locales": [
     "en",
     "zh-CN"
-  ]
+  ],
+  "promoted": ["pynbodyext/calculate/runtime/README.md", "pynbodyext/calculate/runtime/README.zh-CN.md", "pynbodyext/plot/image/REFERENCE.md", "pynbodyext/plot/image/REFERENCE.zh-CN.md"]
 }

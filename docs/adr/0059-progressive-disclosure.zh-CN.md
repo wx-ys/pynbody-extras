@@ -1,6 +1,6 @@
 # ADR-059 · 任务导航与渐进式披露
 
-[English](0059-progressive-disclosure.md) · [TASK-0016](../work/TASK-0016/zh-CN.md) · [试点](../agent/README.zh-CN.md)
+[English](0059-progressive-disclosure.md) · TASK-0016 · [试点](../agent/README.zh-CN.md)
 
 **历史试点，已由 [ADR-069](0069-flat-disclosure.zh-CN.md) 替代。** 以下保留当时的选择规则与层级定义。
 当前安装包使用[扁平工具目录](../agent/disclosure.zh-CN.md)，不再提供试点中的任务选择器。

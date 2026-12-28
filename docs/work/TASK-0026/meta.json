@@ -17,5 +17,6 @@
   "locales": [
     "en",
     "zh-CN"
-  ]
+  ],
+  "promoted": ["docs/adr/0068-scientific-inputs.md", "docs/adr/0068-scientific-inputs.zh-CN.md"]
 }

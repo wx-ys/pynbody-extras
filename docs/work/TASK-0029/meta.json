@@ -19,5 +19,6 @@
   "locales": [
     "en",
     "zh-CN"
-  ]
+  ],
+  "promoted": ["tests/README.md", "tests/README.zh-CN.md", ".github/workflows/compatibility.yml"]
 }

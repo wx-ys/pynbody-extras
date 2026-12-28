@@ -1,6 +1,6 @@
 # ADR-075 · Torque exchange and angular momentum accounting
 
-[简体中文](0075-angular-momentum.zh-CN.md) · [FEAT-0085](../work/FEAT-0085/en.md)
+[简体中文](0075-angular-momentum.zh-CN.md) · FEAT-0085
 
 Implemented in PR #171. Extend the existing [gravity solver](../../pynbodyext/gravity/README.md)
 and detached measurements of [ADR-073](0073-snapshot-orbits.md).

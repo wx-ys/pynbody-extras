@@ -7,7 +7,7 @@ from typing import Any
 import numpy as np
 from pynbody.array import SimArray
 
-from pynbodyext.analysis.histories.trajectories import ParticleTrajectories, particle_trajectories
+from pynbodyext.analysis.histories.trajectories import ParticleTrajectories, particle_trajectories, validate_tracks
 from pynbodyext.analysis.phase_space import phase_space_density
 from pynbodyext.calculate.study.table import SavedResultRef, StudyTable
 from pynbodyext.kernels import _phase_space as ps
@@ -179,10 +179,7 @@ class PhaseSpaceMixing:
             self.tracks = source
         else:
             self.tracks = particle_trajectories(source, label)
-        if len(set(self.tracks.ids)) != len(self.tracks.ids):
-            raise ValueError("Density estimation requires unique sampled IDs.")
-        if "mass" not in self.tracks.fields:
-            raise ValueError('Sample a mass field with fields={"mass": "Msol"}.')
+        validate_tracks(self.tracks, unique=True, require_mass=True)
 
     def _cohort(self, ids: Any, formed: Any, field: str) -> tuple[np.ndarray, SimArray | None]:
         track = self.tracks

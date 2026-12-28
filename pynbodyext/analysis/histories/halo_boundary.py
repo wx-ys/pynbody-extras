@@ -8,8 +8,8 @@ from numpy.typing import ArrayLike
 from pynbody import units
 from pynbody.array import SimArray
 
-from pynbodyext.kernels.catalogue import _array, _number
-from pynbodyext.kernels.catalogue_groups import _group_rows
+from pynbodyext.kernels.catalogue import column_values, quantity_value
+from pynbodyext.kernels.catalogue_groups import group_rows
 from pynbodyext.kernels.vectors import direction_grid, nearest_direction, spherical_cell_areas
 from pynbodyext.kernels.weighted_quantiles import grouped_percentiles, weighted_percentiles
 from pynbodyext.util._integers import as_integer
@@ -126,7 +126,7 @@ class SplashbackRadius:
 
 
 def _positive(value: float, unit: str, name: str) -> float:
-    result = _number(value, unit, name)
+    result = quantity_value(value, unit, name)
     if result <= 0:
         raise ValueError(f"{name} must be positive.")
     return result
@@ -281,7 +281,7 @@ def _selection(
     if weights is None:
         factors = np.ones_like(temporal)
     else:
-        factors = _array(weights, "weights")
+        factors = column_values(weights, "weights")
         if factors.shape != (len(events.ids),) or not np.all(np.isfinite(factors) & (factors >= 0)):
             raise ValueError("weights must be finite, nonnegative and aligned to query rows.")
         factors = factors[indices]
@@ -428,12 +428,12 @@ def splashback_radius(
         raise ValueError("Target snapshot needs a measured age and reference radius.")
     duration = _crossing_time(events, i, dynamical_time_gyr, masses_msol)
     sigma = _positive(smoothing, "1", "smoothing") * duration
-    percentile = _number(percentile, "1", "percentile")
-    minimum = _number(min_effective, "1", "min_effective")
+    percentile = quantity_value(percentile, "1", "percentile")
+    minimum = quantity_value(min_effective, "1", "min_effective")
     resamples = as_integer(resamples, "resamples", 0)
     if not 0 <= percentile <= 100 or minimum < 1 or resamples == 1:
         raise ValueError("Require percentile in [0, 100], min_effective >= 1 and zero or at least two resamples.")
-    time_cut = minimum if min_time_weight is None else _number(min_time_weight, "1", "min_time_weight")
+    time_cut = minimum if min_time_weight is None else quantity_value(min_time_weight, "1", "min_time_weight")
     if time_cut < 0:
         raise ValueError("min_time_weight must be nonnegative.")
     seed = as_integer(seed, "seed", 0)
@@ -441,7 +441,7 @@ def splashback_radius(
     gamma, growth_status = _growth(events, i, duration, masses_msol, scale_factors)
     axes = np.empty((0, 3))
     if directions is not None:
-        axes = direction_grid(_array(directions, "directions", "1", vector=False), normalize=True)
+        axes = direction_grid(column_values(directions, "directions", "1", vector=False), normalize=True)
     indices, factors, temporal, ages = _selection(events, i, sigma, weights)
     radii = np.asarray(events.apocentre_radius.in_units("kpc"))[indices]
     global_stats = _statistics(radii, factors, temporal, percentile, minimum, time_cut, resamples, rng)
@@ -458,7 +458,7 @@ def splashback_radius(
             warnings.append("missing_direction")
         cell = np.full(len(indices), -1, dtype=np.intp)
         cell[valid] = nearest_direction(vectors[valid], axes)
-        groups, cells = _group_rows(cell, len(axes))
+        groups, cells = group_rows(cell, len(axes))
     sectors = [
         _statistics(radii[k], factors[k], temporal[k], percentile, minimum, time_cut, resamples, rng) for k in cells
     ]

@@ -4,7 +4,7 @@
 
 ## Outcome
 
-[FEAT-0068](../FEAT-0068/en.md) implemented the separation of numerical imaging and Matplotlib drawing described in this review.
+[FEAT-0068](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0068/en.md) implemented the separation of numerical imaging and Matplotlib drawing described in this review.
 
 [PR #119](https://github.com/wx-ys/pynbody-extras/pull/119) merged on 2026-12-23 (`bdb3692`). [Verification](handoff.md)
 
@@ -23,7 +23,7 @@ subsequent work.
 - [x] Compare relevant yt designs with existing contracts. Supply runnable baseline evidence and checks for later implementation.
 
 The maintainer accepted ADR-056 on 2026-12-23. Implementation and updated
-checks are tracked in [FEAT-0068](../FEAT-0068/en.md).
+checks are tracked in [FEAT-0068](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0068/en.md).
 
 ## Reproduce the baseline at `1ff5ab9`
 

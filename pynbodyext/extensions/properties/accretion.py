@@ -10,7 +10,7 @@ from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
-from pynbodyext.kernels.catalogue import _array, _number
+from pynbodyext.kernels.catalogue import column_values, quantity_value
 from pynbodyext.kernels.gas import _C_CGS, _THOMSON_CM2
 from pynbodyext.util._particle_fields import gas_scalar
 
@@ -30,7 +30,7 @@ _REST_POWER = units.Unit("Msol yr^-1").ratio("g s^-1") * _C_CGS**2
 
 
 def _fraction(value: float, name: str) -> float:
-    x = _number(value, "1", name)
+    x = quantity_value(value, "1", name)
     if np.ma.is_masked(value) or not 0 <= x <= 1:
         raise ValueError(f"{name} must lie in [0, 1].")
     return x
@@ -40,7 +40,8 @@ def _threshold(mass: np.ndarray, transition: tuple[float, float, float, float]) 
     if len(transition) != 4:
         raise ValueError("transition needs a normalization, pivot mass, exponent and ceiling.")
     norm, pivot, exponent, cap = (
-        _number(value, unit, "transition") for value, unit in zip(transition, ("1", "Msol", "1", "1"), strict=True)
+        quantity_value(value, unit, "transition")
+        for value, unit in zip(transition, ("1", "Msol", "1", "1"), strict=True)
     )
     if min(norm, pivot, cap) <= 0 or exponent < 0:
         raise ValueError("Require positive normalization, pivot, ceiling and nonnegative exponent.")
@@ -116,12 +117,12 @@ def black_hole_accretion(
         raise ValueError("radiative_efficiency must be positive.")
     if (transition is None) != (low_efficiency is None):
         raise ValueError("Supply transition and low_efficiency together.")
-    m = _array(mass, "mass", "Msol")
+    m = column_values(mass, "mass", "Msol")
     if not np.isfinite(m).all() or np.any(m <= 0):
         raise ValueError("Black-hole masses must be finite and positive.")
 
     def rates(values: ArrayLike, name: str) -> np.ndarray:
-        arr = _array(values, name, "Msol yr^-1")
+        arr = column_values(values, name, "Msol yr^-1")
         if arr.shape != m.shape or not np.isfinite(arr).all() or np.any(arr < 0):
             raise ValueError(f"{name} requires one finite nonnegative rate per mass.")
         return arr

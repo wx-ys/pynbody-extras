@@ -1,6 +1,6 @@
 # ADR-073 · Detached potential expansions and orbital measurements
 
-[简体中文](0073-snapshot-orbits.zh-CN.md) · [FEAT-0083](../work/FEAT-0083/en.md)
+[简体中文](0073-snapshot-orbits.zh-CN.md) · FEAT-0083
 
 Proposed for human review. Extend the existing numerical kernel and measurement
 boundaries of [ADR-038](0038-native-array-ownership.md) and

@@ -1,6 +1,6 @@
 # ADR-066 · 宿主操作和显式导入的计算器
 
-[English](0066-explicit-calculators.md) · [TASK-0024](../work/TASK-0024/zh-CN.md) · [ADR-065](0065-host-extensions.zh-CN.md)
+[English](0066-explicit-calculators.md) · TASK-0024 · [ADR-065](0065-host-extensions.zh-CN.md)
 
 > **后续变更。** [ADR-067](0067-framework-boundaries.zh-CN.md) 和 [ADR-068](0068-scientific-inputs.zh-CN.md) 已取代下文关于保留旧模块别名和历史读取入口的要求。现行导入和扩展方式见[包导航](../../pynbodyext/README.zh-CN.md)。
 

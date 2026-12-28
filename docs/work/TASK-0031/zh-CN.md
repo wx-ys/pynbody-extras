@@ -1,6 +1,6 @@
 # TASK-0031 · 严格校验快照身份、支持长轴回放并明确图像混合与参数求值契约
 
-[English](en.md) · [审查清单](../TASK-0030/audit.csv)
+[English](en.md) · [审查清单](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/TASK-0030/audit.csv)
 
 ## 目标
 

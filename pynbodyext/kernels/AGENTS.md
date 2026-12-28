@@ -12,3 +12,10 @@
    Check units, empty selections, masks, boundary inclusion and rounding.
    Run [kernel tests](../../tests/test_numerical_kernels.py) and
    [dependency checks](../../tests/test_package_layers_contract.py).
+
+## Shared array contracts
+
+- [Column conversion](catalogue.py) keeps masked data distinct from unit metadata. Use `column_values` for measurements, `cut_in_column` for a threshold and `values_in_column` for coordinates in the primary frame. Preserve the source for outputs that still need a cosmological conversion. Use [integer_ids](../util/arrays.py) for particle keys to avoid rounding wide identifiers.
+- [minimum_image](neighbourhood.py) accepts scalar or rectangular periods in displacement units. A tied half-period uses the nearest even image index. The estimator decides whether such a point is usable. Keep winding counts and coverage cuts explicit at the caller.
+
+Run `python -m pytest tests/test_numerical_kernels.py tests/test_catalogue_columns.py tests/test_filament_numerics.py` for these contracts.

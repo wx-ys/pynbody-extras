@@ -20,8 +20,8 @@ from pynbodyext.orm.models import DataObject
 
 from ._query_batch import matching_rows
 from .models import ResultSummary, SaveOperation
-from .objects import Input
-from .result_queries import _Matches, _objects
+from .objects import Input, Matches
+from .result_queries import _objects
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Iterator
@@ -198,7 +198,7 @@ class VisualizationDiscovery:
         storage: str | None = None,
         snapshot: str | int | Input | None = None,
         objects: Any = None,
-    ) -> _Matches[VisualizationHit]:
+    ) -> Matches[VisualizationHit]:
         """Filter on names, origin, storage, root snapshot or exact input handles.
 
         A snapshot name matches a logical timestep ID or a path's basename.
@@ -277,4 +277,4 @@ class VisualizationDiscovery:
                             SavedResultRef(namespace, raw), tuple(meta["output"]), meta, row.identity_key, name
                         )
                     )
-        return _Matches(hits)
+        return Matches(hits)

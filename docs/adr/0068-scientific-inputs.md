@@ -1,6 +1,6 @@
 # ADR-068 · Isolate scientific inputs and retire obsolete readers
 
-[简体中文](0068-scientific-inputs.zh-CN.md) · [TASK-0026](../work/TASK-0026/en.md)
+[简体中文](0068-scientific-inputs.zh-CN.md) · TASK-0026
 
 The maintainer reviewed the audit of a701147 and selected option B. This extends ADR-067 and supersedes requirements for historical readers and forwarders. Keep scientific definitions, units, selections, axes, masks, precision and weights. Discover six host families on first use and import independent calculators explicitly. Leave scientific domains unclassified.
 

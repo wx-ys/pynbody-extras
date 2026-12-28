@@ -1,6 +1,6 @@
 # SPIKE-0005 · 明确逻辑快照 v1 身份的解析归属
 
-[English](en.md) · [TASK-0004](../TASK-0004/zh-CN.md) · [交接记录](handoff.md)
+[English](en.md) · [TASK-0004](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/TASK-0004/zh-CN.md) · [交接记录](handoff.md)
 
 ## 待决问题
 

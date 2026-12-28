@@ -15,5 +15,6 @@
   "locales": [
     "en",
     "zh-CN"
-  ]
+  ],
+  "promoted": ["docs/phase_space.md", "docs/phase_space.zh-CN.md"]
 }

@@ -208,3 +208,5 @@ relative tolerance.
 Many orbits enter the softening scale. The cutout excludes external mass
 and rigid rotation omits evolution. These small selected samples test the
 workflow and cannot establish family fractions or a bar length.
+
+Merged in #164 (`8eea79f`).

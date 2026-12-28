@@ -20,5 +20,6 @@
   "locales": [
     "en",
     "zh-CN"
-  ]
+  ],
+  "promoted": ["docs/adr/0062-scientific-consistency.md", "docs/adr/0062-scientific-consistency.zh-CN.md"]
 }

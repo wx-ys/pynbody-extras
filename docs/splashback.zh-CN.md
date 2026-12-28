@@ -195,4 +195,4 @@ def compare_epochs(events, targets, masses, scales):
   `volume_interval` 在各分区内重采样。缺测分区保留 NaN。
   旋转和加密方向网格以检验稳定性。离散方向测量无法证明连续焦散面的存在。
 
-数值对照与实测敏感性见[验证记录](work/FEAT-0086/zh-CN.md#验证)。
+数值对照与实测敏感性见[验证记录](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0086/zh-CN.md#验证)。

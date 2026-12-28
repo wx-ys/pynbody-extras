@@ -27,3 +27,5 @@ in a fresh process with a broken sibling provider.
 Check public names in [`__init__.py`](__init__.py). Keep display labels separate from `signature_name`.
 When renaming a class, check its explicit persistent name and [recipe validation](nodes/recipes.py).
 Bump `signature_version` if the same parameters now produce a different measurement.
+
+For frozen objects, detached tables and pinned receipts see the [Study boundary](study/AGENTS.md).

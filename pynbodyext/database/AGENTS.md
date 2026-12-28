@@ -20,3 +20,17 @@ Run `python -m pytest` with the relevant test paths from the repository root.
 - Keep particle IO and calculator execution outside write transactions. Metadata browsing must avoid particle loads and payload decoding.
 - Keep pending saves private until confirmed. Recovery requires a pinned receipt. A current cache entry cannot identify an interrupted write.
 - Use one connection and read snapshot across pages. Reserve space for fixed parameters and each component of a composite key when batching.
+
+## Query and write boundary
+
+Database constructs member and catalogue collections for inputs. Read-only hits share
+[Matches](objects.py). [Members](members.py) capture the producer at execution and pin
+a parent only for a unique origin. [Storage](member_storage.py) consumes that address.
+Use result discovery to query confirmed uses. Catalogue batches commit per object.
+After an interruption successful objects stay visible. Retries preserve order and keys.
+Check [batch registration](../../tests/test_database.py) and [cycles](../../tests/test_package_layers_contract.py).
+
+Use `table.timeline.cells_for_label(label)` for a single pass keyed by snapshot and subhalo.
+Distinguish filtered points, unknown membership, failure and a successful null value.
+Only actual observations can carry pinned receipts. Check [reopening and gaps](../../tests/test_branch_study.py)
+and [downstream use](../../tests/test_particle_history_integration.py).

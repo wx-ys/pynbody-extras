@@ -15,5 +15,6 @@
   "locales": [
     "en",
     "zh-CN"
-  ]
+  ],
+  "promoted": ["docs/adr/0056-simulation-imaging-and-figures.md", "docs/adr/0056-simulation-imaging-and-figures.zh-CN.md", "docs/observation_panels.md", "docs/observation_panels.zh-CN.md"]
 }

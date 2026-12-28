@@ -4,7 +4,7 @@
 
 ## Goal
 
-Extend [FEAT-0063](../FEAT-0063/en.md) with explicit observation queries and resolve the reproducible post-merge findings. See [ADR-053](../../adr/0053-sightline-distributions.md).
+Extend [FEAT-0063](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0063/en.md) with explicit observation queries and resolve the reproducible post-merge findings. See [ADR-053](../../adr/0053-sightline-distributions.md).
 
 ## Acceptance criteria
 

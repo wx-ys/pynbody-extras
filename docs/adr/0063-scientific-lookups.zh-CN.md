@@ -1,6 +1,6 @@
 # ADR-063 · 共享科学查询与执行准备
 
-[English](0063-scientific-lookups.md) · [TASK-0021](../work/TASK-0021/zh-CN.md)
+[English](0063-scientific-lookups.md) · TASK-0021
 
 ## 决策
 

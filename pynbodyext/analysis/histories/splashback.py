@@ -10,13 +10,13 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate.study.table import SavedResultRef
 from pynbodyext.kernels._passages import PHASES, passages
-from pynbodyext.kernels.catalogue import _array, _number
+from pynbodyext.kernels.catalogue import column_values, quantity_value
 from pynbodyext.kernels.neighbourhood import minimum_image
 from pynbodyext.util._integers import as_integer
-from pynbodyext.util.arrays import _id_array, match_ids
+from pynbodyext.util.arrays import integer_ids, match_ids
 
-from .assembly import _axis, _coordinates
-from .trajectories import ParticleTrajectories
+from .timeline import coordinates, lengths_kpc, snapshot_axis
+from .trajectories import ParticleTrajectories, validate_tracks
 
 __all__ = ["SplashbackEvents", "splashback_events"]
 
@@ -126,7 +126,7 @@ class SplashbackEvents:
         """Use each particle once even if the query requested it repeatedly."""
         if "repeated_ids" not in self.warnings:
             return np.arange(len(self.ids))
-        first = np.unique(_id_array(self.ids, "ids"), return_index=True)[1]
+        first = np.unique(integer_ids(self.ids, "ids"), return_index=True)[1]
         return np.sort(first)  # Preserve input order for masks, weights and seeded resampling.
 
     def masks(self, snapshot: int, *, ids: ArrayLike | None = None) -> dict[str, np.ndarray]:
@@ -160,7 +160,7 @@ class SplashbackEvents:
         if ids is not None:
             unique = self._unique()
             source, target = match_ids(tuple(self.ids[i] for i in unique), ids)
-            aligned = np.zeros(len(_id_array(ids, "ids")), dtype=code.dtype)
+            aligned = np.zeros(len(integer_ids(ids, "ids")), dtype=code.dtype)
             aligned[target] = code[unique[source]]
             code = aligned
         return {name: code == i for i, name in enumerate(PHASES)}
@@ -168,16 +168,6 @@ class SplashbackEvents:
 
 # Subtracting two absolute ages can lose several digits of a short interval.
 _CLOCK_RTOL = 4 * np.finfo(float).eps
-
-
-def _lengths(tracks: ParticleTrajectories, values: float | Mapping[int, float], name: str) -> np.ndarray:
-    if isinstance(values, Mapping):
-        lengths = _coordinates(tracks.snapshots, tracks.reasons, values, "kpc", name)
-    else:
-        lengths = np.full(len(tracks.snapshots), _number(values, "kpc", name))
-    if np.any(lengths <= 0):
-        raise ValueError(f"{name} must be positive.")
-    return lengths
 
 
 def _vectors(tracks: ParticleTrajectories, centers: Mapping[int, ArrayLike] | None, unit: str, name: str) -> np.ndarray:
@@ -191,7 +181,7 @@ def _vectors(tracks: ParticleTrajectories, centers: Mapping[int, ArrayLike] | No
                 continue
             if snap not in centers:
                 raise ValueError(f"{name} missing for snapshot {snap}.")
-            center = _array(centers[snap], name, unit)
+            center = column_values(centers[snap], name, unit)
             if center.shape != (3,) or not np.isfinite(center).all():
                 raise ValueError(f"{name} requires finite three-vectors.")
             xyz[i] = center
@@ -210,13 +200,13 @@ def _coverage(
     boxes = np.full(n, np.nan)
     coverage = np.full(n, np.inf)
     if boxsize_kpc is not None:
-        boxes = _lengths(tracks, boxsize_kpc, "boxsize_kpc")
+        boxes = lengths_kpc(tracks.snapshots, tracks.reasons, boxsize_kpc, "boxsize_kpc")
         if np.any(2 * aperture >= boxes):
             raise ValueError("Entry radii must be smaller than half the periodic boxsize_kpc.")
     if coverage_kpc is None:
         warnings.append("coverage_unverified")
     else:
-        coverage = _lengths(tracks, coverage_kpc, "coverage_kpc")
+        coverage = lengths_kpc(tracks.snapshots, tracks.reasons, coverage_kpc, "coverage_kpc")
         if np.any(coverage <= aperture):
             warnings.append("limited_aperture")
     return boxes, coverage
@@ -244,15 +234,9 @@ def _velocity_frame(
         return None
     if tracks.velocity is None:
         raise ValueError("A velocity frame requires measured particle velocities.")
-    if tracks.velocity.shape != tracks.position.shape:
-        raise ValueError("Velocity measurements must match the position shape.")
     center = _vectors(tracks, velocities, "km s^-1", "center_velocities_kms")
     unit = "km s^-1 Mpc^-1"
-    if isinstance(hubble, Mapping):
-        rate = _coordinates(tracks.snapshots, tracks.reasons, hubble, unit, "hubble_kms_mpc")
-    else:
-        constant = 0.0 if hubble is None else _number(hubble, unit, "hubble_kms_mpc")
-        rate = np.full(len(tracks.snapshots), constant)
+    rate = coordinates(tracks.snapshots, tracks.reasons, 0.0 if hubble is None else hubble, unit, "hubble_kms_mpc")
     return center, rate
 
 
@@ -394,30 +378,29 @@ def splashback_events(
     >>> events = splashback_events(tracks, 200, times_gyr=ages)
     >>> assert events.phase.shape == tracks.present.shape
     """
+    validate_tracks(tracks)
     snaps = tracks.snapshots
     n, size = len(snaps), len(tracks.ids)
-    if not n or tracks.present.shape != (n, size) or tracks.position.shape != (n, size, 3):
-        raise ValueError("Expected aligned particle tracks and at least one snapshot.")
-    axis = _axis(snaps, tracks.reasons, tracks.refs, times_gyr, max_snapshot_gap)
+    axis = snapshot_axis(snaps, tracks.reasons, tracks.refs, times_gyr, max_snapshot_gap)
     breaks = list(axis.reasons)
     warnings = []
     if max_step_gyr is None:
         warnings.append("cadence_unverified")
     else:
-        max_step_gyr = _number(max_step_gyr, "Gyr", "max_step_gyr")
+        max_step_gyr = quantity_value(max_step_gyr, "Gyr", "max_step_gyr")
         if max_step_gyr <= 0:
             raise ValueError("max_step_gyr must be positive.")
         limit = max_step_gyr + _CLOCK_RTOL * axis.times[1:]
         for i in np.flatnonzero(np.diff(axis.times) > limit) + 1:
             breaks[i] = breaks[i] or "time_gap"
-    min_excursion = _number(min_excursion, "1", "min_excursion")
+    min_excursion = quantity_value(min_excursion, "1", "min_excursion")
     if not 0 <= min_excursion < 1:
         raise ValueError("min_excursion must be in [0, 1).")
     if max_pericentre_cos is not None:
-        max_pericentre_cos = _number(max_pericentre_cos, "1", "max_pericentre_cos")
+        max_pericentre_cos = quantity_value(max_pericentre_cos, "1", "max_pericentre_cos")
         if not -1 <= max_pericentre_cos <= 1:
             raise ValueError("max_pericentre_cos must be in [-1, 1].")
-    aperture = _lengths(tracks, radius_kpc, "radius_kpc")
+    aperture = lengths_kpc(tracks.snapshots, tracks.reasons, radius_kpc, "radius_kpc")
     centers = _vectors(tracks, centers_kpc, "kpc", "centers_kpc")
     velocity = _velocity_frame(tracks, velocity_frame, center_velocities_kms, hubble_kms_mpc)
     boxes, coverage = _coverage(tracks, aperture, boxsize_kpc, coverage_kpc, warnings)

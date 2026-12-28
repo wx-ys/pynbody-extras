@@ -20,6 +20,7 @@ from pynbodyext.sql import insert_once
 from ._query_batch import key_batches
 from .member_models import OutputObservation, SelectionOrigin, SelectionUse, StagedMemberInput, StagedObservations
 from .models import DatabaseNamespace
+from .objects import input_locator
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -32,17 +33,6 @@ if TYPE_CHECKING:
 
 def metadata_json(value: Any) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
-
-
-def producer_source(source: Any) -> tuple[tuple[str, ...], str | None] | None:
-    """Capture the caller's scientific source, including a uniquely pinned origin."""
-    from .members import Member
-    from .objects import Input
-
-    if not isinstance(source, Input):
-        return None
-    parent_id = source.origin.id if isinstance(source, Member) and len(source.origins) == 1 else None
-    return source.object_locator, parent_id
 
 
 def _validate_indices(indices: tuple[int, ...], context: SelectionContext) -> None:
@@ -133,8 +123,6 @@ class _ObservationArchive:
         self.contexts: dict[int, str] = {}
 
     def input_locator(self, key: str) -> tuple[str, ...]:
-        from .objects import input_locator
-
         return input_locator(self.namespace, key)
 
     def view(self, indices: tuple[int, ...]) -> tuple[DataObject, Selection]:

@@ -1,6 +1,6 @@
 # ADR-034 · Native particle measurements
 
-Original proposal / 原提案 · [FEAT-0045](../work/FEAT-0045/en.md) · Implementation merged / 实现已合并 · [PR #85](https://github.com/wx-ys/pynbody-extras/pull/85)
+Original proposal / 原提案 · FEAT-0045 · Implementation merged / 实现已合并 · [PR #85](https://github.com/wx-ys/pynbody-extras/pull/85)
 
 ## Decision
 

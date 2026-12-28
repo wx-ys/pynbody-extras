@@ -10,7 +10,7 @@ from pynbody.snapshot import SimSnap
 from pynbodyext.calculate.store.measurements import Measurement
 from pynbodyext.kernels import _phase_space as ps
 from pynbodyext.kernels._orbit_units import SPEED, vectors
-from pynbodyext.kernels.catalogue import _array, _rows
+from pynbodyext.kernels.catalogue import column_values, selected_rows
 
 __all__ = ["PhaseSpaceEstimate", "PhaseSpaceCurve", "phase_space_density", "phase_space_distribution"]
 
@@ -132,7 +132,7 @@ class PhaseSpaceEstimate(Measurement):
             raise ValueError("Independent probes have no particle mass for a distribution.")
         if rows is None:
             return phase_space_distribution(self.f, self.mass, thresholds)
-        idx = _rows(rows, len(self.f), "rows")
+        idx = selected_rows(rows, len(self.f), "rows")
         return phase_space_distribution(self.f[idx], self.mass[idx], thresholds)
 
 
@@ -300,7 +300,7 @@ def phase_space_distribution(f: Any, mass: Any, thresholds: Any = None) -> Phase
     """
     if np.ma.is_masked(f):
         raise ValueError("Supply explicit NaN for unresolved density instead of a masked array.")
-    density = _array(f, "f", ps.DENSITY)
+    density = column_values(f, "f", ps.DENSITY)
     if (density <= 0).any() or np.isinf(density).any():
         raise ValueError("f must contain positive finite densities or NaN.")
     m = ps.masses(mass, len(density))

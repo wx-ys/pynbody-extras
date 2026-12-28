@@ -18,7 +18,7 @@ P5 在原生循环内直接累积部分统计量。本次交付供人工评审�
 ## 验证
 
 检查双语草案、本地链接、工作项元数据与索引。草案中的数值和性能验收留给后续实施评审。
-两个阶段都要遵守已有的[加权查询](../FEAT-0065/zh-CN.md)和[极端核支撑](../BUG-0023/zh-CN.md)约定。
+两个阶段都要遵守已有的[加权查询](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0065/zh-CN.md)和[极端核支撑](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/BUG-0023/zh-CN.md)约定。
 
 ## 结果
 

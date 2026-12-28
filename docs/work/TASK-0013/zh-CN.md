@@ -20,7 +20,7 @@
 
 ## 结果
 
-[PR #109](https://github.com/wx-ys/pynbody-extras/pull/109) 已合并至 `c1e2ccc`。四项评审发现由 [TASK-0014](../TASK-0014/zh-CN.md) 跟进。
+[PR #109](https://github.com/wx-ys/pynbody-extras/pull/109) 已合并至 `c1e2ccc`。四项评审发现由 [TASK-0014](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/TASK-0014/zh-CN.md) 跟进。
 
 | 范围 | 已实施 | 保留的约定 |
 | --- | --- | --- |
@@ -40,7 +40,7 @@
 
 ## 后续决定
 
-[TASK-0014](../TASK-0014/zh-CN.md) 已在 PR #111 中处理以下四项问题。下文记录修改前的行为。
+[TASK-0014](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/TASK-0014/zh-CN.md) 已在 PR #111 中处理以下四项问题。下文记录修改前的行为。
 
 1. **选区体积。** [Cuboid.volume](../../../pynbodyext/filters/filt.py) 自行推导省略的角坐标。`Cuboid(-1).volume()` 抛出 `TypeError`，`Cuboid(-1, -2, -3).volume()` 把体积为 48 的长方体算成 −48。建议复用选择器的默认值，明确周期盒与非周期情形下上下界逆序的含义，先测试物理单位和跨边界选区。
 2. **旧扩展重名。** 用 `BinNDResult.derived` 注册 `mass.mean` 会改变查询说明，执行时仍走内置均值。需决定注册时如何警告或拒绝重名，并保留已存版本的回放能力。带版本的装饰器已拒绝含点号的名称。

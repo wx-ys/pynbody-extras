@@ -11,7 +11,7 @@ from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param, record_init_value
-from pynbodyext.util.arrays import _id_array, match_ids
+from pynbodyext.util.arrays import integer_ids, match_ids
 
 __all__ = ["ParticleSample"]
 
@@ -78,7 +78,7 @@ class ParticleSample(PropertyBase[dict[str, Any]]):
     def __post_init__(self) -> None:
         # Freeze exact Python integers. A mixed signed/unsigned NumPy array
         # could round IDs, and a long array alone only gives a hash for replay.
-        self.ids = tuple(map(int, _id_array(self.ids, "ids")))
+        self.ids = tuple(map(int, integer_ids(self.ids, "ids")))
         record_init_value(self, "ids", self.ids)
         if not isinstance(self.id_field, str) or not self.id_field:
             raise ValueError("id_field must name an integer field.")

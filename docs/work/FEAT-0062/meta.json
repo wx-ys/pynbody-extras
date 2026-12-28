@@ -15,5 +15,6 @@
   "locales": [
     "en",
     "zh-CN"
-  ]
+  ],
+  "promoted": ["docs/adr/0051-observation-diagnostics.md", "docs/arepo.md", "docs/arepo.zh-CN.md"]
 }

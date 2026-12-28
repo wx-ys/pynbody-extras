@@ -6,12 +6,17 @@ from typing import Any, Literal
 
 import numpy as np
 from numpy.typing import ArrayLike
-from pynbody import units
 
 from pynbodyext.calculate.study.table import StudyTable
-from pynbodyext.kernels.catalogue import _array, _column_number, _identities, _missing, _rows
-from pynbodyext.kernels.catalogue_groups import _group_rows
-from pynbodyext.kernels.intervals import SampleAxis
+from pynbodyext.kernels.catalogue import (
+    catalogue_ids,
+    column_values,
+    cut_in_column,
+    is_missing,
+    selected_rows,
+    values_in_column,
+)
+from pynbodyext.kernels.catalogue_groups import group_rows, sample_axis
 from pynbodyext.util._integers import as_integer
 
 __all__ = ["ControlMatch", "StratifiedSample", "match_controls", "stratified_sample"]
@@ -109,19 +114,14 @@ def stratified_sample(
     >>> assert list(draw.population) == [2, 2]
     >>> assert draw.weights.sum() == 4
     """
-    x = _array(values, "values")
-    keys = _identities(ids, len(x))
+    x = column_values(values, "values")
+    keys = catalogue_ids(ids, len(x))
     cap = as_integer(per_bin, "per_bin")
     seed = as_integer(seed, "seed", 0)
     rng = np.random.default_rng(seed)
-    cuts = _array(edges, "edges")
-    if units.has_units(edges):
-        if not units.has_units(values):
-            raise ValueError("Unit-bearing edges require a unit-bearing column.")
-        cuts = cuts * _column_number(getattr(edges, "units", None), values, "edges")
-    axis = SampleAxis(cuts)
+    _, axis = sample_axis(values_in_column(edges, values, "edges"))
     group, _ = axis.assign(x)
-    population, strata = _group_rows(group, axis.nbins)
+    population, strata = group_rows(group, axis.nbins)
     selected = np.minimum(population, cap)
     draws = [rows if len(rows) <= cap else rng.choice(rows, cap, replace=False) for rows in strata]
     indices = np.concatenate(draws)
@@ -185,7 +185,7 @@ def _category(column: ArrayLike) -> tuple[np.ndarray, np.ndarray]:
     values = np.asarray(column, dtype=object)
     if values.ndim != 1:
         raise ValueError("Exact columns must be one-dimensional.")
-    valid = np.array([not _missing(value) for value in values], dtype=bool)
+    valid = np.array([not is_missing(value) for value in values], dtype=bool)
     valid[np.ma.getmask(column)] = False
     return values, valid
 
@@ -194,9 +194,9 @@ def _eligible_controls(columns: Mapping[str, Any], limits: Mapping[str, tuple[An
     eligible = np.ones(size, dtype=bool)
     for key, (lower, upper) in limits.items():
         col = columns[key]
-        x = _array(col, key)
-        low = _column_number(lower, col, key) if lower is not None else -np.inf
-        high = _column_number(upper, col, key) if upper is not None else np.inf
+        x = column_values(col, key)
+        low = cut_in_column(lower, col, key) if lower is not None else -np.inf
+        high = cut_in_column(upper, col, key) if upper is not None else np.inf
         if low > high:
             raise ValueError(f"Reversed control limits for {key}.")
         eligible &= np.isfinite(x) & (x >= low) & (x <= high)
@@ -237,9 +237,9 @@ def _thresholds(
     scale = np.empty(len(scales))
     bounds = np.full(len(scales), np.inf)
     for j, (key, width) in enumerate(scales.items()):
-        scale[j] = _column_number(width, columns[key], key)
+        scale[j] = cut_in_column(width, columns[key], key)
         if key in calipers:
-            bounds[j] = _column_number(calipers[key], columns[key], key)
+            bounds[j] = cut_in_column(calipers[key], columns[key], key)
     if np.any(scale <= 0) or np.any(bounds < 0):
         raise ValueError("Scales must be positive and calipers nonnegative.")
     return scale, bounds
@@ -347,15 +347,16 @@ def match_controls(
         if ids is not None:
             raise ValueError("Study tables already supply their own object IDs.")
         ids = data.objects
-    keys = _identities(ids, size)
-    target_rows = _rows(targets, size, "targets")
+    keys = catalogue_ids(ids, size)
+    target_rows = selected_rows(targets, size, "targets")
     controls_mask = np.zeros(size, dtype=bool)
-    controls_mask[_rows(controls, size, "controls")] = True
+    controls_mask[selected_rows(controls, size, "controls")] = True
     controls_mask &= _eligible_controls(columns, limits, size)
 
-    values = np.column_stack([_array(columns[key], key) for key in scales])
+    values = np.column_stack([column_values(columns[key], key) for key in scales])
     exact_columns = {
-        j: col for j, col in enumerate(np.asarray(columns[key]) for key in scales)
+        j: col
+        for j, col in enumerate(np.asarray(columns[key]) for key in scales)
         if col.dtype.kind in "iu" and col.dtype.itemsize == 8
     }
     valid = np.isfinite(values).all(axis=1)
@@ -374,7 +375,9 @@ def match_controls(
             mask[i] = False
             for labels in categories:
                 mask &= labels == labels[i]
-            rows, offsets, distances = _draw(np.flatnonzero(mask), values, exact_columns, i, scale, bounds, count, method, rng)
+            rows, offsets, distances = _draw(
+                np.flatnonzero(mask), values, exact_columns, i, scale, bounds, count, method, rng
+            )
             if not reuse:
                 controls_mask[rows] = False
             found = len(rows)

@@ -6,10 +6,18 @@ from typing import Any
 
 import numpy as np
 from numpy.typing import ArrayLike
-from pynbody.array import SimArray
 from scipy.spatial import cKDTree
 
-from pynbodyext.kernels.catalogue import _array, _check_dimension, _column_number, _identities, _number, _rows
+from pynbodyext.kernels.catalogue import (
+    catalogue_ids,
+    check_dimension,
+    column_unit,
+    column_values,
+    cut_in_column,
+    quantity_value,
+    selected_rows,
+    with_unit,
+)
 from pynbodyext.util._integers import as_integer
 
 __all__ = ["NeighbourEnvironment", "neighbour_environment"]
@@ -70,15 +78,15 @@ def _catalogue(positions: ArrayLike, masses: ArrayLike) -> tuple[np.ndarray, np.
     # Position wrapping below needs writable storage. Masses are read only.
     pos = np.array(raw, dtype=float, copy=True)
     pos[np.ma.getmask(positions)] = np.nan
-    mass = _array(masses, "masses")
+    mass = column_values(masses, "masses")
     # The strict mass rank must distinguish adjacent integer masses beyond 2**53.
     raw_mass = np.asarray(masses)
     if raw_mass.dtype.kind in "iu":
         mass = raw_mass
     if len(mass) != len(pos):
         raise ValueError("Provide one mass per position.")
-    _check_dimension(positions, "kpc", "position")
-    _check_dimension(masses, "Msol", "mass")
+    check_dimension(positions, "kpc", "position")
+    check_dimension(masses, "Msol", "mass")
     return pos, mass
 
 
@@ -99,7 +107,7 @@ def _search_space(
     if sightline_axis is None:
         return coordinates, len(ref) - member, None
     axis = as_integer(sightline_axis, "sightline_axis", 0)
-    depth = _column_number(half_depth, positions, "half_depth")
+    depth = cut_in_column(half_depth, positions, "half_depth")
     if axis > 2 or depth <= 0:
         raise ValueError("Use sightline_axis 0, 1 or 2 and a positive half_depth.")
     projected = np.delete(coordinates, axis, axis=1)
@@ -246,18 +254,18 @@ def neighbour_environment(
     """
     pos, mass = _catalogue(positions, masses)
     size = len(pos)
-    unit = getattr(positions, "units", None)
-    length = _column_number(boxsize, positions, "boxsize")
-    aperture = _column_number(radius, positions, "radius")
-    threshold = _number(isolation_ratio, None, "isolation_ratio")
+    unit = column_unit(positions)
+    length = cut_in_column(boxsize, positions, "boxsize")
+    aperture = cut_in_column(radius, positions, "radius")
+    threshold = quantity_value(isolation_ratio, None, "isolation_ratio")
     if length <= 0 or aperture <= 0 or threshold < 0:
         raise ValueError("Box length and radius must be positive, isolation_ratio nonnegative.")
     ranks = tuple(as_integer(k, "order") for k in orders)
     if not ranks or len(set(ranks)) != len(ranks):
         raise ValueError("Expected distinct positive neighbour orders.")
-    keys = _identities(ids, size)
-    rows = _rows(targets, size, "targets")
-    ref = _rows(neighbours, size, "neighbours")
+    keys = catalogue_ids(ids, size)
+    rows = selected_rows(targets, size, "targets")
+    ref = selected_rows(neighbours, size, "neighbours")
     used = np.concatenate((rows, ref))
     missing = np.ma.getmask(masses)
     if (
@@ -271,7 +279,7 @@ def neighbour_environment(
 
     def distance_column() -> np.ndarray:
         blank = np.full(len(rows), np.nan)
-        return SimArray(blank, unit, sim=getattr(positions, "sim", None)) if unit is not None else blank
+        return with_unit(blank, unit, source=positions)
 
     # Exact binary scaling prevents overflow or underflow in squared KD-tree
     # distances. A tiny negative coordinate can round to L after wrapping.

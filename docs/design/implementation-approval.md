@@ -1,8 +1,8 @@
 # 后续实施合同确认 / Implementation contract review
 
-> **合并前记录。** 下文状态对应当时的评审，最终合并与验证见[集成记录](integration-2026-11-09.md)。
+> **合并前记录。** 下文状态对应当时的评审，最终合并与验证见[集成记录](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/design/integration-2026-11-09.md)。
 >
-> **Pre-merge review.** The [integration record](integration-2026-11-09.md) lists the subsequent merges and checks.
+> **Pre-merge review.** The [integration record](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/design/integration-2026-11-09.md) lists the subsequent merges and checks.
 
 2026-11-09，基线 `5df15dd`，实施分支 `codex/sequential-review-fixes`。
 

@@ -184,9 +184,9 @@ class GalaxyTrack:
             axis = table.timeline
         if axis is None:
             raise ValueError("Tracking requires a Study with a branch timeline.")
-        volumes = None if volume is None else axis._cells_for_label(volume)
+        volumes = None if volume is None else axis.cells_for_label(volume)
         targets = []
-        for key, cell in axis._cells_for_label(center).items():
+        for key, cell in axis.cells_for_label(center).items():
             if not cell.has_value:
                 targets.append(_Target(*key, None, cell.reason or cell.status))
                 continue

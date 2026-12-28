@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from pynbody.array import SimArray
 
-from pynbodyext.kernels.abundance import _ATOMIC_MASSES, _pair
+from pynbodyext.kernels.abundance import atomic_masses
 from pynbodyext.util._particle_fields import gas_scalar, scalar_weights
 
 from ._radial import _radial_groups
@@ -71,11 +71,7 @@ def validate(settings: Any) -> None:
         or {settings.numerator, settings.denominator}.intersection(settings.source_fields)
     ):
         raise ValueError("source_fields must be a tuple of distinct field names separate from both elements.")
-    if settings.atomic_masses is None:
-        if settings.numerator not in _ATOMIC_MASSES or settings.denominator not in _ATOMIC_MASSES:
-            raise ValueError("Supply atomic_masses for nonstandard element names.")
-    elif min(_pair(settings.atomic_masses, "atomic_masses")) <= 0:
-        raise ValueError("atomic_masses must be positive.")
+    atomic_masses(settings.numerator, settings.denominator, settings.atomic_masses)
     if settings.solar_ratio is not None:
         value = np.asarray(settings.solar_ratio)
         if value.shape != () or value.dtype.kind not in "iuf" or not 0 < value < np.inf:
@@ -112,11 +108,7 @@ def measure(sim: SimSnap, bins: ParticleInputs | None, params: Any) -> dict[str,
 
     mx, my = total(mass * x), total(mass * y)
     wx, wy = (mx, my) if params.weight_field == "mass" else (total(weights * x), total(weights * y))
-    ax, ay = (
-        params.atomic_masses
-        if params.atomic_masses is not None
-        else (_ATOMIC_MASSES[params.numerator], _ATOMIC_MASSES[params.denominator])
-    )
+    ax, ay = atomic_masses(params.numerator, params.denominator, params.atomic_masses)
     ratio = np.full(size, np.nan)
     np.divide(wx, wy, out=ratio, where=wy > 0)
     ratio *= ay / ax

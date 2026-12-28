@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from itertools import islice
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Generic, TypeVar, overload
 
 from sqlalchemy import case, func, select
 
@@ -20,11 +21,46 @@ from .models import ResultAlias, ResultSummary, SaveOperation
 from .recipe_queries import signature_of
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable, Iterator
+
     from sqlalchemy import Select
     from sqlalchemy.orm import Session
 
     from pynbodyext.calculate.interfaces import SavedInput
     from pynbodyext.calculate.runtime.persistence import ParticleOverlap
+
+
+Item = TypeVar("Item")
+
+
+class Matches(Sequence[Item], Generic[Item]):
+    """Ordered metadata hits shared by members, results and visual products."""
+
+    def __init__(self, items: Iterable[Item]) -> None:
+        self._items = tuple(items)
+
+    def __len__(self) -> int:
+        return len(self._items)
+
+    def __iter__(self) -> Iterator[Item]:
+        """Iterate over the stored matches in query order."""
+        return iter(self._items)
+
+    @overload
+    def __getitem__(self, index: int) -> Item: ...
+
+    @overload
+    def __getitem__(self, index: slice) -> tuple[Item, ...]: ...
+
+    def __getitem__(self, index: int | slice) -> Item | tuple[Item, ...]:
+        """Return one match by position or a tuple of matches for a slice."""
+        return self._items[index]
+
+    def one(self) -> Item:
+        """Return the sole match or raise ValueError for zero or multiple matches."""
+        if len(self) != 1:
+            raise ValueError(f"expected one match, found {len(self)}")
+        return self._items[0]
 
 
 def input_locator(database_id: str, input_key: str) -> tuple[str, ...]:
@@ -84,9 +120,7 @@ class Input:
     @property
     def members(self) -> Any:
         """Browse or explicitly register selections directly under this input."""
-        from .members import Members
-
-        return Members(self)
+        return self._database._members_for(self)
 
     @property
     def selections(self) -> Any:
@@ -96,9 +130,7 @@ class Input:
     @property
     def catalogues(self) -> Any:
         """Browse catalogues registered against this input."""
-        from .catalogues import Catalogues
-
-        return Catalogues(self)
+        return self._database._catalogues_for(self)
 
     @property
     def halos(self) -> Any:

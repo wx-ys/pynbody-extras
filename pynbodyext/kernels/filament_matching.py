@@ -5,17 +5,8 @@ from typing import Any
 import numpy as np
 from pynbody.array import SimArray
 
-from pynbodyext.kernels.filaments import (
-    _box,
-    _branch,
-    _delta,
-    _Graph,
-    _length,
-    _project,
-    _Segments,
-    _subdivisions,
-    _tie_radius,
-)
+from pynbodyext.kernels.filaments import _box, _branch, _Graph, _length, _project, _Segments, _subdivisions, _tie_radius
+from pynbodyext.kernels.neighbourhood import minimum_image
 from pynbodyext.util.arrays import lengths_in_kpc, scalar_in_units
 
 __all__ = ["match_filaments"]
@@ -120,8 +111,8 @@ def _correspondence(
     """Choose the endpoint ordering with the smaller maximum node distance."""
     left, right = _triplets(a)[x], _triplets(b)[y]
     box = _box(a)
-    direct = np.linalg.norm(_delta(left - right, box), axis=2)
-    swapped = np.linalg.norm(_delta(left[:, :2] - right[:, 1::-1], box), axis=2)
+    direct = np.linalg.norm(minimum_image(left - right, box), axis=2)
+    swapped = np.linalg.norm(minimum_image(left[:, :2] - right[:, 1::-1], box), axis=2)
     first = direct[:, :2].max(axis=1)
     second = swapped.max(axis=1)
     reverse = np.where(first == second, reversed_, second < first)

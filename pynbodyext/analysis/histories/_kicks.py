@@ -8,7 +8,7 @@ from pynbody import units
 
 from pynbodyext.analysis.torque import _sum_xyz
 from pynbodyext.kernels._orbit_units import SPEED, physical
-from pynbodyext.util.arrays import _id_array, array_unit_context, match_ids, scaled_values
+from pynbodyext.util.arrays import array_unit_context, integer_ids, match_ids, scaled_values
 
 from ._angular import MOMENTUM, _exact, channels
 
@@ -59,7 +59,7 @@ class _KickLog:
         if lever.shape != (count, 3) or delta.shape != (count, 3):
             raise ValueError("Supply xyz lever and delta_velocity at every kick.")
         self.values = mass[:, None] * np.cross(lever, delta)
-        self.ids = None if volume else _id_array(data["ids"], "ids")
+        self.ids = None if volume else integer_ids(data["ids"], "ids")
         if self.ids is not None and len(self.ids) != count:
             raise ValueError("Provide as many ids as kick times.")
         self.inside = _flags(data["inside"], "inside", count) if volume else None

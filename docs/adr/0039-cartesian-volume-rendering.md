@@ -1,6 +1,6 @@
 # ADR-039 · Shared Cartesian cameras and ordered volume rendering
 
-Original proposal / 原提案 · [FEAT-0050](../work/FEAT-0050/en.md) · Implementation merged / 实现已合并 · [PR #92](https://github.com/wx-ys/pynbody-extras/pull/92)
+Original proposal / 原提案 · FEAT-0050 · Implementation merged / 实现已合并 · [PR #92](https://github.com/wx-ys/pynbody-extras/pull/92)
 
 ## Decision
 

@@ -18,6 +18,27 @@ def _grid(data):
     }
 
 
+def test_periodic_graph_visits_each_link_once_and_respects_branch_breaks(monkeypatch):
+    from pynbodyext.kernels import filaments
+
+    measured = []
+    nearest = filaments.minimum_image
+
+    def count(delta, box):
+        measured.append(len(delta))
+        return nearest(delta, box)
+
+    monkeypatch.setattr(filaments, "minimum_image", count)
+    vertices = [[9, 0], [1, 0], [2, 1], [2, 7], [1, 1], [4, 1], [7, 1]]
+    links = [[0, 1], [2, 1], [1, 3], [4, 5], [5, 6], [4, 6]]
+    graph = filament_graph(vertices, links, boxsize=[10, 8])
+    assert sum(measured) == len(links)
+    np.testing.assert_array_equal(graph["length"], [2, np.sqrt(2), np.sqrt(2), 10])
+    np.testing.assert_array_equal(graph["winding"], [[1, 0], [0, 0], [0, -1], [1, 0]])
+    with pytest.raises(ValueError, match="zero physical length"):
+        filament_graph([[2, 1], [2, 9]], [[0, 1]], boxsize=[10, 8])
+
+
 @pytest.mark.parametrize("shape", [(7, 9), (5, 6, 7)])
 def test_superlevel_barcode_reproduces_all_independent_component_counts(shape):
     rng = np.random.default_rng(391)

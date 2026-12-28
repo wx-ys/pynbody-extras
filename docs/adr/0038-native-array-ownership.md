@@ -1,6 +1,6 @@
 # ADR-038 · Ownership of arrays at the pybind11 boundary
 
-Original proposal / 原提案 · [FEAT-0049](../work/FEAT-0049/en.md) · Implementation merged / 实现已合并 · [PR #89](https://github.com/wx-ys/pynbody-extras/pull/89)
+Original proposal / 原提案 · FEAT-0049 · Implementation merged / 实现已合并 · [PR #89](https://github.com/wx-ys/pynbody-extras/pull/89)
 
 Extends [ADR-034](0034-particle-measurement-kernels.md) through
 [ADR-037](0037-bin-assignment-and-direct-gravity.md).
@@ -46,7 +46,7 @@ share a read lock and release it before reacquiring the GIL.
 A single blanket no-copy policy would expose stale tree data, mutate snapshots
 during unit conversion or change rounding at cell boundaries. Keep those
 copies that isolate a persistent object or are required by the estimator.
-For reproduction and measured tradeoffs see the [handoff](../work/FEAT-0049/handoff.md).
+For reproduction and measured tradeoffs see the [handoff](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0049/handoff.md).
 
 ## 中文摘要
 

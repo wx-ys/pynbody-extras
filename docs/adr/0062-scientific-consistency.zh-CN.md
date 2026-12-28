@@ -1,6 +1,6 @@
 # ADR-062 · 科学输入和结果的一致性
 
-[English](0062-scientific-consistency.md) · [TASK-0020](../work/TASK-0020/zh-CN.md)
+[English](0062-scientific-consistency.md) · TASK-0020
 
 ## 决策
 

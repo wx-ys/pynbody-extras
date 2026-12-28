@@ -38,7 +38,7 @@ from pynbodyext.sql import CheckpointResult, SQLAlchemyResultStore, SQLBackend, 
 from ._query_batch import key_batches
 from ._receipts import DatabasePersistenceError, _CurrentResult
 from .member_models import StagedMemberInput
-from .member_storage import producer_source, publish_observations, stage_observations
+from .member_storage import publish_observations, stage_observations
 from .models import (
     Base,
     DatabaseNamespace,
@@ -57,7 +57,8 @@ if TYPE_CHECKING:
     from pynbodyext.calculate.store.base import _VerifiedRecord
 
     from ._receipts import _Invocation
-    from .catalogues import Catalogue
+    from .catalogues import Catalogue, Catalogues
+    from .members import Members
     from .trees import StoredTree
 
 
@@ -398,6 +399,18 @@ class Database:
             yield self
         finally:
             DATABASE_CONTEXT.reset(token)
+
+    @staticmethod
+    def _members_for(source: Input) -> Members:
+        from .members import Members
+
+        return Members(source)
+
+    @staticmethod
+    def _catalogues_for(source: Input) -> Catalogues:
+        from .catalogues import Catalogues
+
+        return Catalogues(source)
 
     @property
     def results(self) -> Any:
@@ -1106,6 +1119,8 @@ class Database:
             if invocation is not None:
                 invocation.failed = True
             raise
+        from .members import producer_source
+
         result._save_source = producer_source(source)
         if run_id is None:
             result._database = self

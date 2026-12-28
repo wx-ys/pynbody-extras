@@ -1,6 +1,6 @@
 # ADR-043 · Ordered volume kernels and image postprocessing
 
-Original proposal / 原提案 · [FEAT-0054](../work/FEAT-0054/en.md) · Implementation merged / 实现已合并 · [PR #96](https://github.com/wx-ys/pynbody-extras/pull/96)
+Original proposal / 原提案 · FEAT-0054 · Implementation merged / 实现已合并 · [PR #96](https://github.com/wx-ys/pynbody-extras/pull/96)
 
 Extends [ADR-039](0039-cartesian-volume-rendering.md) through
 [ADR-042](0042-conservative-stellar-rendering.md).

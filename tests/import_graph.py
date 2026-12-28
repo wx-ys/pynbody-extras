@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from collections.abc import Collection
+    from collections.abc import Collection, Iterator
 
 #: The package the helpers below resolve names against.
 PACKAGE = "pynbodyext"
@@ -86,6 +86,92 @@ def _type_guard(test: ast.expr) -> bool | None:
             return None
 
 
+def runtime_import_nodes(tree: ast.AST, *, eager_only: bool = False) -> Iterator[ast.Import | ast.ImportFrom]:
+    """Yield import sites in the same executable branches used by layer checks."""
+    if eager_only and isinstance(tree, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        return
+    if isinstance(tree, (ast.ImportFrom, ast.Import)):
+        yield tree
+        return
+    if isinstance(tree, ast.If):
+        truth = _type_guard(tree.test)
+        if truth is not None:
+            for statement in tree.body if truth else tree.orelse:
+                yield from runtime_import_nodes(statement, eager_only=eager_only)
+            return
+    for child in ast.iter_child_nodes(tree):
+        yield from runtime_import_nodes(child, eager_only=eager_only)
+
+
+# These shared contracts are internal to the distribution. Only their named
+# non-private symbols may cross package boundaries.
+_SHARED = {
+    "pynbodyext.util._integers",
+    "pynbodyext.util._type",
+    "pynbodyext.util._particle_fields",
+    "pynbodyext.calculate.bins._column_docs",
+    "pynbodyext.calculate.bins._particle_inputs",
+}
+
+
+def private_edges(package: str, source: str | bytes) -> set[str]:
+    """Find cross-owner private imports and qualified access via module aliases."""
+    tree = ast.parse(source)
+    aliases = {}
+    names = set()
+    for node in runtime_import_nodes(tree):
+        for alias in node.names:
+            if isinstance(node, ast.ImportFrom):
+                name = f"{resolved_module(node, package)}.{alias.name}"
+                aliases[alias.asname or alias.name] = name
+            else:
+                name = alias.name
+                aliases[alias.asname or name.split(".")[0]] = name if alias.asname else name.split(".")[0]
+            names.add(name)
+    for attr in ast.walk(tree):
+        if not isinstance(attr, ast.Attribute) or not attr.attr.startswith("_") or attr.attr.startswith("__"):
+            continue
+        suffix = [attr.attr]
+        value = attr.value
+        while isinstance(value, ast.Attribute):
+            suffix.append(value.attr)
+            value = value.value
+        if isinstance(value, ast.Name) and value.id in aliases:
+            names.add(".".join([aliases[value.id], *reversed(suffix)]))
+    result = set()
+    for name in names:
+        parts = name.split(".")
+        if parts[0] != PACKAGE or len(parts) < 2 or parts[:2] == package.split(".")[:2]:
+            continue
+        owner, _, symbol = name.rpartition(".")
+        if symbol.startswith("_") or (owner not in _SHARED and any(p.startswith("_") for p in parts[1:])):
+            result.add(name)
+    return result
+
+
+def new_private_edges(root: Path, base: str) -> list[str]:
+    """Compare changed files against a base tree, including local, unstaged additions."""
+    import subprocess
+
+    def git(*args: str) -> bytes:
+        return subprocess.check_output(["git", *args], cwd=root)
+
+    revision = git("rev-parse", "--verify", "--end-of-options", f"{base}^{{commit}}").decode().strip()
+    previous = set(git("ls-tree", "-r", "--name-only", revision, "--", PACKAGE).decode().splitlines())
+    paths = set(git("diff", "--name-only", "--no-renames", revision, "--", PACKAGE).decode().splitlines())
+    paths.update(git("ls-files", "--others", "--exclude-standard", "--", PACKAGE).decode().splitlines())
+    errors = []
+    for path in sorted(paths):
+        file = root / path
+        if not path.endswith(".py") or not file.is_file():
+            continue
+        package = package_name(file, root)
+        before = private_edges(package, git("show", f"{revision}:{path}")) if path in previous else set()
+        for name in sorted(private_edges(package, file.read_bytes()) - before):
+            errors.append(f"{path} imports private {name}")
+    return errors
+
+
 def runtime_imports(
     path: Path, package: str, *, eager_only: bool = False, modules: Collection[str] | None = None
 ) -> list[str]:
@@ -105,25 +191,13 @@ def runtime_imports(
             return child  # Compiled leaf, even on a machine without the extension.
         return child if child in modules else base
 
-    def visit(node: ast.AST) -> None:
-        if eager_only and isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            return
-        if isinstance(node, ast.If):
-            truth = _type_guard(node.test)
-            if truth is not None:
-                for statement in node.body if truth else node.orelse:
-                    visit(statement)
-                return
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    for node in runtime_import_nodes(tree, eager_only=eager_only):
         if isinstance(node, ast.ImportFrom):
             base = resolved_module(node, package)
             found.extend(dict.fromkeys(target(base, alias.name) for alias in node.names))
-        elif isinstance(node, ast.Import):
-            found.extend(alias.name for alias in node.names)
         else:
-            for child_node in ast.iter_child_nodes(node):
-                visit(child_node)
-
-    visit(ast.parse(path.read_text(encoding="utf-8"), filename=str(path)))
+            found.extend(alias.name for alias in node.names)
     return found
 
 
@@ -173,8 +247,15 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Print the package import graph as a JSON adjacency list.")
     parser.add_argument("--eager", action="store_true", help="Exclude function-local imports")
     parser.add_argument("--cycles", action="store_true", help="List cyclic groups within the package")
+    parser.add_argument("--private-base", help="reject new cross-package private dependencies since this revision")
     args = parser.parse_args()
     repo = Path(__file__).resolve().parents[1]
+    if args.private_base:
+        added = new_private_edges(repo, args.private_base)
+        if added:
+            raise SystemExit("\n".join(added))
+        print("No new private imports across package boundaries.")
+        raise SystemExit(0)
     edges = runtime_importers(repo / PACKAGE, package_root=repo, eager_only=args.eager)
     if args.cycles:
         print(json.dumps(cyclic_components(edges), indent=2))

@@ -32,7 +32,7 @@ The [science index](../../README.md) covers all topical guides.
 
 The archive commit `af9e956` added 16 paired history rows against `b06fdef`. Separately,
 61 merged items left the open queue after checking acceptance records. The
-[identity decoder](../SPIKE-0005/en.md) still needs a decision. The [real TNG check](../TASK-0006/en.md)
+[identity decoder](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/SPIKE-0005/en.md) still needs a decision. The [real TNG check](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/TASK-0006/en.md)
 still needs reference data. See [verification](handoff.md).
 
 [PR #147](https://github.com/wx-ys/pynbody-extras/pull/147) brings the archive and the updated guides together.

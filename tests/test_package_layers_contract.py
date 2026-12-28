@@ -300,13 +300,6 @@ def test_deferred_cycles_do_not_spread():
             "recipes": "base",
             "runtime_base": "base",
         },
-        "database.": {
-            "catalogues": "objects",
-            "member_storage": "members objects",
-            "members": "member_storage objects result_queries",
-            "objects": "catalogues members",
-            "result_queries": "catalogues member_storage members objects",
-        },
         # ADR-056. The explicit display adapter is the sole upward edge.
         "": {
             "imaging._display": "imaging.image.ops imaging.image.smooth plot._adapters",
@@ -397,3 +390,36 @@ def test_sql_dialect_policy_and_driver_calls_stay_in_sql():
                 }:
                     leaks.append((path.name, node.lineno, node.attr))
     assert not leaks, f"Move dialect-specific behavior to pynbodyext.sql: {leaks}"
+
+def test_private_edges_include_aliases_and_local_imports():
+    from import_graph import private_edges
+
+    edges = private_edges("pynbodyext.analysis", """
+from ..kernels.example import _grid as alias
+from .own import _local
+import pynbodyext.util.arrays as data
+from pynbodyext.calculate import _cache
+from pynbodyext.util._integers import is_integer
+from pynbodyext.kernels._internal import public
+if TYPE_CHECKING:
+    from ..kernels.example import _annotation
+def observe():
+    from ..calculate.study.table import _finite_number
+    return data._boundary_values()
+""")
+    assert edges == {
+        "pynbodyext.kernels.example._grid",
+        "pynbodyext.util.arrays._boundary_values",
+        "pynbodyext.calculate._cache",
+        "pynbodyext.calculate.study.table._finite_number",
+        "pynbodyext.kernels._internal.public",
+    }
+
+
+def test_detached_history_needs_no_private_study_imports():
+    from import_graph import private_edges
+
+    root = pathlib.Path(pynbodyext.__file__).parent
+    for path in (root / "analysis" / "histories").glob("*.py"):
+        edges = private_edges("pynbodyext.analysis.histories", path.read_bytes())
+        assert not {name for name in edges if name.startswith("pynbodyext.calculate.study.")}, path

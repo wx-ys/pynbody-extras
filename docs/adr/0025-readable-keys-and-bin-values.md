@@ -32,4 +32,4 @@ save time. No database lookup may be needed to interpret a key.
 字段清单复用按版本保存的 ResultSummary。完整调试记录通过具名引用复用主网格。
 子选择缓存使用父路径和完整过滤器哈希，展示名仅供阅读。
 
-[Keys](../work/FEAT-0024/en.md) · [Bin values](../work/FEAT-0025/en.md)
+[Keys](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0024/en.md) · [Bin values](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0025/en.md)

@@ -4,7 +4,7 @@
 
 ## Goal
 
-Reuse the spatial work from [FEAT-0060](../FEAT-0060/en.md) across physical columns and grid blocks. Make very large Cartesian targets usable with the existing visualization and storage interfaces.
+Reuse the spatial work from [FEAT-0060](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0060/en.md) across physical columns and grid blocks. Make very large Cartesian targets usable with the existing visualization and storage interfaces.
 
 ## Acceptance criteria
 
