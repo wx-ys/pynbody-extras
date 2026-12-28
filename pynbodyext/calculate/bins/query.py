@@ -6,6 +6,9 @@ from typing import TYPE_CHECKING, Any, NoReturn
 
 import numpy as np
 
+from pynbodyext.calculate.nodes.base import CalculatorBase
+
+from ._adapters.query_metadata import PROJECTION_TAG, encode_fill
 from ._query_cache import ApplyKey, DerivedKey, PipelineStatKey, QueryCache
 from ._query_engines import (
     DensityResolver,
@@ -16,6 +19,7 @@ from ._query_engines import (
     weight_cache_token,
 )
 from .arrays import BinsArray
+from .columns import filled_column, projected_column
 from .extensions import (
     BIN_RESULT_EXTENSIONS,
     BinExtensionRegistry,
@@ -30,8 +34,6 @@ from .statistics import _parse_queries
 
 if TYPE_CHECKING:
     from collections.abc import Callable
-
-    from pynbodyext.calculate.nodes.base import CalculatorBase
 
     from ._stat_core import BinStatisticBase
     from .axes import BinDerivedSpec
@@ -98,6 +100,7 @@ class BinQueryService:
         self._diagnostics = diagnostics
         self._extensions = extensions if extensions is not None else BIN_RESULT_EXTENSIONS
         self._cache = QueryCache()
+        self._sparse_integers: dict[str, BinsArray] = {}
         self._groups: dict[Any, Any] = {}
         self._pending: list[str] = []
         self._bound: dict[str, Any] = {}
@@ -133,6 +136,7 @@ class BinQueryService:
         self._groups = {}
         self._bound = {}
         self._cache.clear()
+        self._sparse_integers.clear()
 
     def resolve_many(self, keys: tuple[str, ...], *, method: str | None) -> dict[str, BinsArray]:
         """Group compatible particle reductions and dispatch other keys in their selection."""
@@ -276,19 +280,66 @@ class BinQueryService:
         name: str | None = None,
         empty: float = np.nan,
         vectorized: bool = False,
+        _prepare: bool = False,
     ) -> BinsArray:
         """Evaluate a callable or calculator over bin members and return the resulting field."""
-        cache_key = ApplyKey(callable_cache_token(query), name, None if np.isnan(empty) else empty, vectorized)
+        digest = query._checked_signature().hash if isinstance(query, CalculatorBase) else None
+        token = (CalculatorBase, digest) if digest is not None else callable_cache_token(query)
+        fill = None if np.isnan(empty) else empty.item() if isinstance(empty, np.generic) else empty
+        # Python compares 0, 0.0 and -0.0 equal. Their dtypes and saved
+        # representations differ, so keep the scalar spelling in the key.
+        if fill is not None:
+            token = (token, encode_fill(fill))
+        cache_key = ApplyKey(token, name, fill, vectorized)
         cached = self._cache.get(cache_key)
         if cached is not None:
             return cached
 
-        values = _apply_values(self._model, self._owner, query, empty, vectorized)
+        scalar = digest is not None and not vectorized and name is None
+        sparse = self._sparse_integers.get(digest) if digest is not None and scalar else None
+        if sparse is None:
+            values = _apply_values(
+                self._model, self._owner, query, None if scalar and fill is None else empty, vectorized
+            )
+            if scalar and digest is not None and fill is None and values.ndim == 1 and values.dtype.kind in "iu":
+                assert self._model.bin_indptr is not None
+                offsets = self._model.bin_indptr
+                if np.any(offsets[1:] == offsets[:-1]):
+                    sparse = BinsArray._from_values(self._owner, values, name=None, field=None, mode=None, copy=False)
+                    sparse.flags.writeable = False
+                    self._sparse_integers[digest] = sparse
+        if sparse is not None:
+            if _prepare:
+                return sparse
+            assert self._model.bin_indptr is not None
+            occupied = (np.diff(self._model.bin_indptr) > 0).reshape(self._model.shape_bins)
+            values = filled_column(sparse, occupied, fill)
         result_name = str(name or getattr(query, "name", None) or getattr(query, "__name__", "apply"))
-        result = BinsArray(self._owner, values, name=result_name)
+        provenance = {}
+        if digest is not None and (values.ndim == 1 or sparse is not None) and values.dtype.kind in "biufc":
+            provenance["per_bin"] = (PROJECTION_TAG, digest, None, encode_fill(cache_key.empty))
+        result = BinsArray(self._owner, values, name=result_name, provenance=provenance)
         self._cache.put(cache_key, result)
         self._diagnostics.record("apply", name=name, query=repr(query), vectorized=vectorized)
         return result
+
+    def project_calculator(self, encoded: tuple[Any, ...]) -> BinsArray:
+        """Materialize a requested representation so that a saved live grid retains it."""
+        key = ApplyKey(encoded, None, None, False)
+        field = self._cache.get(key)
+        if field is None:
+            field = projected_column(self._owner, encoded)
+            self._cache.put(key, field)
+        return field
+
+    def measured_calculator(self, digest: str) -> BinsArray:
+        """Retrieve an active scalar request without re-entering a restored frame."""
+        if digest in self._sparse_integers:
+            return self._sparse_integers[digest]
+        field = self._cache.get(ApplyKey((CalculatorBase, digest), None, None, False))
+        if field is None:
+            raise KeyError("Calculator column was not measured in the source frame.")
+        return field
 
     weight_cache_token = staticmethod(weight_cache_token)
     callable_cache_token = staticmethod(callable_cache_token)

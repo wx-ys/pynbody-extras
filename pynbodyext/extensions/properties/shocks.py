@@ -318,7 +318,7 @@ def _pairs(sim: SimSnap, params: Any) -> tuple[dict[str, np.ndarray], dict[str, 
     axis = BinAxis("r", "r", edges[:-1], edges[1:], include_rightmost=False)
     pos = sim["pos"]
     scale = pos.units.ratio("kpc", **sim.conversion_context())
-    inside, group = _cell_groups(np.asarray(pos, dtype=float), axis, axes, scale)
+    inside, group = _cell_groups(sim, axis, axes, scale)
     masses = gas_scalar(sim, "mass", "Msol")[inside]
     amount = np.asarray(data["mass"])
     if not np.array_equal(np.bincount(group, minlength=amount.size).reshape(amount.shape), data["count"]):
@@ -409,6 +409,7 @@ class DirectionalShocks(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.DirectionalShocks"
+    signature_version = 1
     source: Param[Any]
     frame: str = Param.static(kw_only=True)
     pressure_field: str = Param.static(default="p", kw_only=True)

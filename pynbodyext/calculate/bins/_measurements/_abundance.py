@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -11,6 +12,7 @@ from pynbodyext.kernels.abundance import atomic_masses
 from pynbodyext.util._particle_fields import gas_scalar, scalar_weights
 
 from ._radial import _radial_groups
+from ._shared import grouped
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -76,6 +78,29 @@ def validate(settings: Any) -> None:
         value = np.asarray(settings.solar_ratio)
         if value.shape != () or value.dtype.kind not in "iuf" or not 0 < value < np.inf:
             raise ValueError("solar_ratio must be a finite positive number ratio.")
+
+
+@dataclass(frozen=True)
+class Budget:
+    """Canonical, hashable settings shared by the stellar column and particle adapters."""
+
+    numerator: str
+    denominator: str
+    atomic_masses: tuple[float, float] | None
+    solar_ratio: float | None
+    weight_field: str
+    source_fields: tuple[str, ...]
+
+    def __post_init__(self) -> None:
+        validate(self)
+        if self.atomic_masses is not None:
+            object.__setattr__(self, "atomic_masses", tuple(map(float, self.atomic_masses)))
+        if self.solar_ratio is not None:
+            object.__setattr__(self, "solar_ratio", float(self.solar_ratio))
+
+
+def budget(sim: SimSnap, bins: ParticleInputs, params: Budget) -> dict[str, Any]:
+    return grouped(sim, bins, measure, params)
 
 
 def measure(sim: SimSnap, bins: ParticleInputs | None, params: Any) -> dict[str, Any]:

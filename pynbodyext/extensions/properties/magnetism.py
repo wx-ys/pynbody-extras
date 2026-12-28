@@ -259,15 +259,16 @@ class DiscMagneticField(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.DiscMagneticField"
+    signature_version = 1
     normal: Any = Param.static()
     center: Any = Param.static()
-    radial_edges: Param[Any] = Param(default=None, field_name="pos", kw_only=True)
+    radial_edges: Param[Any] = Param(default=None, kw_only=True)
     magnetic_field: str = Param.static(default="B", kw_only=True)
     magnetic_unit: str | None = Param.static(default=None, kw_only=True)
 
     def __post_init__(self) -> None:
         _check_names(self.magnetic_field)
-        freeze_axis(self, "radial_edges")
+        freeze_axis(self, "radial_edges", preserve_unit_dtype=True)
         center = _lengths(self.center)
         if center.shape != (3,) or np.ma.is_masked(self.center) or np.ma.is_masked(self.normal):
             raise ValueError("Supply a finite center and disc normal as three-vectors.")

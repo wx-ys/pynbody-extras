@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any, Generic, ParamSpec, TypeVar
 
 import numpy as np
 
-from ._adapters.query_metadata import QUERY_TAG as _TAG
+from ._adapters.query_metadata import QUERY_TAG as _TAG, is_projection
 from .registries import DEFAULT_REGISTRY, BinDerivedSpec, DerivedRegistry, density_base as density_base
 from .statistics import PIPELINE_PARSER, get_statistic, parse_pipeline_key, register_pipeline_transform
 
@@ -505,6 +505,8 @@ def validate_query_init(init: dict[str, Any]) -> None:
 
     for value in values:
         encoded = _query_literal(value)
+        if is_projection(encoded):
+            continue
         try:
             key = decode_key(encoded)
             if not isinstance(key, (str, BinQuery)):

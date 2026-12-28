@@ -5,8 +5,7 @@ from typing import Any
 from numpy.typing import ArrayLike
 from pynbody.snapshot import SimSnap
 
-from pynbodyext.calculate.bins._measurements._spin import measure
-from pynbodyext.calculate.bins._particle_inputs import optional_particle_inputs
+from pynbodyext.calculate.bins.measurements import optional_particle_inputs, owned, stellar
 from pynbodyext.calculate.bins.result import BinNDResult
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
@@ -78,4 +77,7 @@ class SpinProfile(PropertyBase[dict[str, Any]]):
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
         """Measure angular momentum, alignment and retrograde fraction for the chosen component."""
-        return measure(sim, optional_particle_inputs(params.bins), params.reference, params.component)
+        bins = optional_particle_inputs(params.bins)
+        if bins is None or params.component is not None:
+            return stellar.spin(sim, bins, params.reference, params.component)
+        return owned(stellar.spin_moments(sim, bins, params.reference))

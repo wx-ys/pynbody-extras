@@ -12,12 +12,16 @@ from pynbodyext.util.arrays import increasing_edges as _boundaries
 
 
 def resolve_shell_params(
-    runtime: CalcRuntime, values: dict[str, Any], spatial_key: str = "radial_edges"
+    runtime: CalcRuntime, values: dict[str, Any], spatial_key: str | tuple[str, ...] = "radial_edges"
 ) -> dict[str, Any]:
     """Resolve mixed sequences of literal, unit-bearing and calculated boundaries."""
-    for name, target in ((spatial_key, runtime.sim["pos"].units), ("temperature_cuts", "K")):
+    keys = (spatial_key,) if isinstance(spatial_key, str) else spatial_key
+    for name in keys:
         if name in values:
-            _resolve_sequence(runtime, values, name, target)
+            radial = name in ("radial_edges", "rmin", "rmax")
+            _resolve_sequence(runtime, values, name, runtime.sim["pos"].units, deferred="native" if radial else None)
+    if "temperature_cuts" in values:
+        _resolve_sequence(runtime, values, "temperature_cuts", "K")
     return values
 
 

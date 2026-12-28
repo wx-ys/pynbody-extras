@@ -16,7 +16,10 @@ Use these terms exactly. Don't drift to synonyms.
   reversible transforms before its sibling runs. On exit the Pipeline restores
   its caller's frame, including a native transform handle already active on
   entry. Borrowed numerical arrays retain their measured values and units.
-  A later lazy Bin query reads the live particles. An explicit `NEVER` retains
+  After reversion a Bin retains measured columns. A new particle read requires
+  the original binning frame. Use `select` or `with_active` before reversion.
+  [ADR-081](../../docs/adr/0081-composable-grid-measurements.md) restricts
+  per-bin dependencies to reversible calculations. Elsewhere an explicit `NEVER` retains
   the requested mutation. Failure to restore a required transform stops further
   outputs, including with `collect_partial`. [ADR-022](../../docs/adr/0022-pipeline-transform-scopes.md)
 - **`PostprocessorBase`** (`nodes/postprocessors.py`) — a value-consuming property
@@ -145,6 +148,11 @@ The value-only batch path omits collection. [ADR-023](../../docs/adr/0023-select
   only counts, unweighted sums and density columns keep version 1.
   Recompute old ambiguous duplicate field labels on the particles before reuse.
   See [weighted queries](bins/README.md#compare-weighted-distributions).
+- [ADR-081](../../docs/adr/0081-composable-grid-measurements.md) uses
+  `bin_query_version=3` for transformed coordinate dependencies and transformed
+  per-bin calculators. A named selection keeps the original query or calculator
+  digest. The column projection records units and the empty-cell policy.
+  Rebuild affected radial, free-fall, equilibrium and CGM recipes when remeasuring.
 - `bins/archive.py` owns the shared grid and the field inventory.
   `ValueCodec` owns the array representation. A `SavedBins` cannot load
   particles or compute missing data. `Database.describe(ref)` reads the

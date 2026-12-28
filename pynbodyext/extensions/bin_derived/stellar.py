@@ -12,10 +12,9 @@ from numpy.typing import ArrayLike  # noqa: TC002 - public spin annotation
 
 from pynbodyext.calculate.bins._adapters.stellar import _LOG_FIELDS, _MOMENTUM, _NORTH, _from_components, _reference
 from pynbodyext.calculate.bins._column_docs import ColumnGroup, column_metadata
-from pynbodyext.calculate.bins._measurements import _abundance, _spin
-from pynbodyext.calculate.bins._particle_inputs import ParticleColumn, particle_kernel
 from pynbodyext.calculate.bins.arrays import BinsArray  # noqa: TC001 - public query annotations
 from pynbodyext.calculate.bins.extensions import BinQuery, derived
+from pynbodyext.calculate.bins.measurements import ParticleColumn, particle_kernel, stellar
 from pynbodyext.calculate.bins.science import query_factory
 
 if TYPE_CHECKING:
@@ -24,7 +23,7 @@ if TYPE_CHECKING:
     import numpy as np
     from pynbody.array import SimArray
 
-    from pynbodyext.calculate.bins._particle_inputs import ParticleInputs
+    from pynbodyext.calculate.bins.measurements import ParticleInputs
 
 
 _VECTORS = ("angular_momentum", "specific_angular_momentum")
@@ -146,10 +145,6 @@ def spin(reference: ArrayLike = _NORTH) -> SpinQueries:
     )
 
 
-def _moments(bins: ParticleInputs, reference: tuple[float, float, float] = _NORTH) -> dict[str, Any]:
-    return bins.queries.group(("spin", reference), lambda: _spin.measure(bins.sim, bins, reference))
-
-
 _SPIN_EXAMPLE = ColumnGroup(
     axis="r",
     factory=spin,
@@ -177,7 +172,7 @@ def _spin_column(key: str) -> Callable[..., BinQuery[BinsArray]]:
     @_SPIN_EXAMPLE.document(key)
     @particle_kernel
     def column(bins: ParticleInputs) -> np.ndarray:
-        values = _moments(bins)
+        values = stellar.spin_moments(bins.sim, bins, _NORTH)
         vector, _, component = key.rpartition("_")
         if vector in _VECTORS:
             return values[vector][:, "xyz".index(component)]
@@ -194,7 +189,7 @@ def _spin_angle(columns: Any, *, reference: tuple[float, float, float] = _NORTH)
 @_SPIN_EXAMPLE.document("retrograde_fraction")
 @particle_kernel
 def _retrograde(bins: ParticleInputs, *, reference: tuple[float, float, float] = _NORTH) -> np.ndarray:
-    return _moments(bins, reference)["retrograde_fraction"]
+    return stellar.spin_moments(bins.sim, bins, reference)["retrograde_fraction"]
 
 
 @dataclass(frozen=True)
@@ -264,23 +259,6 @@ _SOURCES = ("source_mass", "source_fraction")
 _CHEM_COLUMNS = tuple(key for key in AbundanceQueries.__annotations__ if key not in _SOURCES)
 
 
-@dataclass(frozen=True)
-class _Budget:
-    numerator: str
-    denominator: str
-    atomic_masses: tuple[float, float] | None
-    solar_ratio: float | None
-    weight_field: str
-    source_fields: tuple[str, ...]
-
-    def __post_init__(self) -> None:
-        _abundance.validate(self)
-        if self.atomic_masses is not None:
-            object.__setattr__(self, "atomic_masses", tuple(map(float, self.atomic_masses)))
-        if self.solar_ratio is not None:
-            object.__setattr__(self, "solar_ratio", float(self.solar_ratio))
-
-
 @query_factory
 def abundance(
     numerator: str,
@@ -338,7 +316,7 @@ def abundance(
     >>> plan = grid[key]
     >>> assert grid.queries.describe(key)["available"] and callable(plan)
     """
-    params = asdict(_Budget(numerator, denominator, atomic_masses, solar_ratio, weight_field, source_fields))
+    params = asdict(stellar.Budget(numerator, denominator, atomic_masses, solar_ratio, weight_field, source_fields))
 
     def sources(key: str) -> Mapping[str, BinQuery[BinsArray]]:
         return MappingProxyType({field: _chemical_column(key)(source=field, **params) for field in source_fields})
@@ -386,14 +364,14 @@ def _chemical_column(key: str) -> Callable[..., BinQuery[BinsArray]]:
         source_fields: tuple[str, ...] = (),
         source: str | None = None,
     ) -> ParticleColumn:
-        params = _Budget(numerator, denominator, atomic_masses, solar_ratio, weight_field, source_fields)
+        params = stellar.Budget(numerator, denominator, atomic_masses, solar_ratio, weight_field, source_fields)
         if key == "relative_abundance" and solar_ratio is None:
             raise ValueError("Relative abundance requires a solar_ratio.")
         if (key in _SOURCES and source not in source_fields) or (key not in _SOURCES and source is not None):
             raise ValueError("Select an enrichment channel from source_fields for each source column.")
-        values = bins.queries.group(("abundance", params), lambda: _abundance.measure(bins.sim, bins, params))
+        values = stellar.budget(bins.sim, bins, params)
         field = values[key] if source is None else values[key][source]
-        return ParticleColumn(field, provenance={"profile_definition": values["profile_definition"]})
+        return ParticleColumn(field, provenance={"profile_definition": values["profile_definition"].copy()})
 
     return column
 

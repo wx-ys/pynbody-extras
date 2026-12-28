@@ -27,6 +27,7 @@ from ._adapters.sph import BinSphRenderMixin
 from .accessors import BinParticlesAccessor
 from .arrays import BinsArray, Field1D, Field2D, Field3D, _FieldT
 from .axes import BinAxis, BinAxisAccessor, BinDerivedCondition, BinDerivedFunc, BinMeasureResolver
+from .columns import ColumnKey, PerBin, live_column
 from .extensions import BIN_RESULT_EXTENSIONS, BinExtensionRegistry, BinQuery, describe
 from .geometry import BinGeometry
 from .grid_operations import GridOperations
@@ -493,11 +494,11 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue, GridOperations[_Fie
         """Access single-axis profile measurements on this live grid."""
         return grid_profiles_type()(self)
 
-    def select(self, *keys: str | BinQuery[Any]) -> _bins.SavedBins[_FieldT]:
+    def select(self, *keys: ColumnKey, **named: ColumnKey) -> _bins.SavedBins[_FieldT]:
         """Detach a selection of measured columns on one shared grid."""
         from .archive import detach_columns
 
-        return detach_columns(self, keys)
+        return detach_columns(self, keys, named)
 
     def as_1d(self) -> BinNDResult[Field1D]:
         """Verify that this grid has one axis and return it with one-dimensional field typing."""
@@ -559,7 +560,7 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue, GridOperations[_Fie
         return self._subresults.get(subset)
 
     @overload
-    def __getitem__(self, key: str | BinQuery[Any]) -> _FieldT: ...
+    def __getitem__(self, key: str | BinQuery[Any] | PerBin) -> _FieldT: ...
     @overload
     def __getitem__(self, key: FilterBase | Filter | Family) -> SubBinNDResult[_FieldT]: ...
     @overload
@@ -587,6 +588,8 @@ class BinNDResult(BinPlotMixin, BinSphRenderMixin, BinValue, GridOperations[_Fie
         >>> sub = bins[Sphere("30 kpc") & FamilyFilter("star")]  # the same bins
         >>> bins["vr.mean@mass"]  # mass-weighted per-bin mean of vr
         """
+        if isinstance(key, PerBin):
+            return live_column(self, key)
         if getattr(key, "__bin_factory__", None):
             raise TypeError(f"Call {key.__bin_factory__}() to construct a bin query.")
         if isinstance(key, (str, BinQuery)):

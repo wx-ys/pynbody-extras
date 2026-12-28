@@ -8,6 +8,8 @@
 | --- | --- | --- |
 | 轴与成员分配 | [nodes.py](nodes.py) 组合轴，[axis_materializer.py](axis_materializer.py) 确定边界，[executor.py](executor.py) 分配成员 | [分箱分配](../../../tests/test_bin_assignment.py) |
 | 现场查询与缓存 | [result.py](result.py) 提供 `BinNDResult`，[query.py](query.py) 分派查询，[_query_cache.py](_query_cache.py) 管理缓存 | [选区与缓存](../../../tests/test_bins_cache_view.py) |
+| 参考系有效期与标量列 | [_scope.py](_scope.py)、[columns.py](columns.py) 和 [ADR-081](../../../docs/adr/0081-composable-grid-measurements.zh-CN.md) | [执行作用域](../../../tests/test_bin_execution_scopes.py)、[选列](../../../tests/test_grid_selection.py)与[精度](../../../tests/test_per_bin_precision.py) |
+| 共享测量 | [扩展接口](measurements/)与[私有测量实现](_measurements/) | [结果复用](../../../tests/test_shared_grid_measurements.py)与[径向成员](../../../tests/test_fixed_radial_membership.py) |
 | 选列与归档 | [arrays.py](arrays.py) 定义各维字段，[archive.py](archive.py) 创建 `SavedBins` | [保存与读取](../../../tests/test_saved_bins.py) |
 | 宿主协议 | [剖面](profiles.py)、[图像](images.py)和[体数据](volumes.py)定义带类型的计划与数据约定。[Field2D](arrays.py) 和 [MapJob](nodes.py) 提供字段操作。 | [后处理](../../../tests/test_composable_measurements.py) |
 | 值转换与共享列标识 | [适配器](_adapters/)将所选字段交给目标宿主，并保留测量时记录的设置。 | [宿主隔离](../../../tests/test_post_host_boundaries.py) |

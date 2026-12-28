@@ -5,8 +5,8 @@ from typing import Any
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate.bins._measurements._kinematics import measure
-from pynbodyext.calculate.bins._particle_inputs import particle_inputs
 from pynbodyext.calculate.bins.images import ImagePlan, ProjectionImage
+from pynbodyext.calculate.bins.measurements import particle_inputs
 from pynbodyext.calculate.bins.result import BinNDResult
 from pynbodyext.calculate.nodes._sequences import freeze_axis
 from pynbodyext.calculate.nodes.properties import PropertyBase

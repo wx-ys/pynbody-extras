@@ -187,19 +187,19 @@ def gas_scalar(
     readonly: bool = False,
     borrow_single: bool = False,
 ) -> np.ndarray:
-    """Read a supplied scalar name or an explicitly resolved, aligned gas field."""
+    """Read a scalar field in the target units, or use None for its native values."""
     name = role or (field if isinstance(field, str) else "Gas input")
     array = particle_field(sim, field) if isinstance(field, str) else field
     raw = np.asarray(array)
     if raw.shape != (len(sim),) or raw.dtype.kind not in "iuf":
         raise ValueError(f"{name} must contain one real value per particle.")
-    unitless = target == "1" and not units.has_unit(array)
-    scale = 1.0 if unitless else array.units.ratio(target, **sim.conversion_context())
+    native = target is None or (target == "1" and not units.has_unit(array))
+    scale = 1.0 if native else array.units.ratio(target, **sim.conversion_context())
     if readonly:
         values = _readonly_column(raw, scale, borrow_single=borrow_single)
     else:
         values = np.asarray(raw, dtype=float)
-        if not unitless:
+        if not native:
             values = values * scale
     if not np.isfinite(values).all():
         raise ValueError(f"{name} values must be finite.")
@@ -279,21 +279,34 @@ def coordinates(sim: SimSnap, box_size: Any) -> tuple[np.ndarray, float]:
     return xyz, scale
 
 
-def shell_radii(sim: SimSnap) -> np.ndarray:
-    """Use the exact r field that determines shell membership, in position units."""
+def profile_radii(sim: SimSnap, *, projected: bool) -> np.ndarray:
+    """Use the bin coordinate, promoting before conversion to physical kpc."""
+    if not len(sim):
+        return np.empty(0)
+    field = "rxy" if projected else "r"
+    return gas_scalar(sim, sim[field], "kpc", role=field, readonly=True)
+
+
+def shell_radii(sim: SimSnap, *, norm: np.ndarray | None = None) -> np.ndarray:
+    """Use r in position units, reusing a projection's double norm for validation if available."""
     if not len(sim):
         return np.empty(0)
     pos = sim["pos"]
     radial = sim["r"]
-    radius = gas_scalar(sim, radial, pos.units, role="Radial positions")
+    # Dividing identical composite units can yield the predecessor of 1.
+    # A native coordinate exactly on a shell edge must not be rescaled.
+    target = None if units.has_unit(radial) and radial.units == pos.units else pos.units
+    radius = gas_scalar(sim, radial, target, role="Radial positions", readonly=True)
     # Recomputing a float32 norm in float64 can move a boundary particle
     # into a different shell. Use the norm only to reject unrelated r fields.
     precision = float(np.finfo(float).eps)
     for array in (pos, radial):
         if array.dtype.kind == "f":
             precision = max(precision, float(np.finfo(array.dtype).eps))
-    expected = np.linalg.norm(np.asarray(pos, dtype=float), axis=1)
-    if not np.allclose(radius, expected, rtol=4 * precision, atol=0):
+    if norm is None:
+        xyz = np.asarray(pos)
+        norm = np.sqrt(np.einsum("ij,ij->i", xyz, xyz, dtype=float))
+    if not np.allclose(radius, norm, rtol=4 * precision, atol=0):
         raise ValueError("Spherical shells require r to match the distance computed from particle positions.")
     return radius
 

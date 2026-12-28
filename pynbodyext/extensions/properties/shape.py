@@ -8,11 +8,11 @@ from numpy.typing import ArrayLike
 from pynbody import units
 from pynbody.snapshot import SimSnap
 
-from pynbodyext.calculate.bins._measurements._radial import _radial_groups
-from pynbodyext.calculate.bins._particle_inputs import particle_inputs
+from pynbodyext.calculate.bins.nodes import resolve_spherical_axis
 from pynbodyext.calculate.bins.result import BinNDResult
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
+from pynbodyext.calculate.runtime.runtime import CalcRuntime
 from pynbodyext.extensions.properties._axes import _same_frame
 from pynbodyext.kernels.vectors import _direction
 from pynbodyext.util._integers import as_integer
@@ -113,9 +113,9 @@ def _native_selector() -> Callable[..., np.ndarray | None] | None:
 
 
 def _fit_shell(xyz: np.ndarray, mass: np.ndarray, index: int, params: Any, result: dict[str, Any]) -> None:
-    bins = params.bins
-    low, high = float(bins.mins[index]), float(bins.maxs[index])
-    closed = index == bins.nbins - 1 and bins.axes[0].include_rightmost
+    axis = params.bins
+    low, high = float(axis.mins[index]), float(axis.maxs[index])
+    closed = index == axis.nbins - 1 and axis.include_rightmost
     frame = np.eye(3)
     ratios = np.ones(3)
     select = _native_selector()
@@ -174,8 +174,8 @@ class EllipsoidProfile(PropertyBase[dict[str, Any]]):
 
     Parameters
     ----------
-    bins : Bin1D
-        Untransformed radial grid on the same selection and frame.
+    bins : Bin1D, single-axis BinND or live BinNDResult
+        Spherical radial intervals on the same selection and frame.
     shell : {"major", "volume"}, keyword-only, default major
         Meaning of the supplied shell radii.
     min_particles : int, keyword-only, default 20
@@ -198,7 +198,8 @@ class EllipsoidProfile(PropertyBase[dict[str, Any]]):
     Notes
     -----
     Use an untransformed Bin1D("r", ...) on the active view to set the
-    radial intervals. Each shell starts spherical. At every iteration
+    radial intervals. Plain plans supply just the geometry, without a
+    spherical assignment. Each shell starts spherical. At every iteration
     select positive-mass members using the current ellipsoid, then fit
     the mass-weighted second moments about the current origin. With
     "major" the bounds specify the long semiaxis. With "volume" they are
@@ -242,17 +243,18 @@ class EllipsoidProfile(PropertyBase[dict[str, Any]]):
         if not isinstance(self.tolerance, (int, float, np.floating)) or not 0 < self.tolerance < 1:
             raise ValueError("tolerance must be a positive number below one.")
 
+    def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
+        """Resolve only the intervals used by the iterative ellipsoidal selection."""
+        return {"bins": resolve_spherical_axis(runtime)}
+
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
         """Fit ellipsoidal shells independently from the supplied spherical radial bins."""
-        bins = params.bins
-        _radial_groups(sim, particle_inputs(bins))
-        if bins.axes[0].prop != "r" or np.any(bins.mins < 0) or not np.isfinite(bins.maxs).all():
-            raise ValueError("bins must define finite nonnegative spherical radii.")
+        axis = params.bins
         xyz = _vectors(sim, "pos", "kpc")
         mass = gas_scalar(sim, "mass", "Msol", readonly=True)
         context = sim.conversion_context()
         # A supplied radial field can use a different length unit from pos.
-        scale = sim["pos"].units.ratio(bins.mins.units, **context)
+        scale = sim["pos"].units.ratio(axis.mins.units, **context)
         positive = mass > 0
         if not positive.all():
             xyz, mass = xyz[positive], mass[positive]
@@ -261,11 +263,11 @@ class EllipsoidProfile(PropertyBase[dict[str, Any]]):
         elif scale != 1:
             # The full float64 array can be a borrowed (possibly strided) view.
             xyz = xyz * scale
-        size = bins.nbins
+        size = axis.nbins
         result = {
-            "profile_definition": {"shell": params.shell, "include_rightmost": bins.axes[0].include_rightmost},
-            "r_min": bins.mins.in_units("kpc", **context),
-            "r_max": bins.maxs.in_units("kpc", **context),
+            "profile_definition": {"shell": params.shell, "include_rightmost": axis.include_rightmost},
+            "r_min": axis.mins.in_units("kpc", **context),
+            "r_max": axis.maxs.in_units("kpc", **context),
             "count": np.zeros(size, dtype=int),
             "iterations": np.zeros(size, dtype=int),
             "converged": np.zeros(size, dtype=bool),

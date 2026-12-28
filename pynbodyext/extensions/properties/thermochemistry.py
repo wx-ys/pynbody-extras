@@ -584,9 +584,10 @@ class SpeciesBudget(PropertyBase[dict[str, SimArray]]):
     """
 
     signature_name = "pynbodyext.properties.SpeciesBudget"
+    signature_version = 1
 
     species: Param[dict[str, np.ndarray]]
-    radial_edges: Param[Any] = Param(default=None, field_name="pos")
+    radial_edges: Param[Any] = Param(default=None)
 
     def __post_init__(self) -> None:
         if (
@@ -596,7 +597,7 @@ class SpeciesBudget(PropertyBase[dict[str, SimArray]]):
             raise ValueError("Supply a gas species model with mass_field enabled.")
         require_aligned(self.species)
         if self.radial_edges is not None:
-            freeze_axis(self, "radial_edges", preserve_inline=True)
+            freeze_axis(self, "radial_edges", preserve_inline=True, preserve_unit_dtype=True)
 
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
         """Convert profile edges only when a radial profile is requested."""

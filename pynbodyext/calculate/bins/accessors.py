@@ -88,6 +88,7 @@ class BinParticlesAccessor:
         else:
             flat = normalize_flat_bin_selector(selector, self._bins.nbins)
 
+        self._bins.model.require_particle_frame()
         if flat.size == 0:
             return self._bins.sim[np.asarray([], dtype=int)]
 

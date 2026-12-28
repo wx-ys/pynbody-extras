@@ -17,7 +17,7 @@ from pynbodyext.util._particle_fields import check_field_names
 from pynbodyext.util.arrays import scalar_in_units as _scalar
 
 if TYPE_CHECKING:
-    from pynbodyext.calculate.bins._particle_inputs import ParticleInputs
+    from pynbodyext.calculate.bins.measurements import ParticleInputs
 
 
 @dataclass(frozen=True, kw_only=True)

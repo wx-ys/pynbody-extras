@@ -243,6 +243,7 @@ if TYPE_CHECKING:
         derived as derived,
         has_axes as has_axes,
         has_axis as has_axis,
+        per_bin as per_bin,
         prepare_sph as prepare_sph,
         register_bin_algorithm as register_bin_algorithm,
         statistic as statistic,

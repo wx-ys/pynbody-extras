@@ -59,6 +59,7 @@ class BinDerivedSpec:
     inputs: Literal["model", "columns", "grid", "particles"] = "model"
     hidden: bool = False
     provider: str | None = field(default=None, compare=False, repr=False)
+    _builtin: bool = field(default=False, repr=False)
 
     @property
     def parameterized(self) -> bool:
@@ -256,7 +257,13 @@ class DerivedRegistry:
                 if previous is not None and not overwrite and previous.func is func and not previous.parameterized:
                     settings["version"] = previous.version
             spec = BinDerivedSpec(
-                name=query_name, func=func, scope=scope, condition=condition, provider=provider, **settings
+                name=query_name,
+                func=func,
+                scope=scope,
+                condition=condition,
+                provider=provider,
+                _builtin=builtin,
+                **settings,
             )
             if previous is not None and (not overwrite or provider is not None):
                 if previous.func is func and previous == spec:
@@ -277,11 +284,7 @@ class DerivedRegistry:
         """Find the first available field definition in the grid's method resolution order."""
         if self is DEFAULT_REGISTRY.derived and key.isidentifier():
             existing = self._specs.get(DEFAULT_REGISTRY.result_type, {}).get(key)
-            if (
-                existing is None
-                or existing.provider is not None
-                or existing.func.__module__ != __package__ + ".builtins.basic"
-            ):
+            if existing is None or not existing._builtin:
                 _assembly.ensure("bin_derived")
         for cls in self._mro(owner):
             spec = self._specs.get(cls, {}).get(key)

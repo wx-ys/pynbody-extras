@@ -7,8 +7,7 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate.bins._measurements._spectroscopy import inputs, measure
-from pynbodyext.calculate.bins._particle_inputs import particle_inputs
-from pynbodyext.calculate.bins._projection import _grid
+from pynbodyext.calculate.bins.measurements.projection import pixels
 from pynbodyext.calculate.bins.result import BinNDResult
 from pynbodyext.calculate.nodes._sequences import freeze_axis
 from pynbodyext.calculate.nodes.properties import PropertyBase
@@ -25,12 +24,12 @@ __all__ = ["SpectroscopicTemperature"]
 
 def _selection(sim: SimSnap, params: Any, temp: np.ndarray) -> tuple[dict[str, Any], np.ndarray, tuple[int, ...]]:
     if params.bins is not None:
-        data, group = _grid(sim, particle_inputs(params.bins))
+        data, group, shape = pixels(sim, params.bins)
         if params.los_axis is not None and params.los_axis != data["los_axis"]:
             raise ValueError("los_axis must be perpendicular to the projection.")
         if np.size(params.temperature_cuts):
             raise ValueError("temperature_cuts require radial_edges. Select a temperature range for maps.")
-        return data, group, params.bins.shape_bins
+        return data, group, shape
 
     axis, edges, cuts = shell_axis(params)
     pos = sim["pos"]
@@ -118,11 +117,12 @@ class SpectroscopicTemperature(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.SpectroscopicTemperature"
+    signature_version = 1
 
     bins: Param[BinNDResult | None] = Param(default=None)
     min_temperature: Param[Any] = Param(target_units="K", kw_only=True)
     max_temperature: Param[Any] = Param(default=None, target_units="K", kw_only=True)
-    radial_edges: Param[Any] = Param(default=None, field_name="pos", kw_only=True)
+    radial_edges: Param[Any] = Param(default=None, kw_only=True)
     temperature_cuts: Param[Any] = Param(default=(), target_units="K", kw_only=True)
     los_axis: str | None = Param.static(default=None, kw_only=True)
     electron_field: Param[str | SimArray] = Param(default="ne", kw_only=True)

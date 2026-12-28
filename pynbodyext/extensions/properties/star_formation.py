@@ -7,8 +7,8 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate.bins._measurements._formation import measure
-from pynbodyext.calculate.bins._particle_inputs import particle_inputs
 from pynbodyext.calculate.bins.axes import BinAxis
+from pynbodyext.calculate.bins.measurements import particle_inputs
 from pynbodyext.calculate.bins.result import BinNDResult
 from pynbodyext.calculate.nodes._sequences import _resolve_sequence, freeze_axis
 from pynbodyext.calculate.nodes.properties import PropertyBase
@@ -16,7 +16,7 @@ from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
 from pynbodyext.extensions.properties._axes import _same_frame, stellar_axis
 from pynbodyext.kernels.formation import _recent
-from pynbodyext.util._particle_fields import _ratio, check_field_names as _check_names, gas_scalar
+from pynbodyext.util._particle_fields import _ratio, check_field_names as _check_names, gas_scalar, profile_radii
 from pynbodyext.util._stellar_inputs import _population
 
 __all__ = ["StarFormationHistory", "StarFormationLaw", "StarFormationRate"]
@@ -168,10 +168,11 @@ class StarFormationHistory(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.StarFormationHistory"
+    signature_version = 1
 
     time_edges: Param[Any] = Param(target_units="Gyr")
     windows: Param[Any] = Param(default=("10 Myr", "50 Myr", "100 Myr", "500 Myr"), target_units="Gyr", kw_only=True)
-    radial_edges: Param[Any] = Param(default=None, target_units="kpc", kw_only=True)
+    radial_edges: Param[Any] = Param(default=None, kw_only=True)
     mass_field: str = Param.static(default="massform", kw_only=True)
     time_field: str = Param.static(default="tform", kw_only=True)
     now: Param[Any] = Param(default=None, target_units="Gyr", kw_only=True)
@@ -184,8 +185,9 @@ class StarFormationHistory(PropertyBase[dict[str, Any]]):
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
         """Resolve formation time bins and window durations in Gyr and optional annulus edges in kpc."""
         values = super().resolve_params(runtime)
-        for name, target in (("time_edges", "Gyr"), ("windows", "Gyr"), ("radial_edges", "kpc")):
+        for name, target in (("time_edges", "Gyr"), ("windows", "Gyr")):
             _resolve_sequence(runtime, values, name, target)
+        _resolve_sequence(runtime, values, "radial_edges", "kpc", deferred="float64")
         return values
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
@@ -205,10 +207,7 @@ class StarFormationHistory(PropertyBase[dict[str, Any]]):
             size, row = 1, 0
         else:
             radial = stellar_axis("radial_edges", params.radial_edges)
-            radius = np.asarray(stars["rxy"].in_units("kpc"), dtype=float) if len(stars) else np.empty(0)
-            if not np.isfinite(radius).all():
-                raise ValueError("Projected stellar radii must be finite.")
-            ring, selected = radial.assign(radius)
+            ring, selected = radial.assign(profile_radii(stars, projected=True))
             inside &= selected
             size, row = radial.nbins, slice(None)
             result["radial_edges"] = SimArray(radial.edges, "kpc")

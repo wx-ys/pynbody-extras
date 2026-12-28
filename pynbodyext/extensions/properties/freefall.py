@@ -81,8 +81,9 @@ class FreeFallProfile(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.FreeFallProfile"
+    signature_version = 1
 
-    radial_edges: Param[Any] = Param(default=None, field_name="pos")
+    radial_edges: Param[Any] = Param(default=None)
     boundary: Literal["strict", "inclusive"] = Param.static(default="strict", kw_only=True)
     definition: Literal["mean_density", "local"] = Param.static(default="mean_density", kw_only=True)
     cooling_time_field: Param[str | SimArray] | None = Param(default=None, kw_only=True)
@@ -91,7 +92,7 @@ class FreeFallProfile(PropertyBase[dict[str, Any]]):
 
     def __post_init__(self) -> None:
         _check_cooling_inputs(self.cooling_time_field, self.cooling_rate_field)
-        freeze_axis(self, "radial_edges")
+        freeze_axis(self, "radial_edges", preserve_unit_dtype=True)
         validate(self.boundary, self.definition)
         _check_names(self.thermal_field)
 

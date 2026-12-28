@@ -61,7 +61,7 @@ def test_property_and_bin_measurement_borrow_the_same_read_only_membership(monke
     sim["x"][:] = [0.25, 1, 3]
     sim["mass"][:] = 1
     grid = Bin1D("r", edges=[0, 1, 2])(sim)
-    original = spin.measure
+    original = _spin.measure
     seen = []
 
     def checked(source, view, *args):
@@ -76,17 +76,16 @@ def test_property_and_bin_measurement_borrow_the_same_read_only_membership(monke
         seen.append(view)
         return original(source, view, *args)
 
-    monkeypatch.setattr(spin, "measure", checked)
     monkeypatch.setattr(_spin, "measure", checked)
     config = SimpleNamespace(bins=grid, component=None, reference=(0, 0, 1))
     result = spin.SpinProfile(config.reference).calculate(sim, config)
     query = grid.queries.spin()
     np.testing.assert_array_equal(result["count"], grid[query.count])
     np.testing.assert_array_equal(result["mass"], grid[query.mass])
-    assert len(seen) == 2  # One property calculation, one shared group for both columns.
+    assert len(seen) == 1  # One measurement for both the property and its columns.
     grid._invalidate_extension_caches()
     np.testing.assert_array_equal(result["count"], grid[query.count])
-    assert len(seen) == 3
+    assert len(seen) == 2
     assert grid.nsubs == 0
 
 

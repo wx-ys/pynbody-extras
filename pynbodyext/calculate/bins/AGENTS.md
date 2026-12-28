@@ -8,6 +8,8 @@
 | --- | --- | --- |
 | Axes and membership | [nodes.py](nodes.py) combines axes, [axis_materializer.py](axis_materializer.py) resolves edges, [executor.py](executor.py) assigns particles | [Assignment](../../../tests/test_bin_assignment.py) |
 | Live queries and caching | [result.py](result.py) exposes `BinNDResult`, [query.py](query.py) dispatches queries, [_query_cache.py](_query_cache.py) manages cached values | [Selections and cache](../../../tests/test_bins_cache_view.py) |
+| Frame lifetime and scalar columns | [_scope.py](_scope.py), [columns.py](columns.py) and [ADR-081](../../../docs/adr/0081-composable-grid-measurements.md) | [Execution scopes](../../../tests/test_bin_execution_scopes.py), [selection](../../../tests/test_grid_selection.py) and [precision](../../../tests/test_per_bin_precision.py) |
+| Shared measurements | [Provider interfaces](measurements/) and [private measurements](_measurements/) | [Shared results](../../../tests/test_shared_grid_measurements.py) and [fixed radial membership](../../../tests/test_fixed_radial_membership.py) |
 | Field selection and archives | [arrays.py](arrays.py) defines dimension-specific fields, [archive.py](archive.py) creates `SavedBins` | [Saved bins](../../../tests/test_saved_bins.py) |
 | Host protocols | [Profiles](profiles.py), [images](images.py) and [volumes](volumes.py) define typed plans and data contracts. [Field2D](arrays.py) and [MapJob](nodes.py) expose field operations. | [Postprocessing](../../../tests/test_composable_measurements.py) |
 | Value conversions and shared column identities | [Adapters](_adapters/) connect selected fields to their target hosts and preserve recorded settings. | [Host isolation](../../../tests/test_post_host_boundaries.py) |

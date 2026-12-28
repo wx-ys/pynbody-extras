@@ -6,6 +6,8 @@ import numpy as np
 from pynbody import units
 from pynbody.snapshot import SimSnap
 
+from pynbodyext.util._particle_fields import shell_radii
+
 
 def _check_direction(direction: str) -> None:
     if direction not in ("net", "inflow", "outflow"):
@@ -14,7 +16,7 @@ def _check_direction(direction: str) -> None:
 
 class _Crossings(NamedTuple):
     rows: np.ndarray
-    distances: np.ndarray
+    coordinates: np.ndarray
     normal_speed: np.ndarray
     mass: np.ndarray
     velocity: np.ndarray
@@ -22,7 +24,9 @@ class _Crossings(NamedTuple):
     velocity_units: units.UnitBase
 
 
-def _crossings(sim: SimSnap, params: Any, rmin: float, rmax: float, *, planar: bool = False) -> _Crossings:
+def _crossings(
+    sim: SimSnap, params: Any, rmin: float, rmax: float, *, planar: bool = False, hubble: float = 0.0
+) -> _Crossings:
     vmin = float(params.vmin)
     if not 0 <= vmin < np.inf:
         raise ValueError("vmin must be finite and nonnegative.")
@@ -40,14 +44,19 @@ def _crossings(sim: SimSnap, params: Any, rmin: float, rmax: float, *, planar: b
     # The centre or midplane has no outward direction. Preserve row order
     # and multiplicity when gathering temperatures and metal abundances.
     if planar:
-        distance = np.abs(xyz[:, 2].astype(float))
+        coordinate = np.abs(xyz[:, 2].astype(float))
     else:
-        distance = np.sqrt(np.einsum("ij,ij->i", xyz, xyz, dtype=float))
-    rows = np.flatnonzero((distance > 0) & (distance >= rmin) & (distance < rmax))
+        # The field defines fixed membership. Normalize the velocity and
+        # compute Hubble expansion with the unrounded geometric distance.
+        norm = np.sqrt(np.einsum("ij,ij->i", xyz, xyz, dtype=float))
+        coordinate = shell_radii(sim, norm=norm)
+    rows = np.flatnonzero((coordinate > 0) & (coordinate >= rmin) & (coordinate < rmax))
     if planar:
         vr = np.sign(xyz[rows, 2]) * velocity[rows, 2].astype(float)
     else:
-        vr = np.einsum("ij,ij->i", xyz, velocity, dtype=float)[rows] / distance[rows]
+        vr = np.einsum("ij,ij->i", xyz, velocity, dtype=float)[rows] / norm[rows]
+        if hubble:
+            vr += hubble * norm[rows]
     if params.direction == "inflow":
         keep = vr <= -vmin
     elif params.direction == "outflow":
@@ -56,5 +65,5 @@ def _crossings(sim: SimSnap, params: Any, rmin: float, rmax: float, *, planar: b
         keep = np.abs(vr) >= vmin
     rows = rows[keep]
     return _Crossings(
-        rows, distance[rows], vr[keep], weights[rows], velocity, mass.units * vel.units / pos.units, vel.units
+        rows, coordinate[rows], vr[keep], weights[rows], velocity, mass.units * vel.units / pos.units, vel.units
     )

@@ -565,6 +565,9 @@ class SphRender:
                 groups.setdefault(group, {}).setdefault(key, (stat, name))
             aliases.append((key, name, stat.key))
         if groups:
+            # A cached layout or prepared lengths still need current particle
+            # fields. Check before gathering any new field or weight.
+            self._result.model.require_particle_frame()
             columns = [
                 self._prepare(group, [stat for stat, _ in missing.values()]) for group, missing in groups.items()
             ]
@@ -652,6 +655,7 @@ class SphRender:
                 "'<field>.density' query, or a derived property the result declares allow_sph=True."
             )
         if spec.allow_sph:
+            self._result.model.require_particle_frame()
             recipe = _bind_key(key, (), self._bound)
             return evaluate_derived(
                 self._result, spec, _SphModel(self._result.model, self), name=query_name(key), recipe=recipe
@@ -838,6 +842,7 @@ class SphRender:
     # ------------------------------------------------------------------ plan
     def _layout(self) -> dict[str, Any]:
         """Validate the result once, and cache what a render needs from it."""
+        self._result.model.require_particle_frame()
         if self._plan is not None:
             return self._plan
         prepared = self._prepared

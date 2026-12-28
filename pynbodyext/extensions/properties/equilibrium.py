@@ -6,7 +6,7 @@ import numpy as np
 from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
-from pynbodyext.calculate.bins._measurements._halo import measure_equilibrium, validate_equilibrium
+from pynbodyext.calculate.bins.measurements.halo import measure_equilibrium, validate_equilibrium
 from pynbodyext.calculate.nodes._sequences import freeze_axis
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
@@ -91,8 +91,9 @@ class HaloEquilibrium(PropertyBase[dict[str, np.ndarray]]):
     """
 
     signature_name = "pynbodyext.properties.HaloEquilibrium"
+    signature_version = 1
 
-    radial_edges: Param[Any] = Param(field_name="pos")
+    radial_edges: Param[Any]
     cosmic_baryon_fraction: float = Param.static(kw_only=True)
     pressure_field: str | None = Param.static(default=None, kw_only=True)
     mean_molecular_weight: float | None = Param.static(default=None, kw_only=True)
@@ -105,7 +106,7 @@ class HaloEquilibrium(PropertyBase[dict[str, np.ndarray]]):
     def __post_init__(self) -> None:
         _check_cooling_inputs(self.cooling_time_field, self.cooling_rate_field)
         check_gas_input(self.temperature_field, "temperature")
-        freeze_axis(self, "radial_edges")
+        freeze_axis(self, "radial_edges", preserve_unit_dtype=True)
         validate_equilibrium(self)
 
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:

@@ -13,7 +13,7 @@ from pynbodyext.calculate.bins.extensions import BinQuery  # noqa: TC001 - publi
 from pynbodyext.calculate.bins.science import query_factory
 
 if TYPE_CHECKING:
-    from pynbodyext.calculate.bins._particle_inputs import ParticleInputs
+    from pynbodyext.calculate.bins.measurements import ParticleInputs
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -174,7 +174,7 @@ def register() -> None:
         _NAMES,
         _Options,
         _measure,
-        version=1,
+        version=2,
         ndim=1,
         axis=("r",),
         condition=_shells,

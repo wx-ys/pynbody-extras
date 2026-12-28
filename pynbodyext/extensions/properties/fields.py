@@ -7,7 +7,7 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate.bins._measurements._deposition import deposit_fields, validate_options
-from pynbodyext.calculate.bins._particle_inputs import particle_inputs
+from pynbodyext.calculate.bins.measurements import particle_inputs
 from pynbodyext.calculate.bins.result import BinNDResult
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
@@ -108,11 +108,8 @@ class ParticleDeposit(PropertyBase[dict[str, Any]]):
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
         """Deposit particle fields on a Cartesian grid sharing the same particle view, with optional weights."""
-        bins = params.bins
-        if not isinstance(bins, BinNDResult) or bins.sim is not sim or bins.model.particle_bin is None:
-            raise ValueError("bins must share the same particle view.")
         return deposit_fields(
-            particle_inputs(bins),
+            particle_inputs(params.bins, sim=sim),
             field=params.field,
             method=params.method,
             weight_field=params.weight_field,

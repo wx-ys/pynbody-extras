@@ -6,7 +6,7 @@ import numpy as np
 from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
-from pynbodyext.calculate.bins._measurements._halo import measure_cgm
+from pynbodyext.calculate.bins.measurements.halo import measure_cgm
 from pynbodyext.calculate.nodes._sequences import freeze_axis
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
@@ -85,8 +85,9 @@ class CGMProfile(PropertyBase[dict[str, np.ndarray]]):
     """
 
     signature_name = "pynbodyext.properties.CGMProfile"
+    signature_version = 1
 
-    radial_edges: Param[Any] = Param(field_name="pos")
+    radial_edges: Param[Any]
     temperature_cuts: Param[Any] = Param(default=(), target_units="K", kw_only=True)
     electron_field: Param[str | SimArray] = Param(default="ne", kw_only=True)
     hydrogen_field: Param[str | SimArray] = Param(default="nH", kw_only=True)
@@ -96,7 +97,7 @@ class CGMProfile(PropertyBase[dict[str, np.ndarray]]):
     thermal_field: str = Param.static(default="u", kw_only=True)
 
     def __post_init__(self) -> None:
-        freeze_axis(self, "radial_edges", preserve_inline=True)
+        freeze_axis(self, "radial_edges", preserve_inline=True, preserve_unit_dtype=True)
         freeze_axis(self, "temperature_cuts", preserve_inline=True)
         check_gas_input(self.electron_field, "ne")
         check_gas_input(self.hydrogen_field, "nH")

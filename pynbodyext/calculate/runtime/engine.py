@@ -320,6 +320,7 @@ class EvalEngine:
         _precomputed_node_sig: tuple[Any, ...] | None = None,
         _precomputed_structured_sig: Any | None = None,
         _pipeline_parent: ExecutionContext | None = None,
+        _isolated: bool = False,
     ) -> TPublic:
         """Run *node* on *sim* and return only the public value, with minimal overhead.
 
@@ -343,8 +344,8 @@ class EvalEngine:
         obtain a caller that pre-computes the node signature once.
         """
         _, has_children = node._validate_recipe()
-        # Per-bin calls have independent caches and node names, but can mutate
-        # the same particles as an enclosing Pipeline.
+        # A leaf without transforms, filters or child calculators cannot
+        # acquire a managed transform. Preserve the minimal path for it.
         if _pipeline_parent is None and not has_children and node.effect != EffectPolicy.MUTATING:
             return self._run_minimal(node, sim, options)
 
@@ -354,6 +355,9 @@ class EvalEngine:
         owner = None
         if _pipeline_parent is not None:
             ctx.mutation = _pipeline_parent.mutation
+        # A live grid can outlast the context that produced it. Each
+        # subcalculation still borrows a frame and must return it intact.
+        if _isolated or _pipeline_parent is not None:
             owner = PipelineTransformScope(restore=True)
             work = replace(work, pipeline_managed=True, transform_owner=owner)
         try:

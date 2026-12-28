@@ -4,8 +4,7 @@ from typing import Any
 
 from pynbody.snapshot import SimSnap
 
-from pynbodyext.calculate.bins._measurements import _abundance
-from pynbodyext.calculate.bins._particle_inputs import optional_particle_inputs
+from pynbodyext.calculate.bins.measurements import optional_particle_inputs, owned, stellar
 from pynbodyext.calculate.bins.result import BinNDResult
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
@@ -101,7 +100,7 @@ class AbundanceProfile(PropertyBase[dict[str, Any]]):
     fit_range_kpc: tuple[float, float] | None = Param.static(default=None, kw_only=True)
 
     def __post_init__(self) -> None:
-        _abundance.validate(self)
+        stellar.validate_abundance(self)
         abundance.validate_fit_range(self.fit_range_kpc)
         if self.fit_range_kpc is not None and self.bins is None:
             raise ValueError("fit_range_kpc requires bins and increasing nonnegative bounds.")
@@ -109,9 +108,19 @@ class AbundanceProfile(PropertyBase[dict[str, Any]]):
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
         """Measure elemental mass budgets and number ratios and fit a radial gradient when bins are supplied."""
-        result = _abundance.measure(sim, optional_particle_inputs(params.bins), params)
-        if params.bins is not None:
-            result.update(
-                abundance.gradient(result["r_min"], result["r_max"], result["log_abundance"], params.fit_range_kpc)
-            )
+        bins = optional_particle_inputs(params.bins)
+        if bins is None:
+            return stellar.abundance(sim, None, params)
+        settings = stellar.Budget(
+            params.numerator,
+            params.denominator,
+            params.atomic_masses,
+            params.solar_ratio,
+            params.weight_field,
+            params.source_fields,
+        )
+        result = owned(stellar.budget(sim, bins, settings))
+        result.update(
+            abundance.gradient(result["r_min"], result["r_max"], result["log_abundance"], params.fit_range_kpc)
+        )
         return result

@@ -12,7 +12,7 @@ from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate.nodes.filters import FilterBase
 
-from ._query_engines import scoped_bin_calculator
+from ._scope import scoped_bin_calculator
 from .selectors import is_bool_array
 
 if TYPE_CHECKING:
@@ -109,27 +109,30 @@ class BinSubresultStore:
             cached = owner.root._subresults._cache.get((*self._path, token))
             if cached is not None:
                 return cached
+            owner.model.require_particle_frame()
             context = owner.root._eager_context
-            if context is None:
-                sub = owner.sim[key]
-            else:
-                mask = scoped_bin_calculator(key, context)(owner.sim)
-                sub = owner.sim[np.where(mask)[0]]
+            mask = scoped_bin_calculator(key, context)(owner.sim)
+            sub = owner.sim[np.where(mask)[0]]
             if not isinstance(sub, SimSnap):
                 raise TypeError("FilterBase selector did not produce a SimSnap subset.")
             return self.get(sub, token=token, label=signature.pretty())
 
         if isinstance(key, Filter):
+            owner.model.require_particle_frame()
             sub = owner.sim[key]
             if not isinstance(sub, SimSnap):
                 raise TypeError("Filter selector did not produce a SimSnap subset.")
             return self.get(sub)
 
         if isinstance(key, Family):
-            sub = owner.sim[key]
-            if not isinstance(sub, SimSnap):
-                raise TypeError("Family selector did not produce a SimSnap subset.")
-            return self.get(sub, token=key.name)
+            cached = owner.root._subresults._cache.get((*self._path, key.name))
+            if cached is None:
+                owner.model.require_particle_frame()
+                sub = owner.sim[key]
+                if not isinstance(sub, SimSnap):
+                    raise TypeError("Family selector did not produce a SimSnap subset.")
+                cached = self.get(sub, token=key.name)
+            return cached
 
         # Generic: bool mask, arbitrary sim subscript, …
         if is_bool_array(key):
@@ -140,6 +143,7 @@ class BinSubresultStore:
                 raise TypeError("Bin boolean masks must use bins.particles_at_bin[mask].")
             raise ValueError("Boolean selector length must match the current sim length for particle selection.")
 
+        owner.model.require_particle_frame()
         try:
             subset = owner.sim[key]
         except Exception as exc:

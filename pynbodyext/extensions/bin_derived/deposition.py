@@ -9,16 +9,16 @@ from typing import TYPE_CHECKING, Any
 
 from pynbodyext.calculate.bins._column_docs import ColumnGroup, column_metadata
 from pynbodyext.calculate.bins._measurements._deposition import deposit_fields, validate_options
-from pynbodyext.calculate.bins._particle_inputs import particle_kernel
 from pynbodyext.calculate.bins._sph.geometry import SPATIAL
 from pynbodyext.calculate.bins.arrays import BinsArray
 from pynbodyext.calculate.bins.extensions import BinQuery, _named_request, derived
+from pynbodyext.calculate.bins.measurements import particle_kernel
 from pynbodyext.calculate.bins.science import query_factory
 
 if TYPE_CHECKING:
     import numpy as np
 
-    from pynbodyext.calculate.bins._particle_inputs import ParticleInputs
+    from pynbodyext.calculate.bins.measurements import ParticleInputs
 
 _Column = BinQuery[BinsArray]
 _COORDINATES = tuple(axes for ndim in (1, 2, 3) for axes in permutations(SPATIAL, ndim))

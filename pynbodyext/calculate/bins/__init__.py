@@ -42,6 +42,7 @@ if TYPE_CHECKING:
         has_axis as has_axis,
         register_bin_algorithm as register_bin_algorithm,
     )
+    from .columns import per_bin as per_bin
     from .extensions import BinQuery as BinQuery, derived as derived
     from .images import ImagePost as ImagePost, ImageTransform as ImageTransform
     from .nodes import Bin1D as Bin1D, Bin2D as Bin2D, Bin3D as Bin3D, BinND as BinND

@@ -43,14 +43,14 @@ def bands(
     zero_points: tuple[float, ...] | None,
     radius_measure: Callable[[int, np.ndarray], None] | None = None,
 ) -> np.ndarray:
-    """Reduce one band at a time using the caller's stable particle order."""
+    """Pass complete input-order weights to the growth curve and grouped values to the bins."""
     rows = []
     for i, column in enumerate(columns):
+        if radius_measure is not None:
+            radius_measure(i, _flux(column) if magnitudes else column)
         values = column[order]
         row = np.full(len(count), np.nan)
         rows.append(row)
-        if radius_measure is not None:
-            radius_measure(i, _flux(values) if magnitudes else values)
         for j in np.flatnonzero(count):
             data = values[starts[j] : starts[j + 1]]
             if magnitudes:
