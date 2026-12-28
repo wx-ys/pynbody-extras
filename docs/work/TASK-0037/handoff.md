@@ -52,3 +52,14 @@
 - Blockers: none for review. The full suite had 15 warnings about SQLite, empty input, a deprecated pynbody function and HDF units.
 - Files: same as above, plus the regenerated API inventory and packaged catalogue.
 - Env: existing managed environment, local data and cached packages. Used the installed IPython formatter for the notebook check without adding it as a runtime dependency.
+
+## 2026-12-28 — PR #178
+
+- State: done
+- Done: linked the verified implementation at 64fbd73 to PR #178 for integration at the owner's request. The work record and queue are the only changes since local verification.
+- Next: confirm the final PR checks, verify the merged tree and fast-forward local main.
+- Commands: compared the branch with origin/main, checked the diff and refreshed the work index.
+- Failing test: none outstanding.
+- Blockers: none known.
+- Files: TASK-0037 and docs/work/INDEX.md.
+- Env: Windows, managed Python 3.11.15.

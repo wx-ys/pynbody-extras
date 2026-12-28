@@ -52,7 +52,7 @@ Reproduce notebook cases, inspect example output, run display, bin, graph and re
 
 ## Outcome
 
-Ready for review. Calculator cards show distinguishing inputs and scope. Result cards preview measurements, flag store reads and open errors. The display tests cover repeated steps, escaping, complete diagnostics and indexed particle views. The [bin guide](../../../pynbodyext/calculate/bins/README.md) explains how to update query-only examples.
+[PR #178](https://github.com/wx-ys/pynbody-extras/pull/178) implements the notebook and bin changes. Calculator cards show distinguishing inputs and scope. Result cards preview measurements, flag store reads and show errors. The display tests cover repeated steps, escaping, complete diagnostics and indexed particle views. The [bin guide](../../../pynbodyext/calculate/bins/README.md) explains how to update query-only examples.
 
 The [notebook guide](../../../pynbodyext/calculate/README.md#inspect-a-recipe-or-result-in-a-notebook) covers individual report access and `repr_style(..., details=...)`. For a pipeline with 1,000 names sharing one mass sum, the recipe and result produced 26.7 KiB of HTML together in automatic mode and 250.8 KiB in full mode.
 

@@ -52,7 +52,7 @@ Bin1D("r")
 
 ## 结果
 
-已可评审。计算器首屏展示关键输入与作用域，结果卡片预览测量值、标明读回来源并自动展开错误。回归测试覆盖重复步骤、转义、完整诊断和粒子索引视图。只查询列目录的旧示例可按[分箱指南](../../../pynbodyext/calculate/bins/README.zh-CN.md)更新。
+[PR #178](https://github.com/wx-ys/pynbody-extras/pull/178) 实现笔记本展示和分箱校验改进。计算器首屏展示关键输入与作用域，结果卡片预览测量值、标明读回来源并显示错误。回归测试覆盖重复步骤、转义、完整诊断和粒子索引视图。只查询列目录的旧示例可按[分箱指南](../../../pynbodyext/calculate/bins/README.zh-CN.md)更新。
 
 [笔记本指南](../../../pynbodyext/calculate/README.zh-CN.md#在笔记本中查看配方和结果)说明如何查看单项报告并使用 `repr_style(..., details=...)`。给同一次质量求和设置 1,000 个输出名，配方与结果的 HTML 合计在自动模式下为 26.7 KiB，完整模式下为 250.8 KiB。
 
