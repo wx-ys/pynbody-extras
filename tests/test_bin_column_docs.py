@@ -40,7 +40,7 @@ def test_column_links_follow_each_factory_including_parameterized_hidden_selecti
     from pynbodyext.calculate.bins._column_docs import factory_output
     from pynbodyext.calculate.bins.science import query_factories
 
-    grid = Bin1D("rxy")
+    grid = Bin1D("rxy", nbins=1)
     aliases = {
         name: getattr(fn, "__bin_factory__", None)
         for name, fn in query_factories().items()

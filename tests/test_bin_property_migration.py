@@ -193,7 +193,7 @@ def test_catalogue_checks_axis_order_before_measurement(extension_registry, gala
         return grid["count"]
 
     assert xy_plan.queries.describe(probe_xy_members())["available"]
-    assert not (Bin1D("y") @ Bin1D("x")).queries.describe(probe_xy_members())["available"]
+    assert not (Bin1D("y", nbins=1) @ Bin1D("x", nbins=1)).queries.describe(probe_xy_members())["available"]
 
 
 def test_photometry_selects_magnitudes_and_colors(galaxy):

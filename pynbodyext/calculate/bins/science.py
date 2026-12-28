@@ -47,7 +47,7 @@ def query_factory(function: _Factory) -> _Factory:
     >>> @query_factory
     ... def example_mass_fields():
     ...     return ("mass.sum", "count")
-    >>> assert Bin1D("x").queries.example_mass_fields() == ("mass.sum", "count")
+    >>> assert Bin1D("x", nbins=1).queries.example_mass_fields() == ("mass.sum", "count")
     """
     name = getattr(function, "__name__", "")
     if (
@@ -100,7 +100,7 @@ def query_factories() -> Mapping[str, Callable[..., Any]]:
     --------
     >>> from pynbodyext.calculate import Bin1D
     >>> from pynbodyext.calculate.bins.science import query_factories
-    >>> assert query_factories()["fourier"] is Bin1D("rxy").queries.fourier
+    >>> assert query_factories()["fourier"] is Bin1D("rxy", nbins=1).queries.fourier
     """
     return MappingProxyType(_factories().copy())
 

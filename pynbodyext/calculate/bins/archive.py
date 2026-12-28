@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from heapq import nsmallest
 from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 from pynbody.array import SimArray
 
+from pynbodyext.calculate.display import compact_repr
 from pynbodyext.calculate.interfaces import _register_builtin_factory
 from pynbodyext.calculate.nodes.post import BoundPost, Post
 from pynbodyext.calculate.store.codec import BinValue, ValueCodec
@@ -213,6 +215,16 @@ class SavedBins(BinPlotMixin, BinValue, GridOperations[_FieldT]):
     def keys(self) -> list[str]:
         """List the stored field names in sorted order."""
         return sorted(self._fields)
+
+    def __repr__(self) -> str:
+        axes = compact_repr(tuple(axis.alias for axis in self.axes), max_length=48)
+        names = nsmallest(3, self._fields)
+        hidden = len(self._fields) - len(names)
+        more = f" +{hidden}" if hidden else ""
+        return (
+            f"{type(self).__name__}(shape={self.shape_bins}, axes={axes}, "
+            f"fields={compact_repr(names, max_length=60)}{more}, nsubs={len(self.subsets)})"
+        )
 
     def __getitem__(self, key: ColumnKey) -> _FieldT:
         """Read a saved column by name or validate a typed query against its saved definition."""

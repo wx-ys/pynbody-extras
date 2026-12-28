@@ -17,7 +17,11 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+import numpy as np
+from pynbody.array import IndexedSimArray
+
 from pynbodyext.calculate.display import (
+    _INLINE_GRAPH_LIMIT,
     Badge,
     Block,
     Card,
@@ -27,13 +31,16 @@ from pynbodyext.calculate.display import (
     Pre,
     Section,
     Table,
+    _defer_graph_details,
     compact_repr,
     display_value,
     format_mem,
     format_time,
 )
 
+from .enums import BuiltinKinds
 from .query import ResultQuery
+from .views import _named_preview, _value_preview
 
 if TYPE_CHECKING:
     from .result import Result, ResultNode
@@ -63,6 +70,7 @@ class ResultRepr:
     >>> assert isinstance(text, str) and "Result" in text
     >>> assert float(result.value) == 4
     """
+
     @staticmethod
     def _tone_for_status(status: Any) -> str:
         text = str(display_value(status)).lower()
@@ -105,7 +113,7 @@ class ResultRepr:
             f"status={display_value(node.status)!r}",
         ]
         if node.record.stored_value:
-            parts.append(f"value={compact_repr(node.record.value, max_length=60)}")
+            parts.append(f"value={_value_preview(node.record.value, max_length=60)}")
         elif node.record.value_summary is not None:
             parts.append(f"summary={compact_repr(node.record.value_summary, max_length=80)}")
         if node.children:
@@ -124,12 +132,12 @@ class ResultRepr:
             # card and a standalone ``node.record.value_summary`` always agree.
             value_rows.extend(node.record.value_summary._display_rows())
         if node.record.stored_value:
-            value_rows.append(("public value", compact_repr(node.record.value, max_length=220)))
+            value_rows.append(("public value", _value_preview(node.record.value, max_length=220)))
         if node.record.stored_raw:
-            value_rows.append(("raw value", compact_repr(node.record.raw_value, max_length=220)))
+            value_rows.append(("raw value", _value_preview(node.record.raw_value, max_length=220)))
         if not value_rows:
             return []
-        return [Section("Value", [Fields(value_rows, nowrap=True, monospace=True, min_width="56rem")])]
+        return [Section("Value", [Fields(value_rows, monospace=True)])]
 
     @staticmethod
     def _node_phase_blocks(node: ResultNode) -> list[Block]:
@@ -156,12 +164,7 @@ class ResultRepr:
         observation = node.run.observation
         if observation is None:
             return []
-        blocks: list[Block] = [
-            Section(
-                "Observation",
-                [Fields(observation._display_rows(), nowrap=True, monospace=True, min_width="42rem")],
-            )
-        ]
+        blocks: list[Block] = [Section("Observation", [Fields(observation._display_rows(), monospace=True)])]
         lines: list[str] = []
         if observation.reads:
             lines.append(f"reads: {ResultRepr._format_field_set(observation.reads)}")
@@ -178,20 +181,28 @@ class ResultRepr:
         error = node.run.error
         if error is None:
             return []
-        blocks: list[Block] = [Section("Error", [Fields(error._display_rows(), nowrap=True)], collapsible=False)]
+        blocks: list[Block] = [Section("Error", [Fields(error._display_rows())], collapsible=False)]
         if error.traceback_text:
-            blocks.append(Section("Traceback", [Pre(error.traceback_text)], open=True))
+            blocks.append(Section("Traceback", [Pre(error.traceback_text)]))
         return blocks
 
     @staticmethod
     def result_node_card(node: ResultNode) -> Card:
         """Build a card showing the node's kind, execution status and retained data."""
         record = node.record
+        preview: list[tuple[str, Any]] = [("label", node.label)]
+        if record.stored_value:
+            preview.append(("value", Code(_value_preview(record.value, max_length=96))))
+        elif record.value_summary is not None:
+            summary = record.value_summary
+            description = summary.python_type
+            if summary.shape is not None:
+                description += f" {summary.shape}"
+            if summary.units:
+                description += f" {summary.units}"
+            preview.append(("summary", Code(description)))
         rows: list[tuple[str, Any]] = [
-            ("label", node.label),
             ("ref", node.ref),
-            ("kind", Badge(display_value(node.kind), "info")),
-            ("status", ResultRepr._status_badge(node.status)),
             (
                 "stored",
                 (
@@ -217,13 +228,14 @@ class ResultRepr:
             ]
         )
         blocks: list[Block] = [
-            metrics,
+            *ResultRepr._node_error_blocks(node),
+            Section("Overview", [Fields(rows), metrics]),
             *ResultRepr._node_value_blocks(node),
             *ResultRepr._node_phase_blocks(node),
             *ResultRepr._node_observer_blocks(node),
-            *ResultRepr._node_error_blocks(node),
         ]
-        return Card("ResultNode", rows, blocks)
+        badges = [Badge(display_value(node.kind), "info"), ResultRepr._status_badge(node.status)]
+        return Card("ResultNode", preview, blocks, badges)
 
     @staticmethod
     def result_node_html(node: ResultNode) -> str:
@@ -233,11 +245,23 @@ class ResultRepr:
     # ── Result ─────────────────────────────────────────────────────────────────
 
     @staticmethod
+    def _root_value(result: Result[Any]) -> str:
+        """Show scalar readings and array metadata without inspecting arbitrary payloads."""
+        value = result.value
+        if result.root.kind == BuiltinKinds.BINND or isinstance(
+            value, (bool, int, float, complex, str, np.generic, np.ndarray, IndexedSimArray)
+        ):
+            return _value_preview(value, max_length=96)
+        return type(value).__name__
+
+    @staticmethod
     def result_repr(result: Result[Any]) -> str:
         """Summarize the result type, success flag, node count and any named outputs or diagnostics."""
-        parts = [f"value={type(result.value).__name__}", f"ok={result.ok}", f"nodes={len(result.nodes)}"]
+        parts = [f"value={ResultRepr._root_value(result)}", f"ok={result.ok}", f"nodes={len(result.nodes)}"]
+        if result.from_store:
+            parts.append("from_store=True")
         if result.named:
-            parts.append(f"named={tuple(result.named.keys())!r}")
+            parts.append(f"named={_named_preview(result.named)}")
         if result.warnings:
             parts.append(f"warnings={len(result.warnings)}")
         if result.errors:
@@ -251,85 +275,88 @@ class ResultRepr:
         perf = result.perf_summary
         hits, misses = perf.cache_hit_count, perf.cache_miss_count
         cache_total = hits + misses
+        hit_rate = f"{hits / cache_total:.0%}" if cache_total else "-"
+        # A large shared graph can round to 100% despite real cache misses.
+        if hits and misses and hit_rate in {"0%", "100%"}:
+            hit_rate = "<1%" if hits < misses else ">99%"
         return Metrics(
             [
                 ("nodes", len(result.nodes)),
                 ("phases", perf.phase_count),
-                ("warnings", len(result.warnings)),
-                ("errors", len(result.errors)),
                 ("time", format_time(perf.total_time_s)),
                 ("cache", f"{hits} hit / {misses} miss"),
-                ("hit rate", f"{hits / cache_total:.0%}" if cache_total else "-"),
+                ("hit rate", hit_rate),
                 ("stores", perf.cache_store_count),
-            ],
-            strip=True,
+            ]
         )
 
     @staticmethod
-    def _result_error_rows(result: Result[Any]) -> list[list[Any]]:
-        rows: list[list[Any]] = []
+    def _result_error_rows(result: Result[Any]) -> list[tuple[str, Any]]:
+        rows: list[tuple[str, Any]] = []
         seen = set()
-        for node in ResultQuery.find_error_nodes(result)[:8]:
+        for node in ResultQuery.find_error_nodes(result):
             if node.run.error is None:
                 continue
             seen.add(id(node.run.error))
-            rows.append(
-                [
-                    ResultQuery.node_label(node, show_ref=True, show_kind=True),
-                    node.run.error.phase or "-",
-                    f"{node.run.error.error_type}: {node.run.error.message}",
-                ]
-            )
+            label = ResultQuery.node_label(node, show_ref=True, show_kind=True)
+            message = f"{node.run.error.error_type}: {node.run.error.message}"
+            rows.append((node.run.error.phase or "-", (Code(label), message)))
         for error in result.errors:
-            if len(rows) == 8:
-                break
             if id(error) in seen:
                 continue
             seen.add(id(error))
-            rows.append(["<run>", error.phase or "-", f"{error.error_type}: {error.message}"])
+            rows.append((error.phase or "run", f"{error.error_type}: {error.message}"))
         return rows
 
     @staticmethod
-    def _result_sections(result: Result[Any]) -> list[Block]:
+    def _over_display_budget(result: Result[Any]) -> bool:
+        """Inspect counts only. A small number of nodes can still have many edges or events."""
+        if len(result.nodes) > _INLINE_GRAPH_LIMIT or len(result.reports.get("cache", "")) > 8192:
+            return True
+        if any(
+            len(items) > _INLINE_GRAPH_LIMIT
+            for items in (
+                result.warnings,
+                result.errors,
+                result.diagnostics.get("named_values", {}),
+                result.diagnostics.get("cache_events", ()),
+            )
+        ):
+            return True
+        edges = phases = 0
+        for node in result.nodes.values():
+            edges += len(node.children)
+            phases += len(node.run.phases)
+            if edges > _INLINE_GRAPH_LIMIT or phases > 4 * _INLINE_GRAPH_LIMIT:
+                return True
+        return False
+
+    @staticmethod
+    def _result_sections(result: Result[Any], *, has_errors: bool) -> list[Section]:
         """The drill-down sections, each named after the attribute that shows it."""
-        sections: list[Block] = []
+        sections: list[Section] = []
         if result.diagnostics.get("named_values"):
             sections.append(
-                Section.drilldown(
-                    "Named values",
-                    "named_values",
-                    lambda: Fields(result.named_values._display_rows(), nowrap=True),
-                    collapsible=False,
-                )
+                Section.drilldown("Named values", "named_values", lambda: Fields(result.named_values._display_rows()))
             )
         if result.warnings:
             sections.append(
                 Section.drilldown(
                     "Warnings",
                     "warnings",
-                    lambda: Table(["#", "message"], list(enumerate(map(str, result.warnings), start=1)), nowrap=True),
-                    collapsible=False,
+                    lambda: Fields([(f"#{i}", str(w)) for i, w in enumerate(result.warnings, start=1)]),
                 )
             )
-        if result.errors or any(node.run.error is not None for node in result.nodes.values()):
+        if has_errors:
             sections.append(
-                Section.drilldown(
-                    "Errors",
-                    "errors",
-                    lambda: Table(["node", "phase", "message"], ResultRepr._result_error_rows(result), nowrap=True),
-                    collapsible=False,
-                )
+                Section.drilldown("Errors", "errors", lambda: Fields(ResultRepr._result_error_rows(result)), open=True)
             )
         provenance = result.provenance
         if provenance is not None:
-            sections.append(
-                Section.drilldown("Provenance", "provenance", lambda: Fields(provenance._display_rows(), nowrap=True))
-            )
+            sections.append(Section.drilldown("Provenance", "provenance", lambda: Fields(provenance._display_rows())))
         sections.extend(
             [
-                Section.drilldown(
-                    "Execution tree", "execution_tree", lambda: Pre(result.execution_tree), open=not result.ok
-                ),
+                Section.drilldown("Execution tree", "execution_tree", lambda: Pre(result.execution_tree)),
                 Section.drilldown("Performance", "performance", lambda: Pre(result.performance.strip())),
                 Section.drilldown("Cache", "cache", lambda: Pre(result.cache.strip())),
             ]
@@ -339,16 +366,42 @@ class ResultRepr:
     @staticmethod
     def result_card(result: Result[Any]) -> Card:
         """Build a display card for the run's root, value type, status and recorded details."""
+        defer = _defer_graph_details(lambda: ResultRepr._over_display_budget(result))
         rows: list[tuple[str, Any]] = [
-            ("root", result.root.label),
-            ("value", type(result.value).__name__),
-            ("status", Badge("ok", "ok") if result.ok else Badge("error", "error")),
+            ("root", result.root.label[:96] if defer else result.root.label),
+            ("value", Code(ResultRepr._root_value(result))),
         ]
         if result.named:
-            rows.append(("named", compact_repr(tuple(result.named.keys()), max_length=96)))
-        if result.provenance is not None and result.provenance.calculator_signature_hash is not None:
-            rows.append(("signature", Code(result.provenance.calculator_signature_hash[:12])))
-        return Card("Result", rows, [ResultRepr._result_metrics(result), *ResultRepr._result_sections(result)])
+            rows.append(("named", _named_preview(result.named)))
+        # A saved or partial run may have a node failure without a collected error.
+        failed = None if result.errors else next((n for n in result.nodes.values() if n.run.error is not None), None)
+        if result.errors:
+            badges = [Badge(f"errors: {len(result.errors)}", "error")]
+        elif failed is not None:
+            badges = [Badge("node error", "error")]
+        else:
+            badges = [Badge("ok", "ok")]
+        if result.from_store:
+            badges.append(Badge("from store", "info"))
+        if result.store_ref is not None and result.store_ref.version_id is not None:
+            rows.append(("version", Code(result.store_ref.version_id)))
+        if result.warnings:
+            badges.append(Badge(f"warnings: {len(result.warnings)}", "warn"))
+        sections = ResultRepr._result_sections(
+            result, has_errors=bool(result.errors) or (failed is not None and not defer)
+        )
+        metrics = ResultRepr._result_metrics(result)
+        if defer:
+            badges.append(Badge("summary"))
+            error = result.errors[0] if result.errors else failed.run.error if failed is not None else None
+            if error is not None:
+                message = error.message if len(error.message) <= 160 else error.message[:157] + "..."
+                rows.append(("first error", f"{error.error_type}: {message}"))
+            if failed is not None:
+                rows.append(("failed node", Code(f".get_node({failed.node_id!r})")))
+            attrs = tuple(section.attr for section in sections if section.attr)
+            return Card("Result", rows, [metrics], badges, deferred_attrs=attrs)
+        return Card("Result", rows, [metrics, *sections], badges)
 
     @staticmethod
     def result_html(result: Result[Any]) -> str:

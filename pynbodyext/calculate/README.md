@@ -44,6 +44,49 @@ includes the root and visits a shared child under each parent.
 | Reuse a result or retrieve a saved version | [ResultStore](store/README.md) |
 | Compare objects and measurements | [SampleTable](sample.py) or [StudyTable](study/table.py) |
 
+## Inspect a recipe or result in a notebook
+
+The rich card previews non-default inputs and the active scope. Expand
+**Overview** for cache and dependency information, **Parameters** for all
+settings including defaults, and **Signature** for the expression and full hash.
+The `not reconstructible` badge means the signature alone cannot rebuild this recipe.
+Nested transform chains show their steps in declaration order. The dependency tree
+keeps the original grouping, so its direct child count can differ from the step count.
+
+Results show the status and a short value preview. Larger arrays show their
+shape, dtype and available units. Expand **Named values** to inspect outputs.
+Collected errors open automatically. Select a node to see its traceback.
+The `from store` badge marks a read from storage. A version ID also appears on
+a freshly saved result. Use `result.store_ref` to retrieve the exact version.
+For the measured data use `result.value` or `result.get("total")`.
+
+Large graphs automatically switch to a **summary**. The card lists reports
+under **on demand**. In a new cell, evaluate just the attribute you need,
+such as `calc.dependency_tree`, `result.execution_tree`, `result.performance`
+or `result.named_values`. For the recipe expression use `calc.to_signature().pretty()`.
+These requests use the existing objects without running the calculation again.
+For a smaller view of a run, try `result.report_node_tree(max_depth=2, max_children=8)`.
+
+The summary omits the report bodies from the notebook file. To include them
+for offline reading, display the object inside a temporary override.
+
+```python
+from IPython.display import display as show
+from pynbodyext.calculate import display
+
+with display.repr_style("rich", details="full"):
+    show(result)
+```
+
+Use `details="summary"` to skip details even for small graphs. The default
+`"auto"` mode estimates expansion before formatting. Very deep or widely
+shared recipes can still be expensive to display in full. A summary skips
+signature checks, so use `calc.to_signature().constructible` to check replay.
+
+When publishing a notebook to GitHub, use `with display.repr_style("simple"):`
+after `from pynbodyext.calculate import display`. This style lists report
+attributes such as `result.execution_tree` for separate inspection.
+
 ## Pass a value or a recipe to a calculator
 
 Suppose a property declares `value: Param[object]` and reads `params["value"]`

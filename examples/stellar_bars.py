@@ -55,7 +55,7 @@ def measure(sim: SimSnap, *, pattern_speed: bool) -> dict[str, Any]:
 
 def main() -> None:
     """Show the measured speeds, saved inputs and three reasons to withhold a value."""
-    print("Fields for the speed query", Bin1D("rxy").queries.describe("pattern_speed2")["particles"])
+    print("Fields for the speed query", Bin1D("rxy", nbins=4).queries.describe("pattern_speed2")["particles"])
     result = measure(synthetic_disc(), pattern_speed=True)
     bar = result["bar"]
     if bar["detected"]:

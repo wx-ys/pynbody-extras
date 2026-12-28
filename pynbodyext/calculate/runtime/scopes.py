@@ -49,7 +49,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from pynbodyext.calculate.display import InfoView, display_value
+from pynbodyext.calculate.display import InfoView, compact_repr, display_value
 from pynbodyext.calculate.interfaces import make_node
 from pynbodyext.calculate.result.enums import BuiltinKinds, RevertPolicy, normalize_revert_policy
 
@@ -61,16 +61,29 @@ if TYPE_CHECKING:
     from pynbodyext.calculate.nodes.transforms import TransformBase
 
 
+def _transform_labels(spec: ScopeSpec) -> str:
+    groups = []
+    for transform in spec.transforms:
+        steps = " -> ".join(transform._step_labels())
+        if transform.name and transform.name != steps:
+            steps = f"{transform.name} ({steps})"
+        groups.append(steps)
+    return " -> ".join(groups)
+
+
+def _filter_label(filt: FilterBase) -> str:
+    return filt.name or compact_repr(filt)
+
+
 def _scope_rows(spec: ScopeSpec) -> list[tuple[str, Any]]:
     """Rows describing a scope; shared by :class:`ScopeSpec` and :class:`Scope`.
 
     Both objects used to build their own table, and disagreed: ``Scope`` showed
     the number of transforms where ``ScopeSpec`` showed their names.
     """
-    transforms = " -> ".join(transform.log_label for transform in spec.transforms) or "-"
     return [
-        ("transforms", transforms),
-        ("filter", spec.filter.log_label if spec.filter is not None else "-"),
+        ("transforms", _transform_labels(spec) or "-"),
+        ("filter", _filter_label(spec.filter) if spec.filter is not None else "-"),
         ("revert", display_value(spec.revert_policy)),
     ]
 
@@ -183,10 +196,9 @@ class ScopeSpec(InfoView):
         """Return a compact human-readable scope label."""
         parts: list[str] = []
         if self.transforms:
-            names = " -> ".join(transform.log_label for transform in self.transforms)
-            parts.append(f"transform={names}")
+            parts.append(f"transform={_transform_labels(self)}")
         if self.filter is not None:
-            parts.append(f"filter={self.filter.log_label}")
+            parts.append(f"filter={_filter_label(self.filter)}")
         if self.revert_policy != RevertPolicy.ALWAYS:
             parts.append(f"revert={self.revert_policy.value}")
         return ", ".join(parts) if parts else "empty"

@@ -158,7 +158,7 @@ def test_percentile_identity_is_available_before_and_after_replay(token, canonic
 
 def test_description_rejects_an_unsupported_weight_without_loading_a_field():
     with pytest.raises(ValueError, match="weight"):
-        Bin1D("x").queries.describe("v.min@mass")
+        Bin1D("x", nbins=1).queries.describe("v.min@mass")
 
 
 @pytest.mark.parametrize("key", [".mean", "v..mean", "v.mean@ ", "v.mean@w@w", "v .mean", "v.p100.000000000000001"])

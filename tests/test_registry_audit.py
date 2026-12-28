@@ -27,7 +27,7 @@ def test_registered_columns_distinguish_visibility_from_geometry(inventory):
     columns = inventory["derived"]
     assert inventory["counts"]["hidden"] == sum(c["hidden"] for c in columns.values())
     assert inventory["counts"]["listed"] == len(columns) - inventory["counts"]["hidden"]
-    rings = Bin1D("rxy").queries
+    rings = Bin1D("rxy", nbins=1).queries
     for name in ("A2", "pattern_speed2", "density", "toomre_q_star", "los_velocity"):
         info = rings.describe(name)
         assert columns[name]["hidden"] is False
@@ -37,7 +37,7 @@ def test_registered_columns_distinguish_visibility_from_geometry(inventory):
     assert columns["gas_fraction"]["has_condition"]
     assert "vel" not in columns["A2"]["particles"]
     assert "vel" in columns["pattern_speed2"]["particles"]
-    assert not Bin1D("x", alias="rxy").queries.describe("A2")["available"]
+    assert not Bin1D("x", nbins=1, alias="rxy").queries.describe("A2")["available"]
     assert inventory["query_factories"]["fourier"]["defaults"]["m"] == 2
     hidden = rings.fourier(m=7).amplitude.name
     assert columns[hidden]["hidden"] and hidden not in rings.names()
@@ -72,7 +72,7 @@ def test_statistic_matchers_are_not_a_finite_list_of_query_strings(inventory):
     assert stats["p16"]["method"] == "legacy"
     assert stats["icdf50"]["method"] == "inverted_cdf"
     assert inventory["transforms"]["abs"]["version"] == 0
-    queries = Bin1D("x").queries
+    queries = Bin1D("x", nbins=1).queries
     examples = inventory["syntax"]["examples"]
     for key in ("v.abs.icdf84.5@mass", "v.mean@w.density", "count.density"):
         info = queries.describe(key)
@@ -111,7 +111,7 @@ from pynbodyext.calculate.bins.registries import DEFAULT_REGISTRY
 from pynbodyext.calculate.bins.science import query_factories
 factories = query_factories()
 definitions = DEFAULT_REGISTRY.derived_definitions()
-assert factories["fourier"] is Bin1D("rxy").queries.fourier
+assert factories["fourier"] is Bin1D("rxy", nbins=1).queries.fourier
 assert definitions["fourier_amplitude"].hidden
 assert definitions["count"] is DEFAULT_REGISTRY.definition("count")
 assert not any(m.startswith("pynbodyext.extensions.profile_posts.") for m in sys.modules)
@@ -222,7 +222,7 @@ assert report["query_factories"]["opaque_factory"]["defaults"] == {"data":"<defa
 def test_factory_outputs_link_back_to_their_registered_columns(inventory):
     factories = inventory["query_factories"]
     columns = inventory["derived"]
-    name = Bin1D("rxy").queries.fourier(m=7).amplitude.name
+    name = Bin1D("rxy", nbins=1).queries.fourier(m=7).amplitude.name
     assert name in factories["fourier"]["outputs"]
     assert columns[name]["selector"].startswith("fourier(")
     for factory, metadata in factories.items():

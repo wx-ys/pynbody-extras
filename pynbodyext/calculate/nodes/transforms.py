@@ -111,7 +111,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Generic, TypeAlias, TypeVar, ca
 from pynbody.snapshot import SimSnap
 from pynbody.transformation import Transformation
 
-from pynbodyext.calculate.display import display_value
+from pynbodyext.calculate.display import _INLINE_GRAPH_LIMIT, display_value
 from pynbodyext.calculate.interfaces import _register_builtin_factory
 from pynbodyext.calculate.params.fields import INIT_VALUES_ATTR, Param
 from pynbodyext.calculate.result.enums import (
@@ -123,6 +123,7 @@ from pynbodyext.calculate.result.enums import (
 )
 from pynbodyext.calculate.runtime import CalcRuntime, TransformRuntime
 from pynbodyext.calculate.runtime.input import NodeInput, TransformResult
+from pynbodyext.calculate.runtime.scopes import _filter_label
 from pynbodyext.calculate.runtime.transform_scope import PipelineTransformScope
 
 from .runtime_base import RuntimeCalculatorBase
@@ -257,6 +258,17 @@ class TransformBase(RuntimeCalculatorBase[TransformResult[HandleT], HandleT], Ge
         if self.measure_filter is not None:
             fields.append(("measure", self.measure_filter))
         return fields
+
+    def _step_labels(self) -> tuple[str, ...]:
+        return (self.log_label,)
+
+    def _repr_summary_rows(self) -> list[tuple[str, Any]]:
+        rows = super()._repr_summary_rows()
+        if self.revert_policy != RevertPolicy.ALWAYS:
+            rows.append(("revert", display_value(self.revert_policy)))
+        if self.measure_filter is not None:
+            rows.append(("measure", _filter_label(self.measure_filter)))
+        return rows
 
     def revert(self, policy: RevertPolicy | str | bool = RevertPolicy.ALWAYS) -> TransformBase[HandleT]:
         """Return a copy with a different revert policy."""
@@ -482,15 +494,38 @@ class TransformChain(TransformBase[tuple[TransformStep, ...]]):
             raise TypeError("Apply measurement filters to individual transforms before chaining.")
         return list(self.transforms)
 
+    def _repr_group(self) -> tuple[str, int]:
+        return "transforms", len(self.transforms)
+
+    def _step_labels(self, *, preview: bool = False) -> tuple[str, ...]:
+        """Walk the declared sequence for display only. A repeated step runs again."""
+        labels: list[str] = []
+        pending = [iter(self.transforms)]
+        visited = 0
+        while pending:
+            step = next(pending[-1], None)
+            if step is None:
+                pending.pop()
+                continue
+            if preview and (len(labels) == 4 or visited == _INLINE_GRAPH_LIMIT):
+                labels.append("...")
+                break
+            visited += 1
+            if isinstance(step, TransformChain):
+                pending.append(iter(step.transforms))
+            else:
+                labels.append(step.log_label[:32] if preview else step.log_label)
+        return tuple(labels)
+
+    def _repr_graph_rows(self) -> list[tuple[str, Any]]:
+        return [*super()._repr_graph_rows(), ("steps", " -> ".join(self._step_labels(preview=True)))]
+
     def _repr_fields(self) -> list[tuple[str | None, Any]]:
-        fields: list[tuple[str | None, Any]] = [("steps", len(self.transforms))]
-        if self.name is not None:
-            fields.append(("name", self.name))
-        return fields
+        return [("steps", len(self._step_labels())), *super()._repr_fields()]
 
     def _repr_summary_rows(self) -> list[tuple[str, Any]]:
         rows = super()._repr_summary_rows()
-        rows.append(("steps", " -> ".join(transform.log_label for transform in self.transforms)))
+        rows.append(("steps", " -> ".join(self._step_labels())))
         return rows
 
     def build_handle(self, sim: SimSnap, target: TransformTarget, params: Any = None) -> tuple[TransformStep, ...]:

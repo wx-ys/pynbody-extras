@@ -127,6 +127,18 @@ def test_both_styles_render_every_object() -> None:
             assert bundle["text/html"]
 
 
+def test_plain_only_bundle_never_builds_html_reports(monkeypatch) -> None:
+    def unexpected(self):
+        raise AssertionError("built an unrequested notebook card")
+
+    for obj in _renderables():
+        with monkeypatch.context() as patch:
+            patch.setattr(type(obj), "_repr_card", unexpected)
+            assert set(obj._repr_mimebundle_(include={"text/plain"})) == {"text/plain"}
+            assert set(obj._repr_mimebundle_(exclude={"text/html"})) == {"text/plain"}
+            assert obj._repr_mimebundle_(include={"text/html"}, exclude={"text/html"}) == {}
+
+
 def test_unknown_style_is_refused() -> None:
     with pytest.raises(ValueError, match="unknown repr style"):
         set_repr_style("fancy")
@@ -250,6 +262,45 @@ def test_the_rich_card_folds_collapsible_sections() -> None:
 def test_card_lists_nested_drilldowns() -> None:
     card = Card("Nested", blocks=[Section("Outer", [Section("Inner", [Pre("x")], attr="inner")], attr="outer")])
     assert card.drilldown_attrs() == ("outer", "inner")
+
+
+def test_detail_override_is_nested_and_independent_of_report_access() -> None:
+    recipe = make_pipeline()
+    result = recipe.run(make_sim())
+    tree = recipe.dependency_tree
+    report = result.execution_tree
+    with pytest.raises(ValueError, match="unknown repr details"), repr_style("rich", details="large"):
+        pass
+    with repr_style("rich", details="summary"):
+        assert "<code>.dependency_tree</code>" in recipe._repr_html_()
+        assert "<code>.execution_tree</code>" in result._repr_html_()
+        assert recipe.dependency_tree == tree and result.execution_tree == report
+        with repr_style("simple"):
+            assert ".to_signature().pretty()" in recipe._repr_html_()
+        with repr_style("rich", details="auto"):
+            assert "<summary>Signature</summary>" in recipe._repr_html_()
+        assert "<summary>Signature</summary>" not in recipe._repr_html_()
+    assert "<summary>Signature</summary>" in recipe._repr_html_()
+    assert "<summary>Execution tree</summary>" in result._repr_html_()
+
+
+def test_detail_mode_cannot_change_recipe_key_order_or_signature() -> None:
+    from pynbodyext.calculate import Pipeline
+    from pynbodyext.calculate.nodes.expr import ConstantProperty
+    from pynbodyext.calculate.result.signature import calculator_to_signature
+    from pynbodyext.properties import ParamSum
+
+    # Mapping keys are sorted by repr. Two identical-sized pipelines with
+    # different output names must retain their ordering in every display mode.
+    a = Pipeline({"z": ParamSum("mass")})
+    b = Pipeline({"a": ParamSum("mass")})
+    recipe = ConstantProperty({a: 1, b: 2})
+    expected = calculator_to_signature(recipe).hash
+    original = repr(a)
+    for mode in ("summary", "full", "auto"):
+        with repr_style("rich", details=mode):
+            assert calculator_to_signature(recipe).hash == expected
+            assert repr(a) == original
 
 
 def test_a_style_can_be_registered() -> None:

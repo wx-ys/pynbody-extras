@@ -329,6 +329,12 @@ class OpProperty(PropertyBase[Any]):
         """List the operation's operand calculators in evaluation order."""
         return list(self.operands)
 
+    def _repr_group(self) -> tuple[str, int]:
+        return "operands", len(self.operands)
+
+    def _repr_graph_rows(self) -> list[tuple[str, Any]]:
+        return [("op", self.op_name), *super()._repr_graph_rows()]
+
     def _repr_fields(self) -> list[tuple[str | None, Any]]:
         fields: list[tuple[str | None, Any]] = [("op", self.op_name), ("operands", len(self.operands))]
         if self.name is not None:

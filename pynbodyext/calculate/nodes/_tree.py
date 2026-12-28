@@ -9,12 +9,60 @@ class hierarchy in :mod:`pynbodyext.calculate.nodes.base`.
 
 from __future__ import annotations
 
+from collections import Counter
+from dataclasses import is_dataclass
 from typing import TYPE_CHECKING, Any
 
-from pynbodyext.calculate.display import hidden_summary, tree_lines
+from pynbodyext.calculate.display import _INLINE_GRAPH_LIMIT, hidden_summary, tree_lines
 
 if TYPE_CHECKING:
     from pynbodyext.calculate.nodes.base import CalculatorBase
+
+
+def over_display_budget(root: CalculatorBase[Any, Any]) -> bool:
+    """Bound the expanded recipe, including repeated references in a shared DAG.
+
+    Tree labels and signatures may expand the same input at every use. Walking
+    unique children or building a truncated tree would miss that cost. Count
+    occurrences when queued, so the stack and the number of probes stay small.
+    """
+    pending = [(root, 1, 1)]
+    remaining = _INLINE_GRAPH_LIMIT - 1
+    while pending:
+        node, depth, copies = pending.pop()
+        if depth > 16:
+            return True
+        group = node._repr_group()
+        if group is not None and group[1] * copies > remaining:
+            return True
+        scope = node.scope
+        remaining -= (len(scope.transforms) + int(scope.filter is not None)) * copies
+        if remaining < 0:
+            return True
+        pending.extend((child, depth + 1, copies) for child in scope.dependencies())
+        declared = node.declared_dependencies()
+        # A hand-written wrapper can encode each child twice, in both its
+        # identity payload and its dependencies. Allow for this without
+        # invoking signature_payload() or walking the child a second time.
+        if group is None and not is_dataclass(node):
+            copies *= 2
+        remaining -= len(declared) * copies
+        if remaining < 0:
+            return True
+        pending.extend((child, depth + 1, copies) for child in declared)
+        if node.dynamic_param_specs:
+            # Declarative nodes also expose their dynamic fields as declared
+            # dependencies. Match one occurrence at a time across the two lists.
+            covered = Counter(map(id, declared))
+            for child in node.dynamic_param_dependencies():
+                if covered[id(child)]:
+                    covered[id(child)] -= 1
+                    continue
+                remaining -= copies
+                if remaining < 0:
+                    return True
+                pending.append((child, depth + 1, copies))
+    return False
 
 
 def kind_label(kind: str, *, compact: bool) -> str:

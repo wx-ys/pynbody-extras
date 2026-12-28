@@ -52,7 +52,7 @@ def test_key_refuses_unreplayable_or_unregistered_recipes():
         def calculate(self, sim, params=None):
             return 1
 
-    for recipe in (Bin1D("r", edges=np.arange(200)), Bin1D("x").with_active([lambda sim: len(sim)])):
+    for recipe in (Bin1D("r", edges=np.arange(200)), Bin1D("x", nbins=1).with_active([lambda sim: len(sim)])):
         with pytest.raises(ValueError, match="edges|active"):
             _ = recipe.signature_key
     with pytest.raises(ValueError, match="registered"):
