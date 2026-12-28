@@ -10,7 +10,7 @@ from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.kernels.environment import _AMBIENT, _density_from_positions, _positive, _validate_neighbours
 from pynbodyext.kernels.neighbourhood import minimum_image
-from pynbodyext.util._particle_fields import gas_scalar
+from pynbodyext.util._particle_fields import gas_scalar, stored_field
 
 __all__ = ["NeighbourDensity", "CenterOffset", "SatelliteEnvironment"]
 
@@ -140,8 +140,7 @@ class CenterOffset(PropertyBase[dict[str, Any]]):
         if params.reference is not None:
             center = _vector(params.reference, "reference")
         elif len(sim):
-            with sim.lazy_derive_off:
-                phi = np.asarray(sim["phi"])
+            phi = np.asarray(stored_field(sim, "phi"))
             if phi.shape != (len(sim),) or not np.isfinite(phi).all():
                 raise ValueError("phi must contain finite scalar potentials.")
             center = _vector(sim["pos"][np.argmin(phi)].in_units("kpc"), "potential minimum")

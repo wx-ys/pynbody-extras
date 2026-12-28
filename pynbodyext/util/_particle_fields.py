@@ -6,6 +6,8 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 from pynbody import units
+from pynbody.snapshot.copy_on_access import CopyOnAccessSimSnap
+from pynbody.snapshot.subsnap import FamilySubSnap
 
 from pynbodyext.util.arrays import box_length, physical_unit
 
@@ -14,10 +16,138 @@ if TYPE_CHECKING:
     from pynbody.snapshot import SimSnap
 
 
+class ParticleFamilyView(FamilySubSnap):
+    """Keep native family reads, but reject a global array hiding the requested field."""
+
+    def __getitem__(self, item: Any) -> Any:
+        # SimArray.sim applies the family at every level of a sliced array's
+        # base chain. Keep the owning view so writes still reach _dirty below.
+        if item is self._unifamily and item is not None:
+            return self
+        return super().__getitem__(item)
+
+    def _get_array(self, name: str, index: Any = None, always_writable: bool = False) -> Any:
+        # Check at read time, including reads delegated by a further slice.
+        # A sibling calculation can populate a global array after selection.
+        root = self.ancestor
+        while True:
+            if name in root.family_keys(self._unifamily) and name in root.keys():
+                raise ValueError(
+                    f"Global field {name!r} shadows the stored {self._unifamily.name} field. "
+                    "Run the family measurement separately on a freshly loaded snapshot."
+                )
+            if not isinstance(root, CopyOnAccessSimSnap):
+                break
+            # A cache fork can copy the shadowing value without copying both
+            # names. Check its source as well, without triggering field loads.
+            root = root._copy_from.ancestor
+        return super()._get_array(name, index, always_writable)
+
+    def _dirty(self, name: str) -> None:
+        # A single-family SimSnap stores derived arrays globally. In 2.8 a
+        # family write otherwise tries to delete them from a subview.
+        self.ancestor._dirty(name)
+
+
+class ParticleCopy(CopyOnAccessSimSnap):
+    """Copy only supplied columns, leaving recipes linked to this fork's inputs."""
+
+    def __init__(self, base: SimSnap):
+        # CopyOnAccessSimSnap appends to a string filename, even for Path inputs.
+        super().__init__(base if isinstance(base.filename, str) else base[:])
+        self._file_units_system = list(base._file_units_system)
+
+    def derivable_keys(self) -> list[str]:
+        """Include recipes inherited by the original reader."""
+        return list(dict.fromkeys([*super().derivable_keys(), *self._copy_from.derivable_keys()]))
+
+    def find_deriving_function(self, name: str) -> Any:
+        # pynbody 2.8 checks just the underlying class's own registry. Use
+        # its normal MRO lookup so inherited format-specific recipes win too.
+        return self._copy_from.find_deriving_function(name) or super().find_deriving_function(name)
+
+    def loadable_keys(self, fam: Any = None) -> list[str]:
+        """Report only copyable columns. A warm family recipe is still derivable."""
+        return [k for k in super().loadable_keys(fam) if not self._copy_from.is_derived_array(k, fam)]
+
+    def _load_array(self, array_name: str, fam: Any = None) -> None:
+        if self._copy_from.is_derived_array(array_name, fam):
+            raise OSError("Recompute derived arrays in the fork.")
+        super()._load_array(array_name, fam)
+
+    def _get_preferred_dtype(self, array_name: str) -> Any:
+        # CopyOnAccess assigns through __setitem__. During a lazy load,
+        # keep the incoming dtype even if a narrower sibling was read first.
+        if self.delay_promotion:
+            return None
+        return super()._get_preferred_dtype(array_name)
+
+    def _promote_family_array(
+        self, name: str, ndim: int = 1, dtype: Any = None, derived: bool = False, shared: Any = None
+    ) -> Any:
+        # At the end of the load pynbody has checked the dtype kinds, but
+        # 2.8 would choose the first family's width, even for uint64 IDs.
+        if not self.delay_promotion and dtype is None and self.has_family_key(name):
+            parts = tuple(self._family_arrays[name].values())
+            first = parts[0]
+            for part in parts[1:]:
+                # A selection can cover only families with the same key
+                # but different meanings. Keep such columns family-local.
+                if part.shape[1:] != first.shape[1:] or units.has_unit(part) != units.has_unit(first):
+                    return None
+                if units.has_unit(part) and part.units != first.units:
+                    if first.dtype.kind in "iu":
+                        return None  # A unit conversion could truncate an integer.
+                    try:
+                        part.units.ratio(first.units, **self.conversion_context())
+                    except units.UnitsException:
+                        return None
+            dtype = np.result_type(*(part.dtype for part in parts))
+        return super()._promote_family_array(name, ndim, dtype, derived, shared)
+
+
 def check_field_names(*names: str) -> None:
     """Validate particle column names without selecting a particle population."""
     if any(not isinstance(name, str) or not name.strip() for name in names):
         raise ValueError("Field names must be nonempty strings.")
+
+
+def particle_field(sim: SimSnap, name: str) -> Any:
+    """Read supplied data or an explicitly enabled per-particle definition.
+
+    Keep implicit SPH estimates and thermal models disabled where measurements
+    require supplied data. A local definition must also work on a cold cache.
+    """
+    if getattr(sim.find_deriving_function(name), "_pynbodyext_particle_field", False):
+        return sim[name]
+    return stored_field(sim, name)
+
+
+def stored_field(sim: SimSnap, name: str) -> Any:
+    """Require a supplied column regardless of the state of pynbody's cache."""
+    if sim.is_derived_array(name):
+        # lazy_derive_off only blocks cold derivation. A previous access must
+        # not turn a model estimate into supplied data.
+        raise KeyError(f"Supply a stored particle field for {name!r}.")
+    with sim.lazy_derive_off:
+        return sim[name]
+
+
+def mass_fraction(sim: SimSnap, source: Any, element: str, *, readonly: bool = False) -> np.ndarray:
+    """Resolve a gas mass fraction from an element table, scalar field or validated constant."""
+    if isinstance(source, tuple):
+        field, i = source
+        table = particle_field(sim, field)
+        if table.ndim != 2 or table.shape[1] <= i:
+            raise ValueError(f"Expected an element table with column {i} in {field}.")
+        values = gas_scalar(sim, table[:, i], "1", role=field, readonly=readonly)
+    elif isinstance(source, str):
+        values = gas_scalar(sim, source, "1", readonly=readonly)
+    else:
+        values = np.full(len(sim), source, dtype=float)
+    if np.any(values > 1):
+        raise ValueError(f"{element} mass fraction exceeds unity.")
+    return values
 
 
 def _real_scalar(value: Any) -> bool:
@@ -59,8 +189,7 @@ def gas_scalar(
 ) -> np.ndarray:
     """Read a supplied scalar name or an explicitly resolved, aligned gas field."""
     name = role or (field if isinstance(field, str) else "Gas input")
-    with sim.lazy_derive_off:
-        array = sim[field] if isinstance(field, str) else field
+    array = particle_field(sim, field) if isinstance(field, str) else field
     raw = np.asarray(array)
     if raw.shape != (len(sim),) or raw.dtype.kind not in "iuf":
         raise ValueError(f"{name} must contain one real value per particle.")
@@ -89,8 +218,7 @@ def scalar_weights(
         if mass is None:
             mass = gas_scalar(sim, field, "Msol", readonly=readonly, borrow_single=borrow_single)
         return mass, units.Unit("Msol")
-    with sim.lazy_derive_off:
-        array = sim[field]
+    array = particle_field(sim, field)
     unit = physical_unit(array.units) if units.has_unit(array) else "1"
     return gas_scalar(sim, array, unit, role=field, readonly=readonly, borrow_single=borrow_single), unit
 
@@ -116,9 +244,9 @@ def _read(
     allow_missing: bool = False,
     readonly: bool = False,
     borrow_single: bool = False,
+    column: Any = None,
 ) -> tuple[np.ndarray, Any]:
-    with sim.lazy_derive_off:
-        array = sim[name]
+    array = particle_field(sim, name) if column is None else column
     raw = np.asarray(array)
     if raw.shape[:1] != (len(sim),) or raw.dtype.kind not in "iuf":
         raise ValueError(f"{name} must have one real scalar or array per particle.")
@@ -174,9 +302,8 @@ def particle_column(sim: SimSnap, name: str) -> Any:
     """Convert physical units, keeping dimensionless integer targets and companions exact."""
     from pynbody.array import SimArray
 
-    with sim.lazy_derive_off:
-        column = sim[name]
+    column = particle_field(sim, name)
     if column.dtype.kind in "iu" and (not units.has_unit(column) or column.units == units.Unit("1")):
         return column
-    values, unit = _read(sim, name, None, allow_missing=True)
+    values, unit = _read(sim, name, None, allow_missing=True, column=column)
     return SimArray(values, unit)

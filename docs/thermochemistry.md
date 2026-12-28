@@ -2,6 +2,8 @@
 
 [简体中文](thermochemistry.zh-CN.md) · [Measurements](../pynbodyext/properties/README.md) · [Validation](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0088/en.md) · [Decision](adr/0078-thermochemistry.md)
 
+Use the [native gas fields](../pynbodyext/snapshots/README.md) for fixed per-particle conventions such as `gas["mNeutral"]` or `gas["temp_ideal"]`. The calculators below own the model choices, joint validation and recorded recipes.
+
 Choose the least demanding model that answers the question.
 
 | Available information | Measurement | Main limitation |

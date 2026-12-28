@@ -49,6 +49,7 @@ _LAYERS = {
     "pynbodyext._native": "root",
     "pynbodyext.util": "util",
     "pynbodyext.kernels": "kernels",
+    "pynbodyext.snapshots": "snapshots",
     "pynbodyext.products": "products",
     "pynbodyext.imaging": "imaging",
     "pynbodyext.plot": "plot",

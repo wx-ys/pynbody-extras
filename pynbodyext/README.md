@@ -6,6 +6,7 @@
 
 | Goal | Python entry point | Where to look |
 | --- | --- | --- |
+| Load a snapshot or derive a gas field | `pynbody.load`, `pynbodyext.snapshots` | [Native readers and gas fields](snapshots/README.md) |
 | Select particles and set the reference frame | `.filter(...)` and `.transform(...)` | [Filters](filters/README.md) and [transforms](transforms/README.md) |
 | Measure a galaxy, compare catalogues or analyse gas | `pynbodyext.properties` | [Measurements by topic](properties/README.md) |
 | Build a radial profile or a map | `Bin1D`, `BinND` | [Bins and queries](calculate/bins/README.md) and [migration by measurement](calculate/bins/MIGRATION.md) |

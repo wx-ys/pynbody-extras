@@ -23,4 +23,6 @@ assert i.tolist() == [2, 0, 2] and j.tolist() == [0, 2, 3]
 - [perf.py](perf.py) measures elapsed time and memory usage with `profile_block` and `PerfStats`.
 - [default.mplstyle](default.mplstyle) defines the project's Matplotlib style.
 
-[Particle fields](_particle_fields.py) converts aligned scalar fields with snapshot context. [SPH chords](_sph_chords.py) clips finite rays for sightlines and cameras. These internal helpers take no calculator or display settings.
+[Particle fields](_particle_fields.py) converts aligned scalar fields with snapshot context. Use `stored_field` for supplied IDs, simulator flags and measured vectors. It checks for a cached derivation and disables implicit derivation during the read. Use `particle_field` when a measurement also accepts the [local gas definitions](../snapshots/README.md). Use ordinary snapshot indexing for unrestricted native derivation. A copy-on-access fork recomputes a cached recipe from its own inputs. Leave its source unchanged.
+
+[SPH chords](_sph_chords.py) clips finite rays for sightlines and cameras. These internal helpers take no calculator or display settings.

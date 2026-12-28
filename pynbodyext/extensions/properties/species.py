@@ -15,13 +15,12 @@ from pynbodyext.extensions.properties._gas_composition import (
     _SPECIFIC,
     _check_fraction_source,
     _composition,
-    _hydrogen_density,
     _net_rates,
     _physical_field,
     _SpeciesFields,
     _specific_rate,
 )
-from pynbodyext.kernels.thermochemistry import PROTON as _MP
+from pynbodyext.kernels.thermochemistry import PROTON as _MP, species_density
 from pynbodyext.util._particle_fields import gas_scalar
 
 __all__ = ["GasSpecies"]
@@ -217,7 +216,7 @@ class GasSpecies(_SpeciesFields, PropertyBase[dict[str, SimArray]]):
                 raise ValueError(f"Fraction {field} exceeds unity.")
             accounted += fraction
             nuclei = densities["nH"] if per_h else rho / _MP
-            densities[output] = _hydrogen_density(output, nuclei, fraction)
+            densities[output] = species_density(output, nuclei, fraction)
         if np.any(accounted > (1 if per_h else x) * _BUDGET_LIMIT):
             raise ValueError("Supplied species exceed the hydrogen budget.")
         if params.electron_abundance is not None:

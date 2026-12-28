@@ -15,7 +15,7 @@ from pynbodyext.calculate.bins.science import query_factory
 from pynbodyext.kernels.extrema import _gather, _integer_column
 from pynbodyext.kernels.values import _reject_masked
 from pynbodyext.util._integers import is_integer
-from pynbodyext.util._particle_fields import check_field_names as _name, particle_column
+from pynbodyext.util._particle_fields import check_field_names as _name, particle_column, stored_field
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -157,8 +157,7 @@ def extrema(field: str, *, mode: str = "max", id_field: str | None = "iord") -> 
 
 def _sample(bins: ParticleInputs, index: np.ndarray, key: str, field: str) -> np.ndarray:
     if key == "id":
-        with bins.sim.lazy_derive_off:
-            ids = bins.sim[field]
+        ids = stored_field(bins.sim, field)
         _reject_masked(ids)
         column = _integer_column(ids, "ids")
     else:

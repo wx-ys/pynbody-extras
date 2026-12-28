@@ -4,7 +4,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from pynbody.snapshot import SimSnap
+
 from pynbodyext.orm.loading import load_snapshot
+from pynbodyext.util._particle_fields import ParticleCopy
 
 if TYPE_CHECKING:
     from pynbodyext.orm import AnalysisRepository, LoadedInput, SnapshotLoader
@@ -46,14 +49,20 @@ class ParticleCache:
 
 def isolated_root(source: Any, *, for_frame: bool = False) -> Any:
     """Copy fields on demand at root level so all saved indices stay root-relative."""
-    # A full slice gives pynbody a string name even for Path-backed HDF snapshots.
-    root = source[:].get_copy_on_access_simsnap()
-    root._file_units_system = list(source._file_units_system)
+    # Keep a custom reader's hook. For ordinary sources, rederive warmed
+    # columns from this fork's inputs instead of treating them as supplied.
+    if type(source).get_copy_on_access_simsnap is SimSnap.get_copy_on_access_simsnap:
+        root = ParticleCopy(source)
+    else:
+        root = source.get_copy_on_access_simsnap()
+    root.partial_load = True
     if not for_frame:
         # A full-root fork still denotes the original file. A replayed, transformed
         # frame deliberately keeps pynbody's synthetic name and partial status.
         root._filename = source.filename
         root.partial_load = (
-            source.partial_load or getattr(getattr(source, "_load_control", None), "_ids", None) is not None
+            source is not source.ancestor
+            or source.partial_load
+            or getattr(getattr(source, "_load_control", None), "_ids", None) is not None
         )
     return root

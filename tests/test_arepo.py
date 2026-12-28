@@ -4,6 +4,7 @@ import h5py
 import numpy as np
 import pytest
 from pynbody.array import SimArray
+from pynbody.util.hdf_bulk_read import BulkReader
 
 from pynbodyext.properties import ArepoSnapshot, chunked_profile, inspect_arepo, iter_arepo_particles
 
@@ -59,6 +60,23 @@ def reads(monkeypatch):
         return original(ds, key)
 
     monkeypatch.setattr(h5py.Dataset, "__getitem__", get)
+    # pynbody can read these rows directly, bypassing h5py. Observe both
+    # paths, counting each logical request exactly once.
+    open_source = BulkReader.open
+
+    def track(reader, ds):
+        source = open_source(reader, ds)
+        if source is ds:
+            return source
+
+        class Tracked:
+            def __getitem__(self, key):
+                calls.append((ds.name, key))
+                return source[key]
+
+        return Tracked()
+
+    monkeypatch.setattr(BulkReader, "open", track)
     return calls
 
 
@@ -214,6 +232,64 @@ def test_explicit_units_required_for_extra_columns(snapshot):
         inspect_arepo(snapshot, fields=("Extra",))
 
 
+@pytest.mark.parametrize("short", [True, False])
+def test_mapped_shard_columns_preserve_requested_keys_and_selection(tmp_path, reads, short):
+    for i in range(2):
+        path = tmp_path / f"snap.{i}.hdf5"
+        _write(path, i, 2)
+        if i:
+            with h5py.File(path, "r+") as file:
+                file.move("PartType0/Masses", "PartType0/Mass")
+                file.move("PartType0/Velocities", "PartType0/Velocity")
+                file.move("PartType4/GFM_StellarFormationTime", "PartType4/StellarFormationTime")
+    fields = ("Mass", "Velocity") if short else ("Masses", "Velocities")
+    info = inspect_arepo(tmp_path, fields=fields)
+    assert info.fields == fields and tuple(info.units) == fields and not reads
+    gas = list(iter_arepo_particles(tmp_path, fields=fields))
+    assert len(gas) == 2 and len(reads) == 4
+    for block in gas:
+        assert tuple(block) == fields
+        np.testing.assert_allclose(block[fields[0]].in_units("Msol"), np.arange(1, 5) * 2e10)
+        np.testing.assert_allclose(block[fields[1]].in_units("km s^-1"), 4.0)
+    reads.clear()
+    time = "StellarFormationTime" if short else "GFM_StellarFormationTime"
+    stars = list(iter_arepo_particles(tmp_path, family="star", fields=(time, "ParticleIDs")))
+    assert len(stars) == 2 and len(reads) == 4
+    for block in stars:
+        np.testing.assert_allclose(block[time], [0.2])
+        np.testing.assert_array_equal(block["ParticleIDs"], [3])
+    dm = list(iter_arepo_particles(tmp_path, family="dm", fields=(fields[0],)))
+    assert len(dm) == 2
+    for block in dm:
+        np.testing.assert_allclose(block[fields[0]].in_units("Msol"), [1e10])
+
+
+def test_stream_rejects_ambiguous_columns_without_reading(snapshot, reads):
+    with pytest.raises(ValueError, match="alias"):
+        inspect_arepo(snapshot, fields=("Mass", "Masses"))
+    with h5py.File(snapshot, "r+") as file:
+        file["PartType1/Mass"] = [0.5]
+        file["PartType0/Velocity"] = np.zeros((4, 3))
+    with pytest.raises(ValueError, match="MassTable"):
+        inspect_arepo(snapshot, fields=("Masses",), family="dm")
+    with pytest.raises(ValueError, match="Ambiguous"):
+        inspect_arepo(snapshot, fields=("Velocities",))
+    assert not reads
+
+
+def test_stream_agrees_on_known_gas_scalars_and_validates_explicit_units(snapshot):
+    with h5py.File(snapshot, "r+") as file:
+        file["PartType0/Temperature"] = np.full(4, 5e3)
+        file["PartType0/HIMassFraction"] = np.full(4, 0.25)
+    fields = ("HIMassFraction", "Temperature")
+    for declared in (None, {"Temperature": "K", "HIMassFraction": "1"}):
+        block = next(iter_arepo_particles(snapshot, fields=fields, field_units=declared))
+        np.testing.assert_allclose(block["Temperature"].in_units("K"), 5e3)
+        np.testing.assert_allclose(block["HIMassFraction"].in_units("1"), 0.25)
+    with pytest.raises(ValueError, match="HIMassFraction"):
+        inspect_arepo(snapshot, fields=fields, field_units={"HIMassFraction": "kpc"})
+
+
 @pytest.mark.parametrize("key, value", [("to_cgs", 1.0), ("length_scaling", 0), ("velocity_scaling", 1)])
 def test_inconsistent_physical_conventions_fail_preflight(snapshot, key, value, reads):
     with h5py.File(snapshot, "r+") as f:
@@ -267,3 +343,25 @@ def test_empty_region_preserves_coordinate_dtype(snapshot):
     empty, full = select(6), select(0)
     assert len(full) == 1 and len(empty) == 0
     assert empty.dtype == full.dtype
+
+
+def test_many_shards_release_handles_on_iteration_and_early_close(tmp_path, monkeypatch):
+    from pynbodyext.snapshots.arepo import ArepoFiles
+
+    files = []
+    original = ArepoFiles._open_file
+
+    def observe(manager, filename, mode):
+        assert not any(f.id.valid for f in files)
+        opened = original(manager, filename, mode)
+        files.append(opened)
+        return opened
+
+    for i in range(33):
+        _write(tmp_path / f"snap.{i}.hdf5", i, 33)
+    monkeypatch.setattr(ArepoFiles, "_open_file", observe)
+    parts = iter_arepo_particles(tmp_path, fields=("ParticleIDs",), chunk_size=3)
+    np.testing.assert_array_equal(next(parts)["ParticleIDs"], np.arange(3, dtype="u8") + np.uint64(BIG))
+    assert sum(f.id.valid for f in files) == 1
+    parts.close()
+    assert not any(f.id.valid for f in files)

@@ -23,7 +23,7 @@ file, so a halo is matched by its particles and not only by a catalogue number
 that a re-run halo finder may reuse.
 
 What the identity cannot see, and therefore makes session-only: a snapshot with no
-file (``pynbody.new``), a partial file load without an explicit logical loader,
+file (``pynbody.new``), a partial load or custom reader without a named logical loader,
 and a snapshot with a pynbody transformation still applied
 (``sim.translate``, ``analysis.center``, a rotation) — its positions are no longer
 the file's.  Apply such transformations inside the calculator graph instead
@@ -130,7 +130,7 @@ def snapshot_identity(sim: Any) -> tuple[Any, ...]:
     """Stable provider for pynbody snapshots: file path, plus halo or particle subset.
 
     Falls back to :func:`id_based_sim_identity` (a session-only identity) for a
-    snapshot without a file, a partial load or an active transformation. See the
+    snapshot without a file, an unaddressed reader or selection, or an active transformation. See the
     module documentation.
 
     Examples
@@ -154,14 +154,15 @@ def snapshot_identity(sim: Any) -> tuple[Any, ...]:
     return _snapshot_view_identity(sim, ancestor, (STABLE_TAG, path))
 
 
-def _unaddressed_partial(root: Any, signature: SimIdentity) -> bool:
-    """Partial root indices require a logical loader that reproduces that particle space."""
-    partial = (
-        getattr(root, "partial_load", False)
+def _requires_named_loader(root: Any, signature: SimIdentity) -> bool:
+    """Replay must reproduce both the particle space and its field/unit conventions."""
+    requires_loader = (
+        getattr(root, "_requires_explicit_loader", False)
+        or getattr(root, "partial_load", False)
         or getattr(root, "incomplete_file_set", False)
         or getattr(getattr(root, "_load_control", None), "_ids", None) is not None
     )
-    return bool(partial) and not (
+    return bool(requires_loader) and not (
         len(signature) >= 7
         and signature[:2] == (STABLE_TAG, "pynbodyext.logical-snapshot/v1")
         and signature[6] != "default"
@@ -169,9 +170,9 @@ def _unaddressed_partial(root: Any, signature: SimIdentity) -> bool:
 
 
 def _effective_identity(sim: Any, provider: SimIdentityProvider) -> SimIdentity:
-    """Apply the same partial-load policy to caller-provided identities as to built-in ones."""
+    """Apply the same replay policy to caller-provided identities as to built-in ones."""
     signature = tuple(provider(sim))
-    if _unaddressed_partial(getattr(sim, "ancestor", sim), signature):
+    if _requires_named_loader(getattr(sim, "ancestor", sim), signature):
         return id_based_sim_identity(sim)
     return signature
 
@@ -197,7 +198,7 @@ def _pinned_provider(
 
 def _snapshot_view_identity(sim: Any, ancestor: Any, base: tuple[Any, ...]) -> tuple[Any, ...]:
     """Append the existing halo/subset address to a path or logical root identity."""
-    if _unaddressed_partial(ancestor, base):
+    if _requires_named_loader(ancestor, base):
         return id_based_sim_identity(sim)
     if sim is ancestor:
         return base

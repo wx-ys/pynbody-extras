@@ -80,7 +80,19 @@ in a 0.01 × 1 × 2 kpc box. Older kernels can take seconds per query.
 
 ## Check a split AREPO gas snapshot
 
-[Snapshot mesh checks](compare/viz_snapshot_mesh.py) read the HDF5 shards and use the scaling attributes for coordinates, masses, velocities and internal energy. Inspect the input first.
+[Compare native reads with the bounded stream](compare/snapshot_io.py) for a public cosmological box or a set of TNG zoom outputs. The check walks all material rows and compares a sparse sample of every material type, including ordered IDs and available gas fields. It reports ID digests, wall time and peak traced allocations in bytes. RSS and the filesystem cache are outside that measure. Use the default family mapping, standard column names and ID-only tracers. Keep the inputs fixed across runs.
+
+```sh
+uv run --no-sync python benchmarks/compare/snapshot_io.py --all-ids testdata/arepo/cosmobox_015.hdf5
+uv run --no-sync python benchmarks/compare/snapshot_io.py --physical-first --rows 64 --chunk-size 131072 /path/to/snapdir_099
+uv run --no-sync python benchmarks/compare/snapshot_io.py --repeat-opens 5 testdata/arepo/cosmobox_015.hdf5
+```
+
+Use `--all-ids` to check the complete native ID column against the per-type stream digests. This extra check needs memory for that column. Omit the flag for a bounded comparison.
+
+Use `--repeat-opens` separately to diagnose retention. After a warm-up it reads up to eight material IDs from each file and fork, alternates snapshot order, checks that roots, copies and HDF5 handles are released, and reports traced bytes left after collection. Compare trends across versions on the same inputs. The [h5py registry fix](../docs/adr/0080-snapshot-boundary.md) matters even for small partial reads.
+
+[Snapshot mesh checks](compare/viz_snapshot_mesh.py) validate the schema and use the ordinary pynbody reader's CGS attributes for coordinates, masses, velocities and internal energy. This maintains the reference mesh convention. Inspect the input first.
 
 ```sh
 uv run --no-sync python benchmarks/compare/viz_snapshot_mesh.py --snapshot /path/to/snapdir_198 --inspect

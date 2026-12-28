@@ -73,7 +73,19 @@ DTFE 还核对盒体积和顶点密度的积分总质量。共线算例在 0.01 
 
 ## 用分文件 AREPO 气体快照核验
 
-[快照网格检查](compare/viz_snapshot_mesh.py) 读取 HDF5 分文件，并按数据集属性换算坐标、质量、速度与比内能。先检查输入。
+可对公开宇宙学盒子或多个 TNG 缩放模拟输出[比对原生读取与分块流](compare/snapshot_io.py)。脚本遍历有质量粒子的全部行，逐类型对照稀疏样本的 ID 顺序、物理量和可用的气体字段，报告 ID 摘要、实际耗时和跟踪到的峰值分配字节数。峰值不表示进程驻留内存，也不包含文件系统缓存。输入应采用默认粒子族映射、标准列名和只有标识信息的示踪粒子，运行期间保持不变。
+
+```sh
+uv run --no-sync python benchmarks/compare/snapshot_io.py --all-ids testdata/arepo/cosmobox_015.hdf5
+uv run --no-sync python benchmarks/compare/snapshot_io.py --physical-first --rows 64 --chunk-size 131072 /path/to/snapdir_099
+uv run --no-sync python benchmarks/compare/snapshot_io.py --repeat-opens 5 testdata/arepo/cosmobox_015.hdf5
+```
+
+使用 `--all-ids` 逐类型对照原生完整 ID 列与分块流的摘要。这项附加检查需要容纳整列的内存，省略该选项即可限制内存占用。
+
+单独使用 `--repeat-opens` 检查内存残留。预热后交替按正反顺序访问各快照，从根快照和副本分别读至多八个物质粒子 ID，检查回收后快照、副本与 HDF5 句柄是否释放，并报告跟踪到的残留字节数。用同一组输入比较不同版本的趋势。即使只读少量粒子，也会受 [h5py 注册表修复](../docs/adr/0080-snapshot-boundary.zh-CN.md)影响。
+
+[快照网格检查](compare/viz_snapshot_mesh.py) 校验列结构后，通过普通 pynbody 读取器使用数据集的 CGS 属性换算坐标、质量、速度与比内能，保留网格参考约定。先检查输入。
 
 ```sh
 uv run --no-sync python benchmarks/compare/viz_snapshot_mesh.py --snapshot /path/to/snapdir_198 --inspect

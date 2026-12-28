@@ -1,6 +1,34 @@
-# Read a region of a cosmological AREPO snapshot
+# Read cosmological AREPO snapshots and regions
 
 [中文](arepo.zh-CN.md) · [Measurement index](../pynbodyext/properties/README.md) · [Stream a profile](grids_and_lightcones.md)
+
+## Lazy snapshots
+
+Use the standard `pynbody.load` for ordinary files, including non-comoving AGORA. Opt into [load_arepo](../pynbodyext/snapshots/README.md) for cosmological runs with the code-unit convention below. It validates the file set and extends [pynbody's AREPO reader](https://pynbody.readthedocs.io/latest/reference/_autosummary/pynbody.snapshot.gadgethdf.html). Importing pynbodyext leaves ordinary reader selection unchanged.
+
+The following example reads the first 10,000 material particles in a TNG snapshot with stored hydrogen fractions.
+
+```python
+from pynbodyext.snapshots import load_arepo
+
+s = load_arepo("output/snapdir_099", take=slice(0, 10000))
+gas = s.gas
+ids = gas["iord"]
+positions = gas["pos"].in_units("kpc")
+neutral = gas["mNeutral"].in_units("Msol")
+```
+
+Omit `take` for the complete snapshot. A slice or increasing, distinct, zero-based indices address the material particle order, **not particle IDs**. Pynbody maps raw names (`Coordinates` to `pos`, `Velocities` to `vel`, `ParticleIDs` to `iord`, `InternalEnergy` to `u`, `Density` to `rho`). Its default DM family includes low-resolution material. Stars include winds. Select `s.star[s.star["aform"] > 0]` for formed stars. Type 3 tracers without ParticleIDs require the streaming interface.
+
+Lazy arrays keep a and h in their units. Use `s.physical_units()` for persistent conversion including future reads. Pynbody chooses the coordinate dtype for mass, including constant masses. Check the [gas input table](../pynbodyext/snapshots/README.md) before requesting a species. A [TNG neutral abundance](https://www.tng-project.org/data/docs/specifications/) gives the total neutral reservoir. Atomic HI requires an explicit fraction or a [partition model](thermochemistry.md).
+
+If you need a common column for every family, request it on the root first. For example, read `s["iord"]` before `s.gas["iord"]` so each view can share the same array. Loading families separately and then requesting the full column temporarily holds both the family arrays and their promoted result. Read just the family for family-only work.
+
+`ParamSum("mass")` keeps the input unit. If a detached total still has a factor of h, use `total.in_units("Msol", **s.conversion_context())` with its original snapshot. Alternatively, call `s.physical_units()` before computing totals.
+
+A mixed root cannot supply a gas-only field. For a threshold on such a field first enter the gas view, for example `gas[gas["mNeutral"] > 0]`. Both predicates of a calculator intersection run on the same input. Use a gas parent scope if a predicate itself needs gas fields.
+
+## Bounded physical columns
 
 Choose an absolute physical center `center_kpc` with three coordinates and a directory containing one snapshot. A single HDF5 file or any numbered shard also works. The following example sums gas mass and star formation rate inside 30 physical kpc.
 
@@ -43,4 +71,24 @@ Use the cosmological AREPO/TNG convention. Time is the scale factor a and Hubble
 | InternalEnergy | km²/s² | 1 |
 | StarFormationRate | Msol/yr | Already physical |
 
-A positive MassTable entry supplies a constant mass for a material family when Masses is absent. The reader rejects conflicting mass sources. Formation times, abundances, GFM_Metallicity, GFM_Metals and Machnumber are dimensionless. For additional fields provide the original units, for example `field_units={"Temperature": "K"}` for an actual temperature dataset. Include a and h powers when appropriate. The adapter does not derive temperature, infer halo identity or assign a cooling convention.
+Both paths use pynbody's format aliases for standard columns, including Mass/Masses, Velocity/Velocities and the stellar formation time. A spelling may change between shards. The stream preserves requested keys and rejects conflicting sources or duplicate requests for one column. A positive MassTable entry supplies a constant mass for a material family when the mass dataset is absent.
+
+Formation times, abundances, GFM_Metallicity, GFM_Metals, Machnumber and the gas mass fractions in the [gas guide](../pynbodyext/snapshots/README.md) are dimensionless. A stored Temperature is in K. A matching explicit declaration such as `field_units={"Temperature": "K"}` is still accepted. For additional fields provide the original units including a and h powers when appropriate. The iterator returns only requested columns. Keep halo identification and cooling conventions in the analysis.
+
+## Replay
+
+A path can also identify a native reader with different mass normalization or field definitions. The extension defaults to session-only identity. To persist results give the complete reader a distinct logical name and bind it again when reopening for new calculations.
+
+```python
+from pynbodyext import Database
+from pynbodyext.filters import FamilyFilter
+from pynbodyext.properties import ParamSum
+
+root = load_arepo("output/snapdir_099")
+with Database("results.sqlite") as db:
+    db.bind_loader("cosmo-arepo-v1", load_arepo)
+    obj = db.register(root, simulation="zoom", snapshot="099", loader="cosmo-arepo-v1")
+    result = ParamSum("mNeutral").filter(FamilyFilter("gas")).run(obj)
+```
+
+For a partial load, bind a separate callable that repeats the exact `take` selection under its own loader ID. Keep inputs and bindings stable within the calculation. Stored results retain the original recipe and units.

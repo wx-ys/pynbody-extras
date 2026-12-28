@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from pynbody import units
 
-from pynbodyext.util._particle_fields import gas_scalar
+from pynbodyext.util._particle_fields import gas_scalar, stored_field
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -61,9 +61,11 @@ def _population(stars: SimSnap, now: Any, time_field: str, mass_field: str) -> t
 def band_columns(sim: SimSnap, fields: tuple[str, ...], magnitudes: bool) -> tuple[Iterator[np.ndarray], Any]:
     """Stream one physical column at a time in the first band's units."""
     target: Any = "1"
-    if not magnitudes:
-        with sim.lazy_derive_off:
-            first = sim[fields[0]]
-        if units.has_unit(first):
-            target = first.units
-    return (gas_scalar(sim, name, target, signed=magnitudes) for name in fields), target
+    first = None if magnitudes else stored_field(sim, fields[0])
+    if first is not None and units.has_unit(first):
+        target = first.units
+    columns = (
+        gas_scalar(sim, first if i == 0 and first is not None else name, target, signed=magnitudes, role=name)
+        for i, name in enumerate(fields)
+    )
+    return columns, target

@@ -105,6 +105,7 @@ python -m pytest tests/test_package_layers_contract.py tests/test_layering_contr
 
 | 变更 | 源文件 | 优先测试 |
 | --- | --- | --- |
+| 读取粒子并推导气体字段 | [snapshots/](../../pynbodyext/snapshots/README.zh-CN.md)、[边界与审查](../adr/0080-snapshot-boundary.zh-CN.md) | [原生读取](../../tests/test_arepo_snapshot.py)、[派生字段](../../tests/test_snapshot_fields.py) |
 | 定义粒子测量或归约 | [extensions/properties/](../../pynbodyext/extensions/properties/)、[extensions/postprocessors/](../../pynbodyext/extensions/postprocessors/)、[公开导出](../../pynbodyext/properties/) | [property_providers](../../tests/test_property_providers.py) |
 | 选择粒子与变换坐标系 | [filters/filt.py](../../pynbodyext/filters/filt.py)、[transforms/](../../pynbodyext/transforms/)、[calculate/nodes/pipeline.py](../../pynbodyext/calculate/nodes/pipeline.py) | [calculate_contract](../../tests/test_calculate_contract.py) |
 | 加载一组宿主扩展 | [宿主声明](../../pynbodyext/_wiring.py)、[加载器](../../pynbodyext/_assembly.py)、[扩展实现](../../pynbodyext/extensions/README.zh-CN.md) | [extension_discovery](../../tests/test_extension_discovery.py)、[host_lifecycle](../../tests/test_host_lifecycle.py) |

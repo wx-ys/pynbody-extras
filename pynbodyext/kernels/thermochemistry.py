@@ -16,6 +16,26 @@ PROTON = units.m_p.in_units("g")
 PC_CM = units.pc.in_units("cm")
 
 
+def hydrogen_nuclei(density: np.ndarray, hydrogen: np.ndarray) -> np.ndarray:
+    """Return H nuclei per cm³ from gas density in g/cm³ and hydrogen mass fraction."""
+    return hydrogen * density / PROTON
+
+
+def species_density(name: str, nuclei: np.ndarray, fraction: np.ndarray) -> np.ndarray:
+    """A molecular number counts two hydrogen nuclei."""
+    return nuclei * fraction / (2 if name == "nH2" else 1)
+
+
+def species_mass(mass: np.ndarray, fraction: np.ndarray) -> np.ndarray:
+    """Apply a mass fraction relative to its reservoir, including both nuclei of H2."""
+    return mass * fraction
+
+
+def ionized_fraction(neutral: np.ndarray) -> np.ndarray:
+    """Complement the stored total neutral fraction, including neutral molecules."""
+    return 1 - neutral
+
+
 def background_rate(name: str, redshift: float) -> tuple[float, float]:
     """Interpolate log photoionization rate and linear cross section in redshift."""
     if not 0 <= redshift <= 5:

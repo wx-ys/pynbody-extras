@@ -33,20 +33,26 @@ else:
     from animate_volume import write_movie
 
 
-def elapsed_time(path: Path) -> SimArray:
-    """Convert a non-comoving AREPO code time to physical elapsed Myr."""
+def isolated_clock(path: Path) -> tuple[dict, float]:
+    """Read the isolated disk's clock without materializing particle fields."""
     with h5py.File(path, "r") as data:
         if "Parameters" not in data or data["Parameters"].attrs.get("ComovingIntegrationOn") != 0:
             raise ValueError(
                 "This example needs a confirmed non-comoving run. Supply cosmic ages for cosmological data."
             )
-        header = data["Header"].attrs
+        header = dict(data["Header"].attrs)
         length = float(header["UnitLength_in_cm"])
         speed = float(header["UnitVelocity_in_cm_per_s"])
         time = float(header["Time"])
     if not np.isfinite([time, length, speed]).all() or min(length, speed) <= 0:
         raise ValueError("Expected finite code time and positive physical units.")
-    return SimArray(time * length / speed, "s").in_units("Myr")
+    return header, length / speed
+
+
+def elapsed_time(path: Path) -> SimArray:
+    """Convert a non-comoving AREPO code time to physical elapsed Myr."""
+    header, seconds = isolated_clock(path)
+    return SimArray(header["Time"] * seconds, "s").in_units("Myr")
 
 
 def load_scene(path: Path, *, gradients: bool = True) -> JointScene:

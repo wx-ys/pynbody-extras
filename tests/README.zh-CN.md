@@ -7,6 +7,7 @@
 
 | 变更 | 优先核对 |
 | --- | --- |
+| 快照读取与气体字段 | [分块读取](test_arepo.py)、[原生读取](test_arepo_snapshot.py)、[依赖与顺序](test_snapshot_fields.py)、[持久化副本](test_particle_cache_gadget.py) |
 | 公开导入与安装 | [包分层](test_package_layers_contract.py)、[独立导入](test_flat_packages.py)、[发行包归属](test_installation_contract.py) |
 | 计算节点或配方 | [计算图契约](test_calculate_contract.py)、[签名回放](test_signature_roundtrip.py)、[变换作用域](test_pipeline_branch_scopes.py) |
 | 剖面或网格测量 | [测量组合](test_composable_measurements.py)、[单位](test_bin_scientific_units.py)、[归档值](test_saved_bins.py) |

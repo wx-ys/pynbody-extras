@@ -1,16 +1,10 @@
 """Helpers for safely accessing pynbody simulation arrays.
 
-pynbody snapshots expose two kinds of arrays:
-
-- **stored** arrays, listed by ``sim.keys()``; and
-- **derived** arrays, computed on demand and accessible via ``sim[name]`` but
-  *not* listed by ``sim.keys()``.
-
-Because derived arrays are invisible to ``keys()``, a membership test such as
-``name in sim.keys()`` is an unreliable existence check — it reports false
-negatives and silently changes behaviour.  Probe ``sim[name]`` directly via
-:func:`get_array` / :func:`has_array` instead, so every call site handles both
-kinds of array the same way.
+A snapshot's ``keys()`` lists materialized arrays, including cached derived
+values. ``loadable_keys()`` describes the reader and ``derivable_keys()``
+lists registered recipes. Neither guarantees that a field is available for
+the current family. Probe ``sim[name]`` via :func:`get_array` or
+:func:`has_array` when loading and derivation are appropriate.
 
 Example
 -------
@@ -194,12 +188,17 @@ def grid_context(grid: Any) -> dict[str, float]:
     return {k: float(v) for k, v in context.items() if k in ("a", "h")}
 
 
-def physical_unit(source: Any) -> Any:
-    """Resolve cosmological factors before releasing the input snapshot."""
+def split_cosmological_unit(source: Any) -> tuple[Any, Any, Any]:
+    """Return the physical unit and the original rational powers of a and h."""
     from pynbody import units
 
     a, h = source.dimensional_project(["a", "h", "m", "kg", "s", "K", "aform", "rad"])[:2]
-    return source / (units.a**a * units.h**h)
+    return source / (units.a**a * units.h**h), a, h
+
+
+def physical_unit(source: Any) -> Any:
+    """Resolve cosmological factors before releasing the input snapshot."""
+    return split_cosmological_unit(source)[0]
 
 
 def physical_quantity(quantity: Any, context: dict[str, float]) -> Any:
@@ -243,9 +242,8 @@ def dtype_has_metadata(dtype: np.dtype[Any]) -> bool:
 def get_array(sim: Any, name: str, default: Any = None) -> Any:
     """Return ``sim[name]`` if the array is available, otherwise *default*.
 
-    Unlike ``name in sim.keys()``, this probes ``sim[name]`` directly, so
-    pynbody *derived* arrays (which are not listed by ``keys()``) are returned
-    rather than wrongly treated as missing.
+    This also probes cold disk fields and derivations that have yet to
+    appear in ``sim.keys()``.
 
     Parameters
     ----------
