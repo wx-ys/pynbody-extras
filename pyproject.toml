@@ -13,7 +13,7 @@ license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = [
     "pynbody>=2.8.0",   # fixed non-cubic SPH grids (BUG-0002)
-    "h5py>=3.8.0",   # direct SubLink topology reads, also required by pynbody
+    "h5py>=3.8.0,!=3.15.0,!=3.15.1",  # HDF5 object registry leak on repeated reads (h5py#2771)
     "matplotlib",
     ]
 classifiers = [
