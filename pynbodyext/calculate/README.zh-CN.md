@@ -57,6 +57,26 @@ for node in nodes:
 `from store` 表示本次结果来自存储。现场计算后保存的结果也会有版本号，
 用 `result.store_ref` 可以定位对应版本。
 
+大图默认切换到 **summary** 摘要。**on demand** 一行列出可单独查看的报告。
+在新单元格中输入所需的属性，如 `calc.dependency_tree`、`result.execution_tree`、
+`result.performance` 或 `result.named_values`。查看配方表达式用
+`calc.to_signature().pretty()`。这些操作读取已有对象，不会重新运行计算。
+只看运行结果的前几层可用 `result.report_node_tree(max_depth=2, max_children=8)`。
+
+摘要不会把各份报告的内容写入笔记本。若要离线查看完整详情，在临时设置内显示对象。
+
+```python
+from IPython.display import display as show
+from pynbodyext.calculate import display
+
+with display.repr_style("rich", details="full"):
+    show(result)
+```
+
+`details="summary"` 让小图也只显示摘要。默认的 `"auto"` 会在格式化前预估展开规模。
+完整显示深层或大量复用的配方仍可能很慢。摘要跳过签名检查，判断能否重建配方可查
+`calc.to_signature().constructible`。
+
 若要把笔记本发布到 GitHub，先执行 `from pynbodyext.calculate import display`，
 再用 `with display.repr_style("simple"):` 切换到简洁模式。
 该模式会列出可单独查看的报告属性，如 `result.execution_tree`。

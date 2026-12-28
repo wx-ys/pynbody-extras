@@ -24,11 +24,12 @@ from pynbodyext.calculate.display import (
     Pre,
     Section,
     TextReport,
+    _defer_graph_details,
     _requested_bundle,
     compact_repr,
     display_value,
 )
-from pynbodyext.calculate.nodes._tree import render_tree
+from pynbodyext.calculate.nodes._tree import over_display_budget, render_tree
 from pynbodyext.calculate.nodes.parameter_state import _checked_graph, update_parameter
 from pynbodyext.calculate.params import (
     DynamicParamSpec,
@@ -434,6 +435,35 @@ class _CalculatorDisplayMixin(_CalculatorContract):
             rows.append(("dependencies", len(deps)))
         return rows
 
+    def _repr_group(self) -> tuple[str, int] | None:
+        """Label and size of a wide input group, without copying its children."""
+        return None
+
+    def _defer_details(self) -> bool:
+        return _defer_graph_details(lambda: over_display_budget(cast("CalculatorBase[Any, Any]", self)))
+
+    def _repr_graph_rows(self) -> list[tuple[str, Any]]:
+        """Only root metadata. Even scope labels can expand a shared expression."""
+        rows: list[tuple[str, Any]] = []
+        if self.name:
+            rows.append(("name", self.name[:96]))
+        group = self._repr_group()
+        if group is not None:
+            rows.append(group)
+        if self.scope.transforms:
+            rows.append(("scope transforms", len(self.scope.transforms)))
+        if self.scope.filter is not None:
+            rows.append(("filter", self.scope.filter.log_label[:96]))
+        return rows
+
+    def _repr_text(self) -> str:
+        # Keep the notebook budget out of Python repr: recipe encoding uses
+        # repr to order mapping keys, which may themselves contain calculators.
+        if not self._defer_details():
+            return repr(self)
+        summary = [f"{key}={value!r}" for key, value in self._repr_graph_rows()]
+        return f"{type(self).__name__}({', '.join([*summary, '...'])})"
+
     def __repr__(self) -> str:
         parts: list[str] = []
 
@@ -448,7 +478,7 @@ class _CalculatorDisplayMixin(_CalculatorContract):
         return f"{self.__class__.__name__}({'; '.join(parts)})"
 
     def _repr_pretty_(self, printer: Any, cycle: bool) -> None:
-        printer.text(f"{self.__class__.__name__}(...)" if cycle else repr(self))
+        printer.text(f"{self.__class__.__name__}(...)" if cycle else self._repr_text())
 
     #: Summary rows rendered as badges, and their tone.
     _REPR_BADGE_TONES: ClassVar[dict[str, str]] = {"kind": "info", "cache": "neutral", "record": "neutral"}
@@ -482,6 +512,16 @@ class _CalculatorDisplayMixin(_CalculatorContract):
 
     def _repr_card(self) -> Card:
         """What this calculator shows in a notebook, in every repr style."""
+        if self._defer_details():
+            rows = self._repr_graph_rows()
+            rows.append(("signature", Code(".to_signature().pretty()")))
+            return Card(
+                type(self).__name__,
+                rows,
+                badges=[Badge(display_value(self.kind), "info"), Badge("summary")],
+                deferred_attrs=("dependency_tree",),
+            )
+
         from pynbodyext.calculate.result.signature import calculator_parameter_rows
 
         preview: list[tuple[str, Any]] = []
@@ -526,7 +566,7 @@ class _CalculatorDisplayMixin(_CalculatorContract):
         return self._repr_card().html()
 
     def _repr_mimebundle_(self, include: Any = None, exclude: Any = None) -> dict[str, str]:
-        return _requested_bundle(lambda: repr(self), self._repr_html_, include, exclude)
+        return _requested_bundle(self._repr_text, self._repr_html_, include, exclude)
 
     @property
     def dependency_tree(self) -> TextReport:

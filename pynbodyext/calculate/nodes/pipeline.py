@@ -96,6 +96,7 @@ graph through the trace and cache reports.
 from __future__ import annotations
 
 from dataclasses import replace
+from itertools import islice
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
@@ -182,6 +183,15 @@ class Pipeline(CalculatorBase[dict[str, Any], dict[str, Any]]):
     def declared_dependencies(self) -> list[CalculatorBase[Any, Any]]:
         """List the output calculators in the pipeline's declared order."""
         return list(self.outputs.values())
+
+    def _repr_group(self) -> tuple[str, int]:
+        return "outputs", len(self.outputs)
+
+    def _repr_graph_rows(self) -> list[tuple[str, Any]]:
+        sample = ", ".join(name[:24] for name in islice(self.outputs, 3))
+        if len(self.outputs) > 3:
+            sample += f", +{len(self.outputs) - 3} more"
+        return [*super()._repr_graph_rows(), ("preview", sample)]
 
     def _repr_fields(self) -> list[tuple[str | None, Any]]:
         fields: list[tuple[str | None, Any]] = [("outputs", tuple(self.outputs.keys()))]

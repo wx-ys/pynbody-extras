@@ -340,6 +340,9 @@ class _BinNodeBase(CalculatorBase[BinNDResult[_FieldT], BinNDResult[_FieldT]], G
     kind: ClassVar[NodeKind] = BuiltinKinds.BINND
     active: tuple[Any, ...] = Param.static(default=(), kw_only=True)
 
+    def _repr_group(self) -> tuple[str, int] | None:
+        return ("active", len(self.active)) if self.active else None
+
     @property
     def _bin_query_version(self) -> int | None:
         """Distinguish isolated frames while retaining ordinary grid and reduction identities."""
@@ -715,6 +718,14 @@ class Bin1D(_BinNodeBase[Field1D]):
                 raise ValueError("lows and highs must be provided together.")
         elif self.nbins is None:
             raise ValueError("nbins is required when edges or lows/highs are not provided.")
+
+    def _repr_graph_rows(self) -> list[tuple[str, Any]]:
+        rows = super()._repr_graph_rows()
+        if isinstance(self.prop, str):
+            rows.append(("prop", self.prop[:64]))
+        if isinstance(self.nbins, int):
+            rows.append(("nbins", self.nbins))
+        return rows
 
     def _repr_init_text(self) -> str:
         """Name supplied options so an inferred range doesn't need positional placeholders."""

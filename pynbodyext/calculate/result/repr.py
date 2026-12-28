@@ -21,6 +21,7 @@ import numpy as np
 from pynbody.array import IndexedSimArray
 
 from pynbodyext.calculate.display import (
+    _INLINE_GRAPH_LIMIT,
     Badge,
     Block,
     Card,
@@ -30,6 +31,7 @@ from pynbodyext.calculate.display import (
     Pre,
     Section,
     Table,
+    _defer_graph_details,
     compact_repr,
     display_value,
     format_mem,
@@ -273,13 +275,17 @@ class ResultRepr:
         perf = result.perf_summary
         hits, misses = perf.cache_hit_count, perf.cache_miss_count
         cache_total = hits + misses
+        hit_rate = f"{hits / cache_total:.0%}" if cache_total else "-"
+        # A large shared graph can round to 100% despite real cache misses.
+        if hits and misses and hit_rate in {"0%", "100%"}:
+            hit_rate = "<1%" if hits < misses else ">99%"
         return Metrics(
             [
                 ("nodes", len(result.nodes)),
                 ("phases", perf.phase_count),
                 ("time", format_time(perf.total_time_s)),
                 ("cache", f"{hits} hit / {misses} miss"),
-                ("hit rate", f"{hits / cache_total:.0%}" if cache_total else "-"),
+                ("hit rate", hit_rate),
                 ("stores", perf.cache_store_count),
             ]
         )
@@ -303,9 +309,32 @@ class ResultRepr:
         return rows
 
     @staticmethod
-    def _result_sections(result: Result[Any]) -> list[Block]:
+    def _over_display_budget(result: Result[Any]) -> bool:
+        """Inspect counts only. A small number of nodes can still have many edges or events."""
+        if len(result.nodes) > _INLINE_GRAPH_LIMIT or len(result.reports.get("cache", "")) > 8192:
+            return True
+        if any(
+            len(items) > _INLINE_GRAPH_LIMIT
+            for items in (
+                result.warnings,
+                result.errors,
+                result.diagnostics.get("named_values", {}),
+                result.diagnostics.get("cache_events", ()),
+            )
+        ):
+            return True
+        edges = phases = 0
+        for node in result.nodes.values():
+            edges += len(node.children)
+            phases += len(node.run.phases)
+            if edges > _INLINE_GRAPH_LIMIT or phases > 4 * _INLINE_GRAPH_LIMIT:
+                return True
+        return False
+
+    @staticmethod
+    def _result_sections(result: Result[Any], *, has_errors: bool) -> list[Section]:
         """The drill-down sections, each named after the attribute that shows it."""
-        sections: list[Block] = []
+        sections: list[Section] = []
         if result.diagnostics.get("named_values"):
             sections.append(
                 Section.drilldown("Named values", "named_values", lambda: Fields(result.named_values._display_rows()))
@@ -318,7 +347,7 @@ class ResultRepr:
                     lambda: Fields([(f"#{i}", str(w)) for i, w in enumerate(result.warnings, start=1)]),
                 )
             )
-        if result.errors or any(node.run.error is not None for node in result.nodes.values()):
+        if has_errors:
             sections.append(
                 Section.drilldown("Errors", "errors", lambda: Fields(ResultRepr._result_error_rows(result)), open=True)
             )
@@ -337,20 +366,42 @@ class ResultRepr:
     @staticmethod
     def result_card(result: Result[Any]) -> Card:
         """Build a display card for the run's root, value type, status and recorded details."""
+        defer = _defer_graph_details(lambda: ResultRepr._over_display_budget(result))
         rows: list[tuple[str, Any]] = [
-            ("root", result.root.label),
+            ("root", result.root.label[:96] if defer else result.root.label),
             ("value", Code(ResultRepr._root_value(result))),
         ]
         if result.named:
             rows.append(("named", _named_preview(result.named)))
-        badges = [Badge("ok", "ok") if result.ok else Badge(f"errors: {len(result.errors)}", "error")]
+        # A saved or partial run may have a node failure without a collected error.
+        failed = None if result.errors else next((n for n in result.nodes.values() if n.run.error is not None), None)
+        if result.errors:
+            badges = [Badge(f"errors: {len(result.errors)}", "error")]
+        elif failed is not None:
+            badges = [Badge("node error", "error")]
+        else:
+            badges = [Badge("ok", "ok")]
         if result.from_store:
             badges.append(Badge("from store", "info"))
         if result.store_ref is not None and result.store_ref.version_id is not None:
             rows.append(("version", Code(result.store_ref.version_id)))
         if result.warnings:
             badges.append(Badge(f"warnings: {len(result.warnings)}", "warn"))
-        return Card("Result", rows, [ResultRepr._result_metrics(result), *ResultRepr._result_sections(result)], badges)
+        sections = ResultRepr._result_sections(
+            result, has_errors=bool(result.errors) or (failed is not None and not defer)
+        )
+        metrics = ResultRepr._result_metrics(result)
+        if defer:
+            badges.append(Badge("summary"))
+            error = result.errors[0] if result.errors else failed.run.error if failed is not None else None
+            if error is not None:
+                message = error.message if len(error.message) <= 160 else error.message[:157] + "..."
+                rows.append(("first error", f"{error.error_type}: {message}"))
+            if failed is not None:
+                rows.append(("failed node", Code(f".get_node({failed.node_id!r})")))
+            attrs = tuple(section.attr for section in sections if section.attr)
+            return Card("Result", rows, [metrics], badges, deferred_attrs=attrs)
+        return Card("Result", rows, [metrics, *sections], badges)
 
     @staticmethod
     def result_html(result: Result[Any]) -> str:

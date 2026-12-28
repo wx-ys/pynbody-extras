@@ -30,3 +30,25 @@
 - Blockers: none for review. Full suite reported 15 warnings from SQLite, the empty-selection example and upstream pynbody usage and HDF units.
 - Files: tests/test_disclosure.py, tests/test_docs_work_items.py and the promoted tests.
 - Env: same Windows environment, using cached build dependencies for the full run.
+
+## 2026-12-28 — On-demand graph display
+
+- State: review
+- Done: bounded graph inspection before both notebook MIME formats. Rich and simple summaries list report attributes. Added nested auto, summary and full overrides. Kept raw repr stable for mapping-key order. Previewed long chains, grids and wide pipelines. Recorded failures remain visible and a partial cache hit rate cannot round to all or none.
+- Next: review the automatic thresholds and use the notebook guide for exporting complete reports.
+- Commands: ran the focused display, signature, contract and layering tests. Replayed the seven baseline recipes. Rendered actual cards in headless Chrome with 320 and 640 CSS pixels available. Compared warmed full and automatic MIME bundles in alternating order, excluding the first pair.
+- Failing test: the first draft placed the chain count on single transforms. Mypy and two original transform tests caught it. Moved the count to TransformChain. An independent check found that changing raw repr could reorder calculator dictionary keys. A regression now re-encodes the signature in every mode.
+- Blockers: none for review. Automatic limits estimate cost. Uncollected node errors still require a metadata scan. Explicit reports use the original builders.
+- Files: calculate/display.py, nodes/_tree.py, nodes/mixins.py and composition types, bins/nodes.py, result/repr.py, notebook guides and promoted display tests.
+- Env: managed Windows Python 3.11.15. HTML for 1,001 synthetic execution levels fell from 1,564,068 to 13,848 bytes. A three-star run with 1,000 output names and two execution nodes gave 250.8 versus 26.7 KiB for the recipe and result together. All 1,000 outputs were 6 Msol. Timings are local observations during concurrent test runs.
+
+## 2026-12-28 — On-demand verification
+
+- State: review
+- Done: 9,312 fast and 9,386 full tests passed. Both suites began before the final row alignment, hit-rate and bin and chain previews. The final focused and integration run passed 550 cases including the two added regressions. All seven baseline identities, expressions and dependency trees still matched. IPython 9.19.1 formatted both requested MIME types, the individual execution tree and the selected node. The two simple summaries used 1,247 HTML bytes together.
+- Next: ready for review on codex/compact-repr.
+- Commands: Makefile equivalents for packaging, lint, both type checks, fast and full tests, disclosure refresh and verification, work index and bilingual documentation checks against origin/main.
+- Failing test: none remaining. Regenerated the catalogue after the last source changes and checked it again.
+- Blockers: none for review. The full suite had 15 warnings about SQLite, empty input, a deprecated pynbody function and HDF units.
+- Files: same as above, plus the regenerated API inventory and packaged catalogue.
+- Env: existing managed environment, local data and cached packages. Used the installed IPython formatter for the notebook check without adding it as a runtime dependency.

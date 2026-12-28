@@ -436,6 +436,9 @@ class CombinedCalculator(CalculatorBase[tuple[Unpack[Ts]], tuple[Unpack[Ts]]], G
         """List the combined calculators in the order of their tuple outputs."""
         return list(self.items)
 
+    def _repr_group(self) -> tuple[str, int]:
+        return "items", len(self.items)
+
     def _repr_fields(self) -> list[tuple[str | None, Any]]:
         fields: list[tuple[str | None, Any]] = [("items", len(self.items))]
         if self.name is not None:

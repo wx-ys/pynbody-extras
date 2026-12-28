@@ -35,7 +35,7 @@ from dataclasses import dataclass, field
 from functools import cached_property, lru_cache
 from html import escape
 from importlib import resources
-from typing import TYPE_CHECKING, Any, Protocol, TypeAlias, TypeVar, overload
+from typing import TYPE_CHECKING, Any, Literal, Protocol, TypeAlias, TypeVar, overload
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
@@ -88,6 +88,15 @@ DEFAULT_REPR_STYLE = "rich"
 _GLOBAL_STYLE: dict[str, str] = {"style": DEFAULT_REPR_STYLE}
 #: A temporary override, set by the :func:`repr_style` context manager.
 _STYLE_OVERRIDE: ContextVar[str | None] = ContextVar("pynbodyext_repr_style", default=None)
+_DetailMode: TypeAlias = Literal["auto", "summary", "full"]
+_DETAIL_MODE: ContextVar[_DetailMode] = ContextVar("pynbodyext_repr_details", default="auto")
+_INLINE_GRAPH_LIMIT = 64
+
+
+def _defer_graph_details(over_budget: Callable[[], bool]) -> bool:
+    """Decide before building a card. Explicit modes skip even the size probe."""
+    mode = _DETAIL_MODE.get()
+    return mode == "summary" or (mode == "auto" and over_budget())
 
 
 def _canonical_style(style: str) -> str:
@@ -178,8 +187,14 @@ def reset_repr_style() -> None:
 
 
 @contextmanager
-def repr_style(style: str) -> Iterator[str]:
+def repr_style(style: str, *, details: _DetailMode | None = None) -> Iterator[str]:
     """Render with *style* inside a ``with`` block, then restore the previous style.
+
+    For calculator and result cards, ``details="auto"`` defers expensive reports
+    on large graphs. Use ``"summary"`` to always defer them, or ``"full"`` to
+    prepare the complete card even for large graphs. The simple renderer still
+    lists report attributes. Omitting ``details`` inherits the enclosing mode.
+    Requesting an individual report is independent of this setting.
 
     An asyncio task inherits the style active when it is created. The task keeps
     that override after its parent exits the block. Use ``repr_style`` inside the
@@ -197,10 +212,15 @@ def repr_style(style: str) -> Iterator[str]:
     ...         assert get_repr_style() == "simple"
     ...     assert get_repr_style() == "rich"
     """
+    if details is not None and details not in ("auto", "summary", "full"):
+        raise ValueError(f"unknown repr details {details!r}; expected 'auto', 'summary' or 'full'")
     token = _STYLE_OVERRIDE.set(_canonical_style(style))
+    detail_token = _DETAIL_MODE.set(details) if details is not None else None
     try:
         yield get_repr_style()
     finally:
+        if detail_token is not None:
+            _DETAIL_MODE.reset(detail_token)
         _STYLE_OVERRIDE.reset(token)
 
 
@@ -572,6 +592,8 @@ class Card:
         Content blocks and nested sections in display order.
     badges : Sequence[Badge]
         Short labels next to the title, such as the node kind or run status.
+    deferred_attrs : tuple[str, ...]
+        Report attributes to list without constructing their sections in any style.
 
     See Also
     --------
@@ -594,6 +616,7 @@ class Card:
     rows: Sequence[tuple[str, Fragment]] = ()
     blocks: Sequence[Block] = field(default_factory=tuple)
     badges: Sequence[Badge] = ()
+    deferred_attrs: tuple[str, ...] = ()
 
     def sections(self) -> list[Section]:
         """Every section of the card, nested ones included, in document order."""
@@ -611,7 +634,7 @@ class Card:
 
     def drilldown_attrs(self) -> tuple[str, ...]:
         """Attribute names of the drill-down sections, in document order."""
-        return tuple(section.attr for section in self.sections() if section.attr)
+        return tuple(section.attr for section in self.sections() if section.attr) + self.deferred_attrs
 
     def html(self, style: str | None = None) -> str:
         """Render the card as HTML in *style* (the active style by default)."""
@@ -782,7 +805,11 @@ class RichRenderer(_BlockDispatch):
 
     def card(self, card: Card) -> str:
         """Render the card title, rows and blocks with the notebook stylesheet."""
-        rows = self.fields(Fields(card.rows), scroll=False) if card.rows else ""
+        header = list(card.rows)
+        if card.deferred_attrs:
+            names = tuple(Code(f".{attr}") for attr in card.deferred_attrs)
+            header.append(("on demand", names))
+        rows = self.fields(Fields(header), scroll=False) if header else ""
         badges = "".join(self.fragment(badge) for badge in card.badges)
         blocks = f"<div class='{self._cls('blocks')}'>{self.blocks(card.blocks)}</div>" if card.blocks else ""
         return (

@@ -111,7 +111,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Generic, TypeAlias, TypeVar, ca
 from pynbody.snapshot import SimSnap
 from pynbody.transformation import Transformation
 
-from pynbodyext.calculate.display import display_value
+from pynbodyext.calculate.display import _INLINE_GRAPH_LIMIT, display_value
 from pynbodyext.calculate.interfaces import _register_builtin_factory
 from pynbodyext.calculate.params.fields import INIT_VALUES_ATTR, Param
 from pynbodyext.calculate.result.enums import (
@@ -494,17 +494,31 @@ class TransformChain(TransformBase[tuple[TransformStep, ...]]):
             raise TypeError("Apply measurement filters to individual transforms before chaining.")
         return list(self.transforms)
 
-    def _step_labels(self) -> tuple[str, ...]:
+    def _repr_group(self) -> tuple[str, int]:
+        return "transforms", len(self.transforms)
+
+    def _step_labels(self, *, preview: bool = False) -> tuple[str, ...]:
         """Walk the declared sequence for display only. A repeated step runs again."""
         labels: list[str] = []
-        pending = list(reversed(self.transforms))
+        pending = [iter(self.transforms)]
+        visited = 0
         while pending:
-            step = pending.pop()
+            step = next(pending[-1], None)
+            if step is None:
+                pending.pop()
+                continue
+            if preview and (len(labels) == 4 or visited == _INLINE_GRAPH_LIMIT):
+                labels.append("...")
+                break
+            visited += 1
             if isinstance(step, TransformChain):
-                pending.extend(reversed(step.transforms))
+                pending.append(iter(step.transforms))
             else:
-                labels.append(step.log_label)
+                labels.append(step.log_label[:32] if preview else step.log_label)
         return tuple(labels)
+
+    def _repr_graph_rows(self) -> list[tuple[str, Any]]:
+        return [*super()._repr_graph_rows(), ("steps", " -> ".join(self._step_labels(preview=True)))]
 
     def _repr_fields(self) -> list[tuple[str | None, Any]]:
         return [("steps", len(self._step_labels())), *super()._repr_fields()]

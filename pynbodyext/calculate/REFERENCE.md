@@ -96,7 +96,17 @@ Use these terms exactly. Don't drift to synonyms.
   pre-rendered HTML. Objects build a card in `_repr_card()`; one renderer per repr
   style turns it into markup (`register_repr_style` adds a dialect). Notebook objects
   honor MIME filters. Requesting only `text/plain` skips all HTML report builders.
-  Rich HTML includes the contents of folded sections for offline inspection.
+  `repr_style(..., details="auto")` uses a summary for large graphs. A calculator
+  gets a budget of 64 estimated node occurrences and 16 levels. Reused inputs
+  count at each use. Generic wrappers can encode children in both payload and
+  dependencies. Results defer reports above 64 nodes, edges, named values,
+  warnings, errors or cache events, 256 phases or 8192 stored cache characters.
+  These are presentation heuristics. The summary skips signature construction
+  and lists report attributes in `Card.deferred_attrs`. Accessing an attribute
+  builds that report independently. `details="summary"` always uses this path,
+  while `details="full"` restores the complete card with embedded rich sections.
+  The mode is context-local and inherited by nested style blocks. Python
+  `repr(calc)` keeps its original meaning for recipe key ordering.
 - **`InfoView`** (`display.py`) — mixin for a value object that renders itself.
   The subclass defines `_display_rows()` once; the mixin derives the compact
   `__repr__` and the per-style HTML. Adopted by `ProvenanceInfo`, `PerfSummary`,
