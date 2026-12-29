@@ -320,3 +320,10 @@ Check the [assumptions and SSP grid limits](../docs/conservative_starlight.md).
 ```sh
 uv run --no-sync python examples/render_stellar_dust.py testdata/arepo/agora_100.hdf5 --width 512 --output agora-ssp
 ```
+
+## Classify stars and track their membership
+
+Run `uv run --no-sync python examples/stellar_decomposition.py` to reproduce
+the [two-epoch example](stellar_decomposition.py). It fits all mass, selects a disk,
+checks stellar ages and closes both endpoint budgets. The [guide](../docs/stellar_decomposition.md)
+explains conditional probabilities and how to test for classification changes.

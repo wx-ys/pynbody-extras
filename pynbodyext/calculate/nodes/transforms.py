@@ -59,8 +59,10 @@ A vector-alignment transform in the style of
         up: np.ndarray | None = None
 
         def build_handle(self, sim, target, params=None):
-            vec = params.vector
-            rotation = calc_faceon_matrix(vec, up=self.up)
+            from pynbodyext.util.camera import alignment_basis
+
+            normal, x, y = alignment_basis(params.vector, self.up)
+            rotation = np.stack((x, y, normal))
             return target.rotate(rotation, description="AlignVec")
 
 Measurement Versus Target

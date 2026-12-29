@@ -5,6 +5,7 @@
 | Question | Entry point |
 | --- | --- |
 | How does gravity performance change across revisions? | [ASV gravity suite](bench_gravity.py) and [configuration](../asv.conf.json) |
+| How accurate are the stellar features and how much does caching moments save? | [stellar_decomposition.py](compare/stellar_decomposition.py) with `--particles 20000 --repeats 3 --auto`. Compare posterior differences, median times and traced peak memory. |
 | How do radial boundaries, shared spin and selective gas reads change? | [grid_measurements.py](compare/grid_measurements.py) with `--source . --particles 200000 --repeats 7`. Use the same interpreter for each checkout. Compare calls and residuals alongside median time and traced peak memory. |
 | Do two checkouts give the same percentiles, velocity moments and ellipsoidal shells? | [particle_kernels.py](compare/particle_kernels.py) |
 | Do projected maps, light cones and velocity cubes agree? | [projections.py](compare/projections.py) |

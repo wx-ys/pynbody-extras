@@ -52,3 +52,9 @@ spans 4 kpc along x. `volume(sim)` adds one box length on each reversed axis
 and raises `ValueError` if the period is missing or insufficient.
 The result is the geometric volume. For a selection wider than the box,
 it includes repeated regions of the periodic domain.
+
+## Select measured stars
+
+Use `StellarComponent("cold_disk", source=plan)` with a [decomposition](../../docs/stellar_decomposition.md)
+computed on the mass selection. A positive `probability` threshold selects by the specified
+membership column. Leave the threshold unset for hard assignments.

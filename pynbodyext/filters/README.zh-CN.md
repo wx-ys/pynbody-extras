@@ -46,3 +46,8 @@ volume = box.volume(sim)  # 数值以快照位置单位的三次方计
 `Cuboid("8 kpc", "-1 kpc", "-1 kpc", "2 kpc")` 沿 x 轴的跨度为 4 kpc。
 `volume(sim)` 在每条逆序轴上加一次盒长。缺少盒长或加一次后上界仍小于下界时，
 会抛出 `ValueError`。返回值为几何体积。若选区比周期盒更宽，重叠区域会重复计入。
+
+## 筛选已分类的恒星
+
+在完整质量选区上计算[成分分解](../../docs/stellar_decomposition.zh-CN.md)，再用 `StellarComponent("cold_disk", source=plan)`
+筛选。指定正的 `probability` 阈值时按对应列的概率筛选，省略时按硬标签筛选。

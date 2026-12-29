@@ -73,6 +73,12 @@ if TYPE_CHECKING:
         assembly_history as assembly_history,
         first_infall as first_infall,
     )
+    from pynbodyext.analysis.histories.components import (
+        ComponentHistory as ComponentHistory,
+        ComponentTransition as ComponentTransition,
+        compare_components as compare_components,
+        component_history as component_history,
+    )
     from pynbodyext.analysis.histories.events import (
         EvolutionEvent as EvolutionEvent,
         merger_changes as merger_changes,
@@ -129,6 +135,7 @@ if TYPE_CHECKING:
         fit_cylindrical_potential as fit_cylindrical_potential,
         fit_potential as fit_potential,
     )
+    from pynbodyext.analysis.stellar import StellarComponents as StellarComponents, StellarFeatures as StellarFeatures
     from pynbodyext.analysis.torque import TorqueResult as TorqueResult
     from pynbodyext.calculate.bins.conditional import conditional_distribution as conditional_distribution
     from pynbodyext.calculate.bins.gas_maps import covering_fraction as covering_fraction
@@ -190,6 +197,7 @@ if TYPE_CHECKING:
         power_spectrum as power_spectrum,
     )
     from pynbodyext.extensions.postprocessors.species import GasSpeciesField as GasSpeciesField
+    from pynbodyext.extensions.postprocessors.stellar import StellarDecomposition as StellarDecomposition
     from pynbodyext.extensions.postprocessors.streamlines import Streamline as Streamline
     from pynbodyext.extensions.postprocessors.surface_transport import (
         AngularMomentumFlux as AngularMomentumFlux,
@@ -309,6 +317,7 @@ if TYPE_CHECKING:
         StarFormationLaw as StarFormationLaw,
         StarFormationRate as StarFormationRate,
     )
+    from pynbodyext.extensions.properties.stellar import StellarKinematics as StellarKinematics
     from pynbodyext.extensions.properties.streamlines import SPHStreamline as SPHStreamline
     from pynbodyext.extensions.properties.sums import ParamSum as ParamSum
     from pynbodyext.extensions.properties.thermochemistry import (

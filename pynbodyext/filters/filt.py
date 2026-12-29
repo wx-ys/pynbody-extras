@@ -20,6 +20,7 @@ from pynbody.filt import (
 from pynbody.snapshot import SimSnap
 from pynbody.units import UnitBase
 
+from pynbodyext.calculate.nodes.base import CalculatorBase
 from pynbodyext.calculate.nodes.filters import FilterBase
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.runtime.input import FilterResult
@@ -30,6 +31,7 @@ __all__ = [
     "Sphere",
     "Ellipsoid",
     "FamilyFilter",
+    "StellarComponent",
     "Cuboid",
     "Disc",
     "Annulus",
@@ -254,6 +256,67 @@ class FamilyFilter(FilterBase, _FamilyFilter):
         """Bundle the family mask with its source snapshot and family for downstream field access."""
         mask = super().compute(runtime, params)
         return FilterResult(mask=mask, source_sim=runtime.sim, family=get_family(params.family, False))
+
+
+@FilterBase.dataclass
+class StellarComponent(FilterBase):
+    """Select a named stellar component from an upstream decomposition.
+
+    Parameters
+    ----------
+    component : str
+        Physical component column or "unclassified".
+    source : calculator
+        A StellarDecomposition operating on the active mass selection.
+    probability : float, optional
+        Use a membership threshold in (0, 1] instead of hard labels.
+
+    Returns
+    -------
+    ndarray of bool
+        One flag per input row. Downstream calculators receive a stellar
+        view with access to family fields.
+
+    See Also
+    --------
+    FamilyFilter : Select all stars regardless of component.
+
+    Notes
+    -----
+    Resolve the classifier on the parent selection before applying this
+    predicate. Membership is matched by stellar ID in the current view.
+    Retain one common frame for decomposition and downstream measurements.
+
+    Examples
+    --------
+    For a decomposition plan named plan and a galaxy sim,
+
+    >>> from pynbodyext.filters import StellarComponent
+    >>> from pynbodyext.properties import ParamSum
+    >>> cut = StellarComponent("cold_disk", source=plan)
+    >>> mass = ParamSum("mass").filter(cut)(sim)
+    """
+
+    signature_name = "pynbodyext.filters.StellarComponent"
+
+    component: str
+    source: Param[Any] = Param(kw_only=True)
+    probability: float | None = Param.static(default=None, kw_only=True)
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.source, CalculatorBase):
+            raise TypeError("source must be a decomposition calculator.")
+
+    def calculate(self, sim: SimSnap, params: Any = None) -> np.ndarray:
+        """Align the resolved membership to the active snapshot by ID."""
+        if not callable(getattr(params.source, "mask", None)):
+            raise TypeError("source must provide stellar component membership.")
+        return params.source.mask(sim, self.component, probability=self.probability)
+
+    def compute(self, runtime: CalcRuntime, params: Any) -> FilterResult:
+        """Retain native stellar fields for downstream properties."""
+        mask = super().compute(runtime, params)
+        return FilterResult(mask=mask, source_sim=runtime.sim, family=get_family("star", False))
 
 
 @VolumeFilter.dataclass

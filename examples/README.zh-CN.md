@@ -277,3 +277,8 @@ uv run --no-sync python examples/evolve_volume.py testdata/arepo/agora_100.hdf5 
 ```sh
 uv run --no-sync python examples/render_stellar_dust.py testdata/arepo/agora_100.hdf5 --width 512 --output agora-ssp
 ```
+
+## 分解恒星成分并跟踪归属
+
+运行 `uv run --no-sync python examples/stellar_decomposition.py` 复现[双快照示例](stellar_decomposition.py)。
+示例用全部质量建势，筛选盘恒星，检查星龄和两端的质量收支。[方法指南](../docs/stellar_decomposition.zh-CN.md)介绍条件概率和重新分类的判别。
