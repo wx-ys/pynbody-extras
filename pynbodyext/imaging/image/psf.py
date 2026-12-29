@@ -293,6 +293,37 @@ def _convolve(values: np.ndarray, kernel: np.ndarray, *, mode: str, method: str)
     return signal.convolve(values, kernel, mode=mode, method="direct")
 
 
+def _positive_valid(values: np.ndarray, kernel: np.ndarray) -> np.ndarray:
+    """Apply a nonnegative unit-sum response where all kernel pixels are available.
+
+    FFT roundoff depends on the bright core. In faint wings it can produce
+    either false support or false zeros, both consequential for raw counts.
+    Retain the fast convolution and reaccumulate only the affected samples.
+    """
+    if kernel.size == 1 or values.size * kernel.size <= 8192:
+        return convolve_psf(values, kernel, mode="valid", normalize=False, method="direct")
+    predicted = convolve_psf(values, kernel, mode="valid", normalize=False, method="fft")
+    peak = min(values.max(), kernel.max() * values.sum())
+    faint = predicted <= np.sqrt(np.finfo(float).eps) * peak
+    if not np.any(faint):
+        return predicted
+    if np.any(values == 0):
+        # Integer overlap counts distinguish true zeros from cancellation.
+        overlap = convolve_psf(values > 0, kernel > 0, mode="valid", normalize=False, method="fft")
+        predicted[overlap < 0.5] = 0
+        faint &= overlap >= 0.5
+    row, col = np.nonzero(faint)
+    if row.size:
+        # Reverse both axes for convolution. Bound the gathered windows to
+        # about two MiB, or a single footprint if that is larger.
+        windows = np.lib.stride_tricks.sliding_window_view(values, kernel.shape)
+        step = max(1, 2**18 // kernel.size)
+        for start in range(0, row.size, step):
+            where = row[start : start + step], col[start : start + step]
+            predicted[where] = np.einsum("bij,ij->b", windows[where], kernel[::-1, ::-1])
+    return predicted
+
+
 def _embedded_kernel(kernel: np.ndarray, shape: tuple[int, int]) -> np.ndarray:
     """Place *kernel* on a zero canvas of *shape* with its centre at index (0, 0)."""
     kernel_y, kernel_x = kernel.shape

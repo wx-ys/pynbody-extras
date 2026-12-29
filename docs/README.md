@@ -21,6 +21,7 @@
 | Large-scale structure | [Cosmic web classification, tidal anisotropy and spin alignment](cosmic_web.md) |
 | Filaments | [Extract skeletons, match tracers and measure profiles and transport](filaments.md) |
 | Halo outskirts | [Density steepening, first apocentres and particle populations](splashback.md) |
+| Photometric decomposition | [Fit projected mass or several light bands and compare aperture and total fractions](photometric_decomposition.md) |
 | Synthetic imaging | [Optically thin X-ray maps](xray_maps.md) · [Fit elliptical isophotes](isophotes.md) · [Measure velocity rings](kinemetry.md) · [Compare observations in panels](observation_panels.md) |
 | Gas visualization | [Shared projections and ordered volume rendering](volume_rendering.md) |
 | Particle cameras | [RGB, streams and remote exploration](particle_rendering.md) · [Scaling](particle_scaling.md) · [Finite SPH rays](sph_cameras.md) · [Motion, camera rigs and frames](particle_motion.md) |

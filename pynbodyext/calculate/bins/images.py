@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any, Generic, TypeVar, cast
 
 import numpy as np
 
+from pynbodyext.calculate.bins._adapters.photometry import PhotometrySettings as PhotometrySettings
 from pynbodyext.calculate.nodes.base import CalculatorBase  # noqa: TC001 - public annotations
 from pynbodyext.calculate.nodes.post import BoundPost, Post, PostNamespace
 from pynbodyext.util._image_views import image_views
@@ -20,6 +21,7 @@ __catalog_system__ = "image"
 if TYPE_CHECKING:
     from pynbodyext.imaging.image import ImageData, IsophoteList, KinemetryProfile
     from pynbodyext.imaging.image._types import MaskLike
+    from pynbodyext.imaging.photometry import PhotometricFit
 else:
     from typing import ForwardRef
 
@@ -28,6 +30,14 @@ else:
     IsophoteList = ForwardRef("_isophote_list_type()")
     KinemetryProfile = ForwardRef("_kinemetry_profile_type()")
     MaskLike = ForwardRef("_mask_type()")
+    PhotometricFit = ForwardRef("photometric_fit_type()")
+
+
+def photometric_fit_type() -> type[PhotometricFit]:
+    """Resolve photometric results when an image declaration needs its type."""
+    from pynbodyext.imaging.photometry import PhotometricFit
+
+    return PhotometricFit
 
 
 def _isophote_list_type() -> type[IsophoteList]:
@@ -399,6 +409,107 @@ class ImagePlan(BoundPost["ImageData"]):
         >>> np.testing.assert_allclose(band["centroid"], [0.5, 0.5])
         """
         return self.post.isophote(threshold=threshold, upper=upper)
+
+    def decompose(
+        self,
+        model: str | dict[str, Any] = "sersic",
+        *,
+        kind: str = "auto",
+        objective: str = "auto",
+        surface_brightness: bool | None = None,
+        psf: Any = None,
+        mask: MaskLike = None,
+        variance: Any = None,
+        background: Any = 0.0,
+        aperture: MaskLike = None,
+        softening: Any = None,
+        sky: bool | str = False,
+        shared_center: bool | None = None,
+        fixed: dict[str, Any] | None = None,
+        bounds: dict[str, tuple[Any, Any]] | None = None,
+        ties: dict[str, str] | None = None,
+        order: int = 2,
+        starts: int = 1,
+        seed: int = 0,
+        max_nfev: int = 150,
+        backend: str = "auto",
+    ) -> BoundPost[PhotometricFit]:
+        """Plan a forward fit of projected structure on this image.
+
+        Parameters
+        ----------
+        model : str or mapping, optional
+            One profile, a bulge+disk or bulge+disk+bar preset, or a mapping
+            of named components with initial values.
+        kind : {"auto", "light", "mass"}, optional
+            Physical interpretation of the fitted source fractions.
+        objective : str, optional
+            Auto uses Gaussian residuals with variance and linear residuals
+            otherwise. Choose asinh for softening or poisson for raw counts.
+        surface_brightness : bool, optional
+            Interpret pixels as averages per squared x-axis unit.
+        psf : array-like, optional
+            Odd, nonnegative detector kernel in row and column order.
+        mask, aperture : image-like of bool, optional
+            True selects pixels for fitting and for aperture sums respectively.
+        variance : scalar or map, optional
+            Independent variances in squared image units.
+        background : scalar or map, optional
+            Known additive background in the same units as the pixels.
+        softening : scalar, optional
+            Positive intensity scale for the asinh objective.
+        sky : bool or str, optional
+            Fit a constant with True or a plane with "plane".
+        shared_center : bool, optional
+            Share centres, enabled by default for presets.
+        fixed, bounds, ties : mappings, optional
+            Qualified parameters mapped to values, limits or other names.
+        order : int, optional
+            Quadrature order outside refined pixels.
+        starts, seed, max_nfev : int, optional
+            Trial count, random seed and nonlinear evaluation limit per trial.
+        backend : {"auto", "joint", "projected"}, optional
+            Joint fitting or elimination of linear coefficients.
+
+        Returns
+        -------
+        BoundPost[PhotometricFit]
+            Evaluating the plan yields source fractions, maps and diagnostics.
+
+        Notes
+        -----
+        Fit linear images before any display stretch. Supply the measured PSF
+        to the model. For joint fitting bind JointPhotometry to a Pipeline.
+
+        Examples
+        --------
+        >>> from pynbodyext.calculate import Bin1D
+        >>> x, y = (Bin1D(k, -5, 5, 16) for k in "xy")
+        >>> plan = (x @ y)["mass.sum"].image.decompose("disk", kind="mass")
+        >>> assert plan.operation == "image.decompose"
+        """
+        return self.post.decompose(
+            model=model,
+            kind=kind,
+            objective=objective,
+            surface_brightness=surface_brightness,
+            psf=psf,
+            mask=mask,
+            variance=variance,
+            background=background,
+            aperture=aperture,
+            softening=softening,
+            sky=sky,
+            shared_center=shared_center,
+            fixed=fixed,
+            bounds=bounds,
+            ties=ties,
+            order=order,
+            starts=starts,
+            seed=seed,
+            max_nfev=max_nfev,
+            backend=backend,
+        )
 
     def fit_isophotes(
         self,
@@ -777,7 +888,9 @@ def projection_image(result: Mapping[str, Any], field: str, *, band: str | None 
                 )
             ):
                 raise ValueError("The two projected grid descriptions conflict.")
-    elif not explicit_xy.intersection(result) and len(result.get("axes", ())) == 2 and len(result.get("edges", ())) == 2:
+    elif (
+        not explicit_xy.intersection(result) and len(result.get("axes", ())) == 2 and len(result.get("edges", ())) == 2
+    ):
         horizontal, vertical = result["axes"]
         x, y = result["edges"]
     else:

@@ -45,26 +45,26 @@ a re-export can contribute to a different area's count.
 
 <!-- api-audit -->
 
-566 modules · 1409 export paths · 820 export records · 456 candidates · 47 unlisted · 1915 members
+586 modules · 1418 export paths · 829 export records · 457 candidates · 47 unlisted · 1927 members
 
 | Scope | Total | Exported | Missing | One line | Parameters | Returns | Attributes | Notes | Examples |
 |---|---|---|---|---|---|---|---|---|---|
-| `candidate` | 456 | 0 | 88 | 294 | 26 | 28 | 4 | 36 | 37 |
-| `export` | 764 | 764 | 0 | 0 | 510 | 507 | 174 | 716 | 764 |
-| `member` | 1915 | 0 | 0 | 1539 | 149 | 149 | 0 | 123 | 180 |
+| `candidate` | 457 | 0 | 88 | 295 | 26 | 28 | 4 | 36 | 37 |
+| `export` | 773 | 773 | 0 | 0 | 517 | 512 | 176 | 725 | 773 |
+| `member` | 1927 | 0 | 0 | 1549 | 150 | 150 | 0 | 124 | 181 |
 | `unlisted` | 47 | 0 | 5 | 32 | 2 | 2 | 0 | 0 | 0 |
-| **Σ** | 3182 | 764 | 93 | 1865 | 687 | 686 | 178 | 875 | 981 |
+| **Σ** | 3204 | 773 | 93 | 1876 | 695 | 692 | 180 | 885 | 991 |
 
 | Source area | Total | Exported | Missing | One line | Parameters | Returns | Attributes | Notes | Examples |
 |---|---|---|---|---|---|---|---|---|---|
 | `_disclosure` | 1 | 1 | 0 | 0 | 1 | 1 | 0 | 1 | 1 |
 | `analysis` | 136 | 89 | 0 | 22 | 63 | 64 | 40 | 97 | 95 |
-| `calculate` | 1363 | 236 | 34 | 879 | 189 | 184 | 66 | 277 | 347 |
+| `calculate` | 1365 | 236 | 34 | 880 | 190 | 185 | 66 | 278 | 348 |
 | `database` | 207 | 4 | 31 | 161 | 1 | 1 | 3 | 4 | 4 |
-| `extensions` | 531 | 171 | 9 | 319 | 185 | 195 | 2 | 201 | 202 |
+| `extensions` | 535 | 173 | 9 | 321 | 187 | 197 | 2 | 203 | 204 |
 | `filters` | 43 | 11 | 0 | 32 | 11 | 11 | 0 | 11 | 11 |
 | `gravity` | 11 | 4 | 0 | 0 | 8 | 6 | 0 | 8 | 8 |
-| `imaging` | 256 | 59 | 1 | 122 | 69 | 70 | 21 | 73 | 104 |
+| `imaging` | 272 | 66 | 1 | 130 | 74 | 73 | 23 | 80 | 111 |
 | `kernels` | 119 | 32 | 11 | 67 | 31 | 31 | 1 | 35 | 35 |
 | `log` | 11 | 3 | 3 | 5 | 3 | 3 | 0 | 3 | 3 |
 | `orm` | 80 | 23 | 1 | 40 | 4 | 4 | 18 | 22 | 23 |
@@ -76,7 +76,7 @@ a re-export can contribute to a different area's count.
 | `transforms` | 11 | 4 | 0 | 6 | 4 | 4 | 0 | 4 | 4 |
 | `util` | 59 | 11 | 0 | 29 | 12 | 14 | 3 | 11 | 12 |
 | `viz` | 163 | 56 | 0 | 79 | 46 | 42 | 13 | 59 | 59 |
-| **Σ** | 3182 | 764 | 93 | 1865 | 687 | 686 | 178 | 875 | 981 |
+| **Σ** | 3204 | 773 | 93 | 1876 | 695 | 692 | 180 | 885 | 991 |
 
 | Role | Total | Exported | Missing | One line | Parameters | Returns | Attributes | Notes | Examples |
 |---|---|---|---|---|---|---|---|---|---|
@@ -86,18 +86,18 @@ a re-export can contribute to a different area's count.
 | `enum` | 7 | 7 | 0 | 0 | 0 | 0 | 0 | 7 | 7 |
 | `exception` | 12 | 12 | 0 | 0 | 0 | 0 | 7 | 12 | 12 |
 | `filter` | 15 | 14 | 0 | 1 | 14 | 14 | 0 | 14 | 14 |
-| `function` | 643 | 301 | 55 | 237 | 298 | 302 | 0 | 297 | 321 |
+| `function` | 648 | 305 | 55 | 238 | 302 | 305 | 0 | 301 | 325 |
 | `interface` | 26 | 23 | 1 | 2 | 4 | 9 | 2 | 16 | 23 |
 | `measurement` | 84 | 83 | 0 | 1 | 78 | 83 | 0 | 83 | 83 |
-| `method` | 1562 | 0 | 0 | 1224 | 149 | 139 | 0 | 104 | 155 |
+| `method` | 1569 | 0 | 0 | 1229 | 150 | 140 | 0 | 105 | 156 |
 | `pipeline` | 1 | 1 | 0 | 0 | 1 | 1 | 0 | 1 | 1 |
-| `post` | 32 | 24 | 0 | 0 | 30 | 32 | 0 | 32 | 32 |
+| `post` | 34 | 26 | 0 | 0 | 32 | 34 | 0 | 34 | 34 |
 | `postprocessor` | 46 | 46 | 0 | 0 | 46 | 46 | 1 | 46 | 46 |
-| `property` | 353 | 0 | 0 | 315 | 0 | 10 | 0 | 19 | 25 |
-| `record` | 193 | 134 | 11 | 44 | 8 | 6 | 121 | 129 | 136 |
+| `property` | 358 | 0 | 0 | 320 | 0 | 10 | 0 | 19 | 25 |
+| `record` | 196 | 137 | 11 | 44 | 9 | 6 | 123 | 132 | 139 |
 | `result` | 29 | 28 | 0 | 0 | 0 | 0 | 27 | 28 | 29 |
 | `transform` | 6 | 6 | 0 | 0 | 6 | 6 | 0 | 6 | 6 |
-| **Σ** | 3182 | 764 | 93 | 1865 | 687 | 686 | 178 | 875 | 981 |
+| **Σ** | 3204 | 773 | 93 | 1876 | 695 | 692 | 180 | 885 | 991 |
 
 ### Distinct definitions with a shared export name
 
@@ -107,6 +107,7 @@ a re-export can contribute to a different area's count.
 - `pynbodyext.plot.panels.layout.PanelGrid` · `pynbodyext.viz._panels.PanelGrid`
 - `pynbodyext.database.study.StudyPersistenceError` · `pynbodyext.orm.study.StudyPersistenceError`
 - `pynbodyext.plot.panels.partition.partition` · `pynbodyext.viz._panels.partition`
+- `pynbodyext.imaging.photometry._render.render` · `pynbodyext.imaging.volume.render.render`
 
 ### Functions sharing a path with a submodule
 

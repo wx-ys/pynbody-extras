@@ -12,6 +12,7 @@
 | 计算节点或配方 | [计算图契约](test_calculate_contract.py)、[签名回放](test_signature_roundtrip.py)、[变换作用域](test_pipeline_branch_scopes.py) |
 | 剖面或网格测量 | [测量组合](test_composable_measurements.py)、[单位](test_bin_scientific_units.py)、[归档值](test_saved_bins.py) |
 | 物理量 | [惯量](test_inertia.py)、[径向流率](test_radial_mass_flux.py)、[星系样本](test_galaxy_populations.py) |
+| 二维光度分解 | [轮廓](test_photometry_profiles.py)、[像素](test_photometry_render.py)、[拟合](test_photometry_fit.py)、[边界](test_photometry_contracts.py)、[恢复](test_photometry_recovery.py)、[重放](test_photometry_workflow.py) |
 | 恒星动力学分解 | [轨道特征](test_stellar_features.py)、[估计器](test_stellar_estimators.py)、[演化](test_stellar_history.py)、[流程与重放](test_stellar_workflow.py) |
 | 图像或原生加速 | [像素顺序](test_plot_image_bins.py)、[扩展可用性](test_native_availability.py)、[原生计算对照](../cpp/README.zh-CN.md) |
 | 数据库、版本与恢复 | [SQL 工作流](test_sql_workflows.py)、[结果版本](test_result_versions.py)、[故障恢复](test_database_member_recovery.py) |

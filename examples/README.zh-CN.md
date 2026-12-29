@@ -282,3 +282,9 @@ uv run --no-sync python examples/render_stellar_dust.py testdata/arepo/agora_100
 
 运行 `uv run --no-sync python examples/stellar_decomposition.py` 复现[双快照示例](stellar_decomposition.py)。
 示例用全部质量建势，筛选盘恒星，检查星龄和两端的质量收支。[方法指南](../docs/stellar_decomposition.zh-CN.md)介绍条件概率和重新分类的判别。
+
+## 比较两个波段的投影结构
+
+运行 `uv run --no-sync python examples/photometric_decomposition.py`。
+[示例](photometric_decomposition.py)预测两种探测器响应，在相同噪声实现上比较纯盘
+和核球加盘，核对孔径内的光度占比。见[指南](../docs/photometric_decomposition.zh-CN.md)。

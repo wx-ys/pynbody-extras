@@ -40,6 +40,13 @@ blurred = column.psf(fwhm="1 kpc")
 探测器采样间距与出图 DPI 无关。非等距网格需逐个查看边界。
 没有边界时，像素中心为 `i + 0.5`，绘制范围为 `[0, nx] × [0, ny]`。
 
+## 二维光度分解
+
+用 `image.post.decompose(model="bulge+disk", psf=kernel, variance=var)` 拟合
+线性图像。质量图可用 `image.post.decompose(model="disk", kind="mass")`。
+用 `result.model`、`result.residual`、`result.band.aperture_ratios` 和
+`result.flags` 核对足迹内的成分占比。见[测量指南](../../docs/photometric_decomposition.zh-CN.md)。
+
 ## 椭圆等光度线
 
 在线性亮度图上运行 `fit = image.fit_isophotes([10, 15, 20], sma0=15)`，
