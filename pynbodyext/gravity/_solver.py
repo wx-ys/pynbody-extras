@@ -18,9 +18,10 @@ if TYPE_CHECKING:
 
     from .base import Gravity
 
-_EWALD = ("ewald", "tree_ewald")
-_HYBRID = ("p3m", "treepm")
-_HIERARCHICAL = ("tree_ewald", "treepm")
+_EWALD = ("ewald", "tree_ewald", "fmm_ewald")
+_HYBRID = ("p3m", "treepm", "fmmpm")
+_FMM = ("fmm", "fmm_ewald", "fmmpm")
+_HIERARCHICAL = ("tree_ewald", "treepm", *_FMM)
 _SHAPES = {"potential": (), "acceleration": (3,), "tidal": (3, 3)}
 
 
@@ -103,9 +104,9 @@ def _boundary(method: str, boundary: str | None, box: float | None) -> str:
         expected = "isolated" if method == "pm" and boundary == "isolated" else "periodic"
     elif method == "direct":
         expected = "nearest_image" if box is not None else "isolated"
-    elif method == "tree":
+    elif method in ("tree", "fmm"):
         if box is not None:
-            raise ValueError("Isolated tree gravity does not take box_size.")
+            raise ValueError(f"Isolated {method} gravity does not take box_size.")
         expected = "isolated"
     else:
         raise ValueError(f"Unknown method: {method}")
@@ -152,6 +153,8 @@ class GravityField:
         multipole_order: int | None = None,
         split_scale: float | None = None,
         tolerance: float | None = None,
+        rtol: float | None = None,
+        atol: float | None = None,
         **options: Any,
     ) -> None:
         boundary = _boundary(method, boundary, box_size)
@@ -159,6 +162,8 @@ class GravityField:
             raise TypeError(f"Unknown gravity options: {', '.join(sorted(options))}")
         if method not in (*_EWALD, *_HYBRID) and (split_scale is not None or tolerance is not None):
             raise ValueError("split_scale and tolerance require a split Green function.")
+        if method != "fmm" and (rtol is not None or atol is not None):
+            raise ValueError("Local force tolerances rtol and atol require the isolated FMM.")
         self.box = None if box_size is None else box_length(box_size)
         self.method = method
         self.gravity = gravity
@@ -184,9 +189,21 @@ class GravityField:
         self.backend: Any = None
         hierarchy = None
         if method in _HIERARCHICAL:
-            hierarchy = Hierarchy(gravity, self.box or 0.0, self.threads, self.theta, capacity, order)
+            hierarchy = Hierarchy(
+                gravity,
+                self.box or 0.0,
+                self.threads,
+                self.theta,
+                capacity,
+                order,
+                dual=method in _FMM,
+                rtol=0.0 if rtol is None else scalar(rtol, "rtol"),
+                atol=0.0 if atol is None else scalar(atol, "atol"),
+            )
             self.diagnostics.update(hierarchy.diagnostics)
-        if method in _EWALD:
+        if method == "fmm":
+            self.backend = hierarchy
+        elif method in _EWALD:
             from ._ewald import Ewald
 
             assert self.box is not None

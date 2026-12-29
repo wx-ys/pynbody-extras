@@ -111,3 +111,17 @@ def test_empty_sources_and_explicit_tracers():
     assert np.isneginf(g.solve(g.pos).potential[0])
     with pytest.raises(ValueError, match="quantities"):
         g.solve(quantities="other")
+
+
+def test_absolute_force_acceptance_converts_with_comoving_snapshot_units():
+    s = pynbody.new(dm=3)
+    s["pos"] = SimArray([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 1.0]], "kpc a h^-1")
+    s["mass"] = SimArray([2.0, 1.0, 1.0], "1e10 Msol h^-1")
+    s.properties.update(a=0.5, h=0.75)
+    length = (0.5 / 0.75) * units.kpc
+    mass = (1e10 / 0.75) * units.Msol
+    physical = (units.G * mass / length**2).in_units("km s^-2")
+    r = calculate_gravity(s, method="fmm", atol=SimArray(0.01 * physical, "km s^-2"))
+    np.testing.assert_allclose(r.diagnostics["atol"], 0.01, rtol=2e-14)
+    with pytest.raises(ValueError, match="scalar acceleration"):
+        calculate_gravity(s, method="fmm", atol=SimArray([0.01], "km s^-2"))

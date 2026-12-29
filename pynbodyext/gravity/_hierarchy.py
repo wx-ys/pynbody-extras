@@ -1,4 +1,4 @@
-"""Shared source hierarchy for periodic real-space evaluations."""
+"""Shared source hierarchy for isolated and periodic walks."""
 
 from __future__ import annotations
 
@@ -23,20 +23,45 @@ def _fundamental(points: np.ndarray, box: float) -> np.ndarray:
 class Hierarchy:
     """One immutable tree per source chart, with counters local to each query."""
 
-    def __init__(self, gravity: Gravity, box: float, threads: int, theta: float, capacity: int, order: int):
+    def __init__(
+        self,
+        gravity: Gravity,
+        box: float,
+        threads: int,
+        theta: float,
+        capacity: int,
+        order: int,
+        *,
+        dual: bool,
+        rtol: float,
+        atol: float,
+    ):
         if order < 2:
-            raise ValueError("Screened tree walks require multipole_order in [2, 5].")
+            raise ValueError("FMM and screened walks require multipole_order in [2, 5].")
+        self.dual = dual
+        self.rtol = rtol
+        self.atol = atol
         self.box = box
         self.threads = threads
         self.theta = min(theta, 1.0)
         points = _fundamental(gravity.pos, box)
-        self.tree = gravity._source_tree(points, capacity, order)
+        self.tree = gravity._source_tree(points, capacity, order) if len(points) else None
         self.diagnostics: dict[str, Any] = {"theta": self.theta, "multipole_order": order, "leaf_capacity": capacity}
 
+        if dual:
+            self.diagnostics.update(rtol=rtol, atol=atol, acceptance="local_force" if rtol or atol else "geometric")
+
     def evaluate(
-        self, targets: Targets, tidal: bool, diagnostics: dict[str, Any], *, alpha: float, cutoff: float, taper: bool
+        self,
+        targets: Targets,
+        tidal: bool,
+        diagnostics: dict[str, Any],
+        *,
+        alpha: float = 0.0,
+        cutoff: float = 0.0,
+        taper: bool = False,
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        fields, far, pairs, _, _ = _native.walk_field(
+        fields, far, pairs, shifts, evaluated = _native.walk_field(
             self.tree,
             _fundamental(targets.points, self.box),
             targets.rows,
@@ -48,7 +73,17 @@ class Hierarchy:
             alpha,
             cutoff,
             taper,
+            self.dual,
+            targets.internal,
+            self.rtol,
+            self.atol,
         )
-        diagnostics["m2p"] = diagnostics.get("m2p", 0) + far
+        if self.dual:
+            diagnostics["m2l"] = diagnostics.get("m2l", 0) + far
+            diagnostics["l2l"] = diagnostics.get("l2l", 0) + shifts
+            diagnostics["l2p"] = diagnostics.get("l2p", 0) + evaluated
+            diagnostics["symmetric_walk"] = targets.internal
+        else:
+            diagnostics["m2p"] = diagnostics.get("m2p", 0) + far
         diagnostics["p2p"] = diagnostics.get("p2p", 0) + pairs
         return fields

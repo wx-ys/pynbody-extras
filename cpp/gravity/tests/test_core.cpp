@@ -14,6 +14,7 @@
 #include "gravity/common.hpp"
 #include "gravity/kernel.hpp"
 #include "gravity/periodic.hpp"
+#include "gravity/fmm.hpp"
 #include "gravity/direct.hpp"
 #include "gravity/octree.hpp"
 #include "gravity/traversal.hpp"
@@ -612,7 +613,34 @@ static void test_cartesian_translations() {
     }
 }
 
+static void test_dual_tree() {
+    using namespace gravity;
+    std::vector<Vec3> x;
+    std::vector<double> masses;
+    std::vector<std::int64_t> rows;
+    for (int i = 0; i < 64; ++i) {
+        x.emplace_back((i < 32 ? -1 : 1) + 0.001*(i%8), 0.003*(i%5), -0.001*(i%11));
+        masses.push_back(1+0.01*i);
+        rows.push_back(i);
+    }
+    auto tree = Octree::build(x,masses.data(),4,5);
+    std::vector<double> phi(x.size()), acc(3*x.size());
+    const auto counts = multipole_walk(tree,x,{rows.data()},WalkOptions{}, {phi.data(),acc.data(),nullptr},true);
+    CHECK(counts.far > 0 && counts.pairs > 0);
+    CHECK(counts.shifts > 0 && counts.evaluated == x.size());
+    Vec3 net;
+    double total = 0;
+    for (size_t i = 0; i < x.size(); ++i) {
+        CHECK(std::isfinite(phi[i]) && phi[i] < 0);
+        const Vec3 f = Vec3{acc[3*i],acc[3*i+1],acc[3*i+2]}*masses[i];
+        net += f;
+        total += std::sqrt(norm2(f));
+    }
+    CHECK(std::sqrt(norm2(net)) < 1e-14*total);
+}
+
 int main() {
+    test_dual_tree();
     test_cartesian_translations();
     test_screened_kernel();
     test_opening_and_length_updates();

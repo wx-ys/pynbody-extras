@@ -1,0 +1,225 @@
+#include "gravity/fmm.hpp"
+#include "gravity/traversal.hpp"
+#include <algorithm>
+#include <limits>
+#include <memory>
+#include <stdexcept>
+#include <utility>
+
+namespace gravity {
+namespace {
+
+using cartesian::Local;
+
+// A preliminary, low-accuracy acceleration scale for relative acceptance.
+// The minimum over a cell protects particles close to a cancellation point.
+std::vector<double> force_scales(const Octree& source, const Octree& sink,
+                                 ParticleTargets meta, bool self) {
+    std::vector<double> acc(3*sink.positions.size());
+    if (self) compute_accelerations_into(source,0.85,acc.data());
+    else accelerations_at_points_into(source,sink.positions,0.85,acc.data(),meta);
+    const Vec3View values(acc.data(),sink.positions.size());
+    std::vector<double> scales(sink.nodes.size());
+    for (size_t a = sink.nodes.size(); a-- > 0;) {
+        const Node& cell = sink.nodes[a];
+        double g2 = std::numeric_limits<double>::infinity();
+        if (cell.children) {
+            for (size_t c : *cell.children)
+                if (c != NO_INDEX) g2 = std::min(g2,scales[c]);
+        } else {
+            for (size_t i : cell.indices) {
+                const double norm = norm2(values[i]);
+                g2 = std::isfinite(norm) ? std::min(g2,norm) : 0.0;
+            }
+        }
+        scales[a] = g2;
+    }
+    for (double& g : scales) g = std::sqrt(g);
+    return scales;
+}
+
+struct Candidate {
+    size_t node, image;
+};
+using Neighbours = std::vector<Candidate>;
+
+struct Job {
+    size_t node;
+    Local local;
+    std::shared_ptr<const Neighbours> neighbours;
+};
+
+// Directional evaluation gives each receiver exclusive output ownership.
+// For unblocked self queries the split and MAC are symmetric under
+// (a,b,shift) -> (b,a,-shift). Reversing a pair repeats the contraction
+// with the same total Taylor degree instead of racing on another target.
+class DualTree {
+    const Octree& source;
+    const Octree& sink;
+    const ParticleTargets meta;
+    const WalkOptions opt;
+    const FieldOutput output;
+    const bool self;
+    const bool tidal;
+    const int order;
+    const std::vector<Image> images;
+    const std::vector<double> scale;
+
+    bool accurate(size_t a, size_t b, double radius, double r) const {
+        if (opt.rtol == 0.0 && opt.atol == 0.0) return true;
+        // Tail of sum (n+1) q^n, starting at the first omitted force
+        // degree. This is a local indicator, not a bound on the total error.
+        const double q = radius/r;
+        const double gap = r-radius;
+        double factor = (1+order*(1-q))/(gap*gap);
+        for (int k = 0; k < order; ++k) factor *= q;
+        const auto accepts = [&](size_t target, size_t src) {
+            const double threshold = opt.atol + (scale.empty() ? 0.0 : opt.rtol*scale[target]);
+            return (*source.bh)[src].mass * factor <= threshold;
+        };
+        return accepts(a,b) && (!self || accepts(b,a));
+    }
+
+    void refine(size_t a, Candidate item, Local& local, Neighbours& near, WalkCounts& counts) const {
+        const size_t b = item.node;
+        const auto& monopole = (*source.bh)[b];
+        if (monopole.mass == 0.0) return;
+        const auto& target = sink.nodes[a];
+        const auto& origin = source.nodes[b];
+        const auto d = (expansion_centre(sink,a)-monopole.com) - images[item.image].offset;
+        const double r = std::sqrt(norm2(d));
+        const double radius = target.radius + origin.radius;
+        if (opt.periodic() && r-radius > opt.outer()) return;
+        const bool leaves = !target.children && !origin.children;
+        // Direct evaluation beats a translation for a few particle pairs.
+        if (leaves && target.population*origin.population <= 16) {
+            near.push_back(item);
+            return;
+        }
+        const double lo = std::max(node_min(sink,a),node_min(source,b));
+        const double hi = std::max(node_max(sink,a),node_max(source,b));
+        if (opt.expandable(r,radius,source.kernel,lo,hi) && accurate(a,b,radius,r)) {
+            const double h2 = source.kernel == KernelKind::Plummer ? hi*hi : 0.0;
+            cartesian::interact(local,source,b,d,h2,opt.split.alpha,order,false,tidal);
+            ++counts.far;
+            return;
+        }
+        if (self && a == b && !leaves) {
+            // The same cell on both sides must be split simultaneously,
+            // including its noncentral copies.
+            for (size_t c : *origin.children)
+                if (c != NO_INDEX) near.push_back({c,item.image});
+        } else if (origin.children && (!target.children || origin.radius > target.radius ||
+                                       (origin.radius == target.radius && b < a))) {
+            for (size_t c : *origin.children)
+                if (c != NO_INDEX) refine(a,{c,item.image},local,near,counts);
+        } else {
+            near.push_back(item);
+        }
+    }
+
+    void finish(size_t a, const Local& local, const Neighbours& neighbours, WalkCounts& counts) const {
+        const Vec3 centre = expansion_centre(sink,a);
+        for (size_t i : sink.nodes[a].indices) {
+            const Vec3 p = sink.positions[i];
+            Field value;
+            cartesian::evaluate(value,local,p-centre,order,tidal);
+            ++counts.evaluated;
+            const auto skip = meta.source_indices ? static_cast<size_t>(meta.source_indices[i]) : NO_INDEX;
+            const double ht = meta.softenings ? meta.softenings[i] : 0;
+            for (auto item : neighbours) {
+                const auto& image = images[item.image];
+                for (size_t j : source.nodes[item.node].indices) {
+                    const Vec3 d = (p-source.positions[j])-image.offset;
+                    const double h = source.softenings ? std::max(ht,(*source.softenings)[j]) : ht;
+                    const double mass = source.masses ? (*source.masses)[j] : 1.0;
+                    counts.pairs += opt.pair(value,d,mass,h,source.kernel,image.central && j == skip,tidal);
+                }
+            }
+            value.store(output,i);
+        }
+    }
+
+    // Stream the local expansion down one receiver subtree. Sibling jobs
+    // share the remaining source list. No global cell interaction matrix.
+    void visit(size_t a, Local local, const Neighbours& candidates, WalkCounts& counts,
+               std::vector<Job>* jobs) const {
+        Neighbours near;
+        near.reserve(candidates.size());
+        for (auto item : candidates) refine(a,item,local,near,counts);
+        const auto& node = sink.nodes[a];
+        if (!node.children) return finish(a,local,near,counts);
+        std::shared_ptr<const Neighbours> shared;
+        if (jobs) shared = std::make_shared<Neighbours>(std::move(near));
+        const Vec3 centre = expansion_centre(sink,a);
+        for (size_t c : *node.children) {
+            if (c == NO_INDEX) continue;
+            Local child{};
+            cartesian::descend(child,local,expansion_centre(sink,c)-centre,order);
+            ++counts.shifts;
+            if (jobs && sink.nodes[c].population <= 512)
+                jobs->push_back({c,child,shared});
+            else
+                visit(c,child,jobs ? *shared : near,counts,jobs);
+        }
+    }
+
+public:
+    DualTree(const Octree& sources, const Octree& receivers, ParticleTargets targets,
+             WalkOptions options, FieldOutput out)
+        : source(sources), sink(receivers), meta(targets), opt(options), output(out),
+          self(&sources == &receivers), tidal(out.tidal != nullptr),
+          order(sources.multipole_order), images(image_offsets(opt)),
+          scale(opt.rtol > 0 ? force_scales(source,sink,meta,self) : std::vector<double>{}) {}
+
+    WalkCounts run() const {
+        Neighbours roots;
+        roots.reserve(images.size());
+        for (size_t k = 0; k < images.size(); ++k) roots.push_back({0,k});
+        WalkCounts counts;
+        std::vector<Job> jobs;
+        visit(0,{},roots,counts,sink.positions.size() >= 512 ? &jobs : nullptr);
+        if (jobs.empty()) return counts;
+#pragma omp parallel
+        {
+            WalkCounts partial;
+#pragma omp for schedule(dynamic,1)
+            for (std::ptrdiff_t i = 0; i < static_cast<std::ptrdiff_t>(jobs.size()); ++i) {
+                const auto& job = jobs[i];
+                visit(job.node,job.local,*job.neighbours,partial,nullptr);
+            }
+#pragma omp critical(gravity_dual_counts)
+            { counts.merge(partial); }
+        }
+        return counts;
+    }
+};
+
+} // namespace
+
+WalkCounts multipole_walk(const Octree& sources, Vec3View points, ParticleTargets targets,
+                          WalkOptions options, FieldOutput out, bool self) {
+    options.check();
+    if (sources.multipole_order < 2 || sources.multipole_order > 5 || !sources.multipoles)
+        throw std::invalid_argument("FMM requires source moments of order 2 to 5");
+    if (options.periodic() && (options.rtol > 0 || options.atol > 0))
+        throw std::invalid_argument("The force error indicator is defined for isolated interactions");
+    if (self) {
+        if (points.size() != sources.positions.size())
+            throw std::invalid_argument("Self query requires all sources in order");
+        return DualTree(sources,sources,targets,options,out).run();
+    }
+    std::vector<Vec3> positions;
+    positions.reserve(points.size());
+    for (size_t i = 0; i < points.size(); ++i) positions.push_back(points[i]);
+    std::optional<std::vector<double>> lengths;
+    if (targets.softenings) lengths.emplace(targets.softenings,targets.softenings+points.size());
+    // Reuse subdivision, bounding spheres and length extrema. The receiver
+    // tree needs no multipoles and does not change the fixed source tree.
+    auto sink = Octree::from_owned(std::move(positions),std::nullopt,std::move(lengths),
+                                   sources.leaf_capacity,0,sources.kernel);
+    sink.build_mass_payload();
+    return DualTree(sources,sink,targets,options,out).run();
+}
+
+} // namespace gravity

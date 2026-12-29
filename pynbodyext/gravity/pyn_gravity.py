@@ -100,7 +100,9 @@ def calculate_gravity(
     target_softening : array-like, optional
         Length per explicit target. The larger length in each pair applies.
     **kwargs
-        Gravity.prepare settings. Lengths without units use the position unit.
+        Gravity.prepare settings. Bare lengths use the source position unit.
+        For FMM, rtol is dimensionless. Supply atol as an acceleration
+        SimArray or in G times source mass unit per squared position unit.
 
     Returns
     -------
@@ -128,6 +130,13 @@ def calculate_gravity(
     for key in ("box_size", "split_scale", "origin", "cutoff"):
         if isinstance(kwargs.get(key), SimArray):
             kwargs[key] = _coerce_softening(sim, kwargs[key])
+    if isinstance(kwargs.get("atol"), SimArray):
+        acceleration = units.G * sim["mass"].units / sim["pos"].units ** 2
+        value = kwargs["atol"]
+        if value.ndim != 0:
+            raise ValueError("atol must be a scalar acceleration.")
+        context = {**value.conversion_context(), **sim.conversion_context()}
+        kwargs["atol"] = float(value) * value.units.ratio(acceleration, **context)
     result = gravity.solve(
         points,
         method=method,
@@ -177,7 +186,7 @@ def calculate_potential(
         Softening length(s). Scalars apply a uniform softening; arrays are
         per-particle softenings. If a SimArray is provided, it is converted
         to ``sim["pos"].units`` before passing to the backend.
-    method : {"direct", "tree", "ewald", "tree_ewald", "pm", "p3m", "treepm"}, optional
+    method : {"direct", "tree", "fmm", "ewald", "tree_ewald", "fmm_ewald", "pm", "p3m", "treepm", "fmmpm"}, optional
         Supply box_size for Ewald or a mesh. Periodic methods solve for
         density minus its mean. Select boundary="isolated" for padded PM.
     threads : int, optional
@@ -261,7 +270,7 @@ def calculate_acceleration(
         Softening length(s). Scalars apply a uniform softening; arrays are
         per-particle softenings. If a SimArray is provided, it is converted
         to ``sim["pos"].units`` before passing to the backend.
-    method : {"direct", "tree", "ewald", "tree_ewald", "pm", "p3m", "treepm"}, optional
+    method : {"direct", "tree", "fmm", "ewald", "tree_ewald", "fmm_ewald", "pm", "p3m", "treepm", "fmmpm"}, optional
         Supply box_size for Ewald or a mesh. Periodic methods solve for
         density minus its mean. Select boundary="isolated" for padded PM.
     threads : int, optional

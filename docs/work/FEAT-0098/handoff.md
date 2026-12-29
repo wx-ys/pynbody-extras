@@ -115,3 +115,30 @@
   100,000 uniform points fell from 1.30 s to 0.37 s on a shared host.
   Query times varied even for the unmodified monopole traversal. No speedup
   is inferred for that operation.
+
+## 2026-12-30 — Codex, Cartesian fast multipoles
+
+- State: in-progress
+- Done: use existing P2M and M2M moments in a directional dual-tree walk.
+  M2L accepts a pair by total degree, L2L translates to the children,
+  L2P samples each leaf, and unresolved interactions use P2P. Siblings
+  share unresolved source lists. Whole-set queries reverse the same
+  cell pairs. External or blocked targets use separate receiver trees.
+  Apply the split kernels to both the mesh and grid-free periodic variants.
+- Next: connect physical measurements, then benchmark and check the package.
+- Commands: TreePM and Tree-Ewald passed 336 regressions and all commit hooks.
+  Standalone native tests passed. On two 4,096-particle samples the normalized
+  net force in isolated whole-set evaluations stayed below 2e-16.
+  In one clustered sample the order-five relative acceleration norm error
+  fell from 5.98e-4 to 5.93e-6 as theta decreased from 0.65 to 0.30.
+- Failing test: the first blocked mixed Plummer comparison assumed distinct
+  source softenings excluded every M2L. A singleton target's floor can cover
+  the full source range. At theta 0.7, 270 cells were accepted. Fully opened
+  queries reached relative norm errors below 9e-16 on all three observables.
+  Kept the original pair tolerance for forced opening. Also check the mixed
+  path against a constant-length tree and the independent direct result.
+- Blockers: native review pending.
+- Files: cpp/gravity/fmm.*, cpp/bindings/gravity_walk.hpp, pynbodyext/gravity/,
+  tests/test_gravity_fmm.py, tests/test_gravity_field.py.
+- Env: Windows OpenMP. Force-scale indicators apply per isolated interaction.
+  The screened kernels retain geometric and support checks.

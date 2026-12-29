@@ -1,0 +1,190 @@
+"""Dual-tree convergence, physical invariants and local error controls."""
+
+import numpy as np
+import pytest
+from native_helpers import require_native
+
+require_native()
+
+from pynbodyext.gravity import Gravity, KernelKind
+
+ALL = ("potential", "acceleration", "tidal")
+
+
+def _cloud(n=1152, law=KernelKind.Spline):
+    rng = np.random.default_rng(8271)
+    x = rng.random((n, 3))
+    x[: n // 2] = rng.normal([0.98, 0.36, 0.53], 0.024, (n // 2, 3))
+    m = rng.lognormal(0.0, 1.2, n)
+    m[4:36] = 0.0
+    h = None
+    if law == KernelKind.Spline:
+        h = rng.uniform(0.001, 0.012, n)
+    if law == KernelKind.Plummer:
+        h = 0.012
+    return Gravity(x, m / m.sum(), h, law)
+
+
+def _relative(result, ref):
+    return np.array(
+        [np.linalg.norm(getattr(result, key) - getattr(ref, key)) / np.linalg.norm(getattr(ref, key)) for key in ALL]
+    )
+
+
+def _momentum(g, a):
+    return np.linalg.norm(g.mass @ a) / (g.mass @ np.linalg.norm(a, axis=1))
+
+
+@pytest.mark.parametrize("law", list(KernelKind))
+def test_multipole_order_convergence_and_pair_symmetry(law):
+    g = _cloud(law=law)
+    ref = g.solve(method="direct", quantities=ALL)
+    errors = []
+    for order in range(2, 6):
+        f = g.prepare("fmm", multipole_order=order, theta=0.52, threads=2)
+        r = f.evaluate(quantities=ALL)
+        d = r.diagnostics
+        assert d["symmetric_walk"] and d["l2p"] == len(g.pos)
+        assert d["m2l"] > 0 and d["l2l"] > 0
+        assert 0 < d["p2p"] < len(g.pos) ** 2
+        assert _momentum(g, r.acceleration) < 3e-14
+        errors.append(_relative(r, ref))
+    np.testing.assert_array_less(errors[-1], [0.0002, 0.002, 0.005])
+    np.testing.assert_array_less(errors[-1], errors[0])
+
+
+@pytest.mark.parametrize(("method", "reference"), [("fmm", "direct"), ("fmmpm", "p3m"), ("fmm_ewald", "ewald")])
+def test_force_open_reproduces_particle_pairs_and_softening_floors(method, reference):
+    g = _cloud(95)
+    options = {} if reference == "direct" else dict(box_size=1.0)
+    if reference == "p3m":
+        options["mesh"] = 32
+    f = g.prepare(method, theta=0.0, threads=2, **options)
+    check = g.prepare(reference, threads=1, **options)
+    rows = np.array([9, 33, 7, 60, 7, -1, -1])
+    points = g.pos[rows].copy()
+    points[-2:] += [[1.0, 0.001, 0], [0.002, 0, 0]]
+    for kwargs in (
+        {},
+        dict(positions=points, source_indices=rows, target_softening=np.linspace(0, 0.023, len(points))),
+    ):
+        r = f.evaluate(quantities=ALL, **kwargs)
+        expected = check.evaluate(quantities=ALL, **kwargs)
+        assert r.diagnostics["m2l"] == 0
+        assert r.diagnostics["symmetric_walk"] is (not kwargs)
+        for name in ALL:
+            np.testing.assert_allclose(getattr(r, name), getattr(expected, name), rtol=5e-11, atol=4e-10)
+
+
+def test_adaptive_fmm_reduces_error_and_is_thread_reproducible():
+    g = _cloud()
+    opts = dict(method="fmm", theta=0.8, multipole_order=5, quantities=ALL)
+    ref = g.solve(method="direct", quantities=ALL)
+    geo = g.solve(threads=1, **opts)
+    tight = g.solve(threads=1, rtol=0.0001, **opts)
+    other = g.solve(threads=3, rtol=0.0001, **opts)
+    assert tight.diagnostics["p2p"] > geo.diagnostics["p2p"]
+    np.testing.assert_array_less(_relative(tight, ref), _relative(geo, ref))
+    assert _momentum(g, tight.acceleration) < 3e-14
+    for name in ALL:
+        np.testing.assert_array_equal(getattr(tight, name), getattr(other, name))
+    target = g.pos[:100] + [0.01, 0, 0]
+    alone = g.solve(target, **opts)
+    scaled = g.solve(target, rtol=0.001, atol=1e-7, **opts)
+    expected = g.solve(target, method="direct", quantities=ALL)
+    assert _relative(scaled, expected)[1] < _relative(alone, expected)[1]
+
+
+@pytest.mark.parametrize(("method", "reference"), [("fmmpm", "p3m"), ("fmm_ewald", "ewald")])
+def test_periodic_far_interactions_compare_with_same_split(method, reference):
+    g = _cloud(721)
+    options = dict(box_size=1, threads=3, quantities=ALL)
+    if reference == "p3m":
+        options["mesh"] = 32
+    result = g.solve(method=method, theta=0.45, multipole_order=5, **options)
+    ref = g.solve(method=reference, **options)
+    assert result.diagnostics["m2l"] > 0
+    assert _momentum(g, result.acceleration) < 3e-14
+    np.testing.assert_array_less(_relative(result, ref), [0.0001, 0.001, 0.005])
+
+
+def test_self_floor_blocking_coincident_and_arbitrary_targets():
+    g = _cloud(512, KernelKind.No)
+    h = np.linspace(0.002, 0.023, len(g.pos))
+    g = Gravity(g.pos, g.mass, h, KernelKind.Plummer)
+    f = g.prepare("fmm", multipole_order=4, block_size=63, theta=0.0)
+    r = f.evaluate(quantities=ALL)
+    assert r.diagnostics["self_query"] and not r.diagnostics["symmetric_walk"]
+    assert r.diagnostics["l2p"] == len(g.pos)
+    ref = g.solve(method="direct", quantities=ALL)
+    for name in ALL:
+        np.testing.assert_allclose(getattr(r, name), getattr(ref, name), rtol=5e-11, atol=1e-10)
+
+    # In a singleton target leaf its own floor can dominate a whole
+    # source cell even when every source length is different.
+    partial = g.solve(method="fmm", multipole_order=4, block_size=63, theta=0.2, quantities=ALL)
+    assert partial.diagnostics["m2l"] > 0
+    np.testing.assert_array_less(_relative(partial, ref), [1e-7, 1e-6, 5e-6])
+
+    repeated = Gravity(np.zeros((40, 3)), np.ones(40), 0.2, KernelKind.Plummer)
+    r = repeated.solve(method="fmm", quantities=ALL)
+    np.testing.assert_allclose(r.potential, -39.0 / 0.2)
+    np.testing.assert_array_equal(r.acceleration, 0)
+    q = repeated.solve([[0, 0, 0]], method="fmm")
+    np.testing.assert_allclose(q.potential, -40.0 / 0.2)
+
+
+def test_fmm_guards_and_empty_field():
+    g = _cloud(128)
+    for bad in ({"rtol": -1.0}, {"atol": np.nan}, {"multipole_order": 1}, {"box_size": 1.0}):
+        with pytest.raises(ValueError):
+            g.prepare("fmm", **bad)
+    with pytest.raises(ValueError, match="isolated FMM"):
+        g.prepare("fmmpm", rtol=0.001, box_size=1.0)
+    empty = Gravity(np.empty((0, 3)), np.empty(0))
+    r = empty.solve([[0, 0, 0]], method="fmm", quantities=ALL)
+    np.testing.assert_equal(r.tidal, np.zeros((1, 3, 3)))
+    assert g.solve(np.empty((0, 3)), method="fmm").potential.shape == (0,)
+
+
+def test_mixed_plummer_cells_only_expand_with_a_common_pair_length():
+    rng = np.random.default_rng(111)
+    x = rng.normal(0, 0.015, (600, 3))
+    m = rng.uniform(0.0, 1.0, len(x))
+    h = np.linspace(0.001, 0.3, len(x))
+    g = Gravity(x, m, h, KernelKind.Plummer)
+    q = np.array([[0.88, 0.3, 0.01]])
+    # Every nonsingleton source cell has a nonzero length spread.
+    f = g.prepare("fmm", multipole_order=5, theta=0.35)
+    cold = f.evaluate(q, quantities=ALL)
+    assert cold.diagnostics["m2l"] == 0
+    np.testing.assert_allclose(_relative(cold, g.solve(q, method="direct", quantities=ALL)), 0, atol=3e-14)
+    # A target floor larger than every source length makes the interaction
+    # analytic again. Check against the same tree with the common length.
+    hot = f.evaluate(q, target_softening=[0.51], quantities=ALL)
+    constant = Gravity(x, m, 0.51, KernelKind.Plummer).solve(
+        q, method="fmm", theta=0.35, multipole_order=5, quantities=ALL
+    )
+    assert hot.diagnostics["m2l"] > 0 and hot.diagnostics["p2p"] == 0
+    for name in ALL:
+        np.testing.assert_array_equal(getattr(hot, name), getattr(constant, name))
+    ref = g.solve(q, method="direct", target_softening=[0.51], quantities=ALL)
+    np.testing.assert_array_less(_relative(hot, ref), [1e-7, 1e-6, 1e-5])
+
+
+def test_fmm_derivative_and_repeated_mixed_target_batches():
+    g = _cloud(1311)
+    f = g.prepare("fmm", theta=0.35, multipole_order=5, threads=2)
+    q = np.array([[2.0, 0.5, 0.15], [3.0, 1.5, -0.3]])
+    r = f.evaluate(q, quantities=ALL)
+    assert r.diagnostics["m2l"] and not r.diagnostics["symmetric_walk"]
+    # Center the target cell at the same point on all calls. A rigid shift
+    # of the expansion centre would also differentiate its truncation error.
+    for i, dx in enumerate(1e-5 * np.eye(3)):
+        batch = np.vstack((q[0], q[0] + dx, q[0] - dx))
+        z = f.evaluate(batch, quantities=ALL)
+        np.testing.assert_allclose((z.potential[2] - z.potential[1]) / 2e-5, z.acceleration[0, i], rtol=5e-8)
+        np.testing.assert_allclose((z.acceleration[1] - z.acceleration[2]) / 2e-5, z.tidal[0, :, i], rtol=5e-8)
+    first = f.evaluate(q, quantities=ALL)
+    for name in ALL:
+        np.testing.assert_array_equal(getattr(first, name), getattr(r, name))
