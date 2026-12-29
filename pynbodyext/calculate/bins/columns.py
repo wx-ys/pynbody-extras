@@ -143,15 +143,19 @@ def require_exact_integer_promotion(values: np.ndarray, dtype: Any = np.float64)
     floating = np.finfo(dtype)
     if values.dtype.itemsize * 8 <= floating.nmant + 1:
         return
-    # Comparing a wide integer directly with its float also rounds the
-    # integer. Round-trip through the real component, including uint64.
-    with np.errstate(invalid="ignore", over="ignore"):
-        recovered = values.astype(floating.dtype).astype(values.dtype)
-    if not np.array_equal(values, recovered):
-        raise ValueError(
-            "Per-bin integer values cannot be represented exactly in the promoted dtype. "
-            "For integer outputs with empty bins supply a compatible integer fill."
-        )
+    # The exclusive upper bound is an exact power of two. An integer maximum
+    # can round up to it and then saturate back to the original value. The
+    # lower bound is already exact unless conversion overflows to -inf.
+    upper = float(np.iinfo(values.dtype).max + 1)
+    with np.errstate(over="ignore"):
+        promoted = values.astype(floating.dtype)
+        if np.isfinite(promoted).all() and (promoted < upper).all():
+            if np.array_equal(values, promoted.astype(values.dtype)):
+                return
+    raise ValueError(
+        "Per-bin integer values cannot be represented exactly in the promoted dtype. "
+        "For integer outputs with empty bins supply a compatible integer fill."
+    )
 
 
 def filled_column(values: Any, occupied: np.ndarray, empty: int | float | None) -> SimArray:

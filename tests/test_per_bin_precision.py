@@ -6,6 +6,7 @@ import pytest
 from pynbody.array import SimArray
 
 from pynbodyext.calculate import Bin1D, CalculatorBase, ConstantProperty, ValueCodec, per_bin
+from pynbodyext.calculate.bins.columns import require_exact_integer_promotion
 from pynbodyext.properties import SpinProfile
 
 
@@ -40,6 +41,23 @@ def test_exact_integer_in_full_bins_and_explicit_integer_apply(sim, identifier):
     exact = grid.queries.apply(calc, empty=0)
     assert exact.dtype.kind in "iu"
     assert exact.tolist() == [identifier, identifier, 0]
+
+
+@pytest.mark.parametrize(
+    "source, target, exact, lost",
+    [
+        (np.uint64, np.float64, 2**64 - 2048, 2**64 - 1),
+        (np.int64, np.float64, -(2**63), 2**63 - 1),
+        (np.uint32, np.complex64, 2**32 - 256, 2**32 - 1),
+        (np.int32, np.float16, -65504, -(2**31)),
+        (np.int64, np.float16, 65504, -(2**63)),
+    ],
+)
+def test_integer_promotion_rejects_out_of_range_values_before_casting_back(source, target, exact, lost):
+    # An invalid float-to-integer cast can saturate to the input endpoint on some architectures.
+    require_exact_integer_promotion(np.array([0, exact], dtype=source), target)
+    with pytest.raises(ValueError, match="integer"):
+        require_exact_integer_promotion(np.array([exact, lost], dtype=source), target)
 
 
 def test_exact_integer_float_promotion_checks_actual_values(sim):
