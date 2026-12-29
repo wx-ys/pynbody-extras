@@ -64,7 +64,7 @@ def _wavenumbers(box: float, alpha: float, tail: float) -> tuple[np.ndarray, np.
     half = (i > 0) | ((i == 0) & ((j > 0) | ((j == 0) & (k > 0))))
     index = np.argwhere(half & (i * i + j * j + k * k <= limit**2)) - [0, n, n]
     shell = np.sum(index * index, axis=1)
-    return index * (2 * np.pi / box), shell
+    return np.ascontiguousarray(index, dtype=np.int32), shell
 
 
 class Background:
@@ -113,10 +113,12 @@ class Spectrum:
     suffice even when every particle has a different length.
     """
 
-    def __init__(self, g: Gravity, box: float, alpha: float, tail: float):
+    def __init__(self, g: Gravity, box: float, alpha: float, tail: float, threads: int):
         self.box = box
         self.alpha = alpha
-        self.wave, self.shell = _wavenumbers(box, alpha, tail)
+        index, self.shell = _wavenumbers(box, alpha, tail)
+        self.wave = index * (2 * np.pi / box)
+        self.threads = threads
         self.scale = 2 * np.pi / (alpha**2 * box**3)
         self.u = (np.pi / (alpha * box)) ** 2
         self.plummer = g.tree_options.kernel.name == "Plummer"
@@ -132,8 +134,11 @@ class Spectrum:
         # Cache up to 64 MiB of grouped coefficients. Above that stream tiles.
         cache = len(self.wave) * len(self.h) <= 8 * _BLOCK
         self.blocks: list[tuple[slice, tuple[np.ndarray, np.ndarray] | None]] = []
+        self.modes: dict[int, Any] = {}
         for start in range(0, len(self.wave), self.width):
             tile = slice(start, start + self.width)
+            if len(self.h) == 1:
+                self.modes[start] = _native.GravityModes(index[tile], box)
             self.blocks.append((tile, self._coefficients(tile) if cache else None))
         if cache:
             self.points = np.empty((0, 3))
@@ -149,15 +154,15 @@ class Spectrum:
     def _coefficients(self, tile: slice) -> tuple[np.ndarray, np.ndarray]:
         wave = self.wave[tile]
         groups = np.zeros((len(self.h), len(wave)), dtype=complex)
-        step = max(1, _BLOCK // len(wave))
-        for start in range(0, len(self.points), step):
-            rows = slice(start, start + step)
-            terms = _phase(self.points[rows], -wave)
-            terms *= self.mass[rows, None]
-            if len(self.h) == 1:
-                groups[0] += terms.sum(axis=0)
-            else:
-                assert self.groups is not None
+        if len(self.h) == 1:
+            groups[0] = self.modes[tile.start].project(self.points, self.mass, self.threads)
+        else:
+            assert self.groups is not None
+            step = max(1, _BLOCK // len(wave))
+            for start in range(0, len(self.points), step):
+                rows = slice(start, start + step)
+                terms = _phase(self.points[rows], -wave)
+                terms *= self.mass[rows, None]
                 np.add.at(groups, self.groups[rows], terms)
         weighted = groups * self.weights(tile, self.h)
         return np.cumsum(groups, axis=0), np.cumsum(weighted[::-1], axis=0)[::-1]
@@ -175,8 +180,18 @@ class Spectrum:
 
     def add(self, target: Targets, phi: np.ndarray, acc: np.ndarray, tidal: np.ndarray) -> None:
         points = np.remainder(np.asarray(target.points, dtype=float), self.box)
+        common = bool(self.modes) and (
+            not self.plummer or target.lengths is None or np.max(target.lengths, initial=0.0) <= self.h[0]
+        )
         for tile, cached in self.blocks:
             coeff = cached if cached is not None else self._coefficients(tile)
+            if common:
+                values = self.modes[tile.start].evaluate(points, coeff[1][0], self.threads, bool(len(tidal)))
+                phi += values[0]
+                acc += values[1]
+                if len(tidal):
+                    tidal += values[2]
+                continue
             wave = self.wave[tile]
             step = max(1, _BLOCK // len(wave))
             for start in range(0, len(points), step):
@@ -217,7 +232,7 @@ class Ewald:
         if self.cutoff > 32 * box:
             raise ValueError("Ewald real-space radius is too large. Reduce split_scale or softening.")
         self.background = Background(gravity, box, self.alpha)
-        self.spectrum = Spectrum(gravity, box, self.alpha, tail)
+        self.spectrum = Spectrum(gravity, box, self.alpha, tail, threads)
         self.diagnostics: dict[str, Any] = {
             "split_scale": self.scale,
             "tolerance": tolerance,

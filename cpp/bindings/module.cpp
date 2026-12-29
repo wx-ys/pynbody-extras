@@ -281,9 +281,11 @@ static Sources source_view(PyArr& pos, OptionalArray& masses, OptionalArray& len
 
 #include "gravity_mesh.hpp"
 #include "gravity_walk.hpp"
+#include "gravity_modes.hpp"
 
 PYBIND11_MODULE(_native, m) {
     register_gravity_mesh(m);
+    register_gravity_modes(m);
     m.doc() = "Native gravity, particle measurements and image scattering";
     m.attr("__version__") = "0.0.1";
 

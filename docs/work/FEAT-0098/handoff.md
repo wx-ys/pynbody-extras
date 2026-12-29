@@ -167,3 +167,26 @@
   binding, tests/test_gravity_analysis.py.
 - Env: Windows OpenMP. Simulation data and detailed measurements are kept
   out of the repository.
+
+## 2026-12-30 — Codex, harmonic projection and repeated sampling
+
+- State: in-progress
+- Done: for a common spectral kernel, form one-dimensional phase powers
+  and share products across consecutive lattice modes. Retain the grouped
+  trigonometric path for mixed Plummer floors. Fixed 256-source reductions
+  have the same summation order across thread counts.
+- Next: verify a conservative acceleration budget and tune the walks.
+- Commands: 288 cross-package tests passed with no docstring audit issues.
+  After native mode integration, standalone C++, types, lint and 50
+  periodic and analysis tests passed. In a unit-cube profile with 16,384
+  sources and 2,847 conjugate pairs the phase calculations accounted for
+  5.75 s of the original build and two 256-point queries. The new build
+  took 0.134 s in the repeat profile vs 6.41 s in the first. Real-space
+  sums still dominate repeated Ewald queries. These are single runs.
+- Failing test: none in this increment.
+- Blockers: native review pending.
+- Files: cpp/gravity/reciprocal.*, cpp/bindings/gravity_modes.hpp,
+  pynbodyext/gravity/_ewald.py, tests/test_gravity_modes.py.
+- Env: Windows OpenMP. Sampled coefficient differences were below 1e-16
+  in an independent native trigonometric check. Test mixed, repeated and
+  extreme mode indices separately.
