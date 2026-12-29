@@ -92,6 +92,9 @@ tests and procedures. Keep local simulation products private.
   and test large counts. Report a conventional small-sample AIC correction
   separately where defined. Verify against likelihoods and nested models
   with known parameter counts and inclusive pixel selections.
+- With the integrated stellar map producer, confirm that the same mass
+  and surface mass density give the same source totals at fixed shape.
+  Keep linear light separate and preserve the measured pixel area.
 
 ## Test plan and handoff
 

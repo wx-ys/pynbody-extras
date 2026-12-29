@@ -41,6 +41,36 @@ def particles():
     return snap, grid
 
 
+def test_stellar_observation_area_and_labels_survive_image_post():
+    from stellar_helpers import field, tracers
+
+    from pynbodyext import properties as p, viz
+
+    sim = tracers([0.98, 0.5, -0.4, 0.7, 0.1, -0.8], [0.3, 1.0, 1.5, 1.8, 2.1, 3.0])
+    stars = p.StellarKinematics(field(), axis=(0, 0, 1))(sim)
+    obs = viz.stellar_maps(
+        stars,
+        width=8,
+        resolution=16,
+        fields=("mass", "surface_density", "luminosity"),
+        columns={"luminosity": SimArray(np.arange(1.0, 7.0), "erg s^-1")},
+        sigma=0,
+        components="total",
+    )
+    fixed = {"disk.x0": 0, "disk.y0": 0, "disk.q": 0.7, "disk.pa": 18, "disk.h": 1.5}
+    measured = [
+        obs.image("total." + key).post.decompose(model="disk", fixed=fixed)
+        for key in ("mass", "surface_density", "luminosity")
+    ]
+    mass, density, light = measured
+    assert all(r.success and r.n_pixels == 16**2 for r in measured)
+    assert mass.kind == density.kind == "mass" and light.kind == "light"
+    assert density.surface_brightness and not mass.surface_brightness
+    assert mass.params["disk.flux"] == pytest.approx(density.params["disk.flux"])
+    np.testing.assert_allclose(mass.model.data, density.model.data * 0.25)
+    assert mass.fingerprint != density.fingerprint
+
+
 def test_image_post_replay_and_settings_identity():
     snap, grid = particles()
     plan = grid["mass.sum"].image

@@ -33,6 +33,13 @@ Check `two.residual.data` alongside `two.model.data` and the individual
 A photometric bar denotes a chosen projected shape. Use velocities, a potential
 and particle identities for [kinematic membership](stellar_decomposition.md).
 
+From a [stellar observation](stellar_maps.md) with the corresponding fields,
+use `obs.image("total.mass").post.decompose(model="bulge+disk")`.
+The same call on `total.surface_density` accounts for pixel area automatically.
+Use `total.luminosity` for linear light. Fit the total map before interpreting
+membership-selected images. A kinematic mass budget and an extrapolated
+luminosity fraction have different selections and denominators.
+
 ## Prepare a detector
 
 Pass a linear [ImageData](../pynbodyext/imaging/README.md) in `[y, x]` order.

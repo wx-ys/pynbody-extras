@@ -31,6 +31,12 @@ if one.success and two.success:
 旋臂、尘埃带或邻近天体都可能影响拟合。光度模型中标为棒的成分描述一种投影形状。
 研究[动力学归属](stellar_decomposition.zh-CN.md)还需速度、引力势和粒子身份。
 
+若[恒星投影观测](stellar_maps.zh-CN.md)包含相应的场，可直接使用
+`obs.image("total.mass").post.decompose(model="bulge+disk")`。对
+`total.surface_density` 做同一测量会自动考虑像素面积。线性光度使用
+`total.luminosity`。先拟合总图，再解读按成员筛选的图。运动学质量收支和外推的
+光度占比采用不同的选择与分母。
+
 ## 准备探测器数据
 
 输入按 `[y, x]` 排列的线性 [ImageData](../pynbodyext/imaging/README.zh-CN.md)。
