@@ -70,6 +70,14 @@ Count rows after masking and columns after excluding invalid bundles and applyin
 - The rank test uses only the whitened soft rows and hard rows, each scaled to unit norm if nonzero. For explicit matrices with at most 2 million entries and smaller dimension at most 768, singular values above the largest value times the larger dimension times machine epsilon count toward rank. With at most 512 columns, diagnostics also retain a null basis and the 50 strongest pairs of columns whose absolute cosine is at least 0.999.
 - Otherwise, `nullity_lower_bound` gives at least the positive excess of columns over rows. Unavailable diagnostics remain `None`. For explicit soft data, `uncovered` marks zero column norm, and `weak` includes norms at or below 10⁻⁶ times the maximum. Neither flag accounts for a mass total or a prior. Check detector coverage separately.
 
+### Check the optimization separately from the fit
+
+A very precise flux measurement can repeat a hard total. It then adds curvature without constraining the division between orbits. A small step alone can leave a weaker aperture poorly fitted. For example, if the first of two orbits must supply 0.1 of a unit total, both the uniform mixture and a single occupied orbit can be premature stopping points.
+
+With a soft objective the projected and SLSQP paths also check the final residual, including the penalty. Let $r$ denote the augmented residual and $g$ the gradient of $\|r\|^2/2$. With one positive total $c^T w=M$ the linearized improvement $g^Tw-M\min_i(g_i/c_i)$ bounds the possible decrease of $\|r\|^2/2$. Without this simplex the check limits trial masses to twice the current sum (two solar masses if the sum vanishes). It then tests local stationarity. General hard equations use a second linear program for this check.
+
+Inspect `fit.solver_check`. A gap no larger than $4\sqrt{\mathrm{tolerance}}\,\|r\|^2$ passes. Near an exact fit the same relative factor can instead resolve each row against its target and predicted signal, or its response to equal masses. For small explicit matrices the latter includes absolute contributions before cancellations. This numerical threshold carries no statistical interpretation. The check can attempt up to four corrections in directions that preserve the equalities, fixing weights that hit zero. Large or streamed corrections use iterative products. With multiple hard rows a correction requires at most 512 columns and two million equality entries. An unresolved stall raises a numerical error. The primary iteration count excludes correction attempts. NNLS, hard-only feasibility and custom solvers omit this additional check.
+
 ## How much does the calculation cost?
 
 ```sh

@@ -280,3 +280,52 @@ def test_faint_orbit_in_hard_light_total_does_not_set_optimizer_tolerance(scale)
     solved = fit_weights(hard, soft, solver="slsqp")
     np.testing.assert_allclose(solved.weights / scale, actual / scale, atol=2e-6)
     assert solved.chi2 < 1e-10
+
+
+@pytest.mark.parametrize("method", ["projected", "slsqp"])
+@pytest.mark.parametrize("mass", [1.0, 1.0e10])
+def test_precise_total_cannot_silence_a_weaker_aperture(method, mass):
+    # The independently measured total has no leverage on how to split it.
+    # Gradient steps in the one admissible direction must still fit the aperture.
+    target = OrbitConstraint([[1, 1], [1, 0]], [mass, 0.1 * mass], error=[1e-7 * mass, mass])
+    fit = fit_weights(target, total_mass=mass, solver=method)
+    np.testing.assert_allclose(fit.weights / mass, [0.1, 0.9], atol=2e-7)
+    assert fit.chi2 < 1.0e-12
+
+
+@pytest.mark.parametrize("method", ["projected", "slsqp"])
+def test_well_measured_cell_leaves_two_orbits_free(method):
+    # One accurate cell already fits at the initial uniform mixture. A small
+    # step due to its large curvature does not establish stationarity.
+    target = OrbitConstraint([[1, 0, 0], [0, 1, 0]], [1 / 3, 0.1], error=[1e-6, 1.0])
+    fit = fit_weights(target, total_mass=1, solver=method)
+    np.testing.assert_allclose(fit.weights, [1 / 3, 0.1, 2 / 3 - 0.1], atol=2e-7)
+    assert fit.chi2 < 1.0e-12
+
+
+@pytest.mark.parametrize("implicit", [False, True])
+@pytest.mark.parametrize("n", [4, 1024])
+def test_first_order_check_follows_an_active_bound(implicit, n, tmp_path):
+    # The tight row measures total light. The remaining four channels
+    # include one negative background-subtracted flux. The optimum puts
+    # zero mass in that channel and in every unseen column.
+    a = sparse.vstack([sparse.csr_matrix(np.ones((1, n))), sparse.eye(4, n)], format="csr")
+    matrix = sparse.linalg.aslinearoperator(a) if implicit else a
+    row = OrbitConstraint(
+        matrix, [1.0, -0.2, 0.4, 0.3, 0.5], error=[1e-7, 1, 1, 1, 1], source_signature="active-bound-v1"
+    )
+    fit = fit_weights(row, total_mass=1.0)
+    np.testing.assert_allclose(fit.weights[:4], [0, 1 / 3, 0.3 - 0.2 / 3, 0.5 - 0.2 / 3], atol=2e-7)
+    assert fit.weights[4:].sum() == pytest.approx(0.0, abs=1e-8)
+    assert fit.chi2 == pytest.approx(0.04 * 4 / 3)
+    assert fit.solver_check["criterion"] == "simplex_gap"
+    fit.save(tmp_path / "active.h5")
+    assert WeightFit.load(tmp_path / "active.h5").solver_check == fit.solver_check
+
+
+def test_overlapping_precise_and_exact_rows_keep_free_dimensions():
+    soft = OrbitConstraint([[1, 1, 0], [0, 1, 0]], [0.5, 0.1], error=[1.0e-7, 1])
+    fixed = OrbitConstraint([[1, 1, 0]], [0.5], hard=True, name="inner")
+    fit = fit_weights(fixed, soft, total_mass=1.0)
+    np.testing.assert_allclose(fit.weights, [0.4, 0.1, 0.5], atol=2e-7)
+    assert fit.chi2 < 1.0e-12

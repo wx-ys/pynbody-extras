@@ -148,7 +148,7 @@ The linearized likelihood can be poor at low signal or near zero dispersion. A G
 
 ## Weights and identifiability
 
-The objective is $\|L^{-1}(Aw-b)\|^2+\lambda\|P(w-p)\|^2$ with $w\ge0$, $Ew=d$ and $LL^T=C$. The default soft scale is one in each row's numerical unit. Without a justified error model `chi2` is only a discrepancy. `fit.penalty` and `fit.objective` report the scaled penalty and full objective separately.
+The objective is $\|L^{-1}(Aw-b)\|^2+\lambda\|P(w-p)\|^2$ with $w\ge0$, $Ew=d$ and $LL^T=C$. The default soft scale is one in each row's numerical unit. Without a justified error model `chi2` is only a discrepancy. `fit.penalty` and `fit.objective` report the scaled penalty and full objective separately. For projected and SLSQP fits inspect [the stopping check](schwarzschild_performance.md#check-the-optimization-separately-from-the-fit) in `fit.solver_check`, especially when the error scales differ greatly.
 
 | Choice | Contract |
 | --- | --- |

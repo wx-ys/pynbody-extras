@@ -208,6 +208,9 @@ class WeightFit(OrbitStorage, Measurement):
     diagnostics : dict
         Unregularized row rank, nullity or bound, column coverage and
         degeneracy diagnostics in independent bundle coordinates.
+    solver_check : dict or None
+        Termination check and number of correction attempts for the
+        built-in projected or SLSQP paths with a soft objective.
     family_fractions : dict
         Mass fractions including unclassified weight, when a library
         was supplied. Candidate labels alone do not establish trapping.
@@ -349,7 +352,7 @@ def fit_weights(
     reg, ref, reg_id = _penalty(system, strength, penalty, prior)
     a = stack([system.data, reg], system.expansion.shape[1]) if strength else system.data
     problem = WeightProblem(a, np.r_[system.target, ref], system.equality, system.rhs, tol, iterations)
-    x, method, steps = solve(problem, solver)
+    x, method, steps, check = solve(problem, solver)
     # Release the augmented design before reconstructing diagnostic maps.
     del problem, a
     weights = system.expansion @ x
@@ -382,6 +385,7 @@ def fit_weights(
         solver=method,
         solver_id=solver_id,
         iterations=steps,
+        solver_check=check,
         tolerance=tol,
         max_iter=iterations,
         effective_orbits=count,

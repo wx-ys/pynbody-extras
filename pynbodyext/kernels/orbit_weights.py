@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 from scipy import linalg, optimize, sparse
-from scipy.sparse.linalg import LinearOperator, aslinearoperator
+from scipy.sparse.linalg import LinearOperator, aslinearoperator, lsmr
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -251,6 +251,17 @@ def linear_program(
     return x
 
 
+def _equation_space(dense: np.ndarray, *, complement: bool = False) -> tuple[np.ndarray, np.ndarray]:
+    """Pick independent rows and optionally span their orthogonal complement.
+
+    A tall stack of aperture constraints must never allocate a square
+    factor in the number of rows. Factor the transpose instead.
+    """
+    q, r, pivot = linalg.qr(dense.T, mode="full" if complement else "economic", pivoting=True)
+    rank = np.count_nonzero(np.abs(np.diag(r)) > np.finfo(float).eps * max(dense.shape) * abs(r[0, 0]))
+    return pivot[:rank], q[:, rank:]
+
+
 def _equalities(problem: WeightProblem) -> tuple[np.ndarray, int]:
     """Certify feasibility, then use independent, scaled equality rows in a small dense QP."""
     a, b, e, d = problem.matrix, problem.target, problem.equality, problem.rhs
@@ -278,11 +289,9 @@ def _equalities(problem: WeightProblem) -> tuple[np.ndarray, int]:
     if n > 2048 or np.prod(matrix.shape) > 8_000_000:
         raise ValueError("Many hard equations require a custom sparse equality solver at this size.")
     dense = matrix.toarray()
-    _, r, pivot = linalg.qr(dense.T, mode="economic", pivoting=True)
-    rank = np.count_nonzero(np.abs(np.diag(r)) > np.finfo(float).eps * max(dense.shape) * abs(r[0, 0]))
-    if rank == n:
+    rows, _ = _equation_space(dense)
+    if len(rows) == n:
         return x0 * scale, 0
-    rows = pivot[:rank]
     constraint = optimize.LinearConstraint(dense[rows], target[rows], target[rows])
     norm = max(np.linalg.norm(a @ (x0 * scale)), np.linalg.norm(b)) or 1.0
 
@@ -304,7 +313,116 @@ def _equalities(problem: WeightProblem) -> tuple[np.ndarray, int]:
     return solution.x * scale, int(solution.nit)
 
 
-def solve(problem: WeightProblem, solver: str | Callable[[WeightProblem], Any]) -> tuple[np.ndarray, str, int | None]:
+def _tangent(problem: WeightProblem, free: np.ndarray) -> Any:
+    """Map corrections to the equality null space on an eligible face."""
+    e = problem.equality
+    n = len(free)
+    if n <= 512 and np.prod(e.shape) <= 2_000_000:
+        if not e.shape[0]:
+            return np.eye(n)[:, free]
+        normalized, _ = _lp_rows(e[:, free], np.zeros(e.shape[0]))
+        _, z = _equation_space(normalized.toarray(), complement=True)
+        basis = np.zeros((n, z.shape[1]))
+        basis[free] = z
+        return basis
+    if e.shape[0] > 1:
+        raise RuntimeError("Large equality-constrained correction requires a custom solver.")
+    # Orthogonal projection costs O(n) storage for one exact total.
+    c = e.toarray().ravel() * free if e.shape[0] else np.zeros(n)
+    c /= np.max(np.abs(c)) or 1.0
+    norm = (c @ c) or 1.0
+
+    def project(v: np.ndarray) -> np.ndarray:
+        return v.ravel() * free - c * ((c @ v.ravel()) / norm)
+
+    return LinearOperator((n, n), matvec=project, rmatvec=project, dtype=float)
+
+
+def _correction(
+    problem: WeightProblem, x: np.ndarray, r: np.ndarray, free: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """Reduce the residual tangent to the equations and stop at the first bound."""
+    a = problem.matrix
+    basis = _tangent(problem, free)
+    if not basis.shape[1]:
+        return x, free
+    if sparse.issparse(a) and isinstance(basis, np.ndarray) and np.prod(a.shape) <= 2_000_000:
+        step = linalg.lstsq(a @ basis, -r)[0]
+    else:
+        op = aslinearoperator(a) @ aslinearoperator(basis)
+        # Do not chase machine-scale components along the eliminated normal.
+        tol = min(problem.tolerance, 1.0e-9)
+        step = lsmr(op, -r, atol=tol, btol=tol, conlim=1 / tol, maxiter=problem.max_iter)[0]
+    delta = basis @ step
+    decreasing = delta < 0
+    fraction = float(np.min(-x[decreasing] / delta[decreasing], initial=1.0))
+    candidate = np.maximum(x + fraction * delta, 0.0)
+    if np.linalg.norm(a @ candidate - problem.target) < np.linalg.norm(r):
+        x = candidate
+    # Keep zeros that can enter with positive weight in the next pass.
+    blocked = decreasing & (x <= 64 * np.finfo(float).eps * x.sum())
+    return x, free & ~blocked
+
+
+def _refine(
+    problem: WeightProblem, x: np.ndarray, total: tuple[np.ndarray, float] | None
+) -> tuple[np.ndarray, dict[str, Any]]:
+    """Guard against small steps caused by already fitted, high-curvature rows.
+
+    The linearization gap on a simplex bounds the possible reduction in
+    half the squared residual. Without a prescribed total probe feasible
+    masses up to twice the current sum. This is a local stationarity check.
+    Test nearly exact solutions in each row's own numerical scale.
+    """
+    a, b, e, d = problem.matrix, problem.target, problem.equality, problem.rhs
+    threshold = 4 * np.sqrt(problem.tolerance)
+    free = np.ones(len(x), dtype=bool)
+    limit = min(4, problem.max_iter)
+    for attempt in range(limit + 1):
+        predicted = a @ x
+        r = predicted - b
+        if np.all(np.abs(r) <= threshold * (np.abs(b) + np.abs(predicted))):
+            return x, {"criterion": "row_resolution", "attempts": attempt}
+        gradient = a.T @ r
+        mass = float(x.sum()) or 1.0
+        if total is not None:
+            c, value = total
+            gap = float(x @ gradient - value * np.min(gradient / c))
+        elif not len(d):
+            gap = float(x @ gradient - 2 * mass * min(0.0, gradient.min()))
+        else:
+            cost = gradient / (np.max(np.abs(gradient)) or 1.0)
+            try:
+                vertex = linear_program(cost, e, d / mass, sparse.csr_matrix(np.ones((1, len(x)))), np.array([2.0]))
+            except InfeasibleConstraints as err:
+                raise RuntimeError("Could not verify the first-order condition.") from err
+            gap = float((x - mass * vertex) @ gradient)
+        if gap <= threshold * (r @ r):
+            return x, {
+                "criterion": "simplex_gap" if total is not None else "local_gap",
+                "gap": max(gap, 0.0),
+                "attempts": attempt,
+            }
+        # Include the response to a typical mass in the scale of zero or
+        # cancelling rows. Keep the implicit path matrix-free.
+        scale = np.full(len(x), x.sum() / len(x))
+        response = abs(a) @ scale if sparse.issparse(a) and np.prod(a.shape) <= 2_000_000 else np.abs(a @ scale)
+        if np.all(np.abs(r) <= threshold * (np.abs(b) + response)):
+            return x, {"criterion": "row_resolution", "attempts": attempt}
+        if attempt == limit or not free.any():
+            break
+        # Try the full equality tangent first. If a zero weight blocks
+        # the correction, retry with that bound fixed.
+        previous = x
+        x, free = _correction(problem, x, r, free)
+        if x is previous and free.all():
+            break
+    raise RuntimeError("Optimizer stalled with a large first-order gap. Check error scales or supply a custom solver.")
+
+
+def solve(
+    problem: WeightProblem, solver: str | Callable[[WeightProblem], Any]
+) -> tuple[np.ndarray, str, int | None, dict[str, Any] | None]:
     """Choose a bounded solver and independently verify all returned hard constraints."""
     a, b, e, d = problem.matrix, problem.target, problem.equality, problem.rhs
     if not a.shape[1]:
@@ -337,6 +455,9 @@ def solve(problem: WeightProblem, solver: str | Callable[[WeightProblem], Any]) 
         weights, iterations = _equalities(problem) if len(d) else _projected(problem, None)
     else:
         raise ValueError("Use auto, nnls, projected, slsqp or a solver callback.")
+    check = None
+    if method in ("projected", "slsqp") and len(b):
+        weights, check = _refine(problem, weights, total)
     x = np.asarray(weights)
     if (
         np.ma.is_masked(weights)
@@ -352,4 +473,4 @@ def solve(problem: WeightProblem, solver: str | Callable[[WeightProblem], Any]) 
         residual > 1e-8 * margin + 64 * np.finfo(float).eps * np.maximum(1.0, margin)
     ):
         raise RuntimeError("Optimizer returned weights violating hard constraints.")
-    return x.astype(float), method, iterations
+    return x.astype(float), method, iterations, check
