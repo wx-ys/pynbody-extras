@@ -96,8 +96,14 @@ class CylindricalExpansion(PropertyBase[PotentialModel]):
         Highest retained azimuthal order, at most 32.
     nphi : int, default 32
         Uniform angles per ring, strictly greater than twice mmax.
-    theta : float, default 0
-        Use direct forces at zero or a positive tree opening angle.
+    method : {"direct", "tree", "fmm"}, optional
+        Isolated particle sampler. By default use direct at zero opening
+        angle and tree at positive angles.
+    theta : float, optional
+        Opening angle. Defaults to 0.5 for an explicit tree or fmm and
+        zero otherwise. Zero opens all cells.
+    multipole_order : int, default 3
+        Derivative order for the tree (0–5) or FMM (2–5).
     threads : int, default 0
         Number of workers for gravity sampling. Zero uses available workers.
 
@@ -127,6 +133,7 @@ class CylindricalExpansion(PropertyBase[PotentialModel]):
     """
 
     signature_name = "pynbodyext.properties.CylindricalExpansion"
+    signature_version = 1
 
     radii: Any
     heights: Any
@@ -134,16 +141,19 @@ class CylindricalExpansion(PropertyBase[PotentialModel]):
     kernel: str = Param.static(default="plummer", kw_only=True)
     mmax: int = Param.static(default=4, kw_only=True)
     nphi: int = Param.static(default=32, kw_only=True)
-    theta: float = Param.static(default=0.0, kw_only=True)
+    method: str | None = Param.static(default=None, kw_only=True)
+    theta: float | None = Param.static(default=None, kw_only=True)
+    multipole_order: int = Param.static(default=3, kw_only=True)
     threads: int = Param.static(default=0, kw_only=True)
 
     def __post_init__(self) -> None:
         _cylindrical.check_kernel(self.kernel)
+        method, theta, order = _cylindrical.sampling(self.method, self.theta, self.multipole_order)
         r, z, *config = _cylindrical.settings(
-            self.radii, self.heights, self.softening, self.mmax, self.nphi, self.theta, self.threads
+            self.radii, self.heights, self.softening, self.mmax, self.nphi, theta, self.threads
         )
-        names = ("radii", "heights", "softening", "mmax", "nphi", "theta", "threads")
-        for name, value in zip(names, (tuple(r.tolist()), tuple(z.tolist()), *config), strict=True):
+        names = ("radii", "heights", "softening", "mmax", "nphi", "theta", "threads", "method", "multipole_order")
+        for name, value in zip(names, (tuple(r.tolist()), tuple(z.tolist()), *config, method, order), strict=True):
             setattr(self, name, value)
             record_init_value(self, name, value)
 
@@ -158,5 +168,7 @@ class CylindricalExpansion(PropertyBase[PotentialModel]):
             mmax=self.mmax,
             nphi=self.nphi,
             theta=self.theta,
+            method=self.method,
+            multipole_order=self.multipole_order,
             threads=self.threads,
         )

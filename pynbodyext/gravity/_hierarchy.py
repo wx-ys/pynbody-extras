@@ -36,8 +36,6 @@ class Hierarchy:
         rtol: float,
         atol: float,
     ):
-        if order < 2:
-            raise ValueError("FMM and screened walks require multipole_order in [2, 5].")
         self.dual = dual
         self.rtol = rtol
         self.atol = atol

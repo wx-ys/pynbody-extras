@@ -3100,7 +3100,11 @@
       "coordinates": [],
       "defaults": {
         "method": "spherical",
-        "softening": 0.0
+        "multipole_order": 3,
+        "softening": 0.0,
+        "solver": "direct",
+        "theta": 0.5,
+        "threads": 0
       },
       "factory": "rotation_curve",
       "has_condition": false,
@@ -3114,7 +3118,7 @@
       "requires": [],
       "scope": "derived",
       "selector": "rotation_curve().kappa",
-      "version": 1
+      "version": 2
     },
     "kappa_squared": {
       "allow_sph": false,
@@ -3125,7 +3129,11 @@
       "coordinates": [],
       "defaults": {
         "method": "spherical",
-        "softening": 0.0
+        "multipole_order": 3,
+        "softening": 0.0,
+        "solver": "direct",
+        "theta": 0.5,
+        "threads": 0
       },
       "factory": "rotation_curve",
       "has_condition": false,
@@ -3139,7 +3147,7 @@
       "requires": [],
       "scope": "derived",
       "selector": "rotation_curve().kappa_squared",
-      "version": 1
+      "version": 2
     },
     "ksz_delta_t_over_t": {
       "allow_sph": false,
@@ -3617,7 +3625,11 @@
       "coordinates": [],
       "defaults": {
         "method": "spherical",
-        "softening": 0.0
+        "multipole_order": 3,
+        "softening": 0.0,
+        "solver": "direct",
+        "theta": 0.5,
+        "threads": 0
       },
       "factory": "rotation_curve",
       "has_condition": false,
@@ -3631,7 +3643,7 @@
       "requires": [],
       "scope": "derived",
       "selector": "rotation_curve().omega",
-      "version": 1
+      "version": 2
     },
     "optical_depth": {
       "allow_sph": false,
@@ -4108,7 +4120,11 @@
       "coordinates": [],
       "defaults": {
         "method": "spherical",
-        "softening": 0.0
+        "multipole_order": 3,
+        "softening": 0.0,
+        "solver": "direct",
+        "theta": 0.5,
+        "threads": 0
       },
       "factory": "rotation_curve",
       "has_condition": false,
@@ -4122,7 +4138,7 @@
       "requires": [],
       "scope": "derived",
       "selector": "rotation_curve().enclosed_mass",
-      "version": 1
+      "version": 2
     },
     "sfr": {
       "allow_sph": false,
@@ -5184,7 +5200,11 @@
       "coordinates": [],
       "defaults": {
         "method": "spherical",
-        "softening": 0.0
+        "multipole_order": 3,
+        "softening": 0.0,
+        "solver": "direct",
+        "theta": 0.5,
+        "threads": 0
       },
       "factory": "rotation_curve",
       "has_condition": false,
@@ -5198,7 +5218,7 @@
       "requires": [],
       "scope": "derived",
       "selector": "rotation_curve().v_circ",
-      "version": 1
+      "version": 2
     },
     "vcirc": {
       "allow_sph": false,
@@ -6429,11 +6449,19 @@
     "rotation_curve": {
       "defaults": {
         "method": "spherical",
-        "softening": 0.0
+        "multipole_order": 3,
+        "softening": 0.0,
+        "solver": "direct",
+        "theta": 0.5,
+        "threads": 0
       },
       "keyword_only": [
         "method",
-        "softening"
+        "softening",
+        "solver",
+        "theta",
+        "multipole_order",
+        "threads"
       ],
       "module": "pynbodyext.extensions.bin_derived.radial",
       "outputs": [

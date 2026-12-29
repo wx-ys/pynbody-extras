@@ -67,7 +67,7 @@ from pynbodyext.extensions.postprocessors.inertia import PrincipalAxes
 | `spin` | [kernels/vectors.py](../kernels/vectors.py) | 角动量矢量之间的夹角 | `spin_angle_deg` |
 | `dynamics` | [properties/dynamics.py](../extensions/properties/dynamics.py) | 旋转曲线、盘稳定性、速度各向异性和环带傅里叶模 | `FourierModes`、`RotationCurve`、`ToomreQ`、`VelocityAnisotropy` |
 | `dynamics` | [kernels/dynamics.py](../kernels/dynamics.py) | 由旋转曲线求本轮频率 | `epicyclic_frequency` |
-| `potential` | [analysis/potential.py](../analysis/potential.py) | 拟合、比较和保存[引力势模型](../../docs/orbits.zh-CN.md) | `PotentialModel`、`direct_field`、`fit_cylindrical_potential`、`fit_potential` |
+| `potential` | [analysis/potential.py](../analysis/potential.py) | 拟合、比较和保存[引力势模型](../../docs/orbits.zh-CN.md) | `PotentialModel`、`direct_field`、`fit_cylindrical_potential`、`fit_potential`、`particle_field` |
 | `potential` | [properties/potential.py](../extensions/properties/potential.py) | 球谐与柱谐展开计算器 | `CylindricalExpansion`、`PotentialExpansion` |
 | `torque` | [properties/torque.py](../extensions/properties/torque.py) | [引力矩测量](../../docs/torque.zh-CN.md)与源和目标之间的交换 | `GravitationalTorque`、`TorqueMatrix` |
 | `torque` | [analysis/torque.py](../analysis/torque.py) | 保存逐粒子受力并做空间汇总 | `TorqueResult` |

@@ -78,7 +78,7 @@ small kernel near the far end of a long ray is remeasured on the next run.
 | `spin` | [kernels/vectors.py](../kernels/vectors.py) | Angle between angular momentum vectors | `spin_angle_deg` |
 | `dynamics` | [properties/dynamics.py](../extensions/properties/dynamics.py) | Rotation curves, disc stability, velocity anisotropy and annular Fourier modes | `FourierModes`, `RotationCurve`, `ToomreQ`, `VelocityAnisotropy` |
 | `dynamics` | [kernels/dynamics.py](../kernels/dynamics.py) | Epicyclic frequency from a rotation curve | `epicyclic_frequency` |
-| `potential` | [analysis/potential.py](../analysis/potential.py) | Fit, compare and save [potential models](../../docs/orbits.md) | `PotentialModel`, `direct_field`, `fit_cylindrical_potential`, `fit_potential` |
+| `potential` | [analysis/potential.py](../analysis/potential.py) | Fit, compare and save [potential models](../../docs/orbits.md) | `PotentialModel`, `direct_field`, `fit_cylindrical_potential`, `fit_potential`, `particle_field` |
 | `potential` | [properties/potential.py](../extensions/properties/potential.py) | Spherical and cylindrical expansion calculators | `CylindricalExpansion`, `PotentialExpansion` |
 | `torque` | [properties/torque.py](../extensions/properties/torque.py) | [Torque measurements](../../docs/torque.md) and source–target exchange | `GravitationalTorque`, `TorqueMatrix` |
 | `torque` | [analysis/torque.py](../analysis/torque.py) | Retain particle forces and reduce them in space | `TorqueResult` |

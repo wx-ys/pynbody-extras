@@ -39,7 +39,7 @@ def read_model(path: str | Path) -> tuple[float, tuple[dict[str, Any], ...]]:
                 raise ValueError(f"Unexpected potential component {prefix!r}.")
             value = archive[key]
             if field not in {"coefficients", "radii", "heights"}:
-                kinds = "U" if field in {"kind", "symmetry", "basis", "kernel"} else "iuf"
+                kinds = "U" if field in {"kind", "symmetry", "basis", "kernel", "method"} else "iuf"
                 if value.shape or value.dtype.kind not in kinds:
                     raise ValueError(f"Invalid potential archive scalar {key!r}.")
             components[i][field] = value if value.ndim else value.item()

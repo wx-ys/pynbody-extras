@@ -142,3 +142,28 @@
   tests/test_gravity_fmm.py, tests/test_gravity_field.py.
 - Env: Windows OpenMP. Force-scale indicators apply per isolated interaction.
   The screened kernels retain geometric and support checks.
+
+## 2026-12-30 — Codex, physical callers and recipe replay
+
+- State: in-progress
+- Done: FMM passed 286 regressions and the commit hooks. Check isolated
+  binding, unbinding, signed midplane speeds, torque groups, cylindrical
+  fits and fixed particle fields through the shared solvers. The periodic
+  torque control uses a converged Ewald sum even on a compact selection.
+  Preserve default solver choices, the nearest-image chart and old coefficient
+  archives. Updated calculator and radial-column versions, generated routes
+  and grouped measurement keys. Existing pinned data remain historical.
+- Next: profile the periodic modes and tune the large-particle paths.
+- Commands: lint, type checks on all 16 source modules, 237 existing caller
+  tests and 12 new end-to-end cases. A private local stellar selection also
+  passed unit and repeated-query checks against the isolated particle sum.
+  This selection tests numerical behaviour only.
+- Failing test: taking a scalar norm via SimArray attempted to attach a
+  unit to a NumPy scalar. Check both acceleration units explicitly and
+  then compare the plain numerical norms. The targeted rerun passed.
+- Blockers: native review pending.
+- Files: gravity solver dispatch, kernels/gravity_options.py, potential
+  analysis and product schema, radial measurements and query, torque,
+  binding, tests/test_gravity_analysis.py.
+- Env: Windows OpenMP. Simulation data and detailed measurements are kept
+  out of the repository.

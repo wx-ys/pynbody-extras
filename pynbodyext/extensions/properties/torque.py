@@ -15,6 +15,7 @@ from pynbodyext.calculate.runtime import CalcRuntime
 from pynbodyext.calculate.store.measurements import Measurement
 from pynbodyext.kernels._cylindrical import check_kernel
 from pynbodyext.kernels._orbit_units import ACCELERATION, ENERGY
+from pynbodyext.kernels.gravity_options import MESH, PERIODIC, check_order
 from pynbodyext.util._integers import check_integer
 from pynbodyext.util.arrays import scalar_in_units
 
@@ -38,21 +39,30 @@ class _TorqueBase(PropertyBase[_T]):
     leaf_capacity: int = Param.static(default=8, kw_only=True)
     multipole_order: int = Param.static(default=3, kw_only=True)
     box_size: Param[Any] = Param(default=None, kw_only=True)
+    mesh: int = Param.static(default=64, kw_only=True)
+    assignment: str = Param.static(default="tsc", kw_only=True)
+    interlace: bool = Param.static(default=False, kw_only=True)
+    split_scale: Param[Any] = Param(default=None, kw_only=True)
     threads: int = Param.static(default=0, kw_only=True)
     allow_overlap: bool = Param.static(default=False, kw_only=True)
     check: int = Param.static(default=0, kw_only=True)
 
     def __post_init__(self) -> None:
-        if self.method not in ("direct", "tree"):
-            raise ValueError("method must be direct or tree.")
+        check_order(self.method, self.multipole_order)
+        if self.method in PERIODIC and self.box_size is None:
+            raise ValueError("A periodic solver requires an explicit box_size.")
+        if self.method not in MESH and (self.mesh != 64 or self.assignment != "tsc" or self.interlace):
+            raise ValueError("Choose a mesh method for mesh, assignment or interlace.")
+        if self.split_scale is not None and (self.method not in PERIODIC or self.method == "pm"):
+            raise ValueError("split_scale requires a split Green function.")
+        check_integer(self.mesh, "mesh", 4)
+        if self.assignment not in ("ngp", "cic", "tsc", "pcs") or not isinstance(self.interlace, bool):
+            raise ValueError("Choose a valid assignment and Boolean interlace.")
         check_kernel(self.kernel)
         if scalar_in_units(self.theta, None, "theta") < 0:
             raise ValueError("theta must be nonnegative.")
         check_integer(self.threads, "threads", 0)
         check_integer(self.leaf_capacity, "leaf_capacity")
-        check_integer(self.multipole_order, "multipole_order", 0)
-        if self.multipole_order > 5:
-            raise ValueError("multipole_order must be between 0 and 5.")
         check_integer(self.check, "check", 0)
         if not isinstance(self.allow_overlap, bool):
             raise ValueError("allow_overlap must be Boolean.")
@@ -100,23 +110,34 @@ class GravitationalTorque(_TorqueBase[TorqueResult]):
         Zero is Newtonian. For a spline supply the full support radius.
     kernel : {"plummer", "spline"}, default "plummer"
         Softening law for particle sources.
-    method : {"tree", "direct"}, default "tree"
-        Native solver for particle sources. Fitted fields keep their own law.
+    method : str, default "tree"
+        Particle solver. Use direct, tree or fmm in a local chart. Ewald,
+        tree_ewald, fmm_ewald, pm, p3m, treepm and fmmpm require an
+        explicit periodic box. Fitted models retain their own law.
     theta : float, default 0.5
         Finite nonnegative opening angle, capped at one. Zero opens all cells.
     leaf_capacity : int, default 8
         Requested number of particles per tree leaf.
     multipole_order : int, default 3
-        Far-field order from 0 to 5. Zero uses the monopole.
+        Far-field order from 0 to 5. FMM and screened walks require at least 2.
     box_size : length or calculator, optional
-        Cubic period in kpc. Direct summation uses nearest images. Tree
-        evaluation requires a compact chart. Omit for isolated coordinates.
+        Cubic period in kpc. Use the nearest image for the lever arm.
+        Direct uses minimum images. Tree and fmm require a compact chart.
+        Periodic solvers repeat the supplied sources and remove their mean.
+    mesh : int, default 64
+        Cells per side for mesh methods.
+    assignment : str, default "tsc"
+        Matched deposition and sampling with ngp, cic, tsc or pcs.
+    interlace : bool, default False
+        Average the mesh solution over two half-cell offsets.
+    split_scale : length or calculator, optional
+        Gaussian split length in kpc. Omit to use the solver default.
     threads : int, default 0
         Worker count for particle gravity. Zero uses available workers.
     allow_overlap : bool, default False
         Allow shared rows between source groups and report their count.
     check : int, default 0
-        Compare at most this many targets against direct sums, sampled without
+        Check direct or periodic Ewald references on a sample without
         replacement with seed zero. Smooth sources require a separate reference.
 
     Returns
@@ -151,6 +172,7 @@ class GravitationalTorque(_TorqueBase[TorqueResult]):
     """
 
     signature_name = "pynbodyext.properties.GravitationalTorque"
+    signature_version = 1
 
     target: Param[Any] = Param(default="all", kw_only=True)
     id_field: str | None = Param.static(default=None, kw_only=True)
@@ -216,23 +238,34 @@ class TorqueMatrix(_TorqueBase[Measurement]):
         the maximum. Zero is Newtonian. Use full spline support radii.
     kernel : {"plummer", "spline"}, default "plummer"
         Pair force law for particles.
-    method : {"tree", "direct"}, default "tree"
-        Use native particle gravity. Fitted models retain their own law.
+    method : str, default "tree"
+        Particle solver. Use direct, tree or fmm in a local chart. Ewald,
+        tree_ewald, fmm_ewald, pm, p3m, treepm and fmmpm require an
+        explicit periodic box. Fitted models retain their own law.
     theta : float, default 0.5
         Finite nonnegative opening angle, capped at one. Zero opens all cells.
     leaf_capacity : int, default 8
         Requested number of particles per tree leaf.
     multipole_order : int, default 3
-        Far-field order from 0 to 5. Zero uses the monopole.
+        Far-field order from 0 to 5. FMM and screened walks require at least 2.
     box_size : length or calculator, optional
-        Cubic period in kpc. Direct allows nearest images across a seam.
-        Omit for isolated positions.
+        Cubic period in kpc. Use the nearest image for the lever arm.
+        Direct uses minimum images. Tree and fmm require a compact chart.
+        Periodic solvers repeat the supplied sources and remove their mean.
+    mesh : int, default 64
+        Cells per side for mesh methods.
+    assignment : str, default "tsc"
+        Matched deposition and sampling with ngp, cic, tsc or pcs.
+    interlace : bool, default False
+        Average the mesh solution over two half-cell offsets.
+    split_scale : length or calculator, optional
+        Gaussian split length in kpc. Omit to use the solver default.
     threads : int, default 0
         Native worker count. Zero uses available workers.
     allow_overlap : bool, default False
         Permit and report overlap within either catalogue.
     check : int, default 0
-        Directly check up to this many targets, selected with seed zero from
+        Check up to this many targets against direct or Ewald sums with seed zero from
         the union. Results include vector force and torque errors.
 
     Returns
@@ -266,6 +299,7 @@ class TorqueMatrix(_TorqueBase[Measurement]):
     """
 
     signature_name = "pynbodyext.properties.TorqueMatrix"
+    signature_version = 1
     targets: Param[Any] = Param(default=None, kw_only=True)
 
     def calculate(self, sim: SimSnap, params: Any = None) -> Measurement:
@@ -294,7 +328,7 @@ class TorqueMatrix(_TorqueBase[Measurement]):
             defect = SimArray(residual, TORQUE)
             denom = scale + scale[reciprocal]
             relative = np.divide(np.linalg.norm(residual, axis=-1), denom, out=np.full(shape, np.nan), where=denom > 0)
-        exact = self.method == "direct" or self.theta == 0
+        exact = self.method == "direct" or (self.method in ("tree", "fmm") and self.theta == 0)
         return Measurement(
             **data.info,
             targets=tuple(data.targets),

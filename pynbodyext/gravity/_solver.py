@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from pynbodyext import _native
+from pynbodyext.kernels.gravity_options import EWALD, EXPANSIONS, FMM, HYBRID, MESH, PERIODIC, check_order
 from pynbodyext.util.arrays import box_length
 
 from ._hierarchy import Hierarchy
@@ -18,10 +19,6 @@ if TYPE_CHECKING:
 
     from .base import Gravity
 
-_EWALD = ("ewald", "tree_ewald", "fmm_ewald")
-_HYBRID = ("p3m", "treepm", "fmmpm")
-_FMM = ("fmm", "fmm_ewald", "fmmpm")
-_HIERARCHICAL = ("tree_ewald", "treepm", *_FMM)
 _SHAPES = {"potential": (), "acceleration": (3,), "tidal": (3, 3)}
 
 
@@ -98,7 +95,7 @@ def _targets(gravity: Gravity, points: ArrayLike | None, rows: ArrayLike | None,
 
 def _boundary(method: str, boundary: str | None, box: float | None) -> str:
     """Select one physical problem and reject contradictory box metadata."""
-    if method in (*_EWALD, *_HYBRID, "pm"):
+    if method in PERIODIC:
         if box is None:
             raise ValueError(f"{method} requires an explicit box_size for the supplied distribution.")
         expected = "isolated" if method == "pm" and boundary == "isolated" else "periodic"
@@ -158,9 +155,9 @@ class GravityField:
         **options: Any,
     ) -> None:
         boundary = _boundary(method, boundary, box_size)
-        if options and method not in ("pm", *_HYBRID):
+        if options and method not in MESH:
             raise TypeError(f"Unknown gravity options: {', '.join(sorted(options))}")
-        if method not in (*_EWALD, *_HYBRID) and (split_scale is not None or tolerance is not None):
+        if method not in (*EWALD, *HYBRID) and (split_scale is not None or tolerance is not None):
             raise ValueError("split_scale and tolerance require a split Green function.")
         if method != "fmm" and (rtol is not None or atol is not None):
             raise ValueError("Local force tolerances rtol and atol require the isolated FMM.")
@@ -175,6 +172,7 @@ class GravityField:
         order = integer(
             defaults.multipole_order if multipole_order is None else multipole_order, "multipole_order", 0, 5
         )
+        check_order(method, order)
         _validate_sources(gravity)
         self.diagnostics: dict[str, Any] = {
             "method": method,
@@ -188,7 +186,7 @@ class GravityField:
         }
         self.backend: Any = None
         hierarchy = None
-        if method in _HIERARCHICAL:
+        if method in EXPANSIONS:
             hierarchy = Hierarchy(
                 gravity,
                 self.box or 0.0,
@@ -196,14 +194,14 @@ class GravityField:
                 self.theta,
                 capacity,
                 order,
-                dual=method in _FMM,
+                dual=method in FMM,
                 rtol=0.0 if rtol is None else scalar(rtol, "rtol"),
                 atol=0.0 if atol is None else scalar(atol, "atol"),
             )
             self.diagnostics.update(hierarchy.diagnostics)
         if method == "fmm":
             self.backend = hierarchy
-        elif method in _EWALD:
+        elif method in EWALD:
             from ._ewald import Ewald
 
             assert self.box is not None
@@ -214,7 +212,7 @@ class GravityField:
 
             assert self.box is not None
             self.backend = Mesh(gravity, self.box, self.threads, isolated=boundary == "isolated", **options)
-        elif method in _HYBRID:
+        elif method in HYBRID:
             from ._split import Hybrid
 
             assert self.box is not None

@@ -1,0 +1,185 @@
+"""Numerical settings, gauge and membership in particle analysis callers."""
+
+import numpy as np
+import pynbody
+import pytest
+from native_helpers import require_native
+from pynbody import units
+from pynbody.array import SimArray
+
+require_native()
+
+from pynbodyext.calculate import Bin1D, CalculatorBase, ValueCodec
+from pynbodyext.gravity import Gravity, KernelKind
+from pynbodyext.properties import (
+    CylindricalExpansion,
+    GravitationalTorque,
+    IterativeUnbinding,
+    PotentialModel,
+    RotationCurve,
+    SelfBinding,
+    TorqueMatrix,
+    direct_field,
+    integrate_orbit,
+    particle_field,
+)
+
+
+def _snapshot(n=190):
+    rng = np.random.default_rng(3461)
+    s = pynbody.new(dm=n)
+    s["pos"] = SimArray(rng.uniform(-4.95, 4.95, (n, 3)), "kpc")
+    s["vel"] = SimArray(rng.normal(0, 0.1, (n, 3)), "km s^-1")
+    s["mass"] = SimArray(rng.uniform(1e5, 1e7, n), "Msol")
+    return s
+
+
+def _replay(node):
+    rebuilt = CalculatorBase.from_key(node.signature_key)
+    assert rebuilt.signature_key == node.signature_key
+    return rebuilt
+
+
+@pytest.mark.parametrize("method", ["ewald", "tree_ewald", "fmm_ewald", "pm", "p3m", "treepm", "fmmpm"])
+def test_torque_reports_the_correct_periodic_reference_and_chart(method):
+    s = _snapshot(53)
+    mesh = method in ("pm", "p3m", "treepm", "fmmpm")
+    options = dict(
+        method=method,
+        threads=2,
+        box_size="10000 pc",
+        check=5,
+        kernel="spline",
+        softening="140 pc" if method != "pm" else 0.0,
+        theta=0.0,
+    )
+    if mesh:
+        options.update(mesh=36, assignment="pcs", interlace=True)
+    node = GravitationalTorque(["dm"], **options)
+    result = _replay(node)(s)
+    assert result.boundary == "periodic"
+    assert not result.compact and result.check_method == "ewald"
+    assert result.solver_info["dm"]["method"] == method
+    coords = np.asarray(s["pos"])
+    g = Gravity(coords, s["mass"], 0.14 if method != "pm" else 0.0, KernelKind.Spline)
+    ref = g.solve(method="ewald", box_size=10.0, tolerance=1e-14)
+    factor = units.G.in_units("kpc km^2 s^-2 Msol^-1")
+    reference = factor * ref.acceleration
+    error = np.asarray(result.acceleration[0]) - reference
+    i = result.check_indices
+    np.testing.assert_allclose(result.errors["dm"].acceleration.absolute, np.linalg.norm(error[i], axis=1), atol=2e-11)
+    if method != "pm":
+        assert np.linalg.norm(error) / np.linalg.norm(reference) < (0.002 if mesh else 1e-11)
+    np.testing.assert_allclose(result.specific[0], np.cross(coords, result.acceleration[0]), atol=3e-12)
+    matrix = _replay(TorqueMatrix(["dm"], **options))(s)
+    assert not matrix.conservation_expected
+    np.testing.assert_allclose(matrix.torque[0, 0], result.total[0], rtol=2e-12, atol=1e-5)
+
+
+def test_compact_selection_still_receives_the_requested_images():
+    s = _snapshot(2)
+    s["pos"][:] = [[1.0, 0.0, 0.0], [-2.9, 0.4, 0.0]]
+    periodic = GravitationalTorque(method="ewald", box_size=10.0)(s)
+    nearest = GravitationalTorque(method="direct", box_size=10.0)(s)
+    assert periodic.compact and periodic.boundary == "periodic"
+    assert nearest.boundary == "nearest_image"
+    assert periodic.acceleration.units == nearest.acceleration.units == units.Unit("km^2 s^-2 kpc^-1")
+    delta = np.asarray(periodic.acceleration) - np.asarray(nearest.acceleration)
+    assert np.linalg.norm(delta) > 0.1 * np.linalg.norm(np.asarray(nearest.acceleration))
+    with pytest.raises(ValueError, match="box_size"):
+        GravitationalTorque(method="treepm")
+    with pytest.raises(ValueError, match="split_scale"):
+        GravitationalTorque(method="tree", split_scale=1.0)
+    a = GravitationalTorque(method="treepm", box_size=10, mesh=48)
+    b = GravitationalTorque(method="treepm", box_size=10, mesh=64)
+    assert a.signature_key != b.signature_key
+
+
+def test_self_torque_and_isolated_energy_replay_the_selected_fmm():
+    s = _snapshot(321)
+    options = dict(method="fmm", multipole_order=5, theta=0.3, softening="120 pc", threads=1)
+    torque = _replay(GravitationalTorque(**options))(s)
+    assert torque.solver_info["dm"]["symmetric_walk"]
+    codec = ValueCodec(portable_only=True)
+    saved = codec.decode(codec.encode(torque))
+    assert saved.solver_info["dm"]["multipole_order"] == 5
+    f = _replay(SelfBinding(**options))
+    direct = SelfBinding(method="direct", softening="120 pc")
+    assert f.signature_key != direct.signature_key
+    np.testing.assert_allclose(f(s)["potential"], direct(s)["potential"], rtol=3e-5)
+    bound = _replay(IterativeUnbinding(**options))(s)
+    np.testing.assert_array_equal(bound["bound"], True)
+    with pytest.raises(ValueError, match="method"):
+        SelfBinding(method="ewald")
+    with pytest.raises(ValueError, match="multipole_order"):
+        IterativeUnbinding(method="fmm", multipole_order=1)
+
+
+def test_radial_query_and_rotation_recipe_use_identical_particle_options():
+    s = _snapshot()
+    s["pos"][:] *= 0.05
+    rings = Bin1D("rxy", edges=[1, 2, 3, 4])
+    kwargs = dict(method="midplane", softening="100 pc", solver="fmm", theta=0.35, multipole_order=5, threads=1)
+    calc = _replay(RotationCurve(rings, **kwargs))
+    direct = RotationCurve(rings, method="midplane", softening=0.1)
+    assert calc.signature_key != direct.signature_key
+    key = rings.queries.rotation_curve(**kwargs).v_circ
+    assert key != rings.queries.rotation_curve(method="midplane", softening=0.1).v_circ
+    measured = calc(s)["v_circ"]
+    np.testing.assert_allclose(measured, _replay(rings[key])(s))
+    np.testing.assert_allclose(measured, direct(s)["v_circ"], rtol=1e-4)
+    with pytest.raises(ValueError, match="midplane"):
+        RotationCurve(rings, solver="fmm")
+    with pytest.raises(ValueError, match="method"):
+        rings.queries.rotation_curve(method="midplane", solver="ewald")
+
+
+def test_prepared_particle_fields_survive_source_edits_and_integrate_orbits():
+    s = _snapshot(1)
+    s["pos"][:] = 0
+    s["mass"][:] = 1e10
+    exact = direct_field(s, softening="500 pc")
+    orbit = particle_field(s, method="fmm", softening="500 pc", atol=SimArray(1e-10, "km^2 s^-2 kpc^-1"))
+    periodic = particle_field(
+        s,
+        method="treepm",
+        kernel="spline",
+        softening=0.5,
+        box_size="20000 pc",
+        split_scale="600 pc",
+        mesh=40,
+        threads=1,
+    )
+    s["pos"][0, 0] = -1
+    s["mass"][:] *= 3
+    q = SimArray([2.0, 0, 0], "kpc")
+    for left, right in zip(exact(q), orbit(q), strict=True):
+        assert left.units == right.units
+        np.testing.assert_allclose(left, right)
+    for left, right in zip(periodic(q), periodic([22, 0, 0]), strict=True):
+        np.testing.assert_allclose(left, right, atol=5e-10)
+    v = [0, np.sqrt(-2 * float(exact(q)[1][0])), 0]
+    track = integrate_orbit(orbit, q, v, steps=32, dt=0.1, method="yoshida4")
+    np.testing.assert_allclose(np.linalg.norm(track.position, axis=2), 2, rtol=1e-8)
+
+
+def test_cylindrical_sampling_metadata_and_old_archives(tmp_path):
+    s = _snapshot(32)
+    kwargs = dict(radii=[0, 1, 2, 3], heights=[-1, 0, 0.5, 1], softening=0.2, mmax=2, nphi=8, threads=1)
+    node = _replay(CylindricalExpansion(**kwargs, method="fmm", theta=0.0, multipole_order=5))
+    default = CylindricalExpansion(**kwargs)
+    assert node.signature_key != default.signature_key
+    model = node(s)
+    path = tmp_path / "sample.npz"
+    model.save(path)
+    saved = PotentialModel.load(path)
+    assert saved.components[0]["method"] == "fmm" and saved.components[0]["multipole_order"] == 5
+    q = [[1, 0, 0], [2, 0, 0.5]]
+    np.testing.assert_allclose(saved.potential(q), default(s).potential(q), rtol=2e-13)
+    with np.load(path, allow_pickle=False) as data:
+        fields = {k: v for k, v in data.items() if k not in ("c0_method", "c0_multipole_order")}
+    legacy = tmp_path / "legacy.npz"
+    np.savez(legacy, **fields)
+    np.testing.assert_array_equal(PotentialModel.load(legacy).potential(q), saved.potential(q))
+    with pytest.raises(ValueError, match="method"):
+        CylindricalExpansion(**kwargs, method="pm")

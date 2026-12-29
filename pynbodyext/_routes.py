@@ -426,6 +426,7 @@ PROPERTIES = {
     "observation_geometry": "pynbodyext.extensions.postprocessors.observation",
     "off_axis_projection": "pynbodyext.kernels.grid_rays",
     "orbit_environment": "pynbodyext.analysis.catalogues.environment",
+    "particle_field": "pynbodyext.analysis.potential",
     "particle_membership": "pynbodyext.analysis.catalogues.membership",
     "particle_trajectories": "pynbodyext.analysis.histories.trajectories",
     "periodic_correlation": "pynbodyext.analysis.catalogues.clustering",

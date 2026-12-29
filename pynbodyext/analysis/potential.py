@@ -18,7 +18,7 @@ from pynbodyext.products._potential import read_model, write_model
 from pynbodyext.util._integers import as_integer
 from pynbodyext.util.arrays import scalar_in_units
 
-__all__ = ["PotentialModel", "direct_field", "fit_potential", "fit_cylindrical_potential"]
+__all__ = ["PotentialModel", "direct_field", "particle_field", "fit_potential", "fit_cylindrical_potential"]
 
 
 def _sources(positions: Any, masses: Any) -> tuple[np.ndarray, np.ndarray, dict[str, float]]:
@@ -68,7 +68,9 @@ def _compile(c: dict[str, Any], gravity: float, backend: str) -> Field:
         if r.ndim != 1 or z.ndim != 1 or a.ndim != 3 or a.shape[:2] != (len(r), len(z)) or a.shape[2] % 2 != 1:
             raise ValueError("Expected (nr, nz, 2*mmax+1) cylindrical coefficients.")
         _cylindrical.check_grid(r, z, a.shape[-1] // 2, c["nphi"], _positive(c["softening"], "softening"))
-        if set(c) != grid | {"kernel"}:
+        if set(c) == grid | {"kernel", "method", "multipole_order"}:
+            _cylindrical.sampling(c["method"], c["theta"], c["multipole_order"])
+        elif set(c) != grid | {"kernel"}:
             raise ValueError("Expected a cylindrical sampling kernel and no extra component fields.")
         _cylindrical.check_kernel(c["kernel"])
         if not 0 <= scalar_in_units(c["theta"], None, "theta") < np.inf or np.any(a[0, :, 1:] != 0):
@@ -344,21 +346,97 @@ def direct_field(
     >>> phi, acc = reference([2, 0, 0])
     >>> assert phi < 0 and acc[0] < 0
     """
+    return _fixed_field(positions, masses, softening, kernel, "direct", threads, {}, positive=True)
+
+
+def particle_field(
+    positions: Any,
+    masses: Any = None,
+    *,
+    method: str = "tree",
+    softening: Any = 0.0,
+    kernel: str = "plummer",
+    threads: int = 0,
+    **options: Any,
+) -> Callable[[Any], tuple[SimArray, SimArray]]:
+    """Prepare one stationary particle field for test points and orbit integration.
+
+    Parameters
+    ----------
+    positions : snapshot or array-like
+        Particle selection or positions (N, 3) in physical kpc.
+    masses : array-like, optional
+        Nonnegative masses in Msol. Omit when passing a snapshot.
+    method : str, default "tree"
+        Gravity method for fixed sources. Periodic methods require box_size.
+    softening : length or array-like, default 0
+        Common nonnegative length in kpc or one per source.
+    kernel : {"plummer", "spline"}, default "plummer"
+        The spline uses a full support radius.
+    threads : int, default 0
+        Native worker count. Zero inherits the runtime setting.
+    **options
+        Gravity.prepare options. Use physical lengths in kpc. A bare FMM
+        atol is in (km/s)²/kpc on this physical interface.
+
+    Returns
+    -------
+    callable
+        For targets (..., 3) in kpc return potential in (km/s)² and
+        acceleration in (km/s)²/kpc.
+
+    Notes
+    -----
+    The native solver copies the sources once. Target points never exclude
+    source rows. Use positive softening for possible coincidences. The field
+    is static in physical coordinates, even for cosmological input.
+    Periodic methods repeat exactly the supplied distribution. A cutout
+    cannot recover a missing external field.
+
+    Examples
+    --------
+    >>> from pynbodyext.properties import particle_field
+    >>> f = particle_field([[0, 0, 0]], [1e9], method="fmm", softening=0.2)
+    >>> phi, acc = f([1, 0, 0])
+    >>> assert phi < 0 and acc[0] < 0
+    """
+    return _fixed_field(positions, masses, softening, kernel, method, threads, options, positive=False)
+
+
+def _fixed_field(
+    positions: Any,
+    masses: Any,
+    softening: Any,
+    kernel: str,
+    method: str,
+    threads: int,
+    options: dict[str, Any],
+    *,
+    positive: bool,
+) -> Callable[[Any], tuple[SimArray, SimArray]]:
     xyz, mass, context = _sources(positions, masses)
     threads = as_integer(threads, "threads", 0)
     eps: float | np.ndarray
     if np.ndim(softening) == 0:
-        eps = _positive(scalar_in_units(softening, "kpc", "softening", **context), "softening")
+        eps = scalar_in_units(softening, "kpc", "softening", **context)
     else:
         eps = physical(softening, "kpc", "softening", context)
-        if eps.shape != mass.shape or (eps <= 0).any():
-            raise ValueError("Supply one positive softening length per source.")
-    solver = _particle_solver(xyz, mass, eps, kernel)
+        if eps.shape != mass.shape:
+            raise ValueError("Supply one softening length per source.")
+    if np.any(eps < 0) or (positive and np.any(eps == 0)):
+        raise ValueError("Supply positive softening for direct_field and nonnegative lengths for particle_field.")
+    for key in ("box_size", "split_scale", "cutoff"):
+        if options.get(key) is not None:
+            options[key] = scalar_in_units(options[key], "kpc", key, **context)
+    if options.get("origin") is not None:
+        options["origin"] = physical(options["origin"], "kpc", "origin", context)
+    if options.get("atol") is not None:
+        options["atol"] = scalar_in_units(options["atol"], ACCELERATION, "atol", **context) / GRAVITY
+    field = _particle_solver(xyz, mass, eps, kernel).prepare(method, threads=threads, **options)
 
     def evaluate(points: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        phi = solver.direct_potentials(points, threads=threads)
-        force = solver.direct_accelerations(points, threads=threads)
-        return GRAVITY * phi, GRAVITY * force
+        values = field.evaluate(points)
+        return GRAVITY * values.potential, GRAVITY * values.acceleration
 
     return lambda targets: PotentialModel._evaluate(evaluate, targets)
 
@@ -373,7 +451,9 @@ def fit_cylindrical_potential(
     kernel: str = "plummer",
     mmax: int = 4,
     nphi: int = 32,
-    theta: float = 0.0,
+    method: str | None = None,
+    theta: float | None = None,
+    multipole_order: int = 3,
     threads: int = 0,
 ) -> PotentialModel:
     """Fit azimuthal harmonics of a softened disk potential on a cylindrical grid.
@@ -398,8 +478,14 @@ def fit_cylindrical_potential(
         Highest retained azimuthal order, from 0 through 32.
     nphi : int, default 32
         Number of uniform angles per ring, greater than twice mmax.
-    theta : float, default 0
-        Zero selects direct gravity. Positive values set the tree opening angle.
+    method : {"direct", "tree", "fmm"}, optional
+        Isolated particle sampler. By default use direct at zero opening
+        angle and tree at positive angles.
+    theta : float, optional
+        Opening angle. Defaults to 0.5 for an explicit tree or fmm and
+        zero otherwise. Zero opens all cells.
+    multipole_order : int, default 3
+        Derivative order for the tree (0–5) or FMM (2–5).
     threads : int, default 0
         Worker count for gravity sampling. Zero uses the available workers.
 
@@ -428,15 +514,15 @@ def fit_cylindrical_potential(
     >>> assert disk.acceleration([2, 0, 0])[0] < 0
     """
     xyz, mass, context = _sources(positions, masses)
+    method, theta, multipole_order = _cylindrical.sampling(method, theta, multipole_order)
     r, z, eps, mmax, nphi, theta, threads = _cylindrical.settings(
         radii, heights, softening, mmax, nphi, theta, threads, context
     )
     solver = _particle_solver(xyz, mass, eps, kernel)
     grid = _cylindrical.grid_points(r, z, nphi)
-    if theta:
-        samples = solver.tree_potentials(grid, theta=theta, threads=threads)
-    else:
-        samples = solver.direct_potentials(grid, threads=threads)
+    samples = solver.solve(
+        grid, method=method, theta=theta, threads=threads, multipole_order=multipole_order, quantities="potential"
+    ).potential
     table = _cylindrical.modes(GRAVITY * samples.reshape(len(r), len(z), nphi), mmax)
     if not np.isfinite(table).all():
         raise ValueError("Non-finite cylindrical potential samples.")
@@ -448,6 +534,8 @@ def fit_cylindrical_potential(
         "kernel": kernel,
         "nphi": nphi,
         "theta": theta,
+        "method": method,
+        "multipole_order": multipole_order,
         "coefficients": table,
         "mass": float(mass.sum()),
         "count": len(xyz),

@@ -134,6 +134,7 @@ if TYPE_CHECKING:
         direct_field as direct_field,
         fit_cylindrical_potential as fit_cylindrical_potential,
         fit_potential as fit_potential,
+        particle_field as particle_field,
     )
     from pynbodyext.analysis.stellar import StellarComponents as StellarComponents, StellarFeatures as StellarFeatures
     from pynbodyext.analysis.torque import TorqueResult as TorqueResult
