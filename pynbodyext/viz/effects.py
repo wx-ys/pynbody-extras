@@ -13,6 +13,7 @@ from pynbodyext.imaging.registration import factor
 from pynbodyext.imaging.volume import Camera, RenderResult
 from pynbodyext.imaging.volume.multiband import _number
 from pynbodyext.util.arrays import array_unit_source, lengths_in_kpc, unit_label_for_storage
+from pynbodyext.util.camera import point_pixels as _pixels
 
 from . import _gpu
 
@@ -35,16 +36,6 @@ def _dispatch(backend: _Backend, operation: Callable[[], np.ndarray]) -> np.ndar
             raise
         warnings.warn(f"Using NumPy for this preview. {exc}", RuntimeWarning, stacklevel=3)
         return None
-
-
-def _pixels(delta: np.ndarray, axes: np.ndarray, size: np.ndarray, nx: int, ny: int) -> np.ndarray:
-    local = delta @ axes.T
-    keep = ((local >= -size / 2) & (local < size / 2)).all(axis=1)
-    coords = (local[keep, :2] / size[:2] + 0.5) * (nx, ny)
-    ix, iy = np.minimum(coords.astype(np.intp), (nx - 1, ny - 1)).T
-    pixels = np.full(len(delta), nx * ny, dtype=np.intp)
-    pixels[keep] = iy * nx + ix
-    return pixels
 
 
 def particle_preview(

@@ -68,6 +68,14 @@ sample and adds a cold population. Run `uv run --no-sync python examples/phase_s
 to check the factor of eight in phase volume. The [mixing guide](../docs/phase_space.md)
 explains reference masses, missing IDs and orbit selections.
 
+## Compare a measured stellar decomposition
+
+[stellar_maps.py](stellar_maps.py) creates a synthetic galaxy, measures it once and writes an overview, two aligned views, luminosity-weighted maps, a joint plot and a colour composite. Use a new output directory. See [units, masks and budgets](../docs/stellar_maps.md).
+
+```sh
+uv run --no-sync python examples/stellar_maps.py --output .cache/stellar-figures
+```
+
 ## Measure a stellar bar from one snapshot
 
 [stellar_bars.py](stellar_bars.py) builds 32 stars in four rings and one gas particle.

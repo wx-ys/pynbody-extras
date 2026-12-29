@@ -1,5 +1,6 @@
 """Read stellar targets separately from the mass catalogue and resolve their orbital features."""
 
+from collections.abc import Mapping
 from copy import deepcopy
 from typing import Any
 
@@ -89,7 +90,31 @@ def _birth(stars: SimSnap, field: str | None, kind: str) -> tuple[np.ndarray | N
     return values, None
 
 
-def _targets(
+def formation_boundary(sample: Mapping[str, Any], value: float) -> float:
+    """Compare clocks at the precision and in the unit used to store stellar births."""
+    factor = sample.get("formation_single_scale")
+    if factor is not None:
+        if not np.isfinite(factor) or factor <= 0:
+            raise ValueError("Invalid formation coordinate scale.")
+        return float(np.float32(value / factor)) * factor
+    dates = sample["formation"]
+    if dates is not None and dates.dtype == np.float32:
+        return float(np.float32(value))
+    return value
+
+
+def check_shared_births(a: Mapping[str, Any], b: Mapping[str, Any], i: np.ndarray, j: np.ndarray) -> None:
+    """Use formation coordinates, when present, to check the stellar ID namespace."""
+    if a["formation"] is None or b["formation"] is None or a["formation_kind"] != b["formation_kind"]:
+        return
+    unit = "Gyr" if a["formation_kind"] == "time" else "1"
+    first, last = np.asarray(a["formation"].in_units(unit))[i], np.asarray(b["formation"].in_units(unit))[j]
+    rounded = any(f.get("formation_single_scale") is not None or f["formation"].dtype == np.float32 for f in (a, b))
+    if not np.allclose(first, last, rtol=2e-7 if rounded else 1e-12, atol=0.0):
+        raise ValueError("Inconsistent formation coordinates for a shared ID. Check the ID namespace.")
+
+
+def stellar_targets(
     sim: SimSnap,
     center: np.ndarray,
     bulk: np.ndarray,
@@ -100,6 +125,7 @@ def _targets(
     formation_field: str | None,
     formation_kind: str,
 ) -> dict[str, Any]:
+    """Read stellar rows in an existing chart, including a parent view for maps."""
     stars = ParticleFamilyView(sim, family.star)
     rows = stars.get_index_list(sim)
     keep = np.ones(len(stars), dtype=bool)
@@ -282,7 +308,7 @@ def measure(
     order = circ.angular_order(model.components)
     if nphi <= order:
         raise ValueError("nphi must exceed the largest retained angular order.")
-    targets = _targets(sim, center, bulk, period, selection, aperture, id_field, formation_field, formation_kind)
+    targets = stellar_targets(sim, center, bulk, period, selection, aperture, id_field, formation_field, formation_kind)
     p, v, m = (np.asarray(targets[name]) for name in ("position", "velocity", "mass"))
     field_ok = circ.covered(p, limits)
     phi = np.full(len(p), np.nan)

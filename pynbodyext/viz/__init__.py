@@ -6,6 +6,7 @@ from pynbodyext._routes import VIZ as _VIZ
 from pynbodyext.util._module_aliases import lazy_export as _lazy_export
 
 if TYPE_CHECKING:
+    from pynbodyext.analysis.stellar_maps import stellar_phase as stellar_phase
     from pynbodyext.calculate import (
         ImagePlan as ImagePlan,
         ImagePost as ImagePost,
@@ -47,6 +48,8 @@ if TYPE_CHECKING:
         panels as panels,
         partition as partition,
     )
+    from ._stellar_overview import stellar_overview as stellar_overview
+    from ._stellar_panels import stellar_joint as stellar_joint, stellar_panels as stellar_panels
     from .browser import TileBrowser as TileBrowser
     from .colors import Bivariate as Bivariate, bivariate as bivariate, color_limits as color_limits
     from .diagnostics import (
@@ -84,6 +87,7 @@ if TYPE_CHECKING:
         resample as resample,
         scene as scene,
     )
+    from .stellar import stellar_maps as stellar_maps, stellar_rgb as stellar_rgb
     from .storage import HDF5Storage as HDF5Storage, load as load
     from .surfaces import Surface as Surface, first_surface as first_surface
     from .tiles import (

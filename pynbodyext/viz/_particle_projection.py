@@ -5,10 +5,10 @@ from typing import TYPE_CHECKING
 import numpy as np
 from pynbody.sph.kernels import CubicSplineKernel
 
-from pynbodyext.util.camera import Camera
+from pynbodyext.util.camera import Camera, point_pixels as _pixels
 
 from . import _gpu, _preview_sph
-from .effects import _Backend, _dispatch, _pixels, _use_gpu
+from .effects import _Backend, _dispatch, _use_gpu
 from .sampling import _visible
 
 if TYPE_CHECKING:

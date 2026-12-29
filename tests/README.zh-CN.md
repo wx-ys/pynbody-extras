@@ -14,6 +14,7 @@
 | 物理量 | [惯量](test_inertia.py)、[径向流率](test_radial_mass_flux.py)、[星系样本](test_galaxy_populations.py) |
 | 二维光度分解 | [轮廓](test_photometry_profiles.py)、[像素](test_photometry_render.py)、[拟合](test_photometry_fit.py)、[边界](test_photometry_contracts.py)、[恢复](test_photometry_recovery.py)、[重放](test_photometry_workflow.py) |
 | 恒星动力学分解 | [轨道特征](test_stellar_features.py)、[估计器](test_stellar_estimators.py)、[演化](test_stellar_history.py)、[流程与重放](test_stellar_workflow.py) |
+| 恒星制图 | [测量、对齐与配方](test_stellar_maps.py)、[总览与布局](test_stellar_overview.py) |
 | 图像或原生加速 | [像素顺序](test_plot_image_bins.py)、[扩展可用性](test_native_availability.py)、[原生计算对照](../cpp/README.zh-CN.md) |
 | 数据库、版本与恢复 | [SQL 工作流](test_sql_workflows.py)、[结果版本](test_result_versions.py)、[故障恢复](test_database_member_recovery.py) |
 | 并合树、研究和时间序列 | [SubLink](test_sublink.py)、[主分支](test_branch_study.py)、[红移对齐](test_study_redshift.py) |

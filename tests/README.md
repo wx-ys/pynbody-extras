@@ -15,6 +15,7 @@ with the contract for the boundary it crosses.
 | A physical quantity | [Inertia](test_inertia.py), [radial flux](test_radial_mass_flux.py), [galaxy populations](test_galaxy_populations.py) |
 | Photometric decomposition | [Laws](test_photometry_profiles.py), [pixels](test_photometry_render.py), [fits](test_photometry_fit.py), [contracts](test_photometry_contracts.py), [recovery](test_photometry_recovery.py), [replay](test_photometry_workflow.py) |
 | Stellar kinematic decomposition | [Orbital features](test_stellar_features.py), [estimators](test_stellar_estimators.py), [evolution](test_stellar_history.py), [workflow and replay](test_stellar_workflow.py) |
+| Stellar maps | [Measurements, alignment and recipes](test_stellar_maps.py), [overview and layout](test_stellar_overview.py) |
 | Image or native acceleration | [Pixel order](test_plot_image_bins.py), [extension availability](test_native_availability.py), [native comparisons](../cpp/README.md) |
 | Database, result versions and recovery | [SQL workflows](test_sql_workflows.py), [versions](test_result_versions.py), [recovery](test_database_member_recovery.py) |
 | Trees, studies and time series | [SubLink](test_sublink.py), [main branch](test_branch_study.py), [redshift alignment](test_study_redshift.py) |

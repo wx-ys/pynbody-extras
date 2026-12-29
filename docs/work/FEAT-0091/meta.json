@@ -1,0 +1,31 @@
+{
+  "id": "FEAT-0091",
+  "type": "feature",
+  "status": "review",
+  "title_en": "Visualization of measured stellar kinematic components",
+  "title_zh": "恒星运动学成分的可视化",
+  "owner": "codex",
+  "issue": 0,
+  "created": "2026-12-29",
+  "updated": "2026-12-30",
+  "completed": null,
+  "promoted": [
+    "docs/adr/0083-stellar-maps.md",
+    "docs/adr/0083-stellar-maps.zh-CN.md",
+    "docs/stellar_maps.md",
+    "docs/stellar_maps.zh-CN.md",
+    "examples/stellar_maps.py",
+    "benchmarks/compare/stellar_maps.py",
+    "tests/test_stellar_maps.py",
+    "tests/test_stellar_overview.py"
+  ],
+  "resolution": null,
+  "pr": 180,
+  "related": [
+    "FEAT-0090"
+  ],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

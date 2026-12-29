@@ -5,7 +5,7 @@
 Start with a galaxy in its rest frame, with a physically adequate mass selection and unique stellar IDs. The default fits all active mass and classifies the stars. The resulting labels and probabilities belong to that measurement.
 
 ```python
-from pynbodyext import properties as p
+from pynbodyext import properties as p, viz
 
 f = p.StellarKinematics()(sim)
 parts = f.decompose()
@@ -13,6 +13,8 @@ print(parts.names, parts.warnings, parts.masses(soft=True))
 labels = parts.particle_array(sim)
 disk = parts.select(sim, "cold_disk")
 ```
+
+Use `viz.stellar_overview(parts)` for the [component comparison](stellar_maps.md). It combines the three orbital planes, fitted covariances when available, face-on and edge-on density, and line-of-sight velocity. `viz.stellar_maps` also accepts `f` directly for total maps.
 
 ## Build a reproducible measurement
 

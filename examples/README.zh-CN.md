@@ -59,6 +59,14 @@ uv run --no-sync python examples/compare_galaxies.py
 运行 `uv run --no-sync python examples/phase_space.py` 检验相体积的八倍变化。
 [混合诊断指南](../docs/phase_space.zh-CN.md) 介绍参考质量、缺失 ID 和轨道选择。
 
+## 比较恒星运动学成分
+
+[stellar_maps.py](stellar_maps.py) 对合成星系测量一次，输出总览、双视角对比、光度加权图、联合分布和彩色叠加图。请使用新的输出目录。详见[单位、掩膜与收支](../docs/stellar_maps.zh-CN.md)。
+
+```sh
+uv run --no-sync python examples/stellar_maps.py --output .cache/stellar-figures
+```
+
 ## 从单个快照测量恒星棒
 
 [stellar_bars.py](stellar_bars.py) 在四个圆环上放置 32 颗恒星，另加入一个气体粒子。
