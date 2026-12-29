@@ -198,7 +198,52 @@ def test_gmm_statistical_clusters_have_distinct_identity_and_merge_ambiguity():
     assert len(step.ids_for("reclassified")) > 0
 
 
-@pytest.mark.parametrize("damage", ["groups", "priors", "covariance", "membership", "confidence"])
+def test_shared_restart_agreement_orders_ids_and_filters_without_changing_mass_budgets():
+    rng = np.random.default_rng(4)
+    x = np.column_stack((rng.normal(0.53, 0.245, 300), rng.uniform(-0.9, -0.5, 300), rng.uniform(0.01, 0.3, 300)))
+    f = measured(*x.T)
+    f.ids[:] = rng.permutation(f.ids)
+    f.valid[5] = False
+    order = rng.permutation(len(x))
+    other = measured(*x[order].T)
+    other.ids[:] = f.ids[order]
+    other.epsilon[::2] -= 0.25
+    a = f.decompose(n_components=3, fit_limit=100)
+    b = other.decompose(n_components=3, fit_limit=100, seed=8)
+    h = history(a, b)
+    codec = ValueCodec(portable_only=True)
+    saved = codec.decode(codec.encode(h))
+    np.testing.assert_array_equal(saved.epoch_info[0]["restart_disagreement"], a.search["restart_disagreement"])
+    step = saved.intervals[0]
+    expected = np.minimum(a.search["restart_agreement"][order], b.search["restart_agreement"])
+    np.testing.assert_array_equal(step.restart_agreement, expected)
+    assert np.any(expected < 1) and np.isnan(expected).sum() == 1
+    for idx, state in enumerate(step.states):
+        np.testing.assert_array_equal(
+            step.ids_for(state, min_agreement=1), b.ids[(step.state == idx) & (expected == 1)]
+        )
+    assert step.count.sum() == len(x)
+    assert step.mass_after.sum() == len(x)
+    assert len(step.ids_for("unclassified")) == 1 and not len(step.ids_for("unclassified", min_agreement=0.5))
+    with pytest.raises(ValueError, match="min_agreement"):
+        step.ids_for("stable", min_agreement=1.01)
+    one = history(a, other.decompose(n_components=3, restarts=1)).intervals[0]
+    assert one.restart_agreement is None
+    with pytest.raises(ValueError, match="both endpoints"):
+        one.ids_for("candidate", min_agreement=1)
+
+
+def test_saved_signed_rule_must_reproduce_its_earlier_decisions():
+    a, b = examples()
+    a.settings["disk_cut"] = 0.99
+    with pytest.raises(ValueError, match="reproduced"):
+        history(a, b)
+
+
+@pytest.mark.parametrize(
+    "damage",
+    ["groups", "priors", "covariance", "membership", "confidence", "means", "cluster", "agreement", "fractions"],
+)
 def test_corrupt_saved_model_cannot_be_applied_as_a_frozen_decision(damage):
     f, _, _ = planted(40)
     a = f.decompose(n_components=5, seed=3)
@@ -213,6 +258,14 @@ def test_corrupt_saved_model_cannot_be_applied_as_a_frozen_decision(damage):
         a.model["groups"][:] = 0
     if damage == "confidence":
         a.assigned_probability[0] = np.nan
+    if damage == "means":
+        a.model["means"][:] = a.model["means"][0]
+    if damage == "cluster":
+        a.cluster_labels[0] = (a.cluster_labels[0] + 1) % 5
+    if damage == "agreement":
+        a.search["restart_agreement"][0] = 0.57
+    if damage == "fractions":
+        a.search["restart_disagreement"][a.search["winner"]] = 0.1
     with pytest.raises(ValueError):
         history(a, b)
 

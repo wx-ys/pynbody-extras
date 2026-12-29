@@ -88,7 +88,61 @@ def _check_mixture(result: StellarComponents, proposed: np.ndarray) -> None:
             raise ValueError("Cluster probabilities disagree with physical group membership.")
 
 
-def _check_proposals(result: StellarComponents, n: int) -> None:
+def _check_agreement(result: StellarComponents, proposed: np.ndarray) -> None:
+    """Keep absent diagnostics separate from unanimous decisions on eligible rows."""
+    starts = as_integer(result.settings["restarts"], "restarts")
+    agreement = result.search.get("restart_agreement")
+    fractions = result.search.get("restart_disagreement")
+    if starts == 1 and agreement is None and fractions is None:
+        return
+    winner = as_integer(result.search.get("winner"), "winner", 0)
+    if (
+        starts < 2
+        or winner >= starts
+        or not isinstance(agreement, np.ndarray)
+        or agreement.shape != proposed.shape
+        or agreement.dtype.kind != "f"
+        or np.ma.is_masked(agreement)
+        or not np.isnan(agreement[~proposed]).all()
+        or not isinstance(fractions, np.ndarray)
+        or fractions.shape != (starts,)
+        or fractions.dtype.kind != "f"
+        or np.ma.is_masked(fractions)
+        or fractions[winner] != 0
+        or not ((fractions >= 0) & (fractions <= 1)).all()
+    ):
+        raise ValueError("Invalid mixture restart diagnostics.")
+    scores = agreement[proposed]
+    if (
+        not ((scores >= 1 / starts) & (scores <= 1)).all()
+        or not np.allclose(scores * starts, np.rint(scores * starts), rtol=0, atol=1e-10)
+        or not np.isclose(scores.mean() + fractions.mean(), 1, rtol=0, atol=1e-10)
+    ):
+        raise ValueError("Inconsistent mixture restart agreement.")
+
+
+def _check_predictions(result: StellarComponents, x: np.ndarray, proposed: np.ndarray) -> None:
+    """Replay fixed decisions in blocks before using them as evidence for a change."""
+    rows = np.flatnonzero(proposed)
+    for start in range(0, len(rows), 8192):
+        idx = rows[start : start + 8192]
+        p, _, clusters = predict(result.method, x[idx], result.names, result.settings, result.model)
+        if (
+            not in_domain(x[idx], result.settings).all()
+            or not np.allclose(p, result.probabilities[idx], atol=1e-10, rtol=1e-9)
+            or not np.allclose(p.max(axis=1), result.assigned_probability[idx], atol=1e-10, rtol=1e-9)
+        ):
+            raise ValueError("Stored stellar decisions cannot be reproduced from the features and model.")
+        if clusters.shape[1]:
+            chosen = clusters[np.arange(len(idx)), result.cluster_labels[idx]]
+            if not np.allclose(clusters, result.cluster_probabilities[idx], atol=1e-10, rtol=1e-9) or not np.allclose(
+                chosen, clusters.max(axis=1), atol=1e-10, rtol=1e-9
+            ):
+                raise ValueError("Stored cluster assignments cannot be reproduced from the mixture.")
+
+
+def _check_proposals(result: StellarComponents, x: np.ndarray) -> None:
+    n = len(x)
     threshold = scalar_in_units(result.min_probability, None, "min_probability")
     score = np.asarray(result.assigned_probability)
     proposed = result.probabilities.sum(axis=1) > 0
@@ -109,9 +163,14 @@ def _check_proposals(result: StellarComponents, n: int) -> None:
     ):
         raise ValueError("Labels disagree with their assigned probabilities.")
     if result.method == "gmm" and (result.model or proposed.any()):
+        if not proposed.any():
+            raise ValueError("A fitted mixture requires eligible stars.")
         _check_mixture(result, proposed)
+        _check_agreement(result, proposed)
     elif result.cluster_probabilities.shape[1]:
         raise ValueError("Unexpected statistical cluster columns.")
+    if result.method in FIXED:
+        _check_predictions(result, x, proposed)
 
 
 def validate(result: Any) -> None:
@@ -119,7 +178,8 @@ def validate(result: Any) -> None:
     if not isinstance(result, StellarComponents) or not isinstance(result.get("features"), StellarFeatures):
         raise TypeError("A StellarComponents result is required at every measured epoch.")
     f = result.features
-    n = len(coordinates(f))
+    x = coordinates(f)
+    n = len(x)
     if not isinstance(f.id_field, str) or not f.id_field.strip():
         raise ValueError("A common particle ID field is required.")
     if not hasattr(f.mass, "in_units"):
@@ -131,7 +191,7 @@ def validate(result: Any) -> None:
     validate_names(names)
     _check_labels(result.labels, result.probabilities, n, len(names))
     _check_labels(result.cluster_labels, result.cluster_probabilities, n, result.model.get("n_components", 0))
-    _check_proposals(result, n)
+    _check_proposals(result, x)
     if (result.probabilities[~f.valid] != 0).any() or (result.cluster_labels[~f.valid] != -1).any():
         raise ValueError("Invalid stars cannot carry membership.")
     axis = np.asarray(f.axis)
@@ -230,8 +290,14 @@ def distinguish(
         if len(selected) != len(ids) or not np.all(changed[matched]) or (state[matched] == 2).any():
             raise ValueError("Confirmed transfers require a changed, classified shared ID without a pure refit change.")
         state[matched] = 4
+    earlier = left.search.get("restart_agreement")
+    later = right.search.get("restart_agreement")
+    agreement = None
+    if left.method == right.method == "gmm" and earlier is not None and later is not None:
+        agreement = np.minimum(earlier[i], later[j])
     return {
         "shared_ids": shared,
+        "restart_agreement": agreement,
         "state": state,
         "states": STATES,
         "axis_cosine": axis_cosine,

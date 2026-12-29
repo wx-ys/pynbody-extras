@@ -31,6 +31,10 @@ class ComponentTransition(Measurement):
         no applicable earlier classifier decision on the later features.
     state, states : ndarray and tuple
         Evidence category per shared ID and the corresponding names.
+    restart_agreement : ndarray or None
+        Smaller fraction of starts in agreement with the best fit at the
+        two endpoints, per shared ID. NaN for an ineligible row and None
+        unless both results compared multiple starts.
     count_by_state, mass_before_by_state, mass_after_by_state : ndarray and SimArray
         Tables (state, origin, destination) in counts and Msol. Sum the first
         axis to recover the shared-ID totals.
@@ -82,6 +86,7 @@ class ComponentTransition(Measurement):
         cluster_match: np.ndarray
         cluster_ambiguous: np.ndarray
         state: np.ndarray
+        restart_agreement: np.ndarray | None
         states: tuple[str, ...]
         count: np.ndarray
         mass_before: SimArray
@@ -94,11 +99,24 @@ class ComponentTransition(Measurement):
         birth_mass: SimArray
         missing_mass: SimArray
 
-    def ids_for(self, state: str) -> np.ndarray:
-        """Return shared IDs in one evidence category, in later sample order."""
+    def ids_for(self, state: str, *, min_agreement: float | None = None) -> np.ndarray:
+        """Return shared IDs in one evidence category, in later sample order.
+
+        Optionally require at least min_agreement in (0, 1] at each
+        endpoint. Both mixture fits must have compared multiple starts.
+        This screen leaves the full evidence and mass tables unchanged.
+        """
         if state not in self.states:
             raise ValueError(f"Expected one of {self.states}.")
-        return self.shared_ids[self.state == self.states.index(state)]
+        keep = self.state == self.states.index(state)
+        if min_agreement is not None:
+            cut = scalar_in_units(min_agreement, None, "min_agreement")
+            if not 0 < cut <= 1:
+                raise ValueError("min_agreement must be in (0, 1].")
+            if self.restart_agreement is None:
+                raise ValueError("Agreement requires multiple mixture starts at both endpoints.")
+            keep &= self.restart_agreement >= cut
+        return self.shared_ids[keep]
 
 
 class ComponentHistory(Measurement):
@@ -176,6 +194,7 @@ def _summary(result: StellarComponents) -> dict[str, Any]:
     ):
         info[key] = result.features.get(key)
     info.update(n_components=result.model.get("n_components"), energy_cut=result.model.get("energy_cut"))
+    info.update(winner=result.search.get("winner"), restart_disagreement=result.search.get("restart_disagreement"))
     return deepcopy(info)
 
 

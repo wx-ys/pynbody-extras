@@ -151,6 +151,8 @@ h = p.component_history({8: early, 9: late}, times_gyr=times)
 step = h.intervals[0]
 if step is not None:
     candidates = step.ids_for("candidate")
+    if step.restart_agreement is not None:
+        unanimous = step.ids_for("candidate", min_agreement=1.0)
     refits = step.mass_after_by_state[step.states.index("reclassified")]
 # For a registered branch already in the analysis frame
 table = tree.study(calculations={"parts": plan}).run()
@@ -163,6 +165,8 @@ Use `scale_factors` as well when the formation field is a scale factor. Follow o
 For every interval the row sums of `mass_before` plus `missing_mass` recover the earlier hard masses. The column sums of `mass_after` plus `birth_mass` and `entered_mass` recover the later ones. Each shared star carries its mass at that endpoint. A birth requires an earlier absence and a measured formation coordinate in (earlier, later]. Single-precision dates are compared to clocks rounded in their stored units. An undated or older entrant can cross a selection boundary. Absence says nothing about destruction. Shared IDs with conflicting formation dates in the same coordinate are rejected.
 
 `states` indexes `count_by_state`, `mass_before_by_state` and `mass_after_by_state`. Shared IDs with either endpoint rejected are `unclassified`. Equal classified names are `stable`. Apply the earlier Gaussian, signed cut or cone classifier to the later normalized coordinates. A changed label that this frozen decision keeps at its old value is `reclassified`. If the frozen decision agrees with the new label it is a `candidate`. Phase, field, aperture and energy normalization can still explain the change. A third decision, different methods or a tilt above `max_axis_tilt=30` degrees leave the change `ambiguous`. For sample-dependent or external rules only unchanged feature coordinates identify a pure relabeling. Supply independent verification through `confirmed_transfers={(8, 9): ids}` for eligible changes. Labels alone never confirm transport.
+
+Before comparing snapshots, replay the saved fixed decisions on the measured rows that received proposals. A mismatch in physical probabilities, cluster responsibilities or the most probable labels invalidates the comparison. This check does not rerun model selection. When both endpoints compared multiple mixture starts, `step.restart_agreement` gives the smaller agreement per shared star (NaN when either endpoint is ineligible). Otherwise it is `None`. `ids_for(..., min_agreement=1)` asks for unanimous physical labels across starts within each epoch, leaving the complete budget intact. `epoch_info` also keeps the winning index and per-start disagreement. Agreement tests sensitivity to initialization alone.
 
 Statistical alignment maximizes one-to-one shared hard-cluster mass using the smaller endpoint mass per ID. `cluster_match` gives −1 for no partner. `cluster_ambiguous` flags a match without a strict majority on both sides, including many splits, ties and mergers. Inspect `cluster_overlap` separately from physical names.
 

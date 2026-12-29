@@ -151,6 +151,8 @@ h = p.component_history({8: early, 9: late}, times_gyr=times)
 step = h.intervals[0]
 if step is not None:
     candidates = step.ids_for("candidate")
+    if step.restart_agreement is not None:
+        unanimous = step.ids_for("candidate", min_agreement=1.0)
     refits = step.mass_after_by_state[step.states.index("reclassified")]
 # 对已注册且已处于分析坐标系的分支
 table = tree.study(calculations={"parts": plan}).run()
@@ -163,6 +165,8 @@ history = p.component_history(table, "parts", times_gyr=branch_times)
 每个区间的 `mass_before` 行和加 `missing_mass` 应恢复前一帧各组质量，`mass_after` 列和加 `birth_mass` 和 `entered_mass` 应恢复后一帧各组质量。共同恒星分别取两端测得的质量。新生要求前一帧缺席且形成坐标位于（前一帧，后一帧]。单精度形成字段会先按原始单位对时钟舍入再比较。未定年或更早形成的新进入者可能刚越过选区边界。缺失无法证明粒子消失。同一形成坐标下，共同 ID 的形成时间矛盾会触发错误。
 
 `states` 对应 `count_by_state`、`mass_before_by_state` 和 `mass_after_by_state` 的第一维。共同 ID 任一端未分类则为 `unclassified`，两端已分类且同名则为 `stable`。把早期高斯模型、圆度阈值或双锥规则应用于后期的归一化坐标。若标签改变而固定规则仍给出旧标签，则为 `reclassified`。固定规则也给出新标签时为 `candidate`，仍可能受轨道相位、势场、孔径和能量归一化影响。固定规则给出第三种判定、方法改变或轴倾角超过 `max_axis_tilt=30` 度时，变化归为 `ambiguous`。对依赖样本的镜像法和外部规则，只有特征坐标不变时才判断为纯重新分类。可用 `confirmed_transfers={(8, 9): ids}` 标注经独立证据核实的合格变化。仅凭标签不会确认物理转移。
+
+比较前，在原先给出归属提议的行上重放已存的固定决策。物理组概率、统计簇责任度或最大概率标签不一致时终止比较。此检查不会重新选择模型。当两端都做过多次混合模型初始化时，`step.restart_agreement` 给出每颗共同恒星两端较小的一致率，任一端不合格就记 NaN。缺少任一端的诊断时整个字段为 `None`。`ids_for(..., min_agreement=1)` 只保留在每个时刻内部各次拟合均同意其物理标签的 ID，原始收支表保持不变。`epoch_info` 也记录最佳拟合下标与各次不一致率。一致率只检验初值敏感性。
 
 统计簇以每个共同 ID 两端质量的较小值为权重，求共享硬分配质量最大的一对一匹配。`cluster_match` 中 −1 表示无匹配。若一对簇的共享质量未同时超过双方各自重叠总质量的一半，`cluster_ambiguous` 会提示，常见于分裂、合并和并列。将 `cluster_overlap` 与物理名称分开检查。
 
