@@ -52,6 +52,9 @@ class BandFit:
         Unit-sum response kernel.
     psf_oversample : int
         Samples per detector pixel along each kernel axis.
+    noise : dict or None
+        Fixed covariance method, determinant in log space, input digest
+        and relative residual of a deterministic test solve.
     flux_unit : str or None
         Unit label for the integrated source quantities, when available.
 
@@ -87,6 +90,7 @@ class BandFit:
     flux_unit: str | None
     softening: float | None
     psf_oversample: int = 1
+    noise: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True, repr=False)
@@ -108,7 +112,7 @@ class PhotometricFit:
         Sum of squared residuals in objective space, nominal residual degrees
         of freedom and total included pixel count.
     log_likelihood, aic, aicc, bic : float or None
-        Independent-pixel Gaussian or Poisson diagnostics. The conventional
+        Fixed-covariance Gaussian or independent Poisson diagnostics. The conventional
         AICc adjustment is undefined unless n_pixels exceeds len(names) + 1.
     flags, at_bound, unidentified : tuple
         Review warnings, roots at an active limit and names affected by

@@ -14,6 +14,7 @@ from pynbodyext.imaging.image._arrays import aligned_mask, validity_mask
 from pynbodyext.imaging.registration import check_edges, factor
 from pynbodyext.util.arrays import array_unit_source, scalar_in_units, unit_label_for_storage
 
+from ._covariance import Dense, Periodic, whitening
 from ._grid import Grid
 from ._model import Guess, in_band
 
@@ -110,6 +111,15 @@ class Band:
     sigma: np.ndarray | None
     objective: Objective
     softening: float | None
+    noise: Dense | Periodic | None = None
+
+    def whiten(self, values: np.ndarray) -> np.ndarray:
+        """Apply the same metric to vectors of pixels and columns of the design."""
+        if self.noise is not None:
+            return self.noise.whiten(values)
+        if self.sigma is None:
+            return values
+        return values / (self.sigma if values.ndim == 1 else self.sigma[:, None])
 
     def integrate(self, pixels: np.ndarray, selection: np.ndarray | None = None) -> float:
         """Sum detector flux on one selection, defaulting to the declared aperture."""
@@ -126,8 +136,7 @@ class Band:
             return _poisson(model, self.data)
         if self.softening is not None:
             return np.arcsinh(model / self.softening) - np.arcsinh(self.data / self.softening)
-        diff = model - self.data
-        return diff if self.sigma is None else diff / self.sigma
+        return self.whiten(model - self.data)
 
     @property
     def weights(self) -> np.ndarray:
@@ -194,6 +203,8 @@ def prepare(
     psf_oversample: Any,
     mask: Any,
     variance: Any,
+    covariance: Any = None,
+    noise_power: Any = None,
     background: Any,
     aperture: Any,
     surface_brightness: bool | None,
@@ -204,12 +215,13 @@ def prepare(
     kind, surface_brightness = interpretation(tuple(images.values()), kind, surface_brightness)
     names = tuple(images)
     reference = images[names[0]]
+    noise_fields = sum(value is not None for value in (variance, covariance, noise_power))
     if objective == "auto":
-        objective = "linear" if variance is None else "gaussian"
+        objective = "gaussian" if noise_fields else "linear"
     if not callable(objective) and objective not in ("linear", "asinh", "gaussian", "poisson"):
         raise ValueError("Unknown fit objective.")
-    if (objective == "gaussian") != (variance is not None):
-        raise ValueError("Use a variance only and always with the Gaussian objective.")
+    if noise_fields != int(objective == "gaussian"):
+        raise ValueError("Use exactly one of variance, covariance or noise_power only with the Gaussian objective.")
     if (objective == "asinh") != (softening is not None):
         raise ValueError("Specify a positive softening only for the asinh objective.")
     if objective == "poisson" and (kind != "light" or surface_brightness):
@@ -243,7 +255,10 @@ def prepare(
         data = np.asarray(im.data[valid], dtype=float)
         if objective == "poisson" and (np.any(data < 0) or np.any(data != np.floor(data)) or np.any(bg < 0)):
             raise ValueError("Use nonnegative integer counts and nonnegative background for Poisson.")
-        result.append(Band(name, im, grid, valid, field, bg, data, sigma, objective, soft))
+        noise = None
+        if covariance is not None or noise_power is not None:
+            noise = whitening(im, valid, in_band(covariance, name, names), in_band(noise_power, name, names))
+        result.append(Band(name, im, grid, valid, field, bg, data, sigma, objective, soft, noise))
     return result, kind
 
 

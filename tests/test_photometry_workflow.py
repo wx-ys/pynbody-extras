@@ -248,3 +248,130 @@ def test_study_export_reuses_pinned_fit(tmp_path):
         assert cell.ref.record_ref == refs[i]
         assert cell.value.kind == "mass" and cell.value.model.shape == (12, 11)
         assert cell.value.summary()["point.flux"] == pytest.approx(2.0)
+
+
+def test_covariance_recipe_replay_and_legacy_payload():
+    from hashlib import sha256
+
+    # This key was recorded before the covariance fields existed, on PR #181.
+    g = Bin1D("x", -12, 12, 64) @ Bin1D("y", -12, 12, 64)
+    key = g["mass.sum"].image.decompose("disk", variance=0.25).signature_key
+    assert sha256(key.encode()).hexdigest() == "a5295ab5e0102d7d07a667fa8f51087d6574c16816f7c5a535c15ec2c608278a"
+    assert CalculatorBase.from_key(key).signature_key == key
+    snap, grid = particles()
+    src = grid["mass.sum"].image
+    fixed = {"disk.x0": 0, "disk.y0": 0, "disk.q": 0.62, "disk.pa": 17, "disk.h": 3.0}
+    legacy = src.decompose("disk", fixed=fixed)(snap).to_dict()
+    legacy["bands"][""].pop("noise")
+    restored = PhotometricFit.from_dict(legacy)
+    assert restored.band.noise is None
+    np.testing.assert_allclose(restored.render().data, restored.model.data)
+    shape = (15, 19)
+    cov = np.eye(np.prod(shape))
+    power = np.ones(shape)
+    dense = src.decompose("disk", fixed=fixed, covariance=SimArray(cov, "Msol^2"))
+    spectral = src.decompose("disk", fixed=fixed, noise_power=power)
+    double = src.decompose("disk", fixed=fixed, noise_power=power * 2)
+    joint = JointPhotometry("disk", fixed=fixed, noise_power={"b": power, "r": power * 2})(
+        Pipeline({"b": grid["blue.sum"].image, "r": src})
+    )
+    cov[:] = power[:] = 0
+    assert len({f.signature_key for f in (dense, spectral, double, joint)}) == 4
+    for plan in dense, spectral, double, joint:
+        replay = CalculatorBase.from_key(plan.signature_key)
+        assert replay.signature_key == plan.signature_key
+        result = replay(snap)
+        codec = ValueCodec(portable_only=True)
+        decoded = codec.decode(codec.encode(result))
+        for label, band in result.bands.items():
+            assert band.noise == decoded.bands[label].noise
+            assert band.noise["probe_error"] < 1e-12
+            assert band.flux["disk"] == pytest.approx(640 if label == "b" else 320)
+            np.testing.assert_allclose(decoded.render(label).data, band.model.data, atol=1e-12)
+
+
+def test_calibration_on_named_inputs_freezes_recipes_and_preserves_fits(tmp_path):
+    from pynbodyext.calculate import PhotometricCalibration
+
+    snap, grid = particles()
+    source = grid["mass.sum"].image
+    batch = Pipeline({"observed": source, "null": source, "alternative": grid["blue.sum"].image})
+    models = {"null": "disk", "with_sky": "disk"}
+    fixed = {"disk.x0": 0, "disk.y0": 0, "disk.q": 0.62, "disk.pa": 17, "disk.h": 3.0}
+    power = np.ones((15, 19))
+    options = {"with_sky": {"sky": True}}
+    common = dict(
+        settings={"noise_power": power, "fixed": fixed},
+        options=options,
+        truth={"disk.flux": 640.0},
+        seed=3,
+        alpha=0.2,
+        train=9,
+        draws=5,
+    )
+    post = PhotometricCalibration(models, **common)
+    bound = post(batch)
+    assert PhotometricCalibration(models, **{**common, "seed": 4})(batch).signature_key != bound.signature_key
+    assert PhotometricCalibration(models, **{**common, "train": 12})(batch).signature_key != bound.signature_key
+    assert PhotometricCalibration(models, **{**common, "statistic": "bic"})(batch).signature_key != bound.signature_key
+    key = bound.signature_key
+    power[:] = 0
+    options["with_sky"]["sky"] = False
+    fixed["disk.h"] = 999
+    replay = CalculatorBase.from_key(key)
+    assert replay.signature_key == key
+    expected = post.apply(
+        {k: v(snap) for k, v in {"observed": source, "null": source, "alternative": grid["blue.sum"].image}.items()}
+    )
+    value = replay(snap)
+    codec = ValueCodec(portable_only=True)
+    portable = codec.decode(codec.encode(value))
+    assert isinstance(portable["fits"]["null"], PhotometricFit)
+    assert portable["fits"]["with_sky"].fixed["disk.h"] == 3
+    assert "sky.level" in portable["fits"]["with_sky"].params
+    for k in ("training", "decision", "threshold", "null", "alternative"):
+        assert portable[k] == expected[k]
+    assert portable["alternative"]["parameters"]["null"]["disk.flux"]["n"] == 5
+    with pytest.raises(ValueError, match="observed"):
+        post.apply({"image": source(snap)})
+    with pytest.raises(TypeError, match="named statistic"):
+        PhotometricCalibration(models, statistic=lambda a, b: 0)
+
+
+def test_calibration_study_offline_control_reuse(tmp_path, monkeypatch):
+    pytest.importorskip("sqlalchemy")
+    from test_database import write_snapshot
+
+    import pynbodyext as pe
+    from pynbodyext.calculate import PhotometricCalibration
+    from pynbodyext.imaging import photometry
+
+    snap = write_snapshot(tmp_path / "snap")
+    grid = Bin1D("x", -0.5, 10.5, 11) @ Bin1D("y", -0.5, 11.5, 12)
+    image = grid["mass.sum"].image
+    plan = PhotometricCalibration(
+        {"null": "point", "sky": "point"},
+        settings={"variance": 0.25, "fixed": {"point.x0": 3.0, "point.y0": 4.0}},
+        options={"sky": {"sky": True}},
+        alpha=0.2,
+        train=4,
+        draws=3,
+    )(Pipeline({"observed": image}))
+    with pe.Database(tmp_path / "db") as db:
+        obj = db.register(snap, simulation="stars", snapshot="2")
+        study = db.study(objects=[obj], calculations={"calibration": plan})
+        table = study.run()
+        cell = table.cell(obj, "calibration")
+        assert cell.value["null_source"] == "plug_in"
+        assert cell.value["null"]["detections"]["total"] == 3
+        assert cell.value["fits"]["null"].n_pixels < 132
+        monkeypatch.setattr(photometry, "calibrate", lambda *a, **kw: pytest.fail("refit pinned experiment"))
+        assert all(step.action == "reuse" for step in study.plan())
+        fresh = study.run().cell(obj, "calibration")
+        assert fresh.ref.record_ref == cell.ref.record_ref
+        table.save(tmp_path / "offline")
+    offline = pe.StudyTable.load(tmp_path / "offline")
+    saved = offline.cell(offline.objects[0], "calibration")
+    assert saved.ref.record_ref == cell.ref.record_ref
+    assert saved.value["null"] == cell.value["null"]
+    assert saved.value["fits"]["null"].params["point.flux"] == pytest.approx(2)

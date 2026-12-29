@@ -1,0 +1,92 @@
+# ADR-091 · Calibrating projected component searches
+
+[简体中文](0091-photometric-calibration.zh-CN.md) · FEAT-0096 · Proposed for review
+
+## Decision
+
+Extend [ADR-084](0084-photometric-decomposition.md) in numerical imaging.
+Keep the profile library, detector response, optimizer, comparison guard and
+`photometric_fit_v1` reader. Add two mutually exclusive, optional Gaussian
+inputs to the image and joint Posts. Omitting them retains the original
+recipe key. Each band stores a small noise diagnostic record, including a
+digest of the metric, instead of embedding an inverse matrix in a result.
+The signed input retains the supplied response. Use the existing Post and
+Pipeline contracts for a named calibration with portable summaries and
+typed measured fits. Code supplied by callers stays in direct calls.
+
+### Search and uncertainty
+
+[Protassov et al. (2002), §§3–5](https://arxiv.org/abs/astro-ph/0201547)
+explain why a source on a nonnegative boundary can invalidate a nominal
+likelihood-ratio reference law. At zero bar flux the bar shape can also be
+unidentified. Calibrate the maximum improvement over the entire declared
+search, including initial estimates, all starts, discrete templates, equality
+constraints, limits, solver budget and quality rules. A failure of any
+required fit can conceal a better solution. Keep it as an unknown outcome.
+
+Use independent seed streams for the noise and each population recipe
+within training controls, held-out controls, injections and refit intervals.
+Use a fixed optimizer seed for replay. The finite-sample upper tail includes
+the observation and all ties, following the rank argument in
+[Phipson & Smyth (2010)](https://arxiv.org/abs/1603.05766).
+This requires exchangeability for a predeclared statistic. A threshold
+estimated once can give a different conditional error rate on new data.
+Measure that rate independently, including transfer to other populations.
+A fitted null conditions on an estimated nuisance parameter. It cannot
+integrate uncertainty over the null family.
+
+Return two different sources of uncertainty. Extreme assignments of failed
+comparisons bound the empirical rate. Exact equal-tailed
+[binomial intervals](https://www.itl.nist.gov/div898/software/dataplot/refman2/auxillar/exacbici.htm)
+also account for independent test sample size. For the training quantile,
+invert binomial ranks with open ends when the sample gives no finite bound.
+A repeated-fit percentile interval conditions on the fitted alternative and
+its observation process. [Andrews (2000)](https://doi.org/10.1111/1468-0262.00114)
+describes bootstrap failure at boundaries. Check coverage on independent
+injections. A posterior analysis such as
+[Pasha & Miller (2023)](https://arxiv.org/abs/2306.05454) would also require
+explicit priors and validation of sampling across modes. Do not assign
+posterior weights to restarts.
+
+### Known Gaussian covariance
+
+[Tsukui et al. (2023)](https://arxiv.org/abs/2301.03579) connect a measured
+noise autocorrelation, correlated simulations and image likelihoods. Treat
+the covariance as fixed and supplied by the caller. Use a common linear
+whitener for the design matrix, data minus fixed terms, residuals and
+derivatives. Each band is independent. Include its valid covariance log
+determinant in the normalized likelihood. Model-dependent covariance would
+change both this term and the objective during projection and is unsupported.
+
+For a small image extract the valid marginal and factor it by Cholesky.
+For a stationary periodic field supply the full even positive FFT eigenvalues.
+Let V and M denote the valid and missing pixels and Q the full precision.
+Complete a vector v with m solving Q_MM m = −Q_MV v, then whiten the full
+vector with the inverse square root spectrum. Block elimination gives
+
+```text
+||W(v,m)||² = vᵀ (Q_VV − Q_VM Q_MM⁻¹ Q_MV) v = vᵀ C_VV⁻¹ v
+log det(C_VV) = log det(C) + log det(Q_MM).
+```
+
+Only V contributes independent directions. Filling M with zero and scoring
+the full image would instead use Q_VV. Obtain entries of the smaller block
+from FFT lags. Bound the Cholesky order at 2,048 and reject larger mixed
+selections when neither block fits. The unmasked path takes linear storage.
+Report a deterministic solve residual, and check the result against direct
+solves, including asymmetric masks and periodic edge correlations. A small
+residual tests the arithmetic for the given model. It cannot establish
+stationarity, a periodic boundary or the accuracy of a supplied spectrum.
+
+### Validation domain
+
+Vary depth and resolution as motivated by
+[Tang et al. (2025)](https://arxiv.org/abs/2506.18351), include omitted inner
+structure and projections following
+[Li et al. (2025)](https://arxiv.org/abs/2508.06932), and separate detector
+visibility from mass structure as in the simulated images of
+[Gonçalves et al. (2026)](https://arxiv.org/abs/2601.16335) and the
+redshifting study of [Lyu et al. (2026)](https://arxiv.org/abs/2609.23501).
+A planted projected component supplies a defined truth. A stellar snapshot
+alone cannot establish the absence of a bar or identify orbit membership.
+Keep public evidence reproducible from synthetic inputs.

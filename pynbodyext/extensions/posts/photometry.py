@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from copy import deepcopy
+from dataclasses import KW_ONLY, dataclass, field
+from typing import Any
 
 from pynbodyext.calculate.bins.images import (
     ImageData,
@@ -29,7 +31,7 @@ class JointPhotometry(
     kind : str, optional
         Interpret source fractions as light or mass.
     objective : str, optional
-        Auto selects Gaussian with variance and linear otherwise. Use
+        Auto selects Gaussian with known noise and linear otherwise. Use
         poisson for raw counts or asinh for softened residuals.
     surface_brightness : bool, optional
         True for densities per squared common x-axis unit.
@@ -41,6 +43,10 @@ class JointPhotometry(
         True includes the pixel. Typed bins are oriented once.
     variance : scalar or array, optional
         Independent variances in squared pixel units.
+    covariance, noise_power : array or mapping, optional
+        Fixed Gaussian covariance in row-major image order or periodic
+        covariance eigenvalues in FFT order, in squared pixel units.
+        Supply one noise description, optionally by band.
     background : scalar or array, optional
         Known additive background in pixel units.
     aperture : array, optional
@@ -87,3 +93,122 @@ class JointPhotometry(
         if not isinstance(value, Mapping):
             raise TypeError("JointPhotometry expects a mapping of registered images.")
         return self._measure(value)
+
+
+@dataclass(frozen=True)
+class PhotometricCalibration(Post[Mapping[str, Any], dict[str, Any]], name="photometric_calibration", version=1):
+    """Calibrate competing image fits on a named Pipeline of observations and controls.
+
+    Parameters
+    ----------
+    models : mapping
+        Candidate names mapped to model specifications for fit.
+    reference : str, optional
+        Label of the hypothesis without the component.
+    settings : mapping, optional
+        Shared detector and fit settings, including the known noise and PSF.
+    options : mapping, optional
+        Overrides for individual candidates, including fixed values,
+        limits, ties, starts and named backends.
+    train, draws : int, optional
+        Number of training controls and independent test draws per arm.
+    alpha, confidence, level : float, optional
+        Target false-positive probability, confidence for rates and threshold,
+        and nominal probability of local parameter intervals.
+    seed, fit_seed : int, optional
+        Simulation and optimizer seeds.
+    statistic : str, optional
+        Improvement in score, aic, aicc or bic.
+    truth : mapping, optional
+        Known projected parameters for the alternative injection.
+
+    Returns
+    -------
+    dict
+        All measured fits, training statistics, independent calibration
+        outcomes and interval summaries in portable form.
+
+    Notes
+    -----
+    Supply observed and optionally null and alternative as named Pipeline
+    inputs. Add validation_null for separate test controls. Each contains
+    one image or registered bands. All inputs except observed
+    supply detector means including PSF and sky. Omitting null uses a
+    conditional plug-in approximation. For custom recipes use calibrate
+    on measured images directly.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from pynbodyext.calculate import PhotometricCalibration
+    >>> from pynbodyext.imaging.image import ImageData
+    >>> image = ImageData(np.array([[6.0, 2.0, 2.0]]))
+    >>> job = PhotometricCalibration(
+    ...     {"null": "point", "sky": "point"},
+    ...     settings={"variance": 1, "fixed": {"point.x0": 0.5, "point.y0": 0.5}},
+    ...     options={"sky": {"sky": True}},
+    ...     train=19,
+    ...     draws=2,
+    ... )
+    >>> assert job.apply({"observed": image})["null"]["detections"]["total"] == 2
+    """
+
+    models: dict[str, Any]
+    _: KW_ONLY
+    reference: str = "null"
+    settings: dict[str, Any] = field(default_factory=dict)
+    options: dict[str, dict[str, Any]] | None = None
+    train: int = 199
+    draws: int = 100
+    alpha: float = 0.05
+    confidence: float = 0.95
+    level: float = 0.95
+    seed: int = 0
+    fit_seed: int = 0
+    statistic: str = "score"
+    truth: dict[str, float] | None = None
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.statistic, str):
+            raise TypeError("Use a named statistic in a replayable calibration.")
+        for key in ("models", "options", "truth"):
+            object.__setattr__(self, key, deepcopy(getattr(self, key)))
+        if {"model", "seed"}.intersection(self.settings):
+            raise ValueError("Specify models and fit_seed directly on PhotometricCalibration.")
+        signed = PhotometrySettings(**self.settings)._arguments(restore=False)
+        object.__setattr__(self, "settings", {k: signed[k] for k in self.settings})
+
+    def process(self, value: Mapping[str, Any]) -> dict[str, Any]:
+        """Calibrate on registered input means and retain summaries for each draw."""
+        from pynbodyext.imaging.photometry import Injection, calibrate
+
+        if (
+            not isinstance(value, Mapping)
+            or "observed" not in value
+            or value.keys() - {"observed", "null", "alternative", "validation_null"}
+        ):
+            raise ValueError("Supply observed and optional null and alternative detector inputs.")
+        alternative = value.get("alternative")
+        if self.truth is not None:
+            if alternative is None:
+                raise ValueError("Supply an alternative detector mean with truth.")
+            alternative = Injection(alternative, self.truth)
+        settings = PhotometrySettings(**self.settings)._arguments(restore=True)
+        return calibrate(
+            value["observed"],
+            self.models,
+            null=value.get("null"),
+            validation_null=value.get("validation_null"),
+            alternative=alternative,
+            reference=self.reference,
+            options=self.options,
+            train=self.train,
+            draws=self.draws,
+            statistic=self.statistic,
+            alpha=self.alpha,
+            seed=self.seed,
+            fit_seed=self.fit_seed,
+            confidence=self.confidence,
+            level=self.level,
+            **{k: settings[k] for k in self.settings},
+        ).to_dict()

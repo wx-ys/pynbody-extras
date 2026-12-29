@@ -35,6 +35,9 @@ def fingerprint(problem: Problem, kind: str) -> str:
             sorted(im.conversion_context.items()),
         )
         digest.update(repr(meta).encode())
+        if band.noise is not None:
+            info = band.noise.info
+            digest.update(f"{info['method']}:{info['digest']}".encode())
         if grid.psf_oversample > 1:
             digest.update(f"psf_oversample={grid.psf_oversample}".encode())
         for a in (im.x_edges, im.y_edges, band.valid, band.data, band.background, band.sigma, grid.kernel):
@@ -49,6 +52,7 @@ def fingerprint(problem: Problem, kind: str) -> str:
 def _likelihood(problem: Problem, result: Solution) -> float | None:
     if problem.bands[0].objective == "gaussian":
         constant = sum(float(np.log(b.sigma).sum()) for b in problem.bands if b.sigma is not None)
+        constant += 0.5 * sum(b.noise.logdet for b in problem.bands if b.noise is not None)
         return -0.5 * (result.score + problem.n * np.log(2 * np.pi)) - constant
     if problem.bands[0].objective == "poisson":
         data = np.concatenate([b.data for b in problem.bands])
@@ -80,7 +84,7 @@ def _jacobian(problem: Problem, x: np.ndarray) -> tuple[np.ndarray, dict[str, np
     """Differentiate the full problem, restoring all projected flux columns."""
     p = problem.params
     poisson = problem.bands[0].objective == "poisson"
-    j = np.empty((problem.n, len(x)))
+    j = np.empty((problem.rows, len(x)))
     aperture = {b.name: np.zeros((len(problem.parts), len(x))) for b in problem.bands}
     for i, value in enumerate(x):
         step = np.cbrt(np.finfo(float).eps) * max(1.0, min(10.0, abs(value)))

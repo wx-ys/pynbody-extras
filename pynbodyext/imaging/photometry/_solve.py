@@ -67,6 +67,7 @@ class Problem:
         self.sky = {b.name: _sky(b, params.roots) for b in bands}
         self.index = {name: i for i, name in enumerate(params.names)}
         self.n = sum(len(band.data) for band in bands)
+        self.rows = sum(len(b.data) if b.noise is None else b.noise.rows for b in bands)
 
     def basis(self, band: Band, values: dict[str, float]) -> dict[str, np.ndarray]:
         images = self.sky[band.name].copy()
@@ -102,9 +103,8 @@ class Problem:
             ids = list(columns)
             matrix = np.column_stack(list(columns.values()))
             target = band.data - model
-            weights = band.sigma
-            a = matrix if weights is None else matrix / weights[:, None]
-            b = target if weights is None else target / weights
+            a = band.whiten(matrix)
+            b = band.whiten(target)
             x[ids] = _bounded(a, b, self.params.low[ids], self.params.high[ids])
             model += np.einsum("ij,j->i", matrix, x[ids])
         return model

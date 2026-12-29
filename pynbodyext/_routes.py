@@ -568,6 +568,7 @@ CALCULATE = {
     "PerfCollector": "pynbodyext.calculate.diagnostics.perf",
     "PerfSummary": "pynbodyext.calculate.result.result",
     "PhaseRecord": "pynbodyext.calculate.result.result",
+    "PhotometricCalibration": "pynbodyext.extensions.posts.photometry",
     "PhotometricDecomposition": "pynbodyext.extensions.image_posts.photometry",
     "Pipeline": "pynbodyext.calculate.nodes.pipeline",
     "Post": "pynbodyext.calculate.nodes.post",

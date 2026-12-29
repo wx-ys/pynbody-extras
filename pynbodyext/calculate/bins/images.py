@@ -421,6 +421,8 @@ class ImagePlan(BoundPost["ImageData"]):
         psf_oversample: int = 1,
         mask: MaskLike = None,
         variance: Any = None,
+        covariance: Any = None,
+        noise_power: Any = None,
         background: Any = 0.0,
         aperture: MaskLike = None,
         softening: Any = None,
@@ -445,7 +447,7 @@ class ImagePlan(BoundPost["ImageData"]):
         kind : {"auto", "light", "mass"}, optional
             Physical interpretation of the fitted source fractions.
         objective : str, optional
-            Auto uses Gaussian residuals with variance and linear residuals
+            Auto uses Gaussian residuals with known noise and linear residuals
             otherwise. Choose asinh for softening or poisson for raw counts.
         surface_brightness : bool, optional
             Interpret pixels as averages per squared x-axis unit.
@@ -457,6 +459,9 @@ class ImagePlan(BoundPost["ImageData"]):
             True selects pixels for fitting and for aperture sums respectively.
         variance : scalar or map, optional
             Independent variances in squared image units.
+        covariance, noise_power : array-like, optional
+            Fixed Gaussian covariance in flattened image order or periodic
+            covariance eigenvalues in FFT order. Each replaces variance.
         background : scalar or map, optional
             Known additive background in the same units as the pixels.
         softening : scalar, optional
@@ -500,6 +505,8 @@ class ImagePlan(BoundPost["ImageData"]):
             psf_oversample=psf_oversample,
             mask=mask,
             variance=variance,
+            covariance=covariance,
+            noise_power=noise_power,
             background=background,
             aperture=aperture,
             softening=softening,
