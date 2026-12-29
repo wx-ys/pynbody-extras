@@ -135,6 +135,12 @@ if TYPE_CHECKING:
         fit_cylindrical_potential as fit_cylindrical_potential,
         fit_potential as fit_potential,
     )
+    from pynbodyext.analysis.schwarzschild.library import OrbitLibrary as OrbitLibrary, build_library as build_library
+    from pynbodyext.analysis.schwarzschild.starts import (
+        OrbitStarts as OrbitStarts,
+        orbit_starts as orbit_starts,
+        start_space as start_space,
+    )
     from pynbodyext.analysis.stellar import StellarComponents as StellarComponents, StellarFeatures as StellarFeatures
     from pynbodyext.analysis.torque import TorqueResult as TorqueResult
     from pynbodyext.calculate.bins.conditional import conditional_distribution as conditional_distribution
@@ -196,6 +202,7 @@ if TYPE_CHECKING:
         PowerSpectrum as PowerSpectrum,
         power_spectrum as power_spectrum,
     )
+    from pynbodyext.extensions.postprocessors.schwarzschild import OrbitOccupations as OrbitOccupations
     from pynbodyext.extensions.postprocessors.species import GasSpeciesField as GasSpeciesField
     from pynbodyext.extensions.postprocessors.stellar import (
         StellarDecomposition as StellarDecomposition,

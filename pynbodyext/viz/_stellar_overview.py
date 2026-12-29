@@ -9,7 +9,8 @@ import numpy as np
 from pynbodyext.analysis.stellar_maps import overview_data
 from pynbodyext.util.arrays import scalar_in_units
 
-from ._stellar_panels import _gaussians, _palette, _phase_details, _quantity, _registered, _style
+from ._measured import _quantity, _style
+from ._stellar_panels import _gaussians, _palette, _phase_details, _registered
 from .images import _select
 
 if TYPE_CHECKING:

@@ -2,6 +2,7 @@
 
 from typing import TYPE_CHECKING, Any
 
+import numpy as np
 from pynbody import units
 from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
@@ -9,13 +10,62 @@ from pynbody.snapshot import SimSnap
 from pynbodyext.analysis.frequencies import FrequencyMap, frequency_map
 from pynbodyext.calculate.store.measurements import Measurement
 from pynbodyext.kernels import _orbits
-from pynbodyext.kernels._orbit_units import ENERGY, FREQUENCY, MOMENTUM, SPEED, TIME, physical, vectors
+from pynbodyext.kernels._orbit_units import ENERGY, FREQUENCY, KPC_PER_MYR, MOMENTUM, SPEED, TIME, physical, vectors
 from pynbodyext.util.arrays import scalar_in_units
 
 if TYPE_CHECKING:
-    import numpy as np
+    from pynbodyext.kernels.orbit_units import Field
 
 __all__ = ["OrbitTrack", "integrate_orbit"]
+
+
+class PreparedOrbitField:
+    """Share one checked numerical field across many independent integration batches."""
+
+    def __init__(self, potential: Any, *, backend: str = "auto") -> None:
+        self.evaluate: Field
+        if isinstance(potential, PreparedOrbitField):
+            self.evaluate = potential.evaluate
+        elif callable(potential):
+            if backend != "auto":
+                raise ValueError("A custom field controls its own numerical backend.")
+            self.evaluate = _orbits.external_field(potential)
+        elif callable(getattr(potential, "_field", None)):
+            self.evaluate = potential._field() if backend == "auto" else potential._field(backend)
+        else:
+            raise TypeError("Supply a PotentialModel or a callable returning potential and acceleration.")
+
+
+def figure_vectors(
+    x: np.ndarray, time: np.ndarray, omega: float, phase: float | np.ndarray, *, inverse: bool = False
+) -> np.ndarray:
+    """Resolve inertial vectors on the figure axes without changing the velocity zero."""
+    if not omega and not np.any(phase):
+        return x
+    theta = phase + omega * KPC_PER_MYR * time
+    return _orbits.rotate(x, theta if inverse else -theta)
+
+
+def orbit_settings(
+    *,
+    dt: Any,
+    steps: int,
+    stride: int = 1,
+    method: str = "leapfrog",
+    pattern_speed: Any = 0.0,
+    phase: Any = 0.0,
+    start: Any = 0.0,
+    rtol: float | None = None,
+    atol: float | None = None,
+) -> dict[str, Any]:
+    """Resolve a complete integration recipe before dispatch to independent batches."""
+    clock = _orbits.settings(dt, steps, stride, method, pattern_speed, phase, start)
+    accuracy = _orbits.tolerances(method, rtol, atol)
+    fields = ("dt", "steps", "stride", "pattern_speed", "phase", "start")
+    result: dict[str, Any] = dict(zip(fields, clock, strict=True), method=method)
+    if accuracy is not None:
+        result.update(rtol=accuracy[0], atol=accuracy[1])
+    return result
 
 
 class OrbitTrack(Measurement):
@@ -200,12 +250,7 @@ def integrate_orbit(
         if not units.has_unit(position) or not units.has_unit(velocity):
             raise ValueError("Tracer pos and vel require physical or convertible units.")
     q, v = _orbits.initial(position, velocity)
-    if callable(potential):
-        field = _orbits.external_field(potential)
-    elif callable(getattr(potential, "_field", None)):
-        field = potential._field()
-    else:
-        raise TypeError("Supply a PotentialModel or a callable returning potential and acceleration.")
+    field = PreparedOrbitField(potential).evaluate
     data = _orbits.advance(field, q, v, method, *config, accuracy)
     for name, unit in (
         ("time", TIME),
