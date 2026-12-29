@@ -1,0 +1,116 @@
+# 作用量、角变量与导引中心
+
+[English](actions.md) · [势模型与轨道积分](orbits.zh-CN.md) · [恒星径向迁移](migration.zh-CN.md) · [可运行示例](../examples/actions_and_migration.py)
+
+## 从一条轨道开始
+
+```python
+import numpy as np
+from pynbodyext import properties as p
+
+model = p.isochrone_potential(1e11, 3, vertical_scale=1)
+x, v = [5, 0, 1], [30, -115, 40]
+a = p.orbital_actions(model, x, v)
+g = p.guiding_centre(model, x, v)
+assert a.valid[0] and g.valid[0] and a.jphi[0] < 0
+print(a.actions, a.angles, a.frequencies)
+print(g.guiding_radius, g.epsilon, g.epsilon_local)
+```
+
+位置、速度与势必须位于同一个已定中心的惯性参考系。裸数采用物理 kpc 与 km/s。第二个参数也可以是含单位的快照，同时提供位置和速度。若第一个参数是 `StellarFeatures`，则相空间坐标、势、参考轴和整数 ID 均已给出。结果沿用原行序。即使只有一个粒子，正则量也按径向、方位、垂直排列为三列。比作用量的单位是 kpc km/s，角变量为对 $2\pi$ 取模的弧度，角频率为 km/s/kpc。用角频率推进相位时要先统一时间单位。
+
+对于带恒星 ID 的快照，可共用一次运动学测量。自动拟合使用所提供的质量分布。先确定物理中心、静止速度、测量自旋的孔径与风粒子的筛选条件。如果输入只是示踪粒子样本，应另行提供质量模型。
+
+```python
+from pynbodyext.calculate import Pipeline
+
+k = p.StellarKinematics()
+plan = Pipeline({
+    "targets": k,
+    "actions": p.OrbitalActions(source=k, symmetrize=True),
+    "circles": p.GuidingCentre(source=k, allow_average=True),
+})
+# out = plan(sim)
+```
+
+这里两项显式设置有不同的物理含义。`symmetrize=True` 在计算能量和作用量前投影整个势。`allow_average=True` 保留示踪粒子的实际能量，并对参考圆环取平均。如需使用相同的参考能量，先构造 `model.axisymmetric(pole)`，再把同一批对齐的相空间坐标传给两个函数。多极展开沿任意指定的有向轴保留偶数阶带谐项。柱坐标网格需要关于中面镜像的高度节点及已对齐的轴，扁平解析势也要求轴对齐。投影消除了绕该轴的力矩。做力矩和轨道研究时请保留原始模型。
+
+若 `field = p.PotentialExpansion(2, nmax=6, lmax=0)`，可以使用 `p.OrbitalActions(x, v, source=field)` 与 `p.GuidingCentre(x, v, source=field)`。后者也接受 `RotationCurve`。`p.FitOrbitActions(source=integration)` 可复用已保存的 `OrbitIntegration`。重放可移植记录时，配方设置、独立结果类型和数组单位均可恢复。
+
+## 选择方法
+
+| 选项 | 适用的参考势 | 主要计算量与限制 |
+| --- | --- | --- |
+| `auto` | 依次判断球对称等时势、其他球对称势、扁平轴对称势 | 按下述方法自动选择。拟合得到的扁平势通常需要近似。 |
+| `isochrone` | 球对称、共用同一等时势尺度，零尺度给出点质量 | 解析求解，无需求根。排除撞向点质量奇点的轨道。 |
+| `spherical` | 覆盖整个轨道的静态球对称势 | 确定径向转向点，对径向动量及其导数积分。独立于解析近点角。 |
+| `staeckel` | 精确共焦的扁平分量或平滑、中面对称的轴对称势 | 两次求积。一般势中的焦距与可分离性误差常占主导。 |
+| `cylindrical` | 满足 $\Phi_R(R)+\Phi_z(z)$ 的势，通常由用户提供力场函数 | 两个独立振荡。混合势差指标超过 $10^{-7}$ 时拒绝该行。 |
+| `adiabatic` | 垂直运动快、耦合弱的薄盘轨道 | 先在固定 $R$ 上求垂直作用量，再在中面用 $|L_z|+\gamma J_z$ 求径向作用量。只返回作用量，保留真实有符号的 $J_\phi$。应检查 `gamma` 敏感性。 |
+| `fit_orbit_actions` | 静态势中时长与采样密度充分的规则管轨道 | 积分后分别拟合作用量和相位。要求相位覆盖充分、参考轨道合适且残差小。 |
+
+外部函数应在对齐后的坐标系中遵守[轨道积分](orbits.zh-CN.md)的向量化势和加速度约定。需显式声明对称性。使用者须保证整个轨道上的对称性与光滑性，少量探测点只能排除部分不相容的输入。外部势零点可任意选取。对有限质量模型，$E\ge0$ 表示非束缚。两条路径都不外推实测网格，也不在作用量空间追踪旋转扰动。
+
+球对称定义为 $J_\phi=L_z$、$J_z=L-|L_z|$，以及
+
+$$
+J_R=\frac1\pi\int_{r_p}^{r_a}\sqrt{2[E-\Phi(r)]-L^2/r^2}\,dr.
+$$
+
+等时势中令 $\mu=GM$、尺度为 $b$，则 $J_R=\mu/\sqrt{-2E}-(L+\sqrt{L^2+4\mu b})/2$。实现对近心根和冷轨道作用量的表达式做了有理化处理。径向相位从近心点起算，垂直相位以向上穿过赤道面为原点。平面和圆轨道的相应振荡相位无定义。极轨道没有有向的方位导数。有限势核中的纯径向轨道保留径向相位。请使用逐分量有效掩码。
+
+对 [Kuzmin 与 Kutuzov（1962）](https://eprints.iliauni.edu.ge/8712/)的模型，令 $a\ge b>0$，$\Delta^2=a^2-b^2$。取 $x=\Delta\sinh u$、$R=x\cos w$、$z=\sqrt{x^2+\Delta^2}\sin w$，则 $(x^2+\Delta^2\cos^2 w)\Phi$ 可分为单变量函数之和。共焦分量相加仍有此性质。在转向点间分别积分 $p_u\,du$ 和 $p_w\,dw$，对两项作用量关于能量和分离常数的雅可比矩阵求逆，得到哈密顿–雅可比积分的导数。此时 `radial_bounds` 和 `eccentricity` 使用 $x$，不能当作柱半径的实测极值和偏心率。`vertical_limit` 在此代表纬度，在柱坐标可分离问题中代表高度。
+
+对一般势，依照 [Binney（2012）](https://doi.org/10.1111/j.1365-2966.2012.21757.x)在观测点固定两条坐标切线。通过势的混合偏导估计 $\Delta^2$，探测位置离中面至少 $0.02R$。排除非正、分辨不足或两种求导顺序不一致的估计。`focal_length` 可指定固定正焦距，单位为 kpc。耦合项可能在两个转向点同时消失，在中间仍不可忽略。沿两条坐标分别取转向端点与中点，检查三乘三网格上的九个矩形。对每个矩形，计算混合差分的绝对值，除以各自的势极差与最大度量因子 $x^2+\Delta^2\cos^2 w$（柱坐标中为一）的乘积。其中最大比值为 `separation_error`，与势零点无关。`max_defect` 默认为 0.1。收紧这一上限可能排除更多高偏心率或低角动量轨道，应分轨道类型报告保留比例。矩形退化时无法检验耦合。绝热修正非零时，各阶数使用各自的垂直作用量计算离心势垒。通过有限点检验仍无法证明可积性。绝热修正参见 [Binney 与 McMillan（2011）](https://arxiv.org/abs/1101.0747)，适用范围比较参见 [Sanders 与 Binney（2016）](https://arxiv.org/abs/1511.08213)。[Hadden（2024）](https://arxiv.org/abs/2404.16941)的局部级数适用于导引圆附近的研究，需另行控制收敛域和共振附近的小分母。本模块未实现这一方法。
+
+
+## 解释变化前先检查失败原因
+
+* `reason` 对应 `reasons` 中的索引。`valid` 标记整组作用量是否可用，`frequency_valid` 和 `angle_valid` 逐分量判断。失败的振荡量为 NaN。实测的有符号角动量仍可能可用。
+* 取 8 到 512 之间的偶数 `order` 与一半的阶数比较。默认要求绝对差不超过 $10^{-6}(|J_i|+10^{-8}\sum|J|)$。相位差按 $2\pi$ 折回。导数和相位分别采用 $\max(10^{-7},10\,\mathrm{rtol})$ 作为相对与绝对容差。解析表达式的零差值不提供独立的精度信息。
+* 正弦平方代换用于处理普通转向点。尺度比极端时采用对数间距。很短的区间用力的积分避免相近势值相减。在势核深处，较长的区间也可能丢失势差精度，此时用四点和八点力积分交叉检验。解析解先稳定求出变换半径超过核尺度的部分，再判定圆轨道。`harmonic_limit` 标记稳定重根以及径向振幅小于局部坐标 $10^{-6}$ 倍而使用极限雅可比矩阵的情况。此时比较的是两次曲率估计。找根假定观测点所在的允许运动区间连通。应另行辨别狭窄的附加势阱。
+* 可估计作用量尺度时，`low_momentum` 标记 $|L_z|\le0.1\sum|J|$。在精确共焦的扁平势中，$L_z=0$ 时可用焦轴上的约化动量区分从两焦点间穿轴的箱轨道和从焦点外穿轴的环轨道。前者的径向坐标在零处折回，后者的纬度在 $\pi/2$ 处折回。`meridional_family` 的 0、1、2 分别代表未分类、箱和环。归一化势垒的绝对值低于 $10^{-9}$ 时处于难以判断的分界附近，结果无效。一般长球坐标近似拒绝零或数值上不可分辨的 $L_z$。
+* [Wright 与 Binney（2026）](https://arxiv.org/abs/2512.06519)指出，由壳轨道估计的焦距可能错置高偏心率轨道的内部势垒。这里 `barrier` 扣除方位项，检查内侧径向切线，在一般势中还检查采样到的局部极小值。以各项绝对值之和归一化。若近似解同时有低角动量与 `near_transition`（$|\mathrm{barrier}|<0.05$），则拒绝估计。这是局部警告，未通过截面构建全局临界作用量曲面。
+* `near_resonance` 检查总阶不超过六的互素整数组合，条件为 $|m\Omega_R+n\Omega_z|/(|m\Omega_R|+|n\Omega_z|)\le0.01$。应单独检查缺失频率。判断捕获前应观察多个周期中的候选角组合。若持续天平动，需采用 [Binney（2016）](https://arxiv.org/abs/1608.01633)等共振方法。
+
+## 通过静态势中的轨道独立检查
+
+```python
+track = model.integrate(x, v, dt=1, steps=4096, method="yoshida4")
+scan = p.scan_focal_lengths(model, track, [.5, 1, 2, 4])
+fit = p.fit_orbit_actions(track, max_order=6, spectrum=True)
+print(scan.choice, scan.valid, scan.coverage)
+print([fit.reasons[i] for i in fit.reason])
+```
+
+全程使用相同的、已对齐且不旋转的势。扫描将自动规则与固定焦距进行比较，指标为 $\sqrt{\mathrm{var}(J_R)+\mathrm{var}(J_z)}$ 除以训练段均方根半径与均方根速率的乘积。`choice` 给出前半段的最优选择（0 为自动，−1 为无候选）。后半段验证可以否决这一选择。请检查能量一致性、$L_z$ 漂移、径向极小值、向上穿越中面以及前后两段的覆盖率。降低 `min_coverage` 可能使比较偏向容易估计的相位。单看稳定性无法测出系统偏差。
+
+依照 [Sanders 与 Binney（2014）](https://arxiv.org/abs/1401.3600)，用参考角变量拟合参考作用量的余弦修正和展开相位的正弦修正。每对 $\pm\mathbf n$ 只取一个，垂直阶数为偶数，方位阶数为零。`coefficients` 是参考作用量中 $\mathbf n\cos(\mathbf n\cdot\boldsymbol\theta_\mathrm{toy})$ 的系数。默认参考系为按各轨道维里尺度确定的振子。传入 `toy=` 可选球对称或精确共焦势。参考势不合适时，部分样本可能超出逃逸能。应查看能量和角动量跨度、相位覆盖与步长、条件数和两类均方根残差。仅在采样充分时提升阶数。即使时间间隔较短也可能无法分辨快速近心通过。改变积分时长与采样间隔，并比较[频率图](orbits.zh-CN.md)给出的 `fit.spectrum`。谱峰可能来自谐波或组合频率。
+
+另一个方向是通过迭代构造不变环面，再在相邻环面之间插值。[Binney、Wright 与 Vasiliev（2026 年修订稿）](https://arxiv.org/abs/2512.06512)讨论了高偏心率和近圆轨道上的改进。上面的轨道拟合只求已采样轨道的频率与作用量，无法由指定作用量生成任意相位点。
+
+## 跟踪候选共振角
+
+在仓库根目录运行以下代码，沿用上文的轨道。示例选择 $\theta_R-2\theta_z$，不预设这条轨道处在共振中。
+
+```python
+from examples.actions_and_migration import resonant_phase
+
+psi = resonant_phase(model, track, (1, 0, -2))
+print("Phase range (rad)", np.ptp(np.asarray(psi), axis=0))
+```
+
+[示例函数](../examples/actions_and_migration.py)在固定的轴对称参考势中测量角变量。使用与积分相同的中心和轴向。对于整数三元组 $(l,m,n)$，它沿时间展开 $l\theta_R + m(\theta_\phi-\phi_p) + n\theta_z$。图案相位 $\phi_p(t)$ 来自轨道记录的初始相位与刚性转速。任一必要相位缺失或保守的相位步长上界达到 $\pi$ 时，整条轨道返回 NaN。系数为零的分量可以简并。近似参考势下，采样点之间仍可能有未分辨的变化。缩短输出间隔并延长时间窗，观察角变量是否多次往返或持续绕转，参见 [Zozulia（2026）](https://doi.org/10.1016/j.ascom.2026.101163)。开普勒椭圆的近心方向也能保持不变。仅凭角度范围小无法判定俘获。近圆轨道上的摆近似还有额外限制，参见 [Binney（2020）](https://doi.org/10.1093/mnras/staa092)。
+
+## 求导引半径
+
+在唯一稳定分支上求解 $J_c(R_g)=R_g v_c(R_g)=|L_z|$。顺行与逆行的半径均非负。`omega` 保留方向。`hits` 统计所有分支上的交点，包括不稳定分支。不能用排序跨越反转、平台、零速度、断开的分箱或缺失节点。请检查 `kappa` 和 `reason`。零角动量或低于 `min_lz` 时不给出解。输入速度曲线时要求 `radius` 严格递增且为正，`v_circ` 非负，可选配对的 `r_min`、`r_max` 边界。用 NaN 表示无支持的速度。
+
+| 字段 | 含义 |
+| --- | --- |
+| `epsilon` | 相同比能量下的 $L_z/J_c(E)$。需要示踪粒子的势和唯一的稳定圆轨道能量匹配。 |
+| `epsilon_local` | $L_z/[R v_c(R)]$。可由速度曲线得到。数值能超过 1，不能据此判断逃逸。 |
+| `offset` | 瞬时有符号的 $R-R_g$。 |
+| `epicycle_amplitude` | $\sqrt{(R-R_g)^2+(v_R/\kappa)^2}$。使用线性近似前应先检查 `epicycle_fraction`。 |
+
+`valid`、`circularity_valid` 与 `local_valid` 分别对应三项测量。即使等能量匹配明确，导引半径仍可能分辨不足。在有限势核中，圆轨道能量可能已舍入成同一个值，此时角动量曲线仍可能分辨导引半径。划分星族请参阅[恒星分解](stellar_decomposition.zh-CN.md)，跨时刻比较请参阅[径向迁移](migration.zh-CN.md)。

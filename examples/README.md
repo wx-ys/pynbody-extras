@@ -45,6 +45,10 @@ recovers a known truncated density law and measures first apocentres on a
 separate ensemble of eccentric trajectories. See [halo boundaries](../docs/splashback.md)
 for the sampling checks and a branch study workflow.
 
+## Separate a velocity change from a change of reference
+
+Run [actions_and_migration.py](actions_and_migration.py) with `uv run --no-sync python examples/actions_and_migration.py`. Compare 31 matched stars after 250 Myr. Four receive an imposed change of azimuthal velocity. Use the [migration guide](../docs/migration.md) to check both endpoint masses and the effect of the changing circular-speed curve.
+
 ## Reconstruct a potential and integrate orbits
 
 [orbits.py](orbits.py) fits a synthetic triaxial galaxy, reloads the field and

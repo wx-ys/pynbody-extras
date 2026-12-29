@@ -30,15 +30,27 @@ def domain(components: tuple[dict[str, Any], ...]) -> tuple[float, float, float]
 def angular_order(components: tuple[dict[str, Any], ...]) -> int:
     """Bound ring harmonics for spherical expansions and aligned cylindrical grids."""
     return max(
-        int(np.sqrt(c["coefficients"].shape[-1])) - 1 if c["kind"] == "scf" else c["coefficients"].shape[-1] // 2
+        int(np.sqrt(c["coefficients"].shape[-1])) - 1
+        if c["kind"] == "scf"
+        else c["coefficients"].shape[-1] // 2
+        if c["kind"] == "cylindrical"
+        else 0
         for c in components
     )
 
 
-def covered(points: np.ndarray, limits: tuple[float, float, float]) -> np.ndarray:
+def point_mass(components: tuple[dict[str, Any], ...]) -> bool:
+    """Indicate whether evaluating a centred tracer would encounter a singularity."""
+    return any(c["kind"] == "isochrone" and c["scale_radius"] == 0 for c in components)
+
+
+def covered(points: np.ndarray, limits: tuple[float, float, float], *, singular_origin: bool = False) -> np.ndarray:
     """Return coverage of individual Cartesian points without extrapolating."""
     r, lo, hi = limits
-    return (np.hypot(points[:, 0], points[:, 1]) <= r) & (points[:, 2] >= lo) & (points[:, 2] <= hi)
+    keep = (np.hypot(points[:, 0], points[:, 1]) <= r) & (points[:, 2] >= lo) & (points[:, 2] <= hi)
+    if singular_origin:
+        keep &= (points != 0).any(axis=1)
+    return keep
 
 
 def sample_curve(
@@ -95,36 +107,83 @@ def _runs(mask: np.ndarray) -> np.ndarray:
     return np.flatnonzero(np.diff(np.r_[False, mask, False])).reshape(-1, 2)
 
 
+def interpolate(radius: np.ndarray, values: np.ndarray, targets: np.ndarray, edges: np.ndarray) -> np.ndarray:
+    """Interpolate on connected valid edges without bridging excluded samples."""
+    out = np.full_like(targets, np.nan, dtype=float)
+    for a, b in _runs(edges):
+        use = (targets >= radius[a]) & (targets <= radius[b])
+        if use.any():
+            out[use] = PchipInterpolator(radius[a : b + 1], values[a : b + 1], extrapolate=False)(targets[use])
+    return out
+
+
+def _branches(curve: dict[str, np.ndarray], *, by_energy: bool = False) -> tuple[np.ndarray, np.ndarray]:
+    """Keep the momentum inversion independent of the resolution of absolute energy."""
+    j = curve["jc"]
+    valid = np.isfinite(j) & (j > 0)
+    if by_energy:
+        valid &= np.isfinite(curve["energy"])
+    adjacent = valid[1:] & valid[:-1]
+    if "gaps" in curve:
+        adjacent &= ~curve["gaps"]
+    stable = adjacent & (np.diff(j) > 4 * np.finfo(float).eps * j[:-1])
+    if by_energy:
+        e = curve["energy"]
+        stable &= np.diff(e) > 8 * np.finfo(float).eps * np.maximum(np.abs(e[:-1]), np.abs(e[1:]))
+    return adjacent, stable
+
+
+def _invert(curve: dict[str, np.ndarray], key: str, target: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Count stable and unstable branches crossing the requested level."""
+    coordinate = curve[key]
+    adjacent, stable = _branches(curve, by_energy=key == "energy")
+    out = np.full((len(target), 2), np.nan)
+    hits = np.zeros(len(target), dtype=int)
+    for a, b in _runs(stable):
+        use = (target >= coordinate[a]) & (target <= coordinate[b])
+        if use.any():
+            hits[use] += 1
+            both = np.stack((curve["jc"][a : b + 1], curve["radius"][a : b + 1]), axis=1)
+            out[use] = PchipInterpolator(coordinate[a : b + 1], both, extrapolate=False)(target[use])
+    for a, b in _runs(adjacent & ~stable):
+        # A turning point or plateau is not a uniquely stable circular orbit.
+        region = coordinate[a : b + 1]
+        hits[(target >= region.min()) & (target <= region.max())] += 1
+    out[hits != 1] = np.nan
+    return out[:, 0], out[:, 1], hits
+
+
+def circular_energy(curve: dict[str, np.ndarray], energy: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Find the unique stable circular momentum and radius at fixed energy, keeping branch counts."""
+    return _invert(curve, "energy", energy)
+
+
 def lookup(
     curve: dict[str, np.ndarray], energy: np.ndarray, radius: np.ndarray
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """Invert each contiguous stable branch. Never sort across a turn or a gap."""
-    e, j, r = curve["energy"], curve["jc"], curve["radius"]
-    jc, local, rc = (np.full_like(energy, np.nan, dtype=float) for _ in range(3))
-    hits = np.zeros(len(energy), dtype=int)
-    valid = np.isfinite(j) & np.isfinite(e) & (j > 0)
-    adjacent = valid[1:] & valid[:-1]
-    stable = adjacent & (np.diff(e) > 0) & (np.diff(j) > 0)
-    for a, b in _runs(adjacent):
-        use = (radius >= r[a]) & (radius <= r[b])
-        local[use] = PchipInterpolator(r[a : b + 1], j[a : b + 1], extrapolate=False)(radius[use])
-    for a, b in _runs(stable):
-        use = (energy >= e[a]) & (energy <= e[b])
-        hits[use] += 1
-        both = np.stack((j[a : b + 1], r[a : b + 1]), axis=1)
-        jc[use], rc[use] = PchipInterpolator(e[a : b + 1], both, extrapolate=False)(energy[use]).T
-    for a, b in _runs(adjacent & ~stable):
-        # A turning point / plateau is not a uniquely stable circular orbit.
-        hits[(energy >= e[a : b + 1].min()) & (energy <= e[a : b + 1].max())] += 1
-    ambiguous = hits > 1
-    jc[ambiguous] = rc[ambiguous] = np.nan
-    return jc, rc, local, ambiguous
+    adjacent, _ = _branches(curve)
+    local = interpolate(curve["radius"], curve["jc"], radius, adjacent)
+    jc, rc, hits = circular_energy(curve, energy)
+    return jc, rc, local, hits > 1
 
 
-def angular_lengths(j: np.ndarray, p: np.ndarray, v: np.ndarray) -> np.ndarray:
+def guiding_orbits(
+    curve: dict[str, np.ndarray], momentum: np.ndarray, radius: np.ndarray, kappa: np.ndarray
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Solve for guiding radii, then check curvature at each solution."""
+    adjacent, stable = _branches(curve)
+    local = interpolate(curve["radius"], curve["jc"], radius, adjacent)
+    _, rg, hits = _invert(curve, "jc", np.abs(momentum))
+    finite = np.isfinite(kappa)
+    frequency = interpolate(curve["radius"], kappa, rg, stable & finite[1:] & finite[:-1])
+    return rg, hits, local, frequency
+
+
+def angular_lengths(j: np.ndarray, p: np.ndarray, v: np.ndarray, *, rtol: float = 1e-12) -> np.ndarray:
     """Suppress round-off directions from almost parallel cross products."""
     length = np.linalg.norm(j, axis=1)
-    threshold = 1e-12 * np.linalg.norm(p, axis=1) * np.linalg.norm(v, axis=1)
+    threshold = rtol * np.linalg.norm(p, axis=1) * np.linalg.norm(v, axis=1)
     return np.where(length > threshold, length, 0.0)
 
 

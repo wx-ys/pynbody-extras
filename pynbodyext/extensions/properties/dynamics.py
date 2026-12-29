@@ -13,7 +13,7 @@ from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param, record_init_value
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
 from pynbodyext.extensions.properties._axes import _same_frame
-from pynbodyext.kernels.dynamics import _SPEED, _array, _frequencies
+from pynbodyext.kernels.dynamics import _SPEED, _array, circular_frequencies
 from pynbodyext.util._integers import check_integer
 
 __all__ = ["RotationCurve", "ToomreQ", "VelocityAnisotropy", "FourierModes"]
@@ -88,7 +88,7 @@ def _use_curve(curve: Any, result: dict[str, Any]) -> None:
         curve = curve["v_circ"]
     speed = _array(curve, _SPEED)
     gaps = np.asarray(result["r_min"])[1:] != np.asarray(result["r_max"])[:-1]
-    result.update(_frequencies(np.asarray(result["radius"]), speed, gaps))
+    result.update(circular_frequencies(np.asarray(result["radius"]), speed, gaps))
 
 
 @PropertyBase.dataclass

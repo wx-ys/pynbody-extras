@@ -19,7 +19,8 @@ def _array(values: Any, unit: str) -> np.ndarray:
     return raw.astype(float, copy=False)
 
 
-def _frequencies(radius: np.ndarray, speed: np.ndarray, gaps: np.ndarray | None = None) -> dict[str, SimArray]:
+def circular_frequencies(radius: np.ndarray, speed: np.ndarray, gaps: np.ndarray | None = None) -> dict[str, SimArray]:
+    """Return circular and epicyclic rates on connected radial segments, in physical units."""
     if not radius.size or np.any(radius <= 0) or np.any(np.diff(radius) <= 0) or not np.isfinite(radius).all():
         raise ValueError("Circular orbit radii must be positive, strictly increasing and finite.")
     if speed.shape != radius.shape or np.any(speed < 0) or np.isinf(speed).any():
@@ -94,7 +95,7 @@ def epicyclic_frequency(radius: Any, v_circ: Any) -> SimArray:
     >>> k = epicyclic_frequency([1, 2, 4], [10, 20, 40])
     >>> np.testing.assert_allclose(k, [20, 20, 20])
     """
-    return _frequencies(_array(radius, "kpc"), _array(v_circ, _SPEED))["kappa"]
+    return circular_frequencies(_array(radius, "kpc"), _array(v_circ, _SPEED))["kappa"]
 
 
 def _total(index: np.ndarray, values: np.ndarray, size: int) -> np.ndarray:

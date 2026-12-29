@@ -10,6 +10,8 @@ from pynbodyext._routes import PROPERTIES as _PROPERTIES
 from pynbodyext.util._module_aliases import lazy_export as _lazy_export
 
 if TYPE_CHECKING:
+    from pynbodyext.analysis.action_fit import OrbitActionFit as OrbitActionFit, fit_orbit_actions as fit_orbit_actions
+    from pynbodyext.analysis.actions import ActionAngles as ActionAngles, orbital_actions as orbital_actions
     from pynbodyext.analysis.catalogues.alignment import (
         AlignedResults as AlignedResults,
         ResultStack as ResultStack,
@@ -61,7 +63,9 @@ if TYPE_CHECKING:
         stack_profiles as stack_profiles,
         star_forming_sequence as star_forming_sequence,
     )
+    from pynbodyext.analysis.focal_scan import FocalScan as FocalScan, scan_focal_lengths as scan_focal_lengths
     from pynbodyext.analysis.frequencies import FrequencyMap as FrequencyMap, frequency_map as frequency_map
+    from pynbodyext.analysis.guiding import GuidingOrbits as GuidingOrbits, guiding_centre as guiding_centre
     from pynbodyext.analysis.histories.angular_momentum import (
         AngularMomentumBudget as AngularMomentumBudget,
         angular_momentum_budget as angular_momentum_budget,
@@ -89,6 +93,14 @@ if TYPE_CHECKING:
     from pynbodyext.analysis.histories.halo_boundary import (
         SplashbackRadius as SplashbackRadius,
         splashback_radius as splashback_radius,
+    )
+    from pynbodyext.analysis.histories.migration import (
+        RadialMigration as RadialMigration,
+        radial_migration as radial_migration,
+    )
+    from pynbodyext.analysis.histories.migration_budget import (
+        MigrationInterval as MigrationInterval,
+        MigrationMatrix as MigrationMatrix,
     )
     from pynbodyext.analysis.histories.phase_space import (
         MixingHistory as MixingHistory,
@@ -134,6 +146,7 @@ if TYPE_CHECKING:
         direct_field as direct_field,
         fit_cylindrical_potential as fit_cylindrical_potential,
         fit_potential as fit_potential,
+        isochrone_potential as isochrone_potential,
     )
     from pynbodyext.analysis.stellar import StellarComponents as StellarComponents, StellarFeatures as StellarFeatures
     from pynbodyext.analysis.torque import TorqueResult as TorqueResult
@@ -145,6 +158,11 @@ if TYPE_CHECKING:
         absorption_line as absorption_line,
         column_density_distribution as column_density_distribution,
         sightline_absorption as sightline_absorption,
+    )
+    from pynbodyext.extensions.postprocessors.actions import (
+        FitOrbitActions as FitOrbitActions,
+        GuidingCentre as GuidingCentre,
+        OrbitalActions as OrbitalActions,
     )
     from pynbodyext.extensions.postprocessors.apertures import GasAperture as GasAperture, gas_aperture as gas_aperture
     from pynbodyext.extensions.postprocessors.bars import BarStructure as BarStructure

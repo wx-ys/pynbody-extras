@@ -79,6 +79,25 @@ def _solid(u: np.ndarray, lmax: int) -> Iterator[np.ndarray]:
         older, prev = prev, q
 
 
+def zonal_average(coefficients: np.ndarray, axis: np.ndarray) -> np.ndarray:
+    """Retain even zonal terms in a frame with the supplied unit pole.
+
+    The azimuthal projection of each degree at its new north pole equals
+    its original value there. Only the zonal harmonic survives at a pole.
+    """
+    result = np.zeros_like(coefficients)
+    lmax = int(np.sqrt(coefficients.shape[1])) - 1
+    for l, q in enumerate(_solid(axis[:, None], lmax)):
+        if l % 2:
+            continue
+        value = np.empty(2 * l + 1)
+        value[0] = q[0, 0].real
+        value[1::2], value[2::2] = q[1:, 0].real, q[1:, 0].imag
+        basis = value * (_angular_norm(l) / sqrt(2 * l + 1))
+        result[:, l * l] = coefficients[:, l * l : (l + 1) ** 2] @ basis
+    return result
+
+
 def project(
     points: np.ndarray, mass: np.ndarray, scale: float, nmax: int, lmax: int, symmetry: str, basis: str
 ) -> np.ndarray:

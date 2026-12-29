@@ -78,11 +78,18 @@ small kernel near the far end of a long ray is remeasured on the next run.
 | `spin` | [kernels/vectors.py](../kernels/vectors.py) | Angle between angular momentum vectors | `spin_angle_deg` |
 | `dynamics` | [properties/dynamics.py](../extensions/properties/dynamics.py) | Rotation curves, disc stability, velocity anisotropy and annular Fourier modes | `FourierModes`, `RotationCurve`, `ToomreQ`, `VelocityAnisotropy` |
 | `dynamics` | [kernels/dynamics.py](../kernels/dynamics.py) | Epicyclic frequency from a rotation curve | `epicyclic_frequency` |
-| `potential` | [analysis/potential.py](../analysis/potential.py) | Fit, compare and save [potential models](../../docs/orbits.md) | `PotentialModel`, `direct_field`, `fit_cylindrical_potential`, `fit_potential` |
+| `potential` | [analysis/potential.py](../analysis/potential.py) | Fit, compare and save [potential models](../../docs/orbits.md) | `PotentialModel`, `direct_field`, `fit_cylindrical_potential`, `fit_potential`, `isochrone_potential` |
 | `potential` | [properties/potential.py](../extensions/properties/potential.py) | Spherical and cylindrical expansion calculators | `CylindricalExpansion`, `PotentialExpansion` |
 | `torque` | [properties/torque.py](../extensions/properties/torque.py) | [Torque measurements](../../docs/torque.md) and source–target exchange | `GravitationalTorque`, `TorqueMatrix` |
 | `torque` | [analysis/torque.py](../analysis/torque.py) | Retain particle forces and reduce them in space | `TorqueResult` |
 | `torque` | [postprocessors/torque.py](../extensions/postprocessors/torque.py) | Radial profiles and signed maps | `TorqueMap`, `TorqueProfile` |
+| `orbits` | [analysis/actions.py](../analysis/actions.py) | Instantaneous [action and angle estimates](../../docs/actions.md) | `ActionAngles`, `orbital_actions` |
+| `orbits` | [analysis/focal_scan.py](../analysis/focal_scan.py) | Focal length and action stability on a second time window | `FocalScan`, `scan_focal_lengths` |
+| `orbits` | [analysis/action_fit.py](../analysis/action_fit.py) | Generating functions from orbit tracks | `OrbitActionFit`, `fit_orbit_actions` |
+| `orbits` | [analysis/guiding.py](../analysis/guiding.py) | Guiding radii and stable circular branches | `GuidingOrbits`, `guiding_centre` |
+| `orbits` | [postprocessors/actions.py](../extensions/postprocessors/actions.py) | Action and guiding-centre calculators | `FitOrbitActions`, `GuidingCentre`, `OrbitalActions` |
+| `stellar` | [analysis/histories/migration.py](../analysis/histories/migration.py) | [Stellar migration](../../docs/migration.md) across observed epochs | `RadialMigration`, `radial_migration` |
+| `stellar` | [analysis/histories/migration_budget.py](../analysis/histories/migration_budget.py) | Migration matrices and two-sided mass budgets | `MigrationInterval`, `MigrationMatrix` |
 | `orbits` | [analysis/orbits.py](../analysis/orbits.py) | Static and rigidly rotating test-particle orbits | `OrbitTrack`, `integrate_orbit` |
 | `stellar` | [properties/stellar.py](../extensions/properties/stellar.py) | Stellar features in a common gravitational field | `StellarKinematics` |
 | `stellar` | [postprocessors/stellar.py](../extensions/postprocessors/stellar.py) | Classify measured stars and [map stellar populations](../../docs/stellar_maps.md) | `StellarDecomposition`, `StellarMaps` |

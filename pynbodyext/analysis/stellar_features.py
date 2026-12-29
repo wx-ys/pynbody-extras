@@ -76,12 +76,18 @@ def _birth(stars: SimSnap, field: str | None, kind: str) -> tuple[np.ndarray | N
     if not len(stars):
         return np.empty(0), None
     source = stored_field(stars, field)
+    return formation_values(source, field, kind, len(stars), stars.conversion_context())
+
+
+def formation_values(
+    source: Any, field: str, kind: str, count: int, context: dict[str, float]
+) -> tuple[np.ndarray, float | None]:
+    """Convert formation dates while retaining the precision in which boundaries must be tested."""
     unit = "Gyr" if kind == "time" else "1"
     if kind == "time" and not units.has_unit(source):
         raise ValueError("Formation times require units convertible to Gyr.")
-    context = stars.conversion_context()
     values = physical(source, unit, field, context)
-    if values.shape != (len(stars),):
+    if values.shape != (count,):
         raise ValueError("Supply one formation coordinate per star.")
     # Round the clock in the stored unit before converting either side of an interval.
     if source.dtype.kind == "f" and source.dtype.itemsize == 4:
@@ -110,7 +116,12 @@ def check_shared_births(a: Mapping[str, Any], b: Mapping[str, Any], i: np.ndarra
     unit = "Gyr" if a["formation_kind"] == "time" else "1"
     first, last = np.asarray(a["formation"].in_units(unit))[i], np.asarray(b["formation"].in_units(unit))[j]
     rounded = any(f.get("formation_single_scale") is not None or f["formation"].dtype == np.float32 for f in (a, b))
-    if not np.allclose(first, last, rtol=2e-7 if rounded else 1e-12, atol=0.0):
+    check_birth_values(first, last, rounded)
+
+
+def check_birth_values(first: np.ndarray, last: np.ndarray, rounded: np.ndarray | bool) -> None:
+    """Check matching birth clocks with tolerances set by the less precise column."""
+    if not np.allclose(first, last, rtol=np.where(rounded, 2e-7, 1e-12), atol=0.0):
         raise ValueError("Inconsistent formation coordinates for a shared ID. Check the ID namespace.")
 
 
@@ -310,7 +321,7 @@ def measure(
         raise ValueError("nphi must exceed the largest retained angular order.")
     targets = stellar_targets(sim, center, bulk, period, selection, aperture, id_field, formation_field, formation_kind)
     p, v, m = (np.asarray(targets[name]) for name in ("position", "velocity", "mass"))
-    field_ok = circ.covered(p, limits)
+    field_ok = circ.covered(p, limits, singular_origin=circ.point_mass(model.components))
     phi = np.full(len(p), np.nan)
     if field_ok.any():
         phi[field_ok] = evaluate(p[field_ok])[0]

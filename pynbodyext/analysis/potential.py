@@ -1,6 +1,7 @@
 """Fit and reuse detached gravitational potential expansions in a specified physical frame."""
 
 from collections.abc import Callable
+from copy import deepcopy
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -17,8 +18,9 @@ from pynbodyext.kernels.weighted_quantiles import weighted_percentiles
 from pynbodyext.products._potential import read_model, write_model
 from pynbodyext.util._integers import as_integer
 from pynbodyext.util.arrays import scalar_in_units
+from pynbodyext.util.camera import alignment_basis
 
-__all__ = ["PotentialModel", "direct_field", "fit_potential", "fit_cylindrical_potential"]
+__all__ = ["PotentialModel", "direct_field", "fit_potential", "fit_cylindrical_potential", "isochrone_potential"]
 
 
 def _sources(positions: Any, masses: Any) -> tuple[np.ndarray, np.ndarray, dict[str, float]]:
@@ -48,6 +50,17 @@ def _positive(value: Any, name: str) -> float:
 
 
 def _compile(c: dict[str, Any], gravity: float, backend: str) -> Field:
+    if isinstance(c, dict) and c.get("kind") == "isochrone":
+        if set(c) != {"kind", "mass", "scale_radius", "vertical_scale"}:
+            raise ValueError("Invalid analytic potential component.")
+        if backend not in ("auto", "numpy"):
+            raise ValueError("Use auto or numpy for the analytic field.")
+        mu = gravity * _positive(c["mass"], "mass")
+        a = scalar_in_units(c["scale_radius"], None, "scale_radius")
+        b = scalar_in_units(c["vertical_scale"], None, "vertical_scale")
+        if not (a == b == 0 or 0 < b <= a):
+            raise ValueError("Require 0 < vertical_scale <= scale_radius or two zero scales.")
+        return _isochrone(mu, a, b)
     common = {"kind", "mass", "count", "coefficients"}
     if not isinstance(c, dict) or not common <= c.keys():
         raise ValueError("Incomplete potential component.")
@@ -75,6 +88,22 @@ def _compile(c: dict[str, Any], gravity: float, backend: str) -> Field:
             raise ValueError("Invalid cylindrical sampling metadata or axial coefficients.")
         return _cylindrical.cylindrical_field(r.copy(), z.copy(), a, backend)
     raise ValueError("Unknown potential kind or unexpected component fields.")
+
+
+def _isochrone(mu: float, a: float, b: float) -> Field:
+    """Differentiate the oblate Kuzmin–Kutuzov potential in Cartesian coordinates."""
+    scales = np.array([b * b, b * b, a * a])
+
+    def field(q: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        squared = q * q
+        cross = np.sqrt((a * b) ** 2 + squared @ scales)
+        d = np.sqrt(squared.sum(axis=1) + a * a + b * b + 2 * cross)
+        if np.any(d == 0):
+            raise ValueError("The point mass is singular at the origin.")
+        gradient = q if a == 0 else q * (1 + scales / cross[:, None])
+        return -mu / d, (-mu / d**3)[:, None] * gradient
+
+    return field
 
 
 class PotentialModel(Measurement):
@@ -139,6 +168,53 @@ class PotentialModel(Measurement):
         if self["gravity"] != other["gravity"]:
             raise ValueError("Components require the same gravitational constant.")
         return PotentialModel(gravity=self["gravity"], components=self["components"] + other["components"])
+
+    def axisymmetric(self, axis: Any = (0, 0, 1)) -> "PotentialModel":
+        """Average over azimuth and reflect about the chosen equator.
+
+        Parameters
+        ----------
+        axis : array-like, default (0, 0, 1)
+            Directed pole in the original physical frame.
+
+        Returns
+        -------
+        PotentialModel
+            Independent reference field in coordinates with this pole along z.
+            Rotate targets with the same alignment basis.
+
+        Notes
+        -----
+        Project even multipoles analytically. A cylindrical grid must already
+        be aligned and have mirrored height knots. An oblate analytic potential
+        must also be aligned. Averaging discards torques about the chosen axis.
+
+        Examples
+        --------
+        >>> from pynbodyext.properties import fit_potential
+        >>> field = fit_potential([[1, 0, 0]], [1e9])
+        >>> average = field.axisymmetric([1, 1, 1])
+        >>> assert average.acceleration([1, 0, 0])[1] == 0
+        """
+        self._field()
+        pole = alignment_basis(axis)[0]
+        components = deepcopy(self.components)
+        for part in components:
+            if part["kind"] == "scf":
+                part["coefficients"] = _scf.zonal_average(part["coefficients"], pole)
+                part["symmetry"] = "axisymmetric"
+                continue
+            if part["kind"] == "isochrone" and part["vertical_scale"] == part["scale_radius"]:
+                continue
+            if np.hypot(*pole[:2]) > 1e-12:
+                raise ValueError("Use an aligned field or fit the model in the desired plane.")
+            if part["kind"] == "cylindrical":
+                z = part["heights"]
+                if not np.allclose(z, -z[::-1], rtol=1e-12, atol=1e-14):
+                    raise ValueError("Averaging requires mirrored height knots.")
+                c = part["coefficients"][:, :, :1]
+                part["coefficients"] = (c + c[:, ::-1]) / 2
+        return PotentialModel(gravity=self.gravity, components=components)
 
     def compile(self, *, backend: str = "auto") -> Callable[[Any], tuple[SimArray, SimArray]]:
         """Prepare an independent evaluator for many calls without refitting.
@@ -206,6 +282,57 @@ class PotentialModel(Measurement):
         model = cls(gravity=gravity, components=components)
         model._field()
         return model
+
+
+def isochrone_potential(mass: Any, scale_radius: Any, *, vertical_scale: Any = None) -> PotentialModel:
+    """Construct a spherical isochrone or its separable oblate extension.
+
+    Parameters
+    ----------
+    mass : mass
+        Positive total mass in Msol.
+    scale_radius : length
+        Equatorial scale a in kpc. Zero gives a singular point mass.
+    vertical_scale : length, optional
+        Polar scale b in kpc. Defaults to a. Specify 0 < b < a for flattening.
+
+    Returns
+    -------
+    PotentialModel
+        A finite-mass field with zero potential at infinity and symmetry axis z.
+
+    See Also
+    --------
+    fit_potential : Fit an expansion from particle masses.
+
+    Notes
+    -----
+    The potential is -GM divided by the square root of
+    R² + z² + a² + b² + 2 sqrt(a² b² + b² R² + a² z²). Its prolate
+    focal distance is sqrt(a² - b²). At equal scales the denominator
+    becomes a + sqrt(r² + a²).
+
+    References
+    ----------
+    Kuzmin & Kutuzov (1962), Bull. Abastumani Astrophys. Obs. 27, 82.
+
+    Examples
+    --------
+    >>> from pynbodyext.properties import isochrone_potential
+    >>> model = isochrone_potential(1e11, 3, vertical_scale=1)
+    >>> assert model.acceleration([8, 0, 0])[0] < 0
+    """
+    a = scalar_in_units(scale_radius, "kpc", "scale_radius")
+    b = a if vertical_scale is None else scalar_in_units(vertical_scale, "kpc", "vertical_scale")
+    component = {
+        "kind": "isochrone",
+        "mass": scalar_in_units(mass, "Msol", "mass"),
+        "scale_radius": a,
+        "vertical_scale": b,
+    }
+    model = PotentialModel(gravity=GRAVITY, components=(component,))
+    model._field()
+    return model
 
 
 def fit_potential(

@@ -114,6 +114,26 @@ class OrbitTrack(Measurement):
         )
 
 
+def phase_points(position: Any, velocity: Any, *, allow_empty: bool = True) -> tuple["np.ndarray", "np.ndarray"]:
+    """Read the same detached physical phase points for integration and orbital diagnostics."""
+    if velocity is None:
+        if not isinstance(position, SimSnap):
+            raise ValueError("Supply a tracer snapshot or both position and velocity.")
+        position, velocity = position["pos"], position["vel"]
+        if not units.has_unit(position) or not units.has_unit(velocity):
+            raise ValueError("Tracer pos and vel require physical or convertible units.")
+    return _orbits.initial(position, velocity, allow_empty=allow_empty)
+
+
+def orbit_field(potential: Any) -> Any:
+    """Compile a model or apply the same dimensional checks to an external force law."""
+    if callable(potential):
+        return _orbits.external_field(potential)
+    if callable(getattr(potential, "_field", None)):
+        return potential._field()
+    raise TypeError("Supply a PotentialModel or a callable returning potential and acceleration.")
+
+
 def integrate_orbit(
     potential: Any,
     position: Any,
@@ -193,19 +213,8 @@ def integrate_orbit(
     config = _orbits.settings(dt, steps, stride, method, pattern_speed, phase, start)
     accuracy = _orbits.tolerances(method, rtol, atol)
     delta, count, skip, omega, angle, _ = config
-    if velocity is None:
-        if not isinstance(position, SimSnap):
-            raise ValueError("Supply a tracer snapshot or both position and velocity.")
-        position, velocity = position["pos"], position["vel"]
-        if not units.has_unit(position) or not units.has_unit(velocity):
-            raise ValueError("Tracer pos and vel require physical or convertible units.")
-    q, v = _orbits.initial(position, velocity)
-    if callable(potential):
-        field = _orbits.external_field(potential)
-    elif callable(getattr(potential, "_field", None)):
-        field = potential._field()
-    else:
-        raise TypeError("Supply a PotentialModel or a callable returning potential and acceleration.")
+    q, v = phase_points(position, velocity, allow_empty=False)
+    field = orbit_field(potential)
     data = _orbits.advance(field, q, v, method, *config, accuracy)
     for name, unit in (
         ("time", TIME),

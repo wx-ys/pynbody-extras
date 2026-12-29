@@ -1,0 +1,129 @@
+# 测量恒星径向迁移
+
+[English](migration.md) · [作用量与导引中心](actions.zh-CN.md) · [恒星测量](stellar_decomposition.zh-CN.md) · [对照实验](../examples/actions_and_migration.py)
+
+## 从已知扰动开始
+
+在仓库根目录运行 `uv run --no-sync python examples/actions_and_migration.py`。实验积分 32 颗恒星的轨道，持续 250 Myr。第二次观测时，给其中四颗施加 12 km/s 的正方位速度增量，将参考质量增加 15%，一颗星离开样本，另有一颗新形成的恒星。原点和静止参考速度也发生变化。脚本读回测量结果，检查其余匹配恒星在**原始势**下的作用量与导引半径是否守恒。
+
+```python
+import numpy as np
+from examples.actions_and_migration import measure
+
+h = measure()
+step = h.compare(10, 11)
+control = step.shared_ids >= 4
+print(step.missing_ids, step.birth_ids, step.entered_ids)
+print(step.delta("guiding_radius")[control])
+print(step.delta("guiding_radius", "potential_effect")[control])
+print(step.matrix().probability("mass_before"))
+assert step.budget().matched.count == 31
+```
+
+用 `delta("radius")` 查看实际位移，`delta("guiding_radius")` 查看参考圆轨道的移动，`delta("lz")` 查看带符号的比角动量，`delta("jr")`、`delta("jz")` 查看径向和垂直振荡的作用量变化。即使作用量恒定，恒星的半径也会改变。在共转处，恒星可以交换角动量而只增加很少的随机运动（[Sellwood 与 Binney，2002](https://arxiv.org/abs/astro-ph/0203510)）。轨道振荡和导引中心变化的区分参见 [Halle 等（2015）](https://arxiv.org/abs/1501.00664)。应保留 $L_z$ 的符号。转向反转时导引半径可能不变。
+
+## 提供各时刻的测量
+
+用 `p` 表示 `pynbodyext.properties`。下例接受从快照号到 `StellarKinematics` 或恒星分解结果的映射。也可以传入沿分支记录的 `StudyTable`，用 `label` 指定列名。`h.refs` 保留原始结果凭证。脱离存储前应先读出对应的固定版本。
+
+```python
+from pynbodyext import properties as p
+
+def history(source, times, anchor, *, scales=None, rotations=None, label=None):
+    return p.radial_migration(
+        source, label, times_gyr=times, scale_factors=scales,
+        reference=anchor, orientations=rotations, symmetrize=True,
+        edges=[0, 2, 4, 6, 8, 10, 12, 16, 20],
+    )
+```
+
+* 统一 ID 的命名空间。快照号和宇宙时刻（Gyr）要严格递增。若以膨胀因子记录形成日期，还要提供各帧的尺度因子。存储和筛选过程均保留整数 ID。测量时依据形成字段排除风粒子或未形成的粒子。同一 ID 重新出现时不能改变出生日期。
+* 也可传入 `ParticleTrajectories`，需要物理位置、速度和 `mass` 字段，另可提供 `formation`（Gyr）或 `aform`。在 `track_frames[s]` 中提供 `potential`、`axis`、`center`、`bulk_velocity` 和可选的物理 `box_size`。如果 `ParticleSample` 已将单精度出生日期提升为双精度，在相应帧中用 `formation_single_unit` 指明原始时间单位（例如 `Myr`），尺度因子则写 `"1"`。数值必须能在该精度下往返还原。原始双精度数据请省略。此方式只追踪指定目标。在末帧选定的 ID 无法衡量早期样本的全部损失。
+* 每个模型使用各自已经定心的坐标。物理位置和速度的单位为 kpc 和 km/s。`orientations[s]` 为将输入坐标的**列向量**变换到共同惯性轴的正旋转矩阵。默认单位矩阵。若输入速度已在旋转系中，应先还原惯性速度。仅旋转坐标轴无法扣除旋转系的速度项。应统一有向自旋、孔径、静止速度和定心方法。检查自旋方向的一致程度，并用不同中心和孔径重复测量。
+* `reference` 选择一个已测时刻，默认第一个。也可以直接提供共同坐标中已定心的 `PotentialModel` 和可选的 `reference_axis`。所有圆速度曲线共用 `radii`（kpc），它的分辨率与输出矩阵的 `edges` 不同。`symmetrize=True` 显式投影非轴对称模型。投影后的势去除了方位力，与棒中真实运动的差异可能有物理来源。
+* 用 `None` 表示缺失快照，或用 `max_snapshot_gap` 按快照号差设置间断。`h.intervals` 仅比较相邻观测，在间断处保留 `None`。`h.compare(start, stop)` 以端点匹配，中间缺席过的恒星也可能在内。用 `step.shared_ids[step.continuous]` 选择持续出现的恒星。跨越时间轴间断需显式给出 `allow_gaps=True`，此时没有连续观测的粒子。不给缺失恒星推断轨迹或去向。
+
+## 分开控制势和参考轴
+
+每次观测都跟随所采用的中心和静止速度。每个已测的 `h.epochs[k]` 都有三种参考选择，每次只改动一项约定。
+
+| 视图 | 有向参考轴 | 引力势 |
+| --- | --- | --- |
+| `fixed` | 固定 | 固定 |
+| `tilted` | 当地 | 将固定势的轴转到当地参考轴 |
+| `epoch` | 当地 | 当地 |
+
+`step.delta(name)` 默认选 `fixed`，用后期减去早期。在共同有效样本上，每项测量满足
+
+$$
+\Delta q_{\rm epoch}=\Delta q_{\rm fixed}
+ +\underbrace{(\Delta q_{\rm tilted}-\Delta q_{\rm fixed})}_{\rm axis\ effect}
+ +\underbrace{(\Delta q_{\rm epoch}-\Delta q_{\rm tilted})}_{\rm potential\ effect}.
+$$
+
+替换顺序会影响两项差值。参考轴未知、反向或端点夹角超过 `max_axis_tilt`（默认 30 度）时，只保留固定参考的比较。即使端点对齐，也应检查中间时刻的朝向。将 $R$ 的变化拆成 $R_g$ 的上述三项和同一目标参考下的偏移 $R-R_g$ 的变化。偏移中包含轨道相位和参考半径变化。换势可能使导引半径和偏移沿相反方向变化。
+
+```python
+split = step.contributions("radius", reference="epoch")
+print(split.terms, split.support.count, split.mean)
+np.testing.assert_allclose(split.mean.sum(), split.total_mean, atol=1e-12)
+np.testing.assert_allclose(split.second_moment.sum(), split.total_rms**2)
+np.testing.assert_allclose(split.covariance.sum(), split.total_std**2)
+```
+
+求和时要包括两个非对角三角区在内的**所有**元素。这里对有效恒星求交，使用相同权重。`step.budget()` 按每个坐标自己的有效样本计算矩，`joint` 给出交集计数。默认权重为 `mass_before`，也可选 `mass_after` 或 `count`。有效样本量为 $(\sum w)^2/\sum w^2$。空组或权重总和为零时矩为 NaN。进一步筛选前，请逐一查看各视图的 `action_reason`、`guiding_reason`、`near_transition`、`low_momentum` 和 `near_resonance`。作用量计算失败时，有效角动量仍保留。
+
+## 核算样本选择、质量和出生半径
+
+`step.matrix("guiding_radius")` 和 `step.matrix("radius")` 的行是早期分箱，列是晚期分箱。分箱含左边界，最后一箱还含右边界。每张表都保留 `count`、`mass_before` 和 `mass_after`。`probability()` 只在**已匹配、有效且位于范围内**的目标上归一化。空行保留 NaN。范围内的总和加上 `outside` 与 `invalid` 应还原 `matched`。未匹配的 ID 另行核算。
+
+`step.exchange()` 将匹配恒星的总角动量变化分为 $m_0(\ell_1-\ell_0)+(m_1-m_0)\ell_1$，其中 $\ell$ 是单位质量的 $L_z$。再加上新进入和新生恒星在末期的角动量，减去缺失恒星在初期的角动量。`loss` 已包含该负号。应以两端角动量绝对值的总量为尺度检查 `residual`。没有形成日期时，所有新出现的恒星均计入新进入。缺席可能源于筛选或数据缺失，无法据此判定恒星消失。
+
+```python
+age = h.cohorts("age", [0, 1, 2, 4], at=11)
+for ids in age.groups:
+    print(step.matrix(ids=ids).matched, step.budget(ids=ids).jr.rms)
+print(step.exchange().residual)
+```
+
+跟踪星族前先在一个时刻固定成员（默认最后一次测量）。`age` 以 Gyr 表示。若形成字段为尺度因子，应先用所选宇宙学换算年龄，再通过 `ids=` 和 `values=` 传入。`metallicity`、`custom` 和 `birth_radius` 也需要这两个参数。前两者为无量纲值，应另行记录所用质量分数、对数丰度或类别约定。整数 ID 列表可以直接传给 `matrix`、`budget`、`contributions` 或 `exchange`。按最后时刻选成员会漏掉早期损失。建议分别在两端选择样本做比较，并记录分组结果的 `missing_ids` 与 `outside_ids`。
+
+若有共同坐标系下的**绝对**出生位置记录，请按目录的 ID 逐行提供。形成日期为时间时用物理 kpc，为尺度因子时用共动 kpc，先去除约化哈勃参数。返回的半径均为物理量。下面的函数使用记录了形成尺度因子的历史。
+
+```python
+def by_birth(h, ids, xyz, formed_gyr, box_kpc):
+    b = h.birth_radii(
+        ids, xyz, space="comoving", interpolation="hermite",
+        times_gyr=formed_gyr, box_size=box_kpc, max_interval=0.5,
+    )
+    groups = h.cohorts("birth_radius", [0, 2, 4, 6, 10, 20],
+                       ids=b.ids, values=b.radius)
+    return b, groups
+```
+
+在包围形成时刻的两次观测间插值中心，并归一化线性插值后的有向轴。周期坐标下盒长要与出生位置使用同一空间约定。最小镜像假定两次观测间的移动小于半个盒长。恰好半盒长、缺轴、大倾角、间隔过长、时间轴间断和外推都有各自的诊断。默认按已记录的时钟线性插值。使用尺度因子时，传入形成时刻 `times_gyr` 会改用宇宙时间作为插值参数。Hermite 方法需要这些时刻，使用 $d\mathbf x_\mathrm{com}/dt=\mathbf v_\mathrm{pec}/a$。物理时间情形则用 `space="physical"` 和已存时刻。`center_correction` 衡量 Hermite 相对直线的移动量。应留出中间观测独立检查。该移动量与首次观测半径都无法代表单颗恒星的出生半径误差。
+
+## 重放和检验测量
+
+从仓库根目录运行 `uv run --no-sync python benchmarks/compare/actions.py --particles 384 --scan`。[基准脚本](../benchmarks/compare/actions.py)比较解析相位和独立求积，按四类难度积分轨道，并报告失败数、离散度、焦距验证和轨道拟合。一次本地验证中，64 阶求积通过了全部 384 个球对称对照点。最大归一化作用量误差低于 $10^{-13}$，相对频率误差低于 $10^{-10}$，折回后的相位误差低于 $2\times10^{-9}$ 弧度。32 阶通过 338/384。请同时报告误差和分母。
+
+使用本地实测数据时，保存带物理时钟的可移植序列。请将文件留在本地。按需附加 `orientations` 和 `scale_factors` 键。
+
+```python
+import json
+from pathlib import Path
+from pynbodyext.calculate import ValueCodec
+
+def save_input(features, times, **extra):
+    data = dict(features=features, times_gyr=times, edges=np.arange(0, 22, 2), **extra)
+    payload = ValueCodec(portable_only=True).encode(data)
+    Path(".cache/measurements.json").write_text(json.dumps(payload), encoding="utf8")
+```
+
+使用从快照号到 `StellarFeatures` 的映射，最后一次测量需要已知的有向轴。追加 `--measurements .cache/measurements.json --steps 4096 --dt 0.5 --per-group 10 --scan`。脚本用最后一次测量作参考，独立检查 ID 交集、两端质量、二维直方图和二阶矩，再检验末帧冻结势。分组依次优先选择低角动量、大偏心率、接近公度和剩余轨道。不能用这一分层样本估计总体比例。
+
+使用 `--control 384` 从最后一个相邻时间段随机抽取最多 384 个匹配 ID，种子为 4921。用各自观测到的初始相点，在统一的轴对称参考势中积分相同的时长。此处 `--steps` 覆盖实际时间间隔，`--dt` 仍用于另一个轨道比较实验。解读 $R$ 的变化前，先检查能量漂移以及 $L_z$ 和 $R_g$ 的变化。对照组与观测端点的 RMS 都采用初始质量加权，只计入五项量全部有效的共同样本。即使没有绕对称轴的力矩，近似作用量也可能波动。波动幅度依赖轨道，不能统一减去一个方差项。
+
+用 `--confocal` 选做生成函数实验。分别用单分量和双分量正质量共焦扁平势拟合中面的向内加速度和 0.4 kpc 高度的垂直回复加速度。基准在 0.75 至 15 kpc 之间取 40 个对数均匀的半径，以相同权重拟合力的对数。请检查参数边界和两个残差。即使网格上的力拟合良好，远离网格的相位仍可能不准。两种情况都采用六阶并保留所有失败轨道。用 `--steps 16384 --dt 0.25 --stride 4 --rtol 5e-11 --atol 5e-13` 将时长增至 4096 Myr，保存 4097 个时刻。减小保存步长可检查混叠。每个已存相位点都需要做求积，拟合可能需要数分钟。
+
+两组本地模拟检验中，即使将求积阶数加倍几乎不改变结果，低角动量轨道沿不同相位的离散程度也显著大于普通对照组。在独立留出的 384 颗匹配恒星上，以 0.1 为阈值，只检查转向矩形四角时有 370 条固定势轨道两端通过，检查九个矩形时有 335 条通过。各自样本按初始质量加权的 $\sqrt{(\Delta J_R)^2+(\Delta J_z)^2}$ 均方根由 24.14 降至 15.17 kpc km/s。这一差异来自样本筛选，共同样本的作用量数值未变。焦距选择应在独立时间段验证，只对覆盖率相同的轨道与自动规则作比较。建议改变势的展开尺度和阶数、采样、拟合参考势、参考轴、孔径、观测间隔和径向范围。比较通过率，并对**相同恒星**比较结果。区分向内和向外的迁移，改变条件半径（[Bellardini 等，2026](https://arxiv.org/abs/2605.06781)、[Steel 等，2026](https://arxiv.org/abs/2607.00077)，预印本）。作用量变化可能来自加热、坐标定义变化或近似误差。两个端点无法确证扩散、共振捕获或不可逆性。扰动相干性的作用参见 [Hamilton、Modak 与 Winter-Granic（2026），预印本](https://arxiv.org/abs/2612.23376)。

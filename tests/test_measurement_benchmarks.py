@@ -117,3 +117,77 @@ def test_asv_uninstalls_the_code_owner():
 
     conf = json.loads(re.sub(r"(?m)^\s*//.*$", "", (ROOT / "asv.conf.json").read_text()))
     assert "pynbodyext-core" in conf["uninstall_command"][0].format(project=conf["project"])
+
+
+def test_orbital_action_comparison_keeps_sampling_and_force_fit_failures_visible():
+    script = ROOT / "benchmarks" / "compare" / "actions.py"
+    help_text = subprocess.check_output([sys.executable, "-S", str(script), "--help"], text=True)
+    assert all(
+        flag in help_text for flag in ("--measurements", "--source", "--per-group", "--scan", "--confocal", "--control")
+    )
+    report = subprocess.check_output(
+        [
+            sys.executable,
+            str(script),
+            "--particles",
+            "36",
+            "--repeats",
+            "1",
+            "--steps",
+            "128",
+            "--stride",
+            "2",
+            "--per-group",
+            "1",
+            "--confocal",
+        ],
+        cwd=ROOT,
+        text=True,
+    )
+    assert "max normalized action" in report
+    assert "incomplete_coverage" in report
+    assert report.count("RMS log errors in radial and vertical force") == 2
+    assert "confocal force fit" in report
+
+
+def test_frozen_control_uses_elapsed_time_and_common_inertial_axes(monkeypatch, capsys):
+    import runpy
+    from types import SimpleNamespace
+
+    from pynbody.array import SimArray
+    from stellar_helpers import tracers
+
+    from pynbodyext import properties as p
+
+    folder = ROOT / "benchmarks" / "compare"
+    monkeypatch.syspath_prepend(str(folder))
+    control = runpy.run_path(str(folder / "actions.py"))["frozen_control"]
+    model = p.isochrone_potential(1e11, 1.4)
+    stars = tracers([0.8, -0.6, 0.5], [3, 6, 4], polar=0.18)
+    late = p.StellarKinematics(model, axis=[0, 0, 1])(stars)
+    orientation = np.eye(3)[[1, 2, 0]]
+    for key, unit in (("pos", "kpc"), ("vel", "km s^-1")):
+        stars[key] = SimArray(np.asarray(stars[key]) @ orientation, unit)
+    early = p.StellarKinematics(model, axis=orientation[2])(stars)
+    frames = {3: early, 8: late}
+    h = p.radial_migration(
+        frames,
+        times_gyr={3: 4.0, 8: 4.03125},
+        edges=[0, 5, 15],
+        orientations={3: orientation, 8: np.eye(3)},
+        reference=8,
+    )
+    control(h, frames, SimpleNamespace(steps=64, control=8, rtol=1e-11, atol=1e-13))
+    out = capsys.readouterr().out
+    assert "3 3 31.25" in out
+    values = {
+        line.split()[4]: [float(v) for v in line.split()[-2:]]
+        for line in out.splitlines()
+        if line.startswith("Observed and frozen RMS ")
+    }
+    assert len(values) == 5
+    assert values["radius"][1] > 0.25
+    for name, (observed, frozen) in values.items():
+        assert observed < 1e-9
+        if name != "radius":
+            assert frozen < 1e-6

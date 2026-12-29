@@ -39,6 +39,10 @@ uv run --no-sync python examples/compare_galaxies.py
 运行 `uv run --no-sync python examples/splashback.py`。[示例](splashback.py)先恢复已知的截断密度模型，
 再用另一组偏心轨迹测量首次远心点。[暗晕边界指南](../docs/splashback.zh-CN.md)介绍采样检查和主分支研究流程。
 
+## 区分速度变化和参考势变化
+
+用 `uv run --no-sync python examples/actions_and_migration.py` 运行[示例](actions_and_migration.py)。比较 250 Myr 后能匹配的 31 颗恒星，其中四颗受到人为施加的方位速度变化。参阅[迁移指南](../docs/migration.zh-CN.md)，检查两端质量和圆速度曲线变化的影响。
+
 ## 重建引力势并积分轨道
 
 [orbits.py](orbits.py) 拟合一个合成三轴星系，读回势模型并积分 24 条测试粒子轨道。

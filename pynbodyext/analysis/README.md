@@ -18,6 +18,7 @@ assert sample.counts.tolist() == [2, 1]
 | Skeletons at several epochs | [Branch matches and ambiguity](histories/filaments.py), [measurement guide](../../docs/filaments.md) |
 | Halo boundaries | [First passages](histories/splashback.py), [event statistics](histories/halo_boundary.py) and [density measurements](../../docs/splashback.md) |
 | Centred particles or a saved field | [Potential fits](potential.py), [test-particle orbits](orbits.py) and [frequency maps](frequencies.py) |
+| Orbital invariants and migration | [Actions](actions.py), [orbit fits](action_fit.py), [focal scans](focal_scan.py), [guiding centres](guiding.py) and [stellar histories](histories/migration.py) |
 | Stellar decomposition | [Measurements](stellar.py), [feature inputs](stellar_features.py), [component histories](histories/components.py) |
 | Phase-space samples | [Mass density and excess mass](phase_space.py), [tracked populations](histories/phase_space.py) |
 | Angular momentum | [Signed torques and spatial reductions](torque.py), [time budgets](histories/angular_momentum.py) |

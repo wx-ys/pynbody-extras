@@ -8,7 +8,7 @@ import numpy as np
 from pynbody import units
 from pynbody.array import SimArray
 
-from pynbodyext.kernels.dynamics import _SPEED, _frequencies, _project, _total
+from pynbodyext.kernels.dynamics import _SPEED, _project, _total, circular_frequencies
 from pynbodyext.kernels.moments import grouped_dispersion, grouped_mean
 from pynbodyext.kernels.radial import _enclosed
 from pynbodyext.util import deps
@@ -78,7 +78,9 @@ def _curve(sim: SimSnap, bins: ParticleInputs, result: dict[str, Any], method: s
         speed = np.sqrt(_G * enclosed / radius)
     else:
         speed = _midplane(sim, native, softening, mass)
-    result.update(_frequencies(radius, speed, np.asarray(result["r_min"])[1:] != np.asarray(result["r_max"])[:-1]))
+    result.update(
+        circular_frequencies(radius, speed, np.asarray(result["r_min"])[1:] != np.asarray(result["r_max"])[:-1])
+    )
 
 
 def _moments(group: np.ndarray, mass: np.ndarray, values: np.ndarray, size: int) -> tuple[np.ndarray, np.ndarray]:
