@@ -1,0 +1,75 @@
+# ADR-085 · Fixed sources and gravitational boundary conditions
+
+[简体中文](0085-gravity-solvers.zh-CN.md) · FEAT-0098 · Proposed for human review
+
+## Decision
+
+Keep [Gravity](../../pynbodyext/gravity/base.py) as the array owner and
+[the snapshot adapter](../../pynbodyext/gravity/pyn_gravity.py) as the only
+unit boundary for particle queries. A prepared field holds one configuration
+and its derived state. Queries own targets only for their duration. Keep the
+default tree and each opt-in configuration separate. Never cache by mutable
+array identity. Keep solver state out of recipes and record the physical
+parameters, accuracy choices and method in measurements.
+
+Share the native octree, moment translations, direct particle accumulators,
+borrowed input validation and thread scope from [ADR-038](0038-native-array-ownership.md)
+and [ADR-075](0075-angular-momentum.md). The Python layer selects a Green
+function, builds FFT or harmonic data, manages memory and reports diagnostics.
+Use the existing real FFT wave-number convention. Retain a serial C++17 path.
+Profile numerical loops before moving work across the extension boundary.
+
+## Boundary and gauge
+
+An isolated potential tends to zero at infinity. A box passed to the original
+direct point routine selects nearest images alone. For a periodic cube solve
+Poisson's equation for the input density minus its mean. Remove the potential
+zero mode too. Use a positive mass and negative isolated potential. Define
+the tidal tensor as the spatial derivative of acceleration. A matched target
+omits just the central bare or softened pair, retaining the finite regular
+field of images and background. Coordinate coincidence alone never identifies
+a particle. A box length is an explicit modelling decision. A cutout does not
+recover the full simulation potential.
+
+## Numerical alternatives and evidence
+
+- [Bagla (2002)](https://arxiv.org/abs/astro-ph/9911025) and
+  [Springel (2005)](https://arxiv.org/abs/astro-ph/0505010) split the
+  long-range Gaussian Fourier operator from its short-range complement.
+  Compensate both assignment and sampling windows when requested. Check
+  anisotropy over subcell offsets, including the force transition.
+- [Harnois-Déraps et al. (2013)](https://arxiv.org/abs/1208.5098) examine
+  two mesh scales and local pair corrections. Multiple levels need matching
+  kernels, overlap guards and independent convergence checks. Compare with
+  adaptive tree work on concentrated samples before paying for extra grids.
+- [Springel et al. (2021), §§2–3](https://arxiv.org/abs/2010.03567) discuss
+  subtracting the mean, finite periodic corrections and derivatives for
+  higher moments. Keep direct lattice sums independent of mesh assignment.
+  Trilinear interpolation of separate potential and force tables introduces
+  a resolution floor. Test analytic real derivatives and reciprocal structure
+  factors before adopting a dense correction table. A mesh split replaces
+  the reciprocal sum. Adding a second periodic force would count it twice.
+- [Dehnen (2002)](https://arxiv.org/abs/astro-ph/0202512) derives mutual
+  Cartesian interactions. Translate into local expansions with a common
+  total Taylor degree so reversing a pair reverses its force. The existing
+  factorial-scaled moments fit this convention. Spherical harmonics save
+  coefficients at high order for harmonic fields, but the Gaussian short
+  kernel is nonharmonic. Cartesian coefficients also cover softened forces.
+- [Dehnen (2014)](https://arxiv.org/abs/1405.2255) uses multipole power
+  and a preliminary force scale for error estimates.
+  [Bernard et al. (2026)](https://arxiv.org/abs/2602.05804) study symmetric
+  opening with parallel work on separate targets. Bound the geometric
+  expansion domain even under relative acceptance. State the distinction
+  between an acceptance estimate and a global tolerance, especially at
+  cancellation points. Only a symmetric self evaluation can make a momentum
+  claim. Measure drift independently of agreement with a reference.
+
+## Consequences
+
+Compare like kernels, gauges and targets. Keep convergence controls distinct
+from mesh resolution, peak memory and traversal accuracy. Use physical lengths
+or one consistent comoving length including the box, softened lengths and
+split scale. Snapshot conversion supplies the physical factors of G and scale
+factor. This calculation does not integrate the cosmological equations of motion.
+An implementation choice is accepted only with tests against isolated direct
+sums and converged periodic sums, coverage notes and native review.

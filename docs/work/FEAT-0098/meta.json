@@ -1,0 +1,20 @@
+{
+  "id": "FEAT-0098",
+  "type": "feature",
+  "status": "in-progress",
+  "title_en": "Unified isolated and periodic gravity solvers",
+  "title_zh": "统一孤立与周期边界的引力求解器",
+  "owner": "Codex",
+  "issue": 0,
+  "created": "2026-12-30",
+  "updated": "2026-12-30",
+  "completed": null,
+  "promoted": null,
+  "resolution": null,
+  "pr": null,
+  "related": ["FEAT-0085"],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

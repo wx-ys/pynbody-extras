@@ -1,0 +1,66 @@
+# FEAT-0098: Unified isolated and periodic gravity solvers
+
+## Context
+
+Isolated direct and Barnes–Hut calculations already share an owning octree,
+Cartesian moments and particle kernels. Explicit row exclusion and target
+lengths currently reach forces only. A nearest image omits the rest of the
+periodic Green function. Repeated tests of a fixed field should reuse its
+construction, including FFT work.
+
+## Goal
+
+Evaluate potential, acceleration and optional tidal tensor on particles or
+arbitrary points through one gravity contract, from small reference sums
+to large approximate fields. Preserve the current API and total units.
+
+## Expected behavior
+
+Use G = 1 for numerical arrays. Convert all snapshot lengths in one context
+and return physical units. Keep isolated and nearest-image results distinct
+from the mean-subtracted periodic Poisson solution. A periodic box represents
+the supplied distribution, including intentionally modelled components.
+Never infer the missing mass of a cutout. Exclude only the identified
+particle's central interaction. Use the maximum of both softening lengths.
+Reject unsupported combinations and report the effective numerical choices.
+
+## Non-goals
+
+Cosmological time integration, inference of exterior mass, GPU dependencies,
+and a change to the default boundary or physical definition of binding.
+
+## Acceptance criteria
+
+- [ ] Share targets, units, field preparation, validation, chunking, threads,
+  diagnostics and fixed-source reuse across direct, tree and new solvers.
+- [ ] Converge independent real and reciprocal Ewald sums, including the
+  background, finite self term, nearby softening and periodic images.
+  Investigate periodic tree corrections and force consistency.
+- [ ] Test conservative NGP, CIC and TSC, window and alias control, spectral
+  and discrete operators, Nyquist modes, linear superposition, streaming
+  and mesh memory. Separate isolated convolution from periodic Poisson.
+- [ ] Match Gaussian long range to a common short potential and its
+  derivatives. Compare local direct neighbours, tree and multipole walks
+  against Ewald. Investigate transition errors and clustered refinement.
+- [ ] Implement isolated dual-tree FMM including genuine local expansions.
+  Check mutual forces, adaptive acceptance and accuracy vs cost. Explore
+  FMM with a mesh and with periodic sums without a mesh.
+- [ ] Integrate torque, binding, rotation curves, fixed fields and orbits.
+  Test recipe identity, optional extension loading, examples and both
+  language guides. Record a native decision for human review.
+- [ ] Measure build, warm and all-particle costs, peak memory and scaling
+  at 10³–10⁶ sources where feasible. Compare only matched physics and
+  report tails, cancellation, gradients, momentum and error–cost curves.
+
+## Design notes
+
+Follow [ADR-085](../../adr/0085-gravity-solvers.md). Retain the existing
+array and tree owners. Stage reference, mesh, split and multipole work in
+separate testable commits. Prefer a documented limit over a false guarantee.
+
+## Test plan
+
+Use analytic pairs, uniform and Plummer spheres, cubic lattices and Fourier
+modes, seams, random and clustered samples, unequal masses, mixed lengths,
+and repeated targets. Run focused tests, native tests, check and test-all.
+Record failures, measurement scope and outstanding review in the handoff.
