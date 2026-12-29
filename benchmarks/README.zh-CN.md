@@ -5,6 +5,7 @@
 | 想比较什么 | 入口 |
 | --- | --- |
 | 多个版本的引力计算耗时 | [ASV 引力测试](bench_gravity.py)和[配置](../asv.conf.json) |
+| 恒星特征的精度和矩缓存的性能收益 | 运行 [stellar_decomposition.py](compare/stellar_decomposition.py) 并传入 `--particles 20000 --repeats 3 --auto`，对比后验概率差、耗时中位数和追踪到的峰值内存。 |
 | 径向边界、自旋复用、按需气体字段 | 用同一解释器对各工作树运行 [grid_measurements.py](compare/grid_measurements.py) 和 `--source . --particles 200000 --repeats 7`，对照调用数、残差、耗时中位数和跟踪的峰值内存。 |
 | 两份代码的分位数、速度矩与椭球壳结果 | [particle_kernels.py](compare/particle_kernels.py) |
 | 投影图、光锥和速度立方体 | [projections.py](compare/projections.py) |

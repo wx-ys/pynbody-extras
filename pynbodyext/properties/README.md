@@ -84,6 +84,10 @@ small kernel near the far end of a long ray is remeasured on the next run.
 | `torque` | [analysis/torque.py](../analysis/torque.py) | Retain particle forces and reduce them in space | `TorqueResult` |
 | `torque` | [postprocessors/torque.py](../extensions/postprocessors/torque.py) | Radial profiles and signed maps | `TorqueMap`, `TorqueProfile` |
 | `orbits` | [analysis/orbits.py](../analysis/orbits.py) | Static and rigidly rotating test-particle orbits | `OrbitTrack`, `integrate_orbit` |
+| `stellar` | [properties/stellar.py](../extensions/properties/stellar.py) | Stellar features in a common gravitational field | `StellarKinematics` |
+| `stellar` | [postprocessors/stellar.py](../extensions/postprocessors/stellar.py) | Classify stars using mixtures, reflection or circularity cuts | `StellarDecomposition` |
+| `stellar` | [analysis/stellar.py](../analysis/stellar.py) | Inspect labelled stars, probabilities and orbit diagnostics | `StellarComponents`, `StellarFeatures` |
+| `stellar` | [analysis/histories/components.py](../analysis/histories/components.py) | Align component budgets and particle identities | `ComponentHistory`, `ComponentTransition`, `compare_components`, `component_history` |
 | `orbits` | [postprocessors/orbits.py](../extensions/postprocessors/orbits.py) | Integrate and analyse an upstream field | `OrbitFrequencies`, `OrbitIntegration` |
 | `frequencies` | [analysis/frequencies.py](../analysis/frequencies.py) | Frequency maps, drift, resonances and candidate families | `FrequencyMap`, `frequency_map` |
 | `frequencies` | [kernels/frequencies.py](../kernels/frequencies.py) | Continuous line frequencies, amplitudes and phases | `naff` |

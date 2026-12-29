@@ -1,0 +1,218 @@
+"""Checks independent of any component classifier."""
+
+import numpy as np
+import pynbody
+import pytest
+from pynbody import units
+from pynbody.array import SimArray
+from stellar_helpers import GM, field, tracers
+
+from pynbodyext.calculate import CalculatorBase, ValueCodec
+from pynbodyext.extensions.properties.potential import PotentialExpansion
+from pynbodyext.extensions.properties.stellar import StellarKinematics
+from pynbodyext.filters import FamilyFilter, Sphere
+from pynbodyext.kernels._circularity import lookup
+from pynbodyext.properties import fit_cylindrical_potential, fit_potential
+
+
+def test_hernquist_features_match_the_same_energy_and_live_in_physical_units():
+    r = np.geomspace(0.01, 120, 1001)
+    eps = np.linspace(-0.9, 0.9, len(r))
+    sim = tracers(eps, r, 0.35)
+    result = StellarKinematics(field(), axis=(0, 0, 9))(sim)
+    assert result.valid.all()
+    assert result.ids.dtype == np.uint64 and result.ids[0] == 2**63 + 5
+    np.testing.assert_allclose(result.energy, -GM / (r + 2) + 0.5 * GM * r / (r + 2) ** 2, rtol=1e-13)
+    np.testing.assert_allclose(result.j, np.cross(sim["pos"], sim["vel"]), rtol=1e-13)
+    np.testing.assert_allclose(result.jc, r * np.sqrt(GM * r) / (r + 2), rtol=2e-6)
+    np.testing.assert_allclose(result.circular_radius, r, rtol=2e-6)
+    np.testing.assert_allclose(result.epsilon, eps, atol=2e-6)
+    np.testing.assert_allclose(result.jp_over_jc, 0.35, atol=2e-6)
+    assert result.energy.units == units.Unit("km^2 s^-2")
+    assert result.jc.units == units.Unit("kpc km s^-1")
+    assert result.energy_fraction.min() == pytest.approx(-1)
+
+
+def test_local_speed_is_different_on_an_eccentric_orbit_and_escape_is_not_a_disk():
+    sim = tracers([1.0, 1.0, 1.0])
+    sim["vel"] *= np.array([0.5, 1.0, 3.0])[:, None]
+    f = StellarKinematics(field(), axis=(0, 0, 1))(sim)
+    np.testing.assert_allclose(f.epsilon_local, [0.5, 1, 3], atol=2e-6)
+    assert f.epsilon[0] > 0.6 and f.epsilon[1] == pytest.approx(1.0, abs=1e-6)
+    assert np.isnan(f.epsilon[2]) and f.reasons[f.reason[2]] == "unbound"
+
+
+def test_mixed_units_periodic_shift_rotation_and_portable_replay():
+    sim = tracers([0.8, 1.0, 0.1], [1.0, 2.0, 5.0])
+    sim.properties.update(a=0.5, h=0.7)
+    p = np.roll(np.asarray(sim["pos"]), 1, axis=1)
+    v = np.roll(np.asarray(sim["vel"]), 1, axis=1)
+    sim["pos"].units, sim["vel"].units = "pc a h^-1", "m s^-1"
+    sim["pos"][:] = np.remainder(p + 9, 10) * 1400
+    sim["vel"][:] = (v + [3, 4, 5]) * 1000
+    original = sim["pos"].copy()
+    calc = StellarKinematics(
+        field(),
+        center=SimArray([9000.0, 9000.0, 9000.0], "pc"),
+        bulk_velocity=(3, 4, 5),
+        axis=(1.0, 0.0, 0.0),
+        aperture="3000 pc",
+        box_size=10,
+    )
+    replay = CalculatorBase.from_key(calc.signature_key)
+    assert replay.signature_key == calc.signature_key
+    codec = ValueCodec(portable_only=True)
+    result = codec.decode(codec.encode(replay(sim)))
+    np.testing.assert_allclose(result.position, p[:2], atol=1e-11)
+    np.testing.assert_allclose(result.epsilon, [0.8, 1], atol=1e-6)
+    np.testing.assert_array_equal(sim["pos"], original)
+    assert len(result.orbits(result.ids[::-1], dt=0.02, steps=32).position) == 33
+    with pytest.raises(ValueError, match="IDs"):
+        result.orbits([6], dt=1, steps=3)
+
+
+def test_spin_cancellation_tilt_and_opposite_disks():
+    sim = tracers([-1.0, 1.0] * 100)
+    weak = StellarKinematics(field())(sim)
+    assert "weak_spin" in weak.warnings and not weak.valid.any()
+    assert np.isnan(weak.axis).all() and np.isnan(weak.jz).all()
+    np.testing.assert_allclose(weak.poles["eigenvalues"], [1, 0, 0])
+    np.testing.assert_allclose(weak.poles["fractions"], [0.5, 0.5])
+    assert "opposed_poles" in weak.warnings
+    fixed = StellarKinematics(field(), axis=(0, 0, 1))(sim)
+    assert fixed.valid.all() and "counter_rotation" in fixed.warnings
+    assert fixed.diagnostics["retrograde_fraction"] == pytest.approx(0.5)
+    tilted = StellarKinematics(field(), axis=(0, 1, 0))(sim)
+    np.testing.assert_allclose(tilted.epsilon, 0.0, atol=1e-9)
+    assert "inclined_motion" in tilted.warnings
+    assert "radial_motion" in StellarKinematics(field(), axis=(0, 0, 1))(tracers([0.0] * 10)).warnings
+
+
+def test_nonaxisymmetric_reference_uses_ring_average_and_reports_unresolved_modes():
+    model = fit_potential([[1, 0, 0], [-1, 0, 0]], [5e10, 5e10], scale_radius=1, lmax=2, nmax=0)
+    sim = tracers(np.ones(30))
+    sim["pos"][:] = [2, 0, 0]
+    sim["vel"][:] = [0, 180, 0]
+    f = StellarKinematics(model)(sim)
+    assert f.valid.all() and {"nonaxisymmetric_field", "strong_m2"}.issubset(f.warnings)
+    assert f.diagnostics["a2"] == pytest.approx(1.0)
+    # Independent finite differences on a densely sampled ring at an intermediate knot.
+    k = np.argmin(np.abs(np.asarray(f.curve["radius"]) - 2.0))
+    r = float(f.curve["radius"][k])
+    t = np.linspace(0.0, 2 * np.pi, 513, endpoint=False)
+    dirs = np.column_stack((np.sin(t), np.cos(t), np.zeros(len(t))))
+    lo, mid, hi = (np.asarray(model.compile(backend="numpy")(u * dirs)[0]).mean() for u in (r - 1e-5, r, r + 1e-5))
+    vc2 = r * (hi - lo) / 2e-5
+    assert float(f.curve["energy"][k]) == pytest.approx(mid + 0.5 * vc2, rel=1e-8)
+    assert "angular_aliasing" in StellarKinematics(model, nphi=4)(sim).warnings
+    with pytest.raises(ValueError, match="nphi"):
+        StellarKinematics(fit_potential([[1, 0, 0]], [1e10], lmax=4), nphi=4)(sim)
+    # Stored orbit checks cannot change when a caller mutates the input coefficients.
+    model.components[0]["coefficients"][:] = 0
+    assert np.any(f.potential.components[0]["coefficients"])
+
+
+def test_frequency_checks_use_query_order_and_known_circular_orbits():
+    f = StellarKinematics(field())(tracers([1.0, 1.0], [2.0, 3.0]))
+    omega = np.asarray(f.orbits(f.ids[::-1], dt=0.5, steps=2048).frequency_map().omega)
+    truth = np.sqrt(GM / np.array([3.0, 2.0])) / [5, 4]
+    np.testing.assert_allclose(omega[:, :2], np.column_stack((truth, truth)), rtol=4e-4)
+    assert np.isnan(omega[:, 2]).all()
+
+
+def test_degenerate_poles_and_radial_motion_do_not_define_a_preferred_orientation():
+    sim = tracers([1.0] * 6)
+    sim["pos"][:] = np.roll(np.tile(np.eye(3), (2, 1)), 1, axis=1)
+    sim["vel"][:] = 100 * np.roll(np.vstack((np.eye(3), -np.eye(3))), 2, axis=1)
+    f = StellarKinematics(field())(sim)
+    np.testing.assert_allclose(f.poles["eigenvalues"], 1 / 3)
+    assert f.poles["coverage"] == 1 and np.isnan(f.poles["axis"]).all()
+    assert "opposed_poles" not in f.warnings and not f.valid.any()
+    radial = StellarKinematics(field())(tracers([0.0] * 200))
+    assert not radial.valid.any() and radial.poles["coverage"] == 0
+
+
+def test_no_interpolation_across_a_turn_gap_or_absent_solution():
+    curve = {
+        "energy": np.array([-6.0, -2.0, -4.0, -1.0, np.nan, 1.0, 2.0]),
+        "jc": np.array([1.0, 2.0, 1.0, 4.0, np.nan, 5.0, 6.0]),
+        "radius": np.arange(1.0, 8.0),
+    }
+    jc, rc, local, ambiguous = lookup(curve, np.array([-7.0, -5.0, -3.0, -1.0, 0.0, 2.0]), np.arange(1.0, 7.0))
+    np.testing.assert_allclose(jc, [np.nan, 1.25, np.nan, 4.0, np.nan, 6.0], equal_nan=True)
+    assert ambiguous.tolist() == [False, False, True, False, False, False]
+    assert np.isnan(local[4]) and np.isnan(rc[2])
+    sim = tracers([1.0], [10.0])
+    f = StellarKinematics(field(), radii=[1, 2, 3])(sim)
+    assert f.reasons[f.reason[0]] == "no_circular_orbit"
+
+
+def test_bounded_field_does_not_discard_a_covered_particle():
+    from native_helpers import require_native
+
+    require_native()
+    sim = tracers([1.0, 1.0, 1.0], [1.0, 2.0, 7.0])
+    sim["pos"][1, 2] = 3.0
+    model = fit_cylindrical_potential(
+        [[0.0, 0.0, 0.0]],
+        [1e11],
+        radii=np.linspace(0, 5, 51),
+        heights=np.linspace(-1, 1, 31),
+        softening=0.5,
+        mmax=0,
+        nphi=1,
+        threads=1,
+    )
+    f = StellarKinematics(model, axis=(0, 0, 1))(sim)
+    assert np.isfinite(f.energy[0]) and np.isnan(f.energy[1:]).all()
+    assert f.reason[1:].tolist() == [1, 1]
+    assert np.isnan(f.epsilon_local[1:]).all()
+
+
+def test_tracer_filter_does_not_narrow_the_source_or_remove_wind_mass():
+    sim = pynbody.new(gas=3, dm=7, star=5)
+    sim["pos"] = SimArray(np.random.default_rng(6).normal(size=(15, 3)), "kpc")
+    sim["mass"] = SimArray(np.arange(1.0, 16.0) * 1e9, "Msol")
+    sim["vel"] = SimArray(np.ones((15, 3)), "km s^-1")
+    sim.star["iord"] = np.array([6, 7, 8, 9, 11], dtype=np.int64)
+    sim.star["aform"] = np.array([-1.0, 0.1, 0.2, 0.3, 0.4])
+    calc = StellarKinematics(
+        selection=FamilyFilter("star") & Sphere("30 kpc"),
+        formation_field="aform",
+        formation_kind="scale_factor",
+        axis=(0, 0, 1),
+    )
+    result = calc(sim)
+    assert result.source_counts == {"star": 5, "gas": 3, "dm": 7}
+    assert result.ids.tolist() == [7, 8, 9, 11]
+    assert result.potential.components[0]["mass"] == pytest.approx(120e9)
+    with pytest.raises(ValueError, match="full mass"):
+        calc.filter(FamilyFilter("star"))(sim)
+    with pytest.raises(ValueError, match="full mass"):
+        StellarKinematics()(sim.star)
+    measured = StellarKinematics(PotentialExpansion(2.0, lmax=0, nmax=0))(sim)
+    assert measured.potential.components[0]["count"] == 15
+    with pytest.raises(ValueError, match="common mass"):
+        StellarKinematics(PotentialExpansion().filter(FamilyFilter("star")))
+    with pytest.raises(ValueError, match="full mass"):
+        StellarKinematics(PotentialExpansion())(sim.star)
+
+
+def test_empty_selection_invalid_fields_and_parameters():
+    sim = tracers([1.0, 1.0])
+    assert not len(StellarKinematics(field(), selection=[False, False])(sim).ids)
+    for opts in (
+        {"axis": (0, 0, 0)},
+        {"min_spin": -1.0},
+        {"nphi": True},
+        {"aperture": 0.0},
+        {"selection": [0, 1]},
+        {"center": [1]},
+        {"radii": []},
+        {"energy_scale": -1.0},
+    ):
+        with pytest.raises(ValueError):
+            StellarKinematics(field(), **opts)(sim)
+    sim["iord"][1] = sim["iord"][0]
+    with pytest.raises(ValueError, match="unique"):
+        StellarKinematics(field())(sim)

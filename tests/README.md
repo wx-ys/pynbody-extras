@@ -13,6 +13,7 @@ with the contract for the boundary it crosses.
 | Calculator node or recipe | [Graph contracts](test_calculate_contract.py), [signature round trip](test_signature_roundtrip.py), [transform scopes](test_pipeline_branch_scopes.py) |
 | A profile or grid measurement | [Measurement composition](test_composable_measurements.py), [units](test_bin_scientific_units.py), [archived values](test_saved_bins.py) |
 | A physical quantity | [Inertia](test_inertia.py), [radial flux](test_radial_mass_flux.py), [galaxy populations](test_galaxy_populations.py) |
+| Stellar kinematic decomposition | [Orbital features](test_stellar_features.py), [estimators](test_stellar_estimators.py), [evolution](test_stellar_history.py), [workflow and replay](test_stellar_workflow.py) |
 | Image or native acceleration | [Pixel order](test_plot_image_bins.py), [extension availability](test_native_availability.py), [native comparisons](../cpp/README.md) |
 | Database, result versions and recovery | [SQL workflows](test_sql_workflows.py), [versions](test_result_versions.py), [recovery](test_database_member_recovery.py) |
 | Trees, studies and time series | [SubLink](test_sublink.py), [main branch](test_branch_study.py), [redshift alignment](test_study_redshift.py) |

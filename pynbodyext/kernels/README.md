@@ -23,6 +23,7 @@ missing-value conventions.
 | --- | --- |
 | Vector directions, annuli and orbital frequencies | [Vectors](vectors.py), [dynamics](dynamics.py), [radial mass](radial.py) |
 | Smooth fields and test particles | [Spherical expansion](_scf.py), [disk splines](_cylindrical.py), [integration](_orbits.py), [spectral lines](frequencies.py) |
+| Stellar kinematics | [Circular reference](_circularity.py), [membership](_stellar_classification.py), [reflection](_stellar_histograms.py), [mixtures](_stellar_mixture.py) and [Gaussian EM](_gaussian_em.py) |
 | Halo boundaries | [Local slopes](_steepening.py), [shell-integrated fits](_truncated.py), [turns](_passages.py) |
 | Grid assignment, interpolation and projected coverage | [Grids](grids.py), [coverage](coverage.py) |
 | Periodic potential Hessian, velocity shear and tidal invariants | [Cosmic web](cosmic_web.py) |

@@ -18,6 +18,7 @@ assert sample.counts.tolist() == [2, 1]
 | 多个时刻的骨架图 | [分支匹配与歧义](histories/filaments.py)、[测量指南](../../docs/filaments.zh-CN.md) |
 | 暗晕边界 | [首次轨道转向](histories/splashback.py)、[事件统计](histories/halo_boundary.py)和[密度测量](../../docs/splashback.zh-CN.md) |
 | 已定心粒子或已保存的势场 | [引力势拟合](potential.py)、[测试粒子轨道](orbits.py)和[频率图](frequencies.py) |
+| 恒星分解 | [测量结果](stellar.py)、[特征输入](_stellar_features.py)、[成分演化](histories/components.py) |
 | 相空间样本 | [质量密度和超额质量](phase_space.py)、[追踪的粒子群](histories/phase_space.py) |
 | 角动量 | [带符号的力矩与空间汇总](torque.py)、[时间预算](histories/angular_momentum.py) |
 | 投影结果 | [速度矩](kinematics.py)、[等光度线](photometry.py)、[谱线轮廓](line_profiles.py)和[光锥](lightcone.py) |
