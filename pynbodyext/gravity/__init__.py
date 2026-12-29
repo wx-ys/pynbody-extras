@@ -22,10 +22,19 @@ from pynbodyext.util.deps import GRAVITY_NATIVE_AVAILABLE
 __all__ = ["GRAVITY_NATIVE_AVAILABLE"]
 
 if GRAVITY_NATIVE_AVAILABLE:
+    from ._solver import GravityField, GravityResult
     from .base import Gravity, KernelKind
-    from .pyn_gravity import calculate_acceleration, calculate_potential
+    from .pyn_gravity import calculate_acceleration, calculate_gravity, calculate_potential
 
-    __all__ += ["Gravity", "KernelKind", "calculate_potential", "calculate_acceleration"]
+    __all__ += [
+        "Gravity",
+        "GravityField",
+        "GravityResult",
+        "KernelKind",
+        "calculate_gravity",
+        "calculate_potential",
+        "calculate_acceleration",
+    ]
 else:
     import warnings
 

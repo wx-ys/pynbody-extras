@@ -246,8 +246,9 @@ void accelerations_at_points_into(const Octree& tree, Vec3View points, double th
     evaluate_tree<Vec3>(tree, points, theta, out, particles);
 }
 
-void potentials_at_points_into(const Octree& tree, Vec3View points, double theta, double* out) {
-    evaluate_tree<double>(tree, points, theta, out);
+void potentials_at_points_into(const Octree& tree, Vec3View points, double theta, double* out,
+                               ParticleTargets particles) {
+    evaluate_tree<double>(tree, points, theta, out, particles);
 }
 
 void Octree::compute_accelerations(double theta, std::vector<Vec3>& out) const {

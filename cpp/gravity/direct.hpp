@@ -39,7 +39,8 @@ void direct_accelerations_into(Vec3View positions, ScalarView masses, ScalarView
                                std::optional<Vec3View> targets, std::optional<KernelKind> kernel, double* out,
                                ParticleTargets particles = {});
 void direct_potentials_into(Vec3View positions, ScalarView masses, ScalarView softenings,
-                            std::optional<Vec3View> targets, std::optional<KernelKind> kernel, double* out);
+                            std::optional<Vec3View> targets, std::optional<KernelKind> kernel, double* out,
+                            ParticleTargets particles = {});
 
 namespace detail {
 

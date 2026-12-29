@@ -26,7 +26,8 @@ void compute_accelerations_into(const Octree& tree, double theta, double* out);
 void compute_potentials_into(const Octree& tree, double theta, double* out);
 void accelerations_at_points_into(const Octree& tree, Vec3View points, double theta, double* out,
                                   ParticleTargets particles = {});
-void potentials_at_points_into(const Octree& tree, Vec3View points, double theta, double* out);
+void potentials_at_points_into(const Octree& tree, Vec3View points, double theta, double* out,
+                               ParticleTargets particles = {});
 
 namespace detail {
 

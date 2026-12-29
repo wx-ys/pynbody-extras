@@ -1,6 +1,6 @@
 """Adapt snapshot fields, target coordinates and softening lengths to the gravity solver."""
 
-from typing import Any, Literal
+from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
@@ -10,6 +10,7 @@ from pynbody.snapshot import SimSnap
 
 from pynbodyext.util.arrays import scaled_values
 
+from ._solver import GravityResult
 from .base import Gravity, KernelKind, TreeOptions
 
 
@@ -62,11 +63,102 @@ def _prepare_gravity(
     return solver, positions
 
 
+def calculate_gravity(
+    sim: SimSnap,
+    positions: NDArray[np.float64] | SimArray | None = None,
+    softening: NDArray[np.float64] | SimArray | float | None = None,
+    method: str = "tree",
+    threads: int = 0,
+    *,
+    kernel: KernelKind = KernelKind.No,
+    quantities: tuple[str, ...] | str = ("potential", "acceleration"),
+    source_indices: Any = None,
+    target_softening: Any = None,
+    **kwargs: Any,
+) -> GravityResult:
+    """Evaluate gravity in physical units for a snapshot and optional target positions.
+
+    Parameters
+    ----------
+    sim : SimSnap
+        Sources with positions and masses. Supply any cosmological conversion
+        context on this snapshot.
+    positions : array-like, optional
+        External coordinates (M, 3). Omit to evaluate the source particles.
+    softening : float or array-like, optional
+        Common or per-source lengths. Select the matching kernel explicitly.
+    method : str, optional
+        Numerical solver. The default is the isolated tree.
+    threads : int, optional
+        Native workers for this call. Zero inherits the runtime setting.
+    kernel : KernelKind, optional
+        Softening law. Spline lengths denote the full support radius.
+    quantities : str or tuple of str, optional
+        Select potential, acceleration and optionally tidal.
+    source_indices : integer array, optional
+        Source row to exclude per explicit target. Use -1 for an external point.
+    target_softening : array-like, optional
+        Length per explicit target. The larger length in each pair applies.
+    **kwargs
+        Gravity.prepare settings. Lengths without units use the position unit.
+
+    Returns
+    -------
+    GravityResult
+        Potential in km²/s², acceleration in km/s² and acceleration Jacobian
+        in s⁻². Unrequested fields are None. Diagnostics use source units.
+
+    Notes
+    -----
+    The snapshot supplies the scale factor and Hubble parameter needed to
+    convert comoving lengths. No Hubble flow or expansion term is added.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> from pynbodyext.gravity import calculate_gravity
+    >>> sim = pynbody.new(dm=1)
+    >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
+    >>> sim["mass"][:] = 1e9
+    >>> result = calculate_gravity(sim, [[1.0, 0.0, 0.0]], method="direct")
+    >>> assert result.acceleration[0, 0] < 0
+    """
+    tree = {key: kwargs.pop(key) for key in ("leaf_capacity", "multipole_order") if key in kwargs}
+    gravity, points = _prepare_gravity(sim, positions, softening, kernel, tree)
+    for key in ("box_size",):
+        if isinstance(kwargs.get(key), SimArray):
+            kwargs[key] = _coerce_softening(sim, kwargs[key])
+    result = gravity.solve(
+        points,
+        method=method,
+        threads=threads,
+        quantities=quantities,
+        source_indices=source_indices,
+        target_softening=_coerce_softening(sim, target_softening),
+        **kwargs,
+    )
+
+    def physical(values: np.ndarray | None, power: int, unit: str) -> SimArray | None:
+        if values is None:
+            return None
+        arr = SimArray(values, units.G * sim["mass"].units / sim["pos"].units ** power, copy=False)
+        arr.sim = sim
+        arr.convert_units(unit)
+        return arr
+
+    return GravityResult(
+        physical(result.potential, 1, "km**2 s**-2"),
+        physical(result.acceleration, 2, "km s**-2"),
+        physical(result.tidal, 3, "s**-2"),
+        result.diagnostics,
+    )
+
+
 def calculate_potential(
     sim: SimSnap,
     positions: NDArray[np.float64] | SimArray | None = None,
     softening: NDArray[np.float64] | SimArray | float | None = None,
-    method: Literal["direct", "tree"] = "tree",
+    method: str = "tree",
     threads: int = 0,
     *,
     kernel: KernelKind = KernelKind.No,
@@ -128,38 +220,28 @@ def calculate_potential(
     >>> from pynbodyext.gravity import calculate_potential, KernelKind
     >>> sim = pynbody.new(dm=2)
     >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
-    >>> sim["pos"][:, 0] = [-1., 1.]
+    >>> sim["pos"][:, 0] = [-1.0, 1.0]
     >>> sim["mass"][:] = 1e7
-    >>> target = np.array([[3., 0., 0.]])
+    >>> target = np.array([[3.0, 0.0, 0.0]])
     >>> pot = calculate_potential(sim, positions=target, method="direct", threads=1)
     >>> tree = calculate_potential(sim, positions=target, method="tree", theta=0.6, threads=1)
     >>> assert float(pot.flat[0]) < 0
     >>> np.testing.assert_allclose(tree, pot, rtol=1e-6)
-    >>> soft = calculate_potential(sim, positions=target, softening=0.02,
-    ...     kernel=KernelKind.Plummer, method="tree", threads=1)
+    >>> soft = calculate_potential(
+    ...     sim, positions=target, softening=0.02, kernel=KernelKind.Plummer, method="tree", threads=1
+    ... )
     >>> assert np.isfinite(soft).all()
     """
-    grav_helper, positions = _prepare_gravity(sim, positions, softening, kernel, kwargs)
-
-    if method == "direct":
-        pot = grav_helper.direct_potentials(positions, threads)
-    elif method == "tree":
-        theta = kwargs.get("theta", 0.7)
-        pot = grav_helper.tree_potentials(positions, theta, threads)
-    else:
-        raise ValueError(f"Unknown method: {method}")
-
-    res = SimArray(pot, units.G * sim["mass"].units / sim["pos"].units, copy=False)
-    res.sim = sim
-    res.convert_units("km**2 s**-2")
-    return res
+    return calculate_gravity(
+        sim, positions, softening, method, threads, kernel=kernel, quantities="potential", **kwargs
+    ).potential
 
 
 def calculate_acceleration(
     sim: SimSnap,
     positions: NDArray[np.float64] | SimArray | None = None,
     softening: NDArray[np.float64] | SimArray | float | None = None,
-    method: Literal["direct", "tree"] = "tree",
+    method: str = "tree",
     threads: int = 0,
     *,
     kernel: KernelKind = KernelKind.No,
@@ -221,28 +303,18 @@ def calculate_acceleration(
     >>> from pynbodyext.gravity import calculate_acceleration, KernelKind
     >>> sim = pynbody.new(dm=2)
     >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
-    >>> sim["pos"][:, 0] = [-1., 1.]
+    >>> sim["pos"][:, 0] = [-1.0, 1.0]
     >>> sim["mass"][:] = 1e7
-    >>> target = np.array([[3., 0., 0.]])
+    >>> target = np.array([[3.0, 0.0, 0.0]])
     >>> acc = calculate_acceleration(sim, positions=target, method="direct", threads=1)
     >>> tree = calculate_acceleration(sim, positions=target, method="tree", theta=0.6, threads=1)
     >>> assert float(acc.flat[0]) < 0
     >>> np.testing.assert_allclose(tree, acc, rtol=1e-6)
-    >>> soft = calculate_acceleration(sim, positions=target, softening=0.02,
-    ...     kernel=KernelKind.Spline, method="tree", threads=1)
+    >>> soft = calculate_acceleration(
+    ...     sim, positions=target, softening=0.02, kernel=KernelKind.Spline, method="tree", threads=1
+    ... )
     >>> assert np.isfinite(soft).all()
     """
-    grav_helper, positions = _prepare_gravity(sim, positions, softening, kernel, kwargs)
-
-    if method == "direct":
-        acc = grav_helper.direct_accelerations(positions, threads)
-    elif method == "tree":
-        theta = kwargs.get("theta", 0.7)
-        acc = grav_helper.tree_accelerations(positions, theta, threads)
-    else:
-        raise ValueError(f"Unknown method: {method}")
-
-    res = SimArray(acc, units.G * sim["mass"].units / sim["pos"].units ** 2, copy=False)
-    res.sim = sim
-    res.convert_units("km s**-2")
-    return res
+    return calculate_gravity(
+        sim, positions, softening, method, threads, kernel=kernel, quantities="acceleration", **kwargs
+    ).acceleration

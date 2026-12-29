@@ -1,0 +1,240 @@
+"""Fixed-source gravity queries, shared target semantics and numerical results."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any
+
+import numpy as np
+
+from pynbodyext import _native
+from pynbodyext.util.arrays import box_length
+
+if TYPE_CHECKING:
+    from numpy.typing import ArrayLike
+
+    from .base import Gravity
+
+_SHAPES = {"potential": (), "acceleration": (3,), "tidal": (3, 3)}
+
+
+@dataclass(frozen=True)
+class GravityResult:
+    """Gravity observables in target order, with the numerical configuration.
+
+    Unrequested fields are None. The tidal tensor is the acceleration
+    Jacobian, with shape (M, 3, 3). The array interface uses G = 1.
+    The snapshot adapter returns physical SimArrays.
+
+    Examples
+    --------
+    >>> from pynbodyext.gravity import Gravity
+    >>> result = Gravity([[0, 0, 0]], [2.]).solve([[1., 0., 0.]], method="direct")
+    >>> assert result.potential[0] == -2 and result.acceleration[0, 0] == -2
+    >>> assert result.tidal is None
+    """
+
+    potential: np.ndarray | None
+    acceleration: np.ndarray | None
+    tidal: np.ndarray | None
+    diagnostics: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class Targets:
+    """A borrowed batch. Only implicit targets represent a full self query."""
+
+    points: np.ndarray
+    rows: np.ndarray | None
+    lengths: np.ndarray | None
+    internal: bool
+
+    def slice(self, start: int, stop: int) -> Targets:
+        return Targets(
+            self.points[start:stop],
+            None if self.rows is None else self.rows[start:stop],
+            None if self.lengths is None else self.lengths[start:stop],
+            False,
+        )
+
+
+def integer(value: Any, name: str, low: int, high: int = 2**31 - 1) -> int:
+    """Validate an integer before conversion to a native size or thread count."""
+    if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer)) or not low <= value <= high:
+        raise ValueError(f"{name} must be an integer in [{low}, {high}].")
+    return int(value)
+
+
+def scalar(value: Any, name: str, *, positive: bool = False) -> float:
+    """Return a finite numerical setting in source units."""
+    if (
+        isinstance(value, (bool, np.bool_))
+        or not isinstance(value, (int, float, np.floating, np.integer))
+        or not np.isfinite(value)
+        or value < 0
+        or (positive and value == 0)
+    ):
+        raise ValueError(f"{name} must be finite and {'positive' if positive else 'nonnegative'}.")
+    return float(value)
+
+
+def _targets(gravity: Gravity, points: ArrayLike | None, rows: ArrayLike | None, h: ArrayLike | None) -> Targets:
+    if points is None:
+        if rows is not None or h is not None:
+            raise ValueError("Supply explicit positions for particle target options.")
+        lengths = (
+            None if gravity.softening is None else np.require(gravity.softening, dtype=float, requirements=["C", "A"])
+        )
+        return Targets(gravity.pos, np.arange(len(gravity.pos), dtype=np.int64), lengths, True)
+    p = np.asarray(points)
+    if (
+        p.ndim != 2
+        or p.shape[1] != 3
+        or p.dtype.kind not in "iuf"
+        or not np.all(np.isfinite(p))
+        or np.ma.is_masked(points)
+    ):
+        raise ValueError("positions must contain finite real coordinates with shape (M, 3).")
+    metadata = gravity._target_options(p, rows, h)
+    matched = metadata.get("source_indices")
+    lengths = metadata.get("target_softening")
+    if matched is not None:
+        if matched.shape != (len(p),) or np.any(matched < -1) or np.any(matched >= len(gravity.pos)):
+            raise ValueError("source_indices must have one valid source row or -1 per target.")
+        mask = matched >= 0
+        if not np.array_equal(p[mask], gravity.pos[matched[mask]]):
+            raise ValueError("source_indices must match target positions.")
+    if lengths is not None and (lengths.shape != (len(p),) or not np.isfinite(lengths).all() or np.any(lengths < 0)):
+        raise ValueError("target_softening must have one finite nonnegative length per target.")
+    return Targets(p, matched, lengths, False)
+
+
+class GravityField:
+    """Prepared solver for one set of sources and numerical choices.
+
+    Construct with Gravity.prepare. Keep the solver's own arrays unchanged
+    between queries. The constructor of Gravity copies input arrays.
+
+    Examples
+    --------
+    >>> from pynbodyext.gravity import Gravity
+    >>> field = Gravity([[0., 0., 0.]], [1.]).prepare(method="tree")
+    >>> assert field.evaluate([[2., 0., 0.]]).potential[0] == -0.5
+    >>> assert field.evaluate([[1., 0., 0.]], quantities="tidal").tidal[0, 0, 0] == 2
+    """
+
+    def __init__(
+        self,
+        gravity: Gravity,
+        method: str,
+        *,
+        boundary: str | None = None,
+        box_size: float | None = None,
+        threads: int = 0,
+        block_size: int | None = None,
+        theta: float = 0.7,
+        leaf_capacity: int | None = None,
+        multipole_order: int | None = None,
+    ) -> None:
+        if method not in ("direct", "tree"):
+            raise ValueError(f"Unknown method: {method}")
+        default = "nearest_image" if method == "direct" and box_size is not None else "isolated"
+        if boundary is None:
+            boundary = default
+        if boundary != default or (boundary == "isolated" and box_size is not None):
+            raise ValueError(f"Incompatible method={method}, boundary={boundary} and box_size.")
+        self.box = None if box_size is None else box_length(box_size)
+        self.method = method
+        self.gravity = gravity
+        self.threads = integer(threads, "threads", 0)
+        self.block_size = None if block_size is None else integer(block_size, "block_size", 1)
+        self.theta = scalar(theta, "theta")
+        defaults = gravity.tree_options
+        capacity = integer(defaults.leaf_capacity if leaf_capacity is None else leaf_capacity, "leaf_capacity", 1)
+        order = integer(
+            defaults.multipole_order if multipole_order is None else multipole_order, "multipole_order", 0, 5
+        )
+        if not np.isfinite(gravity.pos).all() or not np.isfinite(gravity.mass).all() or np.any(gravity.mass < 0):
+            raise ValueError("Gravity requires finite positions and finite nonnegative masses.")
+        if gravity.softening is not None:
+            if defaults.kernel.value is None:
+                raise ValueError("softenings require an explicit kernel")
+            if not np.isfinite(gravity.softening).all() or np.any(gravity.softening < 0):
+                raise ValueError("Source softening must be finite and nonnegative")
+        self.diagnostics: dict[str, Any] = {
+            "method": method,
+            "boundary": boundary,
+            "box_size": self.box,
+            "kernel": defaults.kernel.name,
+            "sources": len(gravity.pos),
+            "threads": self.threads,
+            "block_size": self.block_size,
+            "gauge": "infinity" if boundary == "isolated" else "nearest_image",
+        }
+        self.tree = None
+        if method == "tree" and len(gravity.pos):
+            self.tree = gravity.get_tree(capacity, order)
+            self.diagnostics.update(theta=min(1.0, self.theta), leaf_capacity=capacity, multipole_order=order)
+
+    def evaluate(
+        self,
+        positions: ArrayLike | None = None,
+        *,
+        source_indices: ArrayLike | None = None,
+        target_softening: ArrayLike | None = None,
+        quantities: tuple[str, ...] | str = ("potential", "acceleration"),
+    ) -> GravityResult:
+        """Evaluate one or more observables without rebuilding the sources.
+
+        Omit positions for self gravity. Explicit targets use their own
+        softening floor and exclude only identified rows. Request "tidal"
+        for the acceleration Jacobian.
+        """
+        names = (quantities,) if isinstance(quantities, str) else tuple(quantities)
+        if not names or len(set(names)) != len(names) or not set(names) <= _SHAPES.keys():
+            raise ValueError("quantities must select distinct potential, acceleration or tidal fields.")
+        targets = _targets(self.gravity, positions, source_indices, target_softening)
+        n = len(targets.points)
+        diagnostics = dict(self.diagnostics, targets=n, self_query=targets.internal, quantities=names)
+        if self.method == "tree" and "tidal" in names:
+            diagnostics["tidal_method"] = "direct"
+        if not len(self.gravity.pos) or not n:
+            values = {name: np.zeros((n, *_SHAPES[name])) for name in names}
+        elif self.block_size is None or self.block_size >= n:
+            values = self._batch(targets, names)
+        else:
+            values = {name: np.empty((n, *_SHAPES[name])) for name in names}
+            for start in range(0, n, self.block_size):
+                stop = min(n, start + self.block_size)
+                batch = self._batch(targets.slice(start, stop), names)
+                for name in names:
+                    values[name][start:stop] = batch[name]
+        return GravityResult(values.get("potential"), values.get("acceleration"), values.get("tidal"), diagnostics)
+
+    def _batch(self, targets: Targets, names: tuple[str, ...]) -> dict[str, np.ndarray]:
+        g = self.gravity
+        p, rows, h = targets.points, targets.rows, targets.lengths
+        result = {}
+        if "tidal" in names:
+            phi, acc, tensor = _native.direct_field(
+                g.pos, g.mass, g.softening, g.tree_options.kernel.value, p, rows, h, self.box or 0.0, self.threads, True
+            )
+            result["tidal"] = tensor
+            if self.method == "direct":
+                return {k: v for k, v in zip(_SHAPES, (phi, acc, tensor), strict=True) if k in names}
+        for name in names:
+            if name == "tidal":
+                continue
+            key = name + "s"
+            if self.tree is not None:
+                if targets.internal:
+                    result[name] = getattr(self.tree, "compute_" + key)(self.theta, self.threads)
+                else:
+                    result[name] = getattr(self.tree, key + "_at_points")(p, self.theta, self.threads, rows, h)
+            else:
+                direct = getattr(g, "direct_" + key)
+                if targets.internal and self.box is None:
+                    result[name] = direct(threads=self.threads)
+                else:
+                    result[name] = direct(p, self.threads, source_indices=rows, target_softening=h, box_size=self.box)
+        return result

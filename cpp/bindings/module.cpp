@@ -19,6 +19,7 @@
 
 #include "gravity/octree.hpp"
 #include "gravity/direct.hpp"
+#include "gravity/field.hpp"
 #include "gravity/traversal.hpp"
 #include "gravity/kernel.hpp"
 #include "gravity/vec3.hpp"
@@ -210,7 +211,7 @@ struct PyOctree {
         return evaluate<Acceleration>(view.size(), threads, [&](double* out) {
             std::shared_lock lock(mutex);
             if constexpr (Acceleration) accelerations_at_points_into(inner, view, theta, out, data);
-            else potentials_at_points_into(inner, view, theta, out);
+            else potentials_at_points_into(inner, view, theta, out, data);
         });
     }
 };
@@ -231,7 +232,7 @@ static py::array_t<double> direct(PyArr& positions, PyArr* targets, OptionalArra
     const auto n = tgt && pos.size() ? tgt->size() : pos.size();
     return evaluate<Acceleration>(n, threads, [&](double* out) {
         if constexpr (Acceleration) direct_accelerations_into(pos, mv, sv, tgt, kind, out, data);
-        else direct_potentials_into(pos, mv, sv, tgt, kind, out);
+        else direct_potentials_into(pos, mv, sv, tgt, kind, out, data);
     });
 }
 
@@ -239,6 +240,41 @@ template<bool Acceleration>
 static py::array_t<double> direct_self(PyArr positions, OptionalArray masses, size_t threads,
                                        OptionalArray softenings, std::optional<uint8_t> kernel) {
     return direct<Acceleration>(positions, nullptr, masses, threads, softenings, kernel);
+}
+
+template<bool Acceleration>
+static py::array_t<double> direct_points(PyArr positions, PyArr targets, OptionalArray masses,
+                                        size_t threads, OptionalArray h, std::optional<uint8_t> kernel,
+                                        OptionalArray rows, OptionalArray lengths, double box) {
+    return direct<Acceleration>(positions, &targets, masses, threads, h, kernel, rows, lengths, box);
+}
+
+template<class Compute>
+static py::tuple evaluate_field(size_t count, size_t threads, bool tidal, Compute compute) {
+    const auto n = static_cast<py::ssize_t>(count);
+    constexpr py::ssize_t three = 3;
+    py::array_t<double> phi(n), acc({n, three}), tensor({tidal ? n : 0, three, three});
+    FieldOutput out{phi.mutable_data(), acc.mutable_data(), tidal ? tensor.mutable_data() : nullptr};
+    {
+        py::gil_scoped_release release;
+#ifdef _OPENMP
+        ThreadOverride limit(threads);
+#else
+        (void)threads;
+#endif
+        compute(out);
+    }
+    return py::make_tuple(phi, acc, tensor);
+}
+
+static Sources source_view(PyArr& pos, OptionalArray& masses, OptionalArray& lengths,
+                           std::optional<uint8_t> kernel) {
+    auto xyz = triples(pos, "positions");
+    auto m = column(masses, "masses", xyz.size());
+    auto h = column(lengths, "softenings", xyz.size());
+    if (lengths && !kernel) throw py::value_error("softenings require an explicit kernel");
+    if (h) for (size_t j = 0; j < xyz.size(); ++j) check_softening(h[j]);
+    return {xyz, m, h, parse_kernel_opt(kernel).value_or(KernelKind::Plummer)};
 }
 
 PYBIND11_MODULE(_native, m) {
@@ -261,10 +297,9 @@ PYBIND11_MODULE(_native, m) {
         .def("accelerations_at_points", &PyOctree::at_points<true>, py::arg("points"),
              py::arg("theta"), py::arg("threads") = 0, py::arg("source_indices") = py::none(),
              py::arg("target_softening") = py::none())
-        .def("potentials_at_points", [](PyOctree& tree, PyArr p, double theta, size_t threads) {
-            return tree.at_points<false>(p, theta, threads);
-        }, py::arg("points"),
-             py::arg("theta"), py::arg("threads") = 0);
+        .def("potentials_at_points", &PyOctree::at_points<false>, py::arg("points"),
+             py::arg("theta"), py::arg("threads") = 0, py::arg("source_indices") = py::none(),
+             py::arg("target_softening") = py::none());
 
     m.def("direct_accelerations_py", &direct_self<true>, py::arg("positions"),
           py::arg("masses") = py::none(), py::arg("threads") = 0, py::arg("softenings") = py::none(),
@@ -272,20 +307,25 @@ PYBIND11_MODULE(_native, m) {
     m.def("direct_potentials_py", &direct_self<false>, py::arg("positions"),
           py::arg("masses") = py::none(), py::arg("threads") = 0, py::arg("softenings") = py::none(),
           py::arg("kernel") = py::none());
-    m.def("direct_accelerations_at_points_py", [](PyArr pos, PyArr targets, OptionalArray masses,
-              size_t threads, OptionalArray h, std::optional<uint8_t> kernel, OptionalArray rows,
-              OptionalArray lengths, double box) {
-              return direct<true>(pos, &targets, masses, threads, h, kernel, rows, lengths, box);
-          },
-          py::arg("positions"), py::arg("targets"), py::arg("masses") = py::none(),
-          py::arg("threads") = 0, py::arg("softenings") = py::none(), py::arg("kernel") = py::none(),
-          py::arg("source_indices") = py::none(), py::arg("target_softening") = py::none(), py::arg("box_size") = 0.0);
-    m.def("direct_potentials_at_points_py", [](PyArr pos, PyArr targets, OptionalArray masses,
-              size_t threads, OptionalArray h, std::optional<uint8_t> kernel) {
-              return direct<false>(pos, &targets, masses, threads, h, kernel);
-          }, py::arg("positions"),
-          py::arg("targets"), py::arg("masses") = py::none(), py::arg("threads") = 0,
-          py::arg("softenings") = py::none(), py::arg("kernel") = py::none());
+    const auto bind_points = [&](const char* name, auto compute) {
+        m.def(name, compute, py::arg("positions"), py::arg("targets"), py::arg("masses") = py::none(),
+              py::arg("threads") = 0, py::arg("softenings") = py::none(), py::arg("kernel") = py::none(),
+              py::arg("source_indices") = py::none(), py::arg("target_softening") = py::none(),
+              py::arg("box_size") = 0.0);
+    };
+    bind_points("direct_accelerations_at_points_py", &direct_points<true>);
+    bind_points("direct_potentials_at_points_py", &direct_points<false>);
+
+    m.def("direct_field", [](PyArr pos, OptionalArray masses, OptionalArray h,
+                std::optional<uint8_t> kernel, PyArr points, OptionalArray rows, OptionalArray lengths,
+                double box, size_t threads, bool tidal) {
+        auto sources = source_view(pos, masses, h, kernel);
+        auto targets = triples(points, "points");
+        auto meta = particle_targets(sources.positions, targets, rows, lengths, box);
+        return evaluate_field(targets.size(), threads, tidal, [&](FieldOutput out) {
+            direct_field(sources, targets, meta, out);
+        });
+    });
 
     image::register_scatter(m);
     image::register_isophotes(m);

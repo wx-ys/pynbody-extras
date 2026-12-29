@@ -214,8 +214,9 @@ void direct_accelerations_into(Vec3View positions, ScalarView masses, ScalarView
 }
 
 void direct_potentials_into(Vec3View positions, ScalarView masses, ScalarView softenings,
-                            std::optional<Vec3View> targets, std::optional<KernelKind> kernel, double* out) {
-    direct_into<PotAccumulator>(positions, masses, softenings, targets, kernel, out);
+                            std::optional<Vec3View> targets, std::optional<KernelKind> kernel, double* out,
+                            ParticleTargets particles) {
+    direct_into<PotAccumulator>(positions, masses, softenings, targets, kernel, out, particles);
 }
 
 template <typename A>

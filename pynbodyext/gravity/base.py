@@ -62,6 +62,8 @@ except ImportError as exc:  # pragma: no cover
 
 from pynbodyext.log import logger
 
+from ._solver import GravityField, GravityResult
+
 if TYPE_CHECKING:
     from numpy.typing import ArrayLike, NDArray
 
@@ -264,6 +266,39 @@ class Gravity:
         self.tree_options = TreeOptions(leaf_capacity, multipole_order, kernel=KernelKind(kernel))
         self._tree: None | _Octree = None  # Lazy initialization
 
+    def _target_options(self, positions: ArrayLike, rows: ArrayLike | None, h: ArrayLike | None) -> dict[str, Any]:
+        return _particle_targets(positions, self.tree_options.kernel, rows, h)
+
+    def prepare(self, method: str = "tree", **options: Any) -> GravityField:
+        """Build a fixed field for repeated queries with one numerical configuration.
+
+        Keep the returned field and call its evaluate method on each target
+        batch. Tree defaults inherit this solver's construction options.
+        A direct query with box_size uses nearest images.
+        """
+        return GravityField(self, method, **options)
+
+    def solve(
+        self,
+        positions: ArrayLike | None = None,
+        *,
+        method: str = "tree",
+        quantities: tuple[str, ...] | str = ("potential", "acceleration"),
+        source_indices: ArrayLike | None = None,
+        target_softening: ArrayLike | None = None,
+        **options: Any,
+    ) -> GravityResult:
+        """Return selected observables and diagnostics for one batch of targets.
+
+        Default targets are the source particles with the self term removed.
+        Pass explicit positions for external points. Optional source_indices
+        identify matching particles and target_softening sets pairwise floors.
+        Use prepare to retain expensive field construction across calls.
+        """
+        return self.prepare(method, **options).evaluate(
+            positions, quantities=quantities, source_indices=source_indices, target_softening=target_softening
+        )
+
     def get_tree(
         self, leaf_capacity: int | None = None, multipole_order: int | None = None, kernel: KernelKind | None = None
     ) -> _Octree:
@@ -298,7 +333,14 @@ class Gravity:
         return self._tree
 
     def direct_potentials(
-        self, positions: NDArray[np.float64] | None = None, threads: int = 0, kernel: KernelKind | None = None
+        self,
+        positions: NDArray[np.float64] | None = None,
+        threads: int = 0,
+        kernel: KernelKind | None = None,
+        *,
+        source_indices: ArrayLike | None = None,
+        target_softening: ArrayLike | None = None,
+        box_size: float | None = None,
     ) -> NDArray[np.float64]:
         """Compute gravitational potentials using direct summation.
 
@@ -310,6 +352,15 @@ class Gravity:
             Number of threads (0 uses all available).
         kernel : KernelKind or None, optional
             Override kernel for this call. If None, uses the instance default.
+        source_indices : integer array (M,), optional
+            Exclude this source row per explicit target, or -1 for an external
+            point. Matched positions must agree exactly.
+        target_softening : array (M,), optional
+            Nonnegative lengths for explicit targets. Use the larger length of
+            each pair. Omit to use source lengths alone.
+        box_size : float, optional
+            Positive period for nearest-image displacement of explicit targets.
+            No long-range lattice sum is included.
 
         Returns
         -------
@@ -341,11 +392,11 @@ class Gravity:
         >>> pot_plummer = g.direct_potentials(kernel=KernelKind.Plummer)
         """
         k = self.tree_options.kernel if kernel is None else KernelKind(kernel)
+        options = _particle_targets(positions, k, source_indices, target_softening, box_size)
         if positions is None:
             return _direct_potentials_py(self.pos, self.mass, threads, self.softening, k.value)
         pos = np.asarray(positions)
-        assert pos.ndim == 2 and pos.shape[1] == 3, "positions must be of shape (N, 3)"
-        return _direct_potentials_at_points_py(self.pos, pos, self.mass, threads, self.softening, k.value)
+        return _direct_potentials_at_points_py(self.pos, pos, self.mass, threads, self.softening, k.value, **options)
 
     def direct_accelerations(
         self,
@@ -419,6 +470,9 @@ class Gravity:
         leaf_capacity: int | None = None,
         multipole_order: int | None = None,
         kernel: KernelKind | None = None,
+        *,
+        source_indices: ArrayLike | None = None,
+        target_softening: ArrayLike | None = None,
     ) -> NDArray[np.float64]:
         """Compute potentials using the TreeBH (Barnes–Hut) solver.
 
@@ -437,6 +491,12 @@ class Gravity:
             Override the multipole order. None uses the instance default.
         kernel : KernelKind or None, optional
             Override the kernel. None uses the instance default.
+        source_indices : integer array (M,), optional
+            Exclude this source row per explicit target, or -1 for an external
+            point. Matched positions must agree exactly.
+        target_softening : array (M,), optional
+            Nonnegative lengths for explicit targets. Use the larger length of
+            each pair. Omit to use source lengths alone.
 
         Returns
         -------
@@ -470,12 +530,13 @@ class Gravity:
 
         >>> pot_plum = g.tree_potentials(kernel=KernelKind.Plummer)
         """
+        k = self.tree_options.kernel if kernel is None else KernelKind(kernel)
+        options = _particle_targets(positions, k, source_indices, target_softening)
         tree = self.get_tree(leaf_capacity=leaf_capacity, multipole_order=multipole_order, kernel=kernel)
         if positions is None:
             return tree.compute_potentials(theta, threads)
         pos = np.asarray(positions)
-        assert pos.ndim == 2 and pos.shape[1] == 3, "positions must be of shape (N, 3)"
-        return tree.potentials_at_points(pos, theta, threads)
+        return tree.potentials_at_points(pos, theta, threads, **options)
 
     def tree_accelerations(
         self,
