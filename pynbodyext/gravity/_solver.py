@@ -10,6 +10,8 @@ import numpy as np
 from pynbodyext import _native
 from pynbodyext.util.arrays import box_length
 
+from ._validation import integer, scalar
+
 if TYPE_CHECKING:
     from numpy.typing import ArrayLike
 
@@ -29,7 +31,7 @@ class GravityResult:
     Examples
     --------
     >>> from pynbodyext.gravity import Gravity
-    >>> result = Gravity([[0, 0, 0]], [2.]).solve([[1., 0., 0.]], method="direct")
+    >>> result = Gravity([[0, 0, 0]], [2.0]).solve([[1.0, 0.0, 0.0]], method="direct")
     >>> assert result.potential[0] == -2 and result.acceleration[0, 0] == -2
     >>> assert result.tidal is None
     """
@@ -56,26 +58,6 @@ class Targets:
             None if self.lengths is None else self.lengths[start:stop],
             False,
         )
-
-
-def integer(value: Any, name: str, low: int, high: int = 2**31 - 1) -> int:
-    """Validate an integer before conversion to a native size or thread count."""
-    if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer)) or not low <= value <= high:
-        raise ValueError(f"{name} must be an integer in [{low}, {high}].")
-    return int(value)
-
-
-def scalar(value: Any, name: str, *, positive: bool = False) -> float:
-    """Return a finite numerical setting in source units."""
-    if (
-        isinstance(value, (bool, np.bool_))
-        or not isinstance(value, (int, float, np.floating, np.integer))
-        or not np.isfinite(value)
-        or value < 0
-        or (positive and value == 0)
-    ):
-        raise ValueError(f"{name} must be finite and {'positive' if positive else 'nonnegative'}.")
-    return float(value)
 
 
 def _targets(gravity: Gravity, points: ArrayLike | None, rows: ArrayLike | None, h: ArrayLike | None) -> Targets:
@@ -118,9 +100,9 @@ class GravityField:
     Examples
     --------
     >>> from pynbodyext.gravity import Gravity
-    >>> field = Gravity([[0., 0., 0.]], [1.]).prepare(method="tree")
-    >>> assert field.evaluate([[2., 0., 0.]]).potential[0] == -0.5
-    >>> assert field.evaluate([[1., 0., 0.]], quantities="tidal").tidal[0, 0, 0] == 2
+    >>> field = Gravity([[0.0, 0.0, 0.0]], [1.0]).prepare(method="tree")
+    >>> assert field.evaluate([[2.0, 0.0, 0.0]]).potential[0] == -0.5
+    >>> assert field.evaluate([[1.0, 0.0, 0.0]], quantities="tidal").tidal[0, 0, 0] == 2
     """
 
     def __init__(
@@ -135,10 +117,18 @@ class GravityField:
         theta: float = 0.7,
         leaf_capacity: int | None = None,
         multipole_order: int | None = None,
+        split_scale: float | None = None,
+        tolerance: float | None = None,
     ) -> None:
-        if method not in ("direct", "tree"):
+        if method not in ("direct", "tree", "ewald"):
             raise ValueError(f"Unknown method: {method}")
         default = "nearest_image" if method == "direct" and box_size is not None else "isolated"
+        if method == "ewald":
+            default = "periodic"
+            if box_size is None:
+                raise ValueError("Periodic gravity requires an explicit box_size for the supplied distribution.")
+        elif split_scale is not None or tolerance is not None:
+            raise ValueError("split_scale and tolerance require a split Green function.")
         if boundary is None:
             boundary = default
         if boundary != default or (boundary == "isolated" and box_size is not None):
@@ -169,8 +159,16 @@ class GravityField:
             "sources": len(gravity.pos),
             "threads": self.threads,
             "block_size": self.block_size,
-            "gauge": "infinity" if boundary == "isolated" else "nearest_image",
+            "gauge": {"isolated": "infinity", "nearest_image": "nearest_image", "periodic": "zero_mean"}[boundary],
         }
+        self.backend: Any = None
+        if method == "ewald":
+            from ._ewald import Ewald
+
+            assert self.box is not None
+            tol = 1e-12 if tolerance is None else tolerance
+            self.backend = Ewald(gravity, self.box, self.threads, split_scale, tol)
+            self.diagnostics.update(self.backend.diagnostics)
         self.tree = None
         if method == "tree" and len(gravity.pos):
             self.tree = gravity.get_tree(capacity, order)
@@ -212,12 +210,26 @@ class GravityField:
         return GravityResult(values.get("potential"), values.get("acceleration"), values.get("tidal"), diagnostics)
 
     def _batch(self, targets: Targets, names: tuple[str, ...]) -> dict[str, np.ndarray]:
+        if self.backend is not None:
+            outputs = self.backend.evaluate(targets, "tidal" in names)
+            return {k: v for k, v in zip(_SHAPES, outputs, strict=True) if k in names}
         g = self.gravity
         p, rows, h = targets.points, targets.rows, targets.lengths
         result = {}
         if "tidal" in names:
-            phi, acc, tensor = _native.direct_field(
-                g.pos, g.mass, g.softening, g.tree_options.kernel.value, p, rows, h, self.box or 0.0, self.threads, True
+            phi, acc, tensor = _native.particle_field(
+                g.pos,
+                g.mass,
+                g.softening,
+                g.tree_options.kernel.value,
+                p,
+                rows,
+                h,
+                self.box or 0.0,
+                self.threads,
+                True,
+                0.0,
+                0.0,
             )
             result["tidal"] = tensor
             if self.method == "direct":

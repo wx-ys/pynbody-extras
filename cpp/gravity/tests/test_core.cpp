@@ -13,6 +13,7 @@
 #include "gravity/vec3.hpp"
 #include "gravity/common.hpp"
 #include "gravity/kernel.hpp"
+#include "gravity/periodic.hpp"
 #include "gravity/direct.hpp"
 #include "gravity/octree.hpp"
 #include "gravity/traversal.hpp"
@@ -558,7 +559,30 @@ static void test_softened_node_queries() {
     }
 }
 
+static void test_screened_kernel() {
+    using namespace gravity;
+    constexpr double alpha = 2.25, h = 0.73;
+    // Smooth self subtraction, including transverse tidal eigenvalues.
+    const auto central = short_green({}, h, KernelKind::CubicSplineW2, alpha, true, true);
+    const auto softened = short_green({}, h, KernelKind::CubicSplineW2, alpha, false, true);
+    CHECK_NEAR(central.g, -2*alpha/std::sqrt(std::acos(-1.0)), 1e-14);
+    CHECK_NEAR(softened.g - central.g, 2.8/h, 1e-14);
+    CHECK_NEAR(softened.d1 - central.d1, -32/(3*h*h*h), 1e-13);
+    for (double r : {0.13, 0.5*h, h, 1.2}) {
+        for (auto law : {KernelKind::Plummer, KernelKind::CubicSplineW2}) {
+            const auto sample = [&](double x) {
+                return short_green({x,0,0}, h, law, alpha, false, true);
+            };
+            const double dx = 1e-6;
+            const auto left = sample(r-dx), mid = sample(r), right = sample(r+dx);
+            CHECK_NEAR((right.g-left.g)/(2*dx), r*mid.d1, 2e-8);
+            CHECK_NEAR((right.d1-left.d1)/(2*dx), r*mid.d2, 2e-7);
+        }
+    }
+}
+
 int main() {
+    test_screened_kernel();
     test_opening_and_length_updates();
     test_softened_node_queries();
     test_vec3();

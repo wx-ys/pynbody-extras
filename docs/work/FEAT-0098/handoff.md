@@ -33,3 +33,19 @@
   short-potential loop for 10,000 targets took 3.43 s. A 512-particle
   27-image vectorised real sum took 1.60 s. These single-run profiling
   observations select native loops, without serving as speedup claims.
+
+## 2026-12-30 — Codex, direct periodic reference
+
+- State: in-progress
+- Done: real-space image sum and independent reciprocal structure factors,
+  finite self subtraction, background, matched targets, mixed compact and
+  infinite-support softening. Keep the scale and retained modes in diagnostics.
+- Next: shared FFT fields and Gaussian short-range walks.
+- Commands: standalone C++ tests including screened derivatives passed.
+  The 25 common and Ewald tests passed, including split variation, cubic
+  self potential and tidal trace, and an unsplit Fourier–Bessel series.
+- Failing test: lint identified a dictionary style issue. The common query
+  commit hook saw a concurrent edit to the native tests. A quiet rerun passed.
+- Blockers: native review pending.
+- Files: cpp/gravity/periodic.*, pynbodyext/gravity/_ewald.py, tests/test_gravity_ewald.py.
+- Env: CPython 3.11, Windows OpenMP.

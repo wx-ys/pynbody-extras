@@ -20,6 +20,7 @@
 #include "gravity/octree.hpp"
 #include "gravity/direct.hpp"
 #include "gravity/field.hpp"
+#include "gravity/periodic.hpp"
 #include "gravity/traversal.hpp"
 #include "gravity/kernel.hpp"
 #include "gravity/vec3.hpp"
@@ -273,7 +274,7 @@ static Sources source_view(PyArr& pos, OptionalArray& masses, OptionalArray& len
     auto m = column(masses, "masses", xyz.size());
     auto h = column(lengths, "softenings", xyz.size());
     if (lengths && !kernel) throw py::value_error("softenings require an explicit kernel");
-    if (h) for (size_t j = 0; j < xyz.size(); ++j) check_softening(h[j]);
+    if (h) h.check_lengths(xyz.size());
     return {xyz, m, h, parse_kernel_opt(kernel).value_or(KernelKind::Plummer)};
 }
 
@@ -316,16 +317,18 @@ PYBIND11_MODULE(_native, m) {
     bind_points("direct_accelerations_at_points_py", &direct_points<true>);
     bind_points("direct_potentials_at_points_py", &direct_points<false>);
 
-    m.def("direct_field", [](PyArr pos, OptionalArray masses, OptionalArray h,
+    const auto particle_field = [](PyArr pos, OptionalArray masses, OptionalArray h,
                 std::optional<uint8_t> kernel, PyArr points, OptionalArray rows, OptionalArray lengths,
-                double box, size_t threads, bool tidal) {
+                double box, size_t threads, bool tidal, double alpha, double cutoff) {
         auto sources = source_view(pos, masses, h, kernel);
         auto targets = triples(points, "points");
         auto meta = particle_targets(sources.positions, targets, rows, lengths, box);
         return evaluate_field(targets.size(), threads, tidal, [&](FieldOutput out) {
-            direct_field(sources, targets, meta, out);
+            if (alpha == 0) direct_field(sources, targets, meta, out);
+            else ewald_real(sources, targets, meta, {box, alpha, cutoff}, out);
         });
-    });
+    };
+    m.def("particle_field", particle_field);
 
     image::register_scatter(m);
     image::register_isophotes(m);
