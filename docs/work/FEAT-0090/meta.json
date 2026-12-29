@@ -19,7 +19,8 @@
     "tests/test_stellar_features.py",
     "tests/test_stellar_estimators.py",
     "tests/test_stellar_history.py",
-    "tests/test_stellar_workflow.py"
+    "tests/test_stellar_workflow.py",
+    "tests/test_per_bin_precision.py"
   ],
   "resolution": null,
   "pr": 179,
