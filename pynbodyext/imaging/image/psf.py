@@ -293,6 +293,50 @@ def _convolve(values: np.ndarray, kernel: np.ndarray, *, mode: str, method: str)
     return signal.convolve(values, kernel, mode=mode, method="direct")
 
 
+def _positive_valid(values: np.ndarray, kernel: np.ndarray) -> np.ndarray:
+    """Apply a nonnegative unit-sum response where all kernel pixels are available.
+
+    FFT roundoff depends on the bright core. In faint wings it can produce
+    either false support or false zeros, both consequential for raw counts.
+    Retain the fast convolution and reaccumulate only the affected samples.
+    """
+    if kernel.size == 1 or values.size * kernel.size <= 8192:
+        return convolve_psf(values, kernel, mode="valid", normalize=False, method="direct")
+    occupied = np.count_nonzero(values)
+    if occupied <= 4:
+        # A bilinearly deposited point illuminates at most four shifted
+        # copies of the PSF. Keep their exact support even on a fine grid.
+        h, w = kernel.shape
+        rows, cols = values.shape[0] - h + 1, values.shape[1] - w + 1
+        result = np.zeros((rows, cols))
+        for i, j in zip(*np.nonzero(values), strict=True):
+            top, left = i - h + 1, j - w + 1
+            y0, y1 = max(top, 0), min(i + 1, rows)
+            x0, x1 = max(left, 0), min(j + 1, cols)
+            result[y0:y1, x0:x1] += values[i, j] * kernel[y0 - top : y1 - top, x0 - left : x1 - left]
+        return result
+    predicted = convolve_psf(values, kernel, mode="valid", normalize=False, method="fft")
+    peak = min(values.max(), kernel.max() * values.sum())
+    faint = predicted <= np.sqrt(np.finfo(float).eps) * peak
+    if not np.any(faint):
+        return predicted
+    if occupied < values.size:
+        # Integer overlap counts distinguish true zeros from cancellation.
+        overlap = convolve_psf(values > 0, kernel > 0, mode="valid", normalize=False, method="fft")
+        predicted[overlap < 0.5] = 0
+        faint &= overlap >= 0.5
+    row, col = np.nonzero(faint)
+    if row.size:
+        # Reverse both axes for convolution. Bound the gathered windows to
+        # about two MiB, or a single footprint if that is larger.
+        windows = np.lib.stride_tricks.sliding_window_view(values, kernel.shape)
+        step = max(1, 2**18 // kernel.size)
+        for start in range(0, row.size, step):
+            where = row[start : start + step], col[start : start + step]
+            predicted[where] = np.einsum("bij,ij->b", windows[where], kernel[::-1, ::-1])
+    return predicted
+
+
 def _embedded_kernel(kernel: np.ndarray, shape: tuple[int, int]) -> np.ndarray:
     """Place *kernel* on a zero canvas of *shape* with its centre at index (0, 0)."""
     kernel_y, kernel_x = kernel.shape

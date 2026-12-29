@@ -130,6 +130,7 @@ def post_inputs(sim: object) -> None:
 
     from pynbodyext.calculate import BoundPost, FitIsophotes, ImageClumps, ImagePlan, Kinemetry, ProfileData
     from pynbodyext.imaging.image import Isophote, IsophoteList, KinemetryProfile, KinemetryRing
+    from pynbodyext.imaging.photometry import PhotometricFit
 
     rings = Bin1D("rxy", edges=[0, 1, 2])
     q = rings.queries.fourier(m=2, min_particles=3)
@@ -139,6 +140,8 @@ def post_inputs(sim: object) -> None:
     xy = Bin1D("x", 0, 4, 4) @ Bin1D("y", 0, 2, 2)
     image = xy["mass.sum"].image
     assert_type(image.psf(fwhm="500 pc"), ImagePlan)
+    assert_type(image.decompose("disk", kind="mass"), BoundPost[PhotometricFit])
+    assert_type(image.decompose()(sim), PhotometricFit)
     assert_type(ImageClumps("1 Msol")(image), BoundPost[dict[str, np.ndarray]])
     assert_type(ImageClumps("1 Msol").apply(image(sim)), dict[str, np.ndarray])
     assert_type(image(sim).clumps("1 Msol"), dict[str, np.ndarray])

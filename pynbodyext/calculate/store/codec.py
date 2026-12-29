@@ -47,7 +47,15 @@ if TYPE_CHECKING:
 
 __all__ = ["ValueCodec", "external_outputs"]
 
-_VISUAL_VALUES = ("camera_v1", "transfer_v1", "camera_path_v1", "render_frame_v1", "evolution_frame_v1", "view_v1")
+_VISUAL_VALUES = (
+    "photometric_fit_v1",
+    "camera_v1",
+    "transfer_v1",
+    "camera_path_v1",
+    "render_frame_v1",
+    "evolution_frame_v1",
+    "view_v1",
+)
 
 # Wide scientific records can exceed NumPy's default 10,000-byte NPY header limit.
 _MAX_NPY_HEADER_SIZE = 1024 * 1024

@@ -43,6 +43,13 @@ The camera takes `(nx, ny)`. Array shape and pixel size follow `(ny, nx)` and
 On uneven grids, use the individual edges. With no edges the pixel centres are
 `i + 0.5` and the drawing spans `[0, nx] × [0, ny]`.
 
+## Photometric decomposition
+
+Fit a linear image with `image.post.decompose(model="bulge+disk", psf=kernel, variance=var)`.
+For mass use `image.post.decompose(model="disk", kind="mass")`. Inspect `result.model`,
+`result.residual`, `result.band.aperture_ratios` and `result.flags` before using
+fractions. See the [guide](../../docs/photometric_decomposition.md).
+
 ## Elliptical isophotes
 
 Run `fit = image.fit_isophotes([10, 15, 20], sma0=15)` on linear

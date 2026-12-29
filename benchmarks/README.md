@@ -5,6 +5,7 @@
 | Question | Entry point |
 | --- | --- |
 | How does gravity performance change across revisions? | [ASV gravity suite](bench_gravity.py) and [configuration](../asv.conf.json) |
+| How fast and stable are projected fits? | Run [photometric_decomposition.py](compare/photometric_decomposition.py) with `--size 64 --repeats 3 --draws 16`. Compare variable projection, joint fitting and fixed shapes, then test pure disks and injected bulges. Add `--sampling` to measure point-source errors at 25 subpixel offsets. |
 | How accurate are the stellar features and how much does caching moments save? | [stellar_decomposition.py](compare/stellar_decomposition.py) with `--particles 20000 --repeats 3 --auto`. Compare posterior differences, median times and traced peak memory. |
 | What does it cost to visualize an existing decomposition? | [stellar_maps.py](compare/stellar_maps.py) with `--particles 100000 --repeats 3`. Measure mass closure, hard and soft maps, velocity moments, an orbital plane and a full canvas draw. The timings and traced peaks exclude the input measurement, fit and file output. |
 | How do radial boundaries, shared spin and selective gas reads change? | [grid_measurements.py](compare/grid_measurements.py) with `--source . --particles 200000 --repeats 7`. Use the same interpreter for each checkout. Compare calls and residuals alongside median time and traced peak memory. |

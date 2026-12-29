@@ -43,6 +43,12 @@ def _kinemetry(data: dict[str, Any]) -> Any:
     return cls(**data["columns"], _y_scale=data["scale"])
 
 
+def _photometric_fit(data: dict[str, Any]) -> Any:
+    from pynbodyext.imaging.photometry import PhotometricFit
+
+    return PhotometricFit.from_dict(data)
+
+
 def _view(data: dict[str, Any]) -> Any:
     from .observations import View
 
@@ -72,6 +78,7 @@ def _frame(data: dict[str, Any], *, evolving: bool) -> Any:
 _register_builtin_factory("image_v1", _image)
 _register_builtin_factory("isophotes_v1", _isophotes)
 _register_builtin_factory("kinemetry_v1", _kinemetry)
+_register_builtin_factory("photometric_fit_v1", _photometric_fit)
 _register_builtin_factory("camera_v1", Camera.from_dict)
 _register_builtin_factory("view_v1", _view)
 _register_builtin_factory("transfer_v1", lambda data: _volume_backend().TransferFunction.from_dict(data))

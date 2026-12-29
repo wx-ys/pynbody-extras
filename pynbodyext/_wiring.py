@@ -16,6 +16,7 @@ _BIN_FACTORIES = {
     "image_v1": "_visual_values",
     "isophotes_v1": "_visual_values",
     "kinemetry_v1": "_visual_values",
+    "photometric_fit_v1": "_visual_values",
     "multiband_v1": "_visual_values",
     "volume_type": "volumes",
     **dict.fromkeys(

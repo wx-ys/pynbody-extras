@@ -335,3 +335,10 @@ Run `uv run --no-sync python examples/stellar_decomposition.py` to reproduce
 the [two-epoch example](stellar_decomposition.py). It fits all mass, selects a disk,
 checks stellar ages and closes both endpoint budgets. The [guide](../docs/stellar_decomposition.md)
 explains conditional probabilities and how to test for classification changes.
+
+## Compare projected structures in two bands
+
+Run `uv run --no-sync python examples/photometric_decomposition.py`.
+The [example](photometric_decomposition.py) predicts two detector responses,
+draws paired noise realizations, compares disk and bulge-plus-disk fits and
+checks aperture fractions. See the [guide](../docs/photometric_decomposition.md).

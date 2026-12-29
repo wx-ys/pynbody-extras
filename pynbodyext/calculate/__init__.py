@@ -192,9 +192,11 @@ if TYPE_CHECKING:
     from pynbodyext.extensions.field_posts.coverage import ColumnCoverage as ColumnCoverage
     from pynbodyext.extensions.image_posts.kinemetry import Kinemetry as Kinemetry
     from pynbodyext.extensions.image_posts.morphology import FitIsophotes as FitIsophotes, Isophote as Isophote
+    from pynbodyext.extensions.image_posts.photometry import PhotometricDecomposition as PhotometricDecomposition
     from pynbodyext.extensions.image_posts.transforms import Noise as Noise, Smooth as Smooth
     from pynbodyext.extensions.posts.conditional import Conditional as Conditional
     from pynbodyext.extensions.posts.kinematics import KinematicsPost as KinematicsPost
+    from pynbodyext.extensions.posts.photometry import JointPhotometry as JointPhotometry
     from pynbodyext.extensions.profile_posts.stellar import (
         AbundanceGradient as AbundanceGradient,
         SpinAngle as SpinAngle,
