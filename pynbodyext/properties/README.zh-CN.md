@@ -74,6 +74,11 @@ from pynbodyext.extensions.postprocessors.inertia import PrincipalAxes
 | `torque` | [properties/torque.py](../extensions/properties/torque.py) | [引力矩测量](../../docs/torque.zh-CN.md)与源和目标之间的交换 | `GravitationalTorque`、`TorqueMatrix` |
 | `torque` | [analysis/torque.py](../analysis/torque.py) | 保存逐粒子受力并做空间汇总 | `TorqueResult` |
 | `torque` | [postprocessors/torque.py](../extensions/postprocessors/torque.py) | 径向剖面与有符号二维图 | `TorqueMap`、`TorqueProfile` |
+| `virial` | [analysis/virial.py](../analysis/virial.py) | 物理二阶矩和分源张量收支 | `VirialResult`、`tensor_virial` |
+| `gas_virial` | [analysis/gas_virial.py](../analysis/gas_virial.py) | 固定体积中的气体维里项 | `eulerian_virial` |
+| `virial` | [histories/virial.py](../analysis/histories/virial.py) | 固定粒子群和固定体积的时间导数与力学对照 | `eulerian_history`、`virial_history` |
+| `virial` | [properties/virial.py](../extensions/properties/virial.py) | 分源粒子张量和气体应力 | `GasVirial`、`TensorVirial` |
+| `virial` | [postprocessors/virial.py](../extensions/postprocessors/virial.py) | 复用加速度并测量边界项 | `VirialFromTorque`、`VirialSurface`、`virial_surface` |
 | `orbits` | [analysis/orbits.py](../analysis/orbits.py) | 静态势和刚性旋转势中的测试粒子轨道 | `OrbitTrack`、`integrate_orbit` |
 | `schwarzschild` | [analysis/schwarzschild/starts.py](../analysis/schwarzschild/starts.py) | 观测样本和系统采样的轨道初值 | `OrbitStarts`、`orbit_starts`、`start_space` |
 | `schwarzschild` | [analysis/schwarzschild/library.py](../analysis/schwarzschild/library.py) | [固定势下的轨道库](../../docs/schwarzschild.zh-CN.md) | `OrbitLibrary`、`build_library` |

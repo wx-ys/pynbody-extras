@@ -23,6 +23,7 @@ assert sample.counts.tolist() == [2, 1]
 | 恒星分解 | [测量结果](stellar.py)、[特征输入](stellar_features.py)、[成分演化](histories/components.py) |
 | 相空间样本 | [质量密度和超额质量](phase_space.py)、[追踪的粒子群](histories/phase_space.py) |
 | 角动量 | [带符号的力矩与空间汇总](torque.py)、[时间预算](histories/angular_momentum.py) |
+| 张量维里分析 | [粒子矩](virial.py)、[气体应力](gas_virial.py)、[时间导数](histories/virial.py)、[张量维里分析](../../docs/tensor_virial.zh-CN.md) |
 | 投影结果 | [速度矩](kinematics.py)、[等光度线](photometry.py)、[谱线轮廓](line_profiles.py)和[光锥](lightcone.py) |
 
 粒子测量和依赖上游结果的计算器见[扩展](../extensions/README.zh-CN.md)。读写测量字段见[数据产品](../products/README.zh-CN.md)。

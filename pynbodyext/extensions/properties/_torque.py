@@ -1,7 +1,7 @@
 """Resolve one active selection into a common chart and reusable source solves."""
 
 from collections.abc import Mapping
-from typing import Any
+from typing import TYPE_CHECKING, Any, TypeVar
 
 import numpy as np
 from pynbody import units
@@ -10,16 +10,73 @@ from pynbody.family import get_family
 from pynbody.filt import FamilyFilter
 from pynbody.snapshot import SimSnap
 
-from pynbodyext.analysis.potential import PotentialModel, _particle_solver
+from pynbodyext.analysis.potential import PotentialModel, _particle_solver, check_kernel
 from pynbodyext.analysis.torque import TORQUE, _errors
+from pynbodyext.calculate.nodes.base import CalculatorBase
+from pynbodyext.calculate.nodes.properties import PropertyBase
+from pynbodyext.calculate.params import RuntimeValueResolver, resolve_value_for
+from pynbodyext.calculate.params.fields import Param, record_init_value
+from pynbodyext.calculate.runtime import CalcRuntime
 from pynbodyext.calculate.store.measurements import Measurement
 from pynbodyext.kernels._orbit_units import ACCELERATION, GRAVITY, SPEED, physical, vectors
 from pynbodyext.kernels.neighbourhood import minimum_image
+from pynbodyext.util._integers import check_integer
 from pynbodyext.util._particle_fields import stored_field
 from pynbodyext.util.arrays import box_length, integer_ids, scalar_in_units
 from pynbodyext.util.camera import _unit_vector
 
 _Source = np.ndarray | PotentialModel
+_T = TypeVar("_T", bound=Measurement)
+
+
+class _GravityBase(PropertyBase[_T]):
+    """Common solver settings and named selectors for gravitational moments."""
+
+    if TYPE_CHECKING:
+        check: int  # Declared in each subclass to preserve the torque constructor order.
+
+    sources: Param[Any] = Param(default=None)
+    center: Param[Any] = Param(default=(0.0, 0.0, 0.0), kw_only=True)
+    axis: Param[Any] = Param(default=(0.0, 0.0, 1.0), kw_only=True)
+    softening: Param[Any] = Param(default=0.0, kw_only=True)
+    kernel: str = Param.static(default="plummer", kw_only=True)
+    method: str = Param.static(default="tree", kw_only=True)
+    theta: float = Param.static(default=0.5, kw_only=True)
+    leaf_capacity: int = Param.static(default=8, kw_only=True)
+    multipole_order: int = Param.static(default=3, kw_only=True)
+    box_size: Param[Any] = Param(default=None, kw_only=True)
+    threads: int = Param.static(default=0, kw_only=True)
+
+    def __post_init__(self) -> None:
+        if self.method not in ("direct", "tree"):
+            raise ValueError("method must be direct or tree.")
+        check_kernel(self.kernel)
+        if scalar_in_units(self.theta, None, "theta") < 0:
+            raise ValueError("theta must be nonnegative.")
+        check_integer(self.threads, "threads", 0)
+        check_integer(self.check, "check", 0)
+        check_integer(self.leaf_capacity, "leaf_capacity")
+        check_integer(self.multipole_order, "multipole_order", 0)
+        if self.multipole_order > 5:
+            raise ValueError("multipole_order must be between 0 and 5.")
+        for key in ("sources", "targets"):
+            if not hasattr(self, key):
+                continue
+            groups = named_groups(getattr(self, key))
+            for _, value in groups or ():
+                if isinstance(value, CalculatorBase) and value.scope.transforms:
+                    raise ValueError("Apply transforms to the measurement so all groups share one frame.")
+            setattr(self, key, groups)
+            record_init_value(self, key, groups)
+
+    def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
+        """Resolve each named selector in the same DAG and active view."""
+        values = super().resolve_params(runtime)
+        for key in ("sources", "targets"):
+            if values.get(key) is not None:
+                resolver = RuntimeValueResolver(runtime.ctx, runtime.input, ("init", key))
+                values[key] = tuple((label, resolve_value_for(resolver, value)) for label, value in values[key])
+        return values
 
 
 def named_groups(groups: Any) -> tuple[tuple[str, Any], ...] | None:
@@ -107,7 +164,7 @@ def _membership(groups: Mapping[str, _Source], size: int, allow_overlap: bool) -
         if isinstance(group, np.ndarray):
             counts[group] += 1
     if not allow_overlap and np.any(counts > 1):
-        raise ValueError("Groups overlap within a catalogue. Set allow_overlap=True to report them separately.")
+        raise ValueError("Groups overlap within a catalogue. Choose disjoint groups for a combined budget.")
     return counts
 
 
@@ -138,12 +195,47 @@ def _target_ids(sim: SimSnap, rows: np.ndarray, field: str) -> np.ndarray:
 def tracking(sim: SimSnap, rows: np.ndarray, field: str) -> tuple[np.ndarray, SimArray]:
     """Store exact IDs and detached physical velocities only when requested."""
     ids = _target_ids(sim, rows, field)
-    vel = stored_field(sim, "vel")
     if len(np.unique(ids)) != len(ids):
         raise ValueError("Tracking requires unique target IDs.")
-    if not units.has_unit(vel) or vel.shape != (len(sim), 3):
-        raise ValueError("Tracking requires velocities with physical units.")
-    return ids, SimArray(vectors(vel[rows], SPEED, "vel", sim.conversion_context()), SPEED)
+    return ids, target_velocity(sim, rows)
+
+
+def target_velocity(sim: SimSnap, rows: np.ndarray) -> SimArray:
+    """Require stored velocities only for families contributing target rows."""
+    ctx = sim.conversion_context()
+
+    def read(view: SimSnap, selection: Any) -> np.ndarray:
+        vel = stored_field(view, "vel")
+        if not units.has_unit(vel) or vel.shape != (len(view), 3):
+            raise ValueError("Tracking requires velocities with physical units.")
+        return vectors(vel[selection], SPEED, "vel", ctx)
+
+    try:
+        return SimArray(read(sim, rows), SPEED)
+    except KeyError:
+        selected = sim[rows]
+        velocity = np.empty((len(rows), 3))
+        for family in selected.families():
+            view = selected[family]
+            try:
+                velocity[view.get_index_list(selected)] = read(view, slice(None))
+            except KeyError as exc:
+                raise ValueError(f"Target family {family.name} requires stored velocities (vel).") from exc
+        return SimArray(velocity, SPEED)
+
+
+def _repeated_component(sources: Mapping[str, _Source]) -> bool:
+    """Detect exact repetitions, including a component reused in a composite model."""
+    previous: list[dict[str, Any]] = []
+    for source in sources.values():
+        if isinstance(source, PotentialModel):
+            for c in source.components:
+                if any(
+                    c.keys() == other.keys() and all(np.array_equal(c[k], other[k]) for k in c) for other in previous
+                ):
+                    return True
+                previous.append(c)
+    return False
 
 
 class Selection:
@@ -166,8 +258,9 @@ class Selection:
             raise ValueError("Specify particle targets for a matrix with a smooth source.")
         else:
             self.targets = {key: v for key, v in self.sources.items() if isinstance(v, np.ndarray)}
-        counts = _membership(self.sources, len(sim), params.allow_overlap)
-        target_counts = _membership(self.targets, len(sim), params.allow_overlap)
+        allow_overlap = getattr(params, "allow_overlap", False)
+        counts = _membership(self.sources, len(sim), allow_overlap)
+        target_counts = _membership(self.targets, len(sim), allow_overlap)
         self.rows = np.flatnonzero(target_counts)
         used = np.flatnonzero((counts > 0) | (target_counts > 0))
         if sim is not sim.ancestor:
@@ -183,8 +276,11 @@ class Selection:
             np.random.default_rng(0).choice(len(self.rows), min(len(self.rows), params.check), replace=False)
         )
         self.complete = not any(smooth) and bool(np.all(counts == 1) and np.all(target_counts == 1))
+        current = getattr(sim, "current_transformation", None)
         self.info = {
             "sources": tuple(self.sources),
+            "transformed": current is not None and current() is not None,
+            "repeated_component": _repeated_component(self.sources),
             "smooth": smooth,
             "source_count": np.array([len(g) if isinstance(g, np.ndarray) else -1 for g in self.sources.values()]),
             "source_mass": SimArray(

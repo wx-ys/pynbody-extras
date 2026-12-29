@@ -48,6 +48,15 @@ def series(value: Any, unit: str, name: str, n: int, *, matrix: bool = False) ->
     return array
 
 
+def basis_series(basis: Any, n: int) -> np.ndarray:
+    """Read right-handed component axes at each snapshot."""
+    axes = series(np.eye(3) if basis is None else basis, "1", "basis", n, matrix=True)
+    gram = axes @ axes.swapaxes(1, 2)
+    if not np.allclose(gram, np.eye(3), rtol=0, atol=1e-10) or np.any(np.linalg.det(axes) < 0):
+        raise ValueError("basis requires right-handed orthonormal rows.")
+    return axes
+
+
 def channels(data: Mapping[str, Any] | None, n: int, unit: str) -> dict[str, np.ndarray]:
     if data is None:
         return {}

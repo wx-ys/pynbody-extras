@@ -18,6 +18,7 @@ with the contract for the boundary it crosses.
 | Stellar kinematic decomposition | [Orbital features](test_stellar_features.py), [estimators](test_stellar_estimators.py), [evolution](test_stellar_history.py), [workflow and replay](test_stellar_workflow.py) |
 | Stellar maps | [Measurements, alignment and recipes](test_stellar_maps.py), [overview and layout](test_stellar_overview.py) |
 | Orbit superposition | [Launches](test_schwarzschild_starts.py), [residence time](test_schwarzschild_library.py), [PSF and moments](test_schwarzschild_signals.py), [weights](test_schwarzschild_fit.py), [analytic controls](test_schwarzschild_science.py), [convergence](test_schwarzschild_comparisons.py), [panels](test_schwarzschild_panels.py), [workflow](test_schwarzschild_workflow.py) |
+| Tensor virial analysis | [Observers](test_tensor_virial.py), [force sources](test_virial_gravity.py), [time derivatives](test_virial_history.py), [gas boundaries](test_gas_virial.py), [runnable controls](test_virial_example.py) |
 | Image or native acceleration | [Pixel order](test_plot_image_bins.py), [extension availability](test_native_availability.py), [native comparisons](../cpp/README.md) |
 | Database, result versions and recovery | [SQL workflows](test_sql_workflows.py), [versions](test_result_versions.py), [recovery](test_database_member_recovery.py) |
 | Trees, studies and time series | [SubLink](test_sublink.py), [main branch](test_branch_study.py), [redshift alignment](test_study_redshift.py) |

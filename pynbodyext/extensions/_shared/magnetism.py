@@ -4,9 +4,9 @@ import numpy as np
 from pynbody import units
 from pynbody.snapshot import SimSnap
 
+from pynbodyext.kernels.gas import GAUSS as _GAUSS
 from pynbodyext.util._particle_fields import stored_field
 
-_GAUSS = "g^1/2 cm^-1/2 s^-1"
 _TO_GAUSS = {"G": 1.0, "mG": 1e-3, "uG": 1e-6, "nG": 1e-9, "T": 1e4}
 
 

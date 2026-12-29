@@ -12,12 +12,16 @@ For sym(A) = (A + Aᵀ)/2, differentiate I = Σm rrᵀ at constant individual ma
 
 ## What observations constrain
 
+[Parker (1954)](https://doi.org/10.1103/PhysRev.96.1686) gives the particle tensor equations and their scalar contraction. [Lebovitz (1961)](https://articles.adsabs.harvard.edu/pdf/1961ApJ...134..500L) develops rotating fluid virials. We compute the instantaneous symmetric force moment and keep the accelerations of the observer explicit, allowing a time-dependent angular velocity. [Ballesteros-Paredes et al. (2009)](https://arxiv.org/abs/0811.3234) separate the external contribution from self-gravity. We retain its sign and directions. A uniform acceleration cancels in the mass frame, whereas its spatial variation can compress one axis and stretch another.
+
 - [Binney (2005), §2](https://arxiv.org/abs/astro-ph/0504387) connects ordered and random motion to shape. [Agnello & Evans (2012)](https://arxiv.org/abs/1201.4345) illustrate the distinct roles of tracer and gravitating populations. We measure the full second velocity moment. No projected dispersion or symmetry assumption enters it.
 - [Blum (1995)](https://arxiv.org/abs/astro-ph/9503046) motivates the rotating bar control. Transport of new members through an aperture, mass evolution and a rotating basis can all change a sampled I. Check identity and the observer before differencing. Use explicit physical times, local estimates and convergence tests. A cadence contrast measures sensitivity and cannot bound unresolved time structure.
 - [Davis et al. (2011)](https://arxiv.org/abs/1007.4196) test the effect of halo surface pressure. [Krumholz et al.](https://arxiv.org/abs/2501.16474) compare nested apertures and [Chevalier et al.](https://arxiv.org/abs/2606.08494) explore physically selected structures. Vary receiver aperture and source extent independently. Membership changes alone give no measured transport rate.
 - [Ganguly et al. (2024)](https://doi.org/10.1093/mnras/stae032) and [Lee et al.](https://arxiv.org/abs/2507.03788) motivate signed, directional environmental terms. A linear acceleration gradient T gives W = sym(I Tᵀ) about the mass centre. Directly accumulate sampled forces to include nonlinear tides. A virial tensor has units of energy and a tidal gradient has units of inverse time squared. Potential fits do not establish independence from other mass components.
 
 ## Control volume
+
+[Chandrasekhar (1960)](https://doi.org/10.1016/0022-247X%2860%2990025-1) shows why the tensor magnetic term matters even for a static configuration. In our convention the trace of the magnetic volume term is the integrated magnetic energy. Along a uniform field the term is negative. Perpendicular to the field it is positive. Its surface counterpart matters in a finite domain.
 
 Use the Eulerian momentum equation in a fixed physical region. [McKee & Zweibel (1992)](https://doi.org/10.1086/171946), [Dib et al. (2007), equations 1–2](https://arxiv.org/abs/astro-ph/0607362) and [Weis et al. (2024)](https://doi.org/10.1093/mnras/stae1518) motivate independent surface, volume and time terms. With outward normal n, define stress σ = −P Id + (BBᵀ − B² Id/2)/(4π) in Gaussian units and Φ = ∮ρ rrᵀ (v·n) dA. The first derivative loses Φ. To the particle right hand side add
 
