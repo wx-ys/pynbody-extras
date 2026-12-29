@@ -32,7 +32,7 @@ def mixture_options(n_components: int | None, **options: Any) -> dict[str, Any]:
                 raise ValueError("reference_size exceeds the candidate range.")
     else:
         config["n_components"] = as_integer(n_components, "n_components")
-    for key, count_default in (("max_iter", 300), ("restarts", 1), ("batch_size", 8192)):
+    for key, count_default in (("max_iter", 300), ("restarts", 3), ("batch_size", 8192)):
         config[key] = as_integer(options.pop(key, count_default), key)
     limit = options.pop("fit_limit", None)
     config["fit_limit"] = None if limit is None else as_integer(limit, "fit_limit")
@@ -99,8 +99,8 @@ def _select(
 
 def _search(
     x: np.ndarray, w: np.ndarray, sizes: np.ndarray, neff: float, seed: int, config: dict[str, Any]
-) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Fit and record all initializations while retaining one model per candidate count."""
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Retain all initializations at the selected K for an agreement check."""
     table = _gaussian_em.design(x, config["regularization"])
     models = []
     scores_by_start = np.empty((len(sizes), config["restarts"]))
@@ -109,33 +109,33 @@ def _search(
     for index, k in enumerate(sizes):
         # Changing the candidate range or restart count must not perturb earlier starts at a given K.
         generator = np.random.default_rng(np.random.SeedSequence(seed, spawn_key=(int(k),)))
-        best_fit = None
+        candidates = []
         for start in range(config["restarts"]):
             fit = _gaussian_em.fit(x, w, table, int(k), generator, config)
             scores_by_start[index, start] = fit["log_likelihood"]
             converged_by_start[index, start] = fit["converged"]
             iterations_by_start[index, start] = fit["iterations"]
-            if best_fit is None or fit["log_likelihood"] > best_fit["log_likelihood"]:
-                best_fit = fit
-        assert best_fit is not None
-        models.append(best_fit)
-    scores = np.array([model["log_likelihood"] for model in models])
-    best, search = _select(sizes, scores, neff, x.shape[1], config)
+            candidates.append(fit)
+        models.append(candidates)
+    best, search = _select(sizes, scores_by_start.max(axis=1), neff, x.shape[1], config)
+    selected = scores_by_start.argmax(axis=1)
+    indices = (np.arange(len(sizes)), selected)
     search.update(
         fit_count=len(x),
         restart_scores=scores_by_start,
         restart_converged=converged_by_start,
         restart_iterations=iterations_by_start,
-        selected_restarts=scores_by_start.argmax(axis=1),
-        converged=np.array([m["converged"] for m in models]),
-        iterations=np.array([m["iterations"] for m in models]),
+        selected_restarts=selected,
+        winner=int(selected[best]),
+        converged=converged_by_start[indices],
+        iterations=iterations_by_start[indices],
     )
     return models[best], search
 
 
 def fit_mixture(
     features: np.ndarray, weight: np.ndarray, seed: int, config: dict[str, Any]
-) -> tuple[dict[str, Any], dict[str, Any]]:
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Fit reproducible candidate models on exactly the same ID-ordered population."""
     rng = np.random.default_rng(seed)
     limit = config["fit_limit"]
@@ -158,9 +158,18 @@ def fit_mixture(
         sizes = np.arange(min(config["min_components"], hi), hi + 1)
     origin = np.average(x, axis=0, weights=w)
     x -= origin
-    model, search = _search(x, w, sizes, neff, seed, config)
+    models, search = _search(x, w, sizes, neff, seed, config)
     if rows is not None:
         search["sample"] = rows
+    for model in models:
+        _interpret(model, origin, features, w, config)
+    return models, search
+
+
+def _interpret(
+    model: dict[str, Any], origin: np.ndarray, features: np.ndarray, w: np.ndarray, config: dict[str, Any]
+) -> None:
+    """Restore the original coordinates and apply the same group rules to every start."""
     k = len(model["priors"])
     model["means"] += origin
     means = np.empty((k, len(COORDINATES)))
@@ -174,7 +183,7 @@ def fit_mixture(
     for key in ("priors", "means", "covariance"):
         model[key] = model[key][order]
     model.update(centers=means[order], n_components=k)
-    return model, search
+    model["groups"] = group_clusters(model["centers"], config)
 
 
 def group_clusters(centers: np.ndarray, config: dict[str, Any]) -> np.ndarray:

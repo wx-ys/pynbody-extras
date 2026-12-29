@@ -130,6 +130,12 @@ class StellarFeatures(Measurement):
         OrbitTrack
             Trajectories in the original Cartesian basis. Use frequency_map
             on the track to inspect stability and candidate families separately.
+
+        Notes
+        -----
+        The default leapfrog step must resolve pericentre. For eccentric
+        orbits compare smaller steps or pass method="dop853" for adaptive
+        internal steps. Inspect max_relative_error before using frequencies.
         """
         i, j = match_ids(self.ids, ids)
         if not len(i) or len(j) != len(ids) or (self.reason[i] == 1).any():
@@ -224,6 +230,9 @@ class StellarComponents(Measurement):
         Membership status codes and meanings. Consult features.reason for invalid rows.
     model, search, settings : dict
         Fitted parameters, candidate diagnostics and normalized estimator settings.
+        For multiple mixture starts, search["restart_agreement"] gives the
+        fraction at the selected count agreeing with the best physical label
+        before rejection for each eligible star. Ineligible rows have NaN.
     warnings : tuple
         Applicability and fit warnings. These flags cannot establish a bar or an orbit family.
 

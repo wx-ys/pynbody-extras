@@ -6,7 +6,7 @@ from scipy.special import logsumexp
 from scipy.stats import multivariate_normal
 from stellar_helpers import field, measured, planted, tracers
 
-from pynbodyext.kernels import _gaussian_em
+from pynbodyext.kernels import _gaussian_em, _stellar_classification
 from pynbodyext.kernels._stellar_histograms import _split
 from pynbodyext.kernels._stellar_mixture import mixture_options
 from pynbodyext.properties import StellarDecomposition, StellarKinematics
@@ -126,10 +126,49 @@ def test_fixed_count_replays_selected_candidate_despite_subsampling_and_multiple
     fixed = f.decompose(seed=97, restarts=3, fit_limit=260, n_components=k)
     np.testing.assert_array_equal(auto.search["fit_ids"], fixed.search["fit_ids"])
     np.testing.assert_array_equal(auto.probabilities, fixed.probabilities)
+    np.testing.assert_array_equal(auto.search["restart_agreement"], fixed.search["restart_agreement"])
+    np.testing.assert_array_equal(auto.search["restart_disagreement"], fixed.search["restart_disagreement"])
     np.testing.assert_allclose(auto.search["log_likelihood"], auto.search["restart_scores"].max(axis=1))
     np.testing.assert_array_equal(auto.search["selected_restarts"], auto.search["restart_scores"].argmax(axis=1))
-    single = f.decompose(seed=97, fit_limit=260, n_components=k)
+    single = f.decompose(seed=97, fit_limit=260, n_components=k, restarts=1)
+    assert single.search["restart_agreement"] is None
+    assert single.search["restart_disagreement"] is None
     assert single.model["log_likelihood"] == auto.search["restart_scores"][k - 1, 0]
+
+
+def test_initialization_sensitivity_uses_physical_labels_on_all_eligible_rows_before_rejection(monkeypatch):
+    rng = np.random.default_rng(4)
+    x = np.column_stack((rng.normal(0.53, 0.245, 300), rng.uniform(-0.9, -0.5, 300), rng.uniform(0.01, 0.3, 300)))
+    f = measured(*x.T)
+    f.ids[:] = rng.permutation(f.ids)
+    f.valid[5] = False
+    w = np.ones(len(x))
+    w[3] = 0
+    eligible = f.valid & (w > 0)
+    models = []
+    fit = _stellar_classification.fit_mixture
+
+    def capture(*args):
+        starts, search = fit(*args)
+        models.extend(starts)
+        return starts, search
+
+    monkeypatch.setattr(_stellar_classification, "fit_mixture", capture)
+    c = f.decompose(n_components=3, weight=w, fit_limit=100, batch_size=19, min_probability=1.0)
+    assert len(models) == 3 and "initialization_sensitive" in c.warnings
+    assert (c.status == 3).any()
+    winner = np.argmax([m["log_likelihood"] for m in models])
+    assert winner == c.search["winner"]
+    labels = []
+    for m in models:
+        density = np.zeros((eligible.sum(), len(c.names)))
+        for p, mu, cov, group in zip(m["priors"], m["means"], m["covariance"], m["groups"], strict=True):
+            density[:, group] += p * multivariate_normal.pdf(x[eligible][:, [0, 2, 1]], mu, cov)
+        labels.append(density.argmax(axis=1))
+    same = np.stack(labels) == labels[winner]
+    assert np.isnan(c.search["restart_agreement"][~eligible]).all()
+    np.testing.assert_allclose(c.search["restart_agreement"][eligible], same.mean(axis=0))
+    np.testing.assert_allclose(c.search["restart_disagreement"], (~same).mean(axis=1))
 
 
 def test_probability_is_summed_before_labeling_and_physical_components_can_be_absent():

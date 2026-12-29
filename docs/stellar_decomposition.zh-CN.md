@@ -86,7 +86,9 @@ standard BIC          = −2 N L + (q K − 1) log(N)
 
 默认 `weight="number"` 与按粒子数拟合的论文约定一致。`"mass"` 或测量行序下有限非负的权重向量会启用加权 EM、加权平均对数似然和 Kish 有效样本量 (Σw)²/Σw²，属于加权扩展。零权重行不分类。默认使用全部合格恒星。`fit_limit` 先均匀无放回抽样再加权，记录 `search["fit_ids"]`，并为全部合格行预测。出现 `subsampled_fit` 时应对照全量结果，即使 K 相同，抽样也可能改变标签。
 
-随机种子默认 0。每个 K 使用独立随机流，其他设置和种子相同时，可用固定簇数重放该候选。检查 `search["restart_scores"]`、`restart_iterations`、`restart_converged` 和 `selected_restarts` 以识别局部最优问题。常用 K 下用至多 4096 行做加权距离初始化和六轮硬分配更新。默认 `restarts=1`，协方差对角正则项 `regularization=1e-6`，`batch_size=8192`，`max_iter=300`，平均对数似然容差 `tolerance=1e-4`。当坐标动态范围过大时，从缓存矩切换到中心化差分。`search` 记录各候选的似然、判据、收敛状态和迭代数。搜索中可能包含未收敛候选。遇到 `incomplete_search`、`not_converged` 或 `sparse_cluster` 时应改变设置复测。
+随机种子默认 0。每个 K 使用独立随机流，其他设置和种子相同时，可用固定簇数重放该候选。检查 `search["restart_scores"]`、`restart_iterations`、`restart_converged` 和 `selected_restarts` 以识别局部最优问题。常用 K 下用至多 4096 行做加权距离初始化和六轮硬分配更新。默认 `restarts=3`，协方差对角正则项 `regularization=1e-6`，`batch_size=8192`，`max_iter=300`，平均对数似然容差 `tolerance=1e-4`。当坐标动态范围过大时，从缓存矩切换到中心化差分。`search` 记录各候选的似然、判据、收敛状态和迭代数。搜索中可能包含未收敛候选。遇到 `incomplete_search`、`not_converged` 或 `sparse_cluster` 时应改变设置复测。
+
+每个 K 取平均对数似然最大的那次拟合作为评分依据。选定 K 后，`search["winner"]` 是该次拟合从 0 开始的下标。在低置信度拒分之前，比较各初值与最佳拟合给出的最高概率**物理组**。范围包括拟合子集以外的全部合格恒星。`search` 中的 `restart_agreement` 逐星记录与最佳拟合一致的次数占比，含最佳拟合本身，不合格行记为 NaN。`restart_disagreement` 按初值记录改组的合格恒星数占比。任一占比大于 10% 就标记 `initialization_sensitive`。这只诊断固定 K 时的初值敏感性，不能用于校准概率或估计 K 的不确定性。迭代次数相近时，计算量近似正比于初始化次数。设 `restarts=1` 时两个指标均为 `None`。
 
 默认物理分组采用 [Du 等（2020）的第一种分类](https://arxiv.org/abs/2002.04182)。平均 ε ≥ `cold_cut=0.85` 为 `cold_disk`，低于该值但达到 `warm_cut=0.5` 为 `warm_disk`。其他簇若归一化能量 ≤ `energy_cut=-0.75` 则为 `bulge`，否则为 `halo`。可选 `counter_cut=-0.5` 将均值不高于该阈值的簇单独分为 `counter_disk`。先**合计同一组内各高斯簇的概率**，再选概率最大的物理组。允许某组质量为零。`model["groups"]` 给出每个统计簇对应的 `names` 列号。
 
@@ -137,7 +139,7 @@ check = p.compare_components(restored, alternate)
 同时检查 `f.warnings` 和 `parts.warnings`，注意各指标的分母。按有效恒星的质量加权，当全局 |A₂| 高于 0.2、ε < −0.5 占比超过 10%、jp/jc > 0.5 占比超过 20%、径向动能分数 > 0.5 占比超过 20%，或 |ε| > 1.01 占比超过 2% 时分别发出提示。`force_scatter_p90` 和 `vertical_force_p90` 分别测量环上平面内残差与法向加速度的均方根相对平均向心加速度的比值，在恒星匹配半径上取第 90 百分位，高于 0.1 时提示。这些是需要进行敏感性检查的经验阈值。
 
 - **反向旋转盘或弱自转。** `poles` 的张量由束缚恒星单位角动量向量的外积质量加权得到，排除径向和零质量行。检查覆盖率、降序特征值以及两端 30 度内的质量占比。最大特征值简并时无唯一主轴。主方向的正负号仅供显示。`opposed_poles` 要求两端占比都达到 20%。可用 `poles` 法或单独的逆转高斯组比较两个方向。各向同性系统也可能有很大的逆转质量。
-- **棒和偏心轨道。** 全局 A₂ 可能漏掉局部棒，也可能仅反映拉长的分布。检查随半径变化的 m=2 振幅和相位、引力残差及轨道诊断。可用 `f.orbits(f.ids[f.valid][:8], dt=0.5, steps=4096).frequency_map()` 在所存势场中积分，步长单位为 Myr。根据轨道周期选择时长和采样率。对旋转模型，在相容的 z 轴坐标系传入独立测得的图样速度，比较不同时间窗、频率与漂移。冻结势无法追踪棒本身的演化。高斯簇没有轨道族含义。参见 [Silva-Castro 等（2026）](https://doi.org/10.1093/mnras/stag1734)。
+- **棒和偏心轨道。** 全局 A₂ 可能漏掉局部棒，也可能仅反映拉长的分布。检查随半径变化的 m=2 振幅和相位、引力残差及轨道诊断。可用 `f.orbits(f.ids[f.valid][:8], dt=0.5, steps=4096, method="dop853").frequency_map()` 在所存势场中积分，步长单位为 Myr。先按[轨道指南](orbits.zh-CN.md)检查积分结果。查看 `max_relative_error` 并收紧容差复测。默认蛙跳法的固定步长必须能解析最快的近心运动，可将步长减半、步数加倍检查收敛。对旋转模型，在相容的 z 轴坐标系传入独立测得的图样速度，比较不同时间窗、频率与漂移。冻结势无法追踪棒本身的演化。高斯簇没有轨道族含义。参见 [Silva-Castro 等（2026）](https://doi.org/10.1093/mnras/stag1734)。
 - **倾角和模型敏感性。** 检查径向自转剖面，改变法线，对比孔径和引力分辨率，并改变种子、分箱、簇数和权重复测。`compare_components` 把同一时刻的差异计为重新分类。相同的 K 不能保证归属稳定。
 
 ## 沿分支跟踪

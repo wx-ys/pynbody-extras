@@ -35,6 +35,8 @@ class StellarDecomposition(PostprocessorBase[StellarComponents]):
     model_options : mapping, optional
         Method-specific settings. Configure columns, criterion, bic_threshold,
         fit_limit, warm_cut, cold_cut, counter_cut and energy_cut for mixtures.
+        Mixtures use three starts per candidate by default. Set restarts to
+        one to skip comparing physical assignments across starts.
         Configure circularity_bins, energy_bins or energy_cut for matching,
         disk_cut for the signed cut and energy split, or cone_angle (degrees)
         and min_j for pole selection. Set ratio_limit for strict upper

@@ -6,7 +6,7 @@ import numpy as np
 from scipy.special import xlogy
 
 from pynbodyext.kernels._stellar_histograms import disk_cut, histogram_options, reflect
-from pynbodyext.kernels._stellar_mixture import COORDINATES, fit_mixture, group_clusters, mixture_options, posterior
+from pynbodyext.kernels._stellar_mixture import COORDINATES, fit_mixture, mixture_options, posterior
 from pynbodyext.util._integers import as_integer
 from pynbodyext.util.arrays import integer_ids, scalar_in_units
 
@@ -137,12 +137,45 @@ def predict(
     return p, p.argmax(axis=1), cluster
 
 
+def _agreement(
+    models: list[dict[str, Any]],
+    search: dict[str, Any],
+    x: np.ndarray,
+    hard: np.ndarray,
+    names: tuple[str, ...],
+    config: dict[str, Any],
+    rows: np.ndarray,
+    n: int,
+) -> None:
+    """Compare physical MAP assignments before rejection, including stars outside the fitting sample."""
+    if len(models) < 2:
+        search.update(restart_agreement=None, restart_disagreement=None)
+        return
+    changed = np.zeros(len(x), dtype=int)
+    fractions = np.zeros(len(models))
+    batch = config["batch_size"]
+    for k, model in enumerate(models):
+        if k == search["winner"]:
+            continue
+        for start in range(0, len(x), batch):
+            sl = slice(start, start + batch)
+            labels = predict("gmm", x[sl], names, config, model)[1]
+            different = labels != hard[sl]
+            changed[sl] += different
+            fractions[k] += different.sum()
+    agreement = np.full(n, np.nan)
+    agreement[rows] = (len(models) - changed) / len(models)
+    search.update(restart_agreement=agreement, restart_disagreement=fractions / len(x))
+
+
 def _mixture_warnings(model: dict[str, Any], search: dict[str, Any], config: dict[str, Any]) -> list[str]:
     warnings = []
     if search["criterion"] == "limited_bic":
         warnings.append("limited_bic")
-    if not np.all(search["converged"]):
+    if not np.all(search["restart_converged"]):
         warnings.append("incomplete_search")
+    if search["restart_disagreement"] is not None and np.max(search["restart_disagreement"]) > 0.1:
+        warnings.append("initialization_sensitive")
     if not model["converged"]:
         warnings.append("not_converged")
     if model["priors"].min() * search["effective_count"] < len(config["columns"]) + 1:
@@ -276,13 +309,15 @@ def classify(
         p, hard = np.empty((0, len(names))), np.array([], dtype=int)
     elif method in FIXED:
         if method == "gmm":
-            model, search = fit_mixture(x, w[rows], seed, config)
+            models, search = fit_mixture(x, w[rows], seed, config)
+            model = models[search["winner"]]
             if "sample" in search:
                 search["fit_ids"] = features["ids"][rows[search.pop("sample")]]
                 warnings.append("subsampled_fit")
-            model["groups"] = group_clusters(model["centers"], config)
-            warnings.extend(_mixture_warnings(model, search, config))
         p, hard, cluster = predict(method, x, names, config, model)
+        if method == "gmm":
+            _agreement(models, search, x, hard, names, config, rows, len(data))
+            warnings.extend(_mixture_warnings(model, search, config))
     else:
         p, hard, model = reflect(method, x, w[rows], seed, config)
         if model["unmatched_weight"] > 0:

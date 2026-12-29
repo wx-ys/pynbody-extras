@@ -120,6 +120,16 @@ def test_frequency_checks_use_query_order_and_known_circular_orbits():
     assert np.isnan(omega[:, 2]).all()
 
 
+def test_eccentric_tracers_require_resolved_pericentre_passages():
+    sim = tracers([0.02, 0.06], [0.9, 2.0])
+    f = StellarKinematics(field(), axis=(0, 0, 1))(sim)
+    assert "radial_motion" in f.warnings
+    adaptive = f.orbits(f.ids, dt=0.5, steps=1024, method="dop853")
+    assert adaptive.method == "dop853" and np.min(adaptive.accepted_dt) < 0.05
+    assert np.max(adaptive.max_relative_error) < 1e-6
+    np.testing.assert_allclose(adaptive.energy[0], f.energy, rtol=1e-12)
+
+
 def test_degenerate_poles_and_radial_motion_do_not_define_a_preferred_orientation():
     sim = tracers([1.0] * 6)
     sim["pos"][:] = np.roll(np.tile(np.eye(3), (2, 1)), 1, axis=1)
