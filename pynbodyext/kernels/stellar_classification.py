@@ -237,6 +237,34 @@ def _membership(
     }
 
 
+def validate_labels(labels: np.ndarray, p: np.ndarray, n: int, size: int) -> None:
+    """Check physical or statistical label indices and normalized or absent proposals."""
+    if (
+        not isinstance(labels, np.ndarray)
+        or labels.shape != (n,)
+        or labels.dtype.kind != "i"
+        or (labels < -1).any()
+        or (labels >= size).any()
+        or np.ma.is_masked(labels)
+    ):
+        raise ValueError("Invalid stellar labels.")
+    if (
+        not isinstance(p, np.ndarray)
+        or p.shape != (n, size)
+        or p.dtype.kind != "f"
+        or np.ma.is_masked(p)
+        or not np.isfinite(p).all()
+        or (p < 0).any()
+    ):
+        raise ValueError("Invalid membership probabilities.")
+    total = p.sum(axis=1)
+    if not np.all((total == 0) | np.isclose(total, 1.0, rtol=0.0, atol=1e-10)):
+        raise ValueError("Membership probabilities must sum to one or zero.")
+    assigned = np.flatnonzero(labels != -1)
+    if (p[assigned, labels[assigned]] <= 0).any():
+        raise ValueError("Assigned labels require nonzero membership.")
+
+
 def validate_names(names: tuple[str, ...]) -> None:
     """Reserve the abstention channel and keep component identity unambiguous."""
     if (

@@ -12,39 +12,13 @@ from pynbodyext.kernels.stellar_classification import (
     coordinates,
     in_domain,
     predict,
+    validate_labels,
     validate_names,
 )
 from pynbodyext.util._integers import as_integer
 from pynbodyext.util.arrays import integer_ids, match_ids, scalar_in_units
 
 STATES = ("stable", "unclassified", "reclassified", "candidate", "confirmed", "ambiguous")
-
-
-def _check_labels(labels: np.ndarray, p: np.ndarray, n: int, size: int) -> None:
-    if (
-        not isinstance(labels, np.ndarray)
-        or labels.shape != (n,)
-        or labels.dtype.kind != "i"
-        or (labels < -1).any()
-        or (labels >= size).any()
-        or np.ma.is_masked(labels)
-    ):
-        raise ValueError("Invalid stellar labels.")
-    if (
-        not isinstance(p, np.ndarray)
-        or p.shape != (n, size)
-        or p.dtype.kind != "f"
-        or np.ma.is_masked(p)
-        or not np.isfinite(p).all()
-        or (p < 0).any()
-    ):
-        raise ValueError("Invalid membership probabilities.")
-    total = p.sum(axis=1)
-    if not np.all((total == 0) | np.isclose(total, 1.0, rtol=0.0, atol=1e-10)):
-        raise ValueError("Membership probabilities must sum to one or zero.")
-    assigned = np.flatnonzero(labels != -1)
-    if (p[assigned, labels[assigned]] <= 0).any():
-        raise ValueError("Assigned labels require nonzero membership.")
 
 
 def _check_mixture(result: StellarComponents, proposed: np.ndarray) -> None:
@@ -189,8 +163,8 @@ def validate(result: Any) -> None:
         raise ValueError("Invalid stellar mass column.")
     names = result.names
     validate_names(names)
-    _check_labels(result.labels, result.probabilities, n, len(names))
-    _check_labels(result.cluster_labels, result.cluster_probabilities, n, result.model.get("n_components", 0))
+    validate_labels(result.labels, result.probabilities, n, len(names))
+    validate_labels(result.cluster_labels, result.cluster_probabilities, n, result.model.get("n_components", 0))
     _check_proposals(result, x)
     if (result.probabilities[~f.valid] != 0).any() or (result.cluster_labels[~f.valid] != -1).any():
         raise ValueError("Invalid stars cannot carry membership.")

@@ -74,7 +74,7 @@ from pynbodyext.extensions.postprocessors.inertia import PrincipalAxes
 | `torque` | [postprocessors/torque.py](../extensions/postprocessors/torque.py) | 径向剖面与有符号二维图 | `TorqueMap`、`TorqueProfile` |
 | `orbits` | [analysis/orbits.py](../analysis/orbits.py) | 静态势和刚性旋转势中的测试粒子轨道 | `OrbitTrack`、`integrate_orbit` |
 | `stellar` | [properties/stellar.py](../extensions/properties/stellar.py) | 在共同势场中测量恒星特征 | `StellarKinematics` |
-| `stellar` | [postprocessors/stellar.py](../extensions/postprocessors/stellar.py) | 采用混合模型、镜像或圆度阈值分解恒星 | `StellarDecomposition` |
+| `stellar` | [postprocessors/stellar.py](../extensions/postprocessors/stellar.py) | 分解恒星并[绘制各成分](../../docs/stellar_maps.zh-CN.md) | `StellarDecomposition`、`StellarMaps` |
 | `stellar` | [analysis/stellar.py](../analysis/stellar.py) | 检查恒星标签、概率和轨道诊断 | `StellarComponents`、`StellarFeatures` |
 | `stellar` | [analysis/histories/components.py](../analysis/histories/components.py) | 对齐成分质量收支和粒子身份 | `ComponentHistory`、`ComponentTransition`、`compare_components`、`component_history` |
 | `orbits` | [postprocessors/orbits.py](../extensions/postprocessors/orbits.py) | 对上游势模型积分和分析 | `OrbitFrequencies`、`OrbitIntegration` |

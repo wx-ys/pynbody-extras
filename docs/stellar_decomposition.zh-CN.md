@@ -5,7 +5,7 @@
 从已经定心并扣除整体速度的星系开始，确保质量范围合理且恒星 ID 唯一。默认使用当前视图的所有质量建势，再分类恒星。标签和概率保存在本次测量结果中。
 
 ```python
-from pynbodyext import properties as p
+from pynbodyext import properties as p, viz
 
 f = p.StellarKinematics()(sim)
 parts = f.decompose()
@@ -13,6 +13,8 @@ print(parts.names, parts.warnings, parts.masses(soft=True))
 labels = parts.particle_array(sim)
 disk = parts.select(sim, "cold_disk")
 ```
+
+用 `viz.stellar_overview(parts)` 查看[恒星成分对比图](stellar_maps.zh-CN.md)，将三个轨道坐标平面、已有拟合协方差、正视和侧视密度、视向速度并列显示。只画总图时可直接把 `f` 传给 `viz.stellar_maps`。
 
 ## 构造可重放的测量
 
