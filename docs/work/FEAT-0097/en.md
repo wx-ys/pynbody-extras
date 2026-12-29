@@ -1,0 +1,45 @@
+# FEAT-0097 · Adaptive gravitational potential expansions and accuracy diagnostics
+
+## Context and goal
+
+Start from main dcd09fde and the fixed fits in PR #164. Select a conservative
+static field for a specified set of tracers and a declared accuracy budget. A
+direct sum tests a finite sample and force law. Measuring the underlying field
+requires additional evidence independent of that realization.
+
+## Expected behavior and acceptance criteria
+
+- [ ] Add explicit adaptive fitting to the array and calculator workflows. Keep
+  the fixed recipes and v1 archives. Expose named target regions, component and
+  candidate limits, repeatable cost and error comparisons, the Pareto set,
+  unachieved budgets, domain restrictions and held-out diagnostics.
+- [ ] Vary cusp/core, physical scale, radial and angular orders and symmetry.
+  Vary R and z grids, retained modes, angular sampling and direct or tree
+  sampling. Share projections, solver and samples only where independent
+  calculations agree. Reject overlapping mass selections and report component
+  weights, frame, aperture, sampling law and exclusions.
+- [ ] Estimate paired coefficient covariance, noise and effective counts.
+  Preserve raw and filtered weights, protected modes, significance, seed and
+  rule. Check bootstrap and independent draws, weak m=1 and m=2 amplitudes
+  and phases, triaxiality, thin disks, cusp, core and compound potentials.
+- [ ] Quantify reference error, vector and component residuals, directions,
+  zeros, torque, spatial coverage, mass and derivative consistency. Keep
+  finite-N, softening and smooth-field interpretations distinct. Support
+  tidal tensors from the fitted field and downstream quality screening.
+- [ ] Compare trajectory phase, orbital lines and resonance stability across
+  potentials, integration steps and durations, including the 1 versus 1.01
+  oscillator. Exercise stellar circularity, decomposition and pinned
+  Pipeline and Study replay. Preserve fixed-basis comparisons across snapshots.
+- [ ] Profile projection, basis evaluation, grid sampling, splines, compilation,
+  single and batched fields, and integration at 10^4, 10^5 and 10^6 sources.
+  Verify costs, memory and accuracy against independent controls. Exercise
+  local simulations without publishing their data. Supply bilingual guides,
+  research decision, runnable example, benchmarks, full checks and review PR.
+
+## Design and verification
+
+Reuse the existing gravity solver, harmonic and integration kernels, measured
+values, calculator signatures and trusted store. Test the simplest failing
+cases first, then numerical convergence and the repository checks. Require
+evidence before extending native code or introducing a different basis.
+No live evolution or inference of trapping or chaos. Human review is pending.
