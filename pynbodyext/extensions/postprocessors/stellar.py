@@ -4,12 +4,13 @@ from collections.abc import Mapping
 from typing import Any
 
 from pynbodyext.analysis.stellar import StellarComponents, StellarFeatures
+from pynbodyext.calculate.bins.observations import Observation
 from pynbodyext.calculate.nodes.base import CalculatorBase  # noqa: F401 - generated annotation
 from pynbodyext.calculate.nodes.postprocessors import PostprocessorBase
 from pynbodyext.calculate.params.fields import Param, record_init_value
 from pynbodyext.kernels.stellar_classification import settings
 
-__all__ = ["StellarDecomposition"]
+__all__ = ["StellarDecomposition", "StellarMaps"]
 
 
 @PostprocessorBase.dataclass
@@ -100,3 +101,61 @@ class StellarDecomposition(PostprocessorBase[StellarComponents]):
             min_probability=self.min_probability,
             **(self.model_options or {}),
         )
+
+
+@PostprocessorBase.dataclass
+class StellarMaps(PostprocessorBase[Observation]):
+    """Project measured stellar populations on one orthographic detector.
+
+    Parameters
+    ----------
+    source : calculator
+        A source of StellarComponents or StellarFeatures.
+    map_options : mapping, optional
+        Static stellar_maps settings. Use a camera dictionary from Camera.to_dict()
+        for a fixed view, or choose a view relative to the measured pole.
+
+    Returns
+    -------
+    Observation
+        Named physical maps and mass budgets for the same selected stellar rows.
+
+    See Also
+    --------
+    StellarDecomposition : Prepare mutually exclusive populations.
+
+    Notes
+    -----
+    Use one graph for shared upstream work. A live parent view for unmeasured
+    stellar rows can be supplied only when mapping an already measured result.
+
+    Examples
+    --------
+    >>> from pynbodyext.properties import StellarKinematics, StellarMaps
+    >>> plan = StellarMaps(source=StellarKinematics(), map_options={"fields": "mass"})
+    >>> assert plan(sim).image("total.mass").shape == (256, 256)
+    """
+
+    signature_name = "pynbodyext.properties.StellarMaps"
+    map_options: Mapping[str, Any] | None = Param.static(default=None, kw_only=True)
+
+    def __post_init__(self) -> None:
+        from pynbodyext.util.camera import Camera
+
+        opts = dict(self.map_options or {})
+        if "sim" in opts:
+            raise ValueError("Supply a wider live view only to an eager measurement.")
+        if isinstance(opts.get("view"), Camera):
+            opts["view"] = opts["view"].to_dict()
+        self.map_options = opts
+        record_init_value(self, "map_options", opts)
+
+    def process(self, value: Any) -> Observation:
+        """Measure maps without changing the upstream selection or frame."""
+        from pynbodyext.analysis.stellar_maps import project_stars
+        from pynbodyext.util.camera import Camera
+
+        options = dict(self.map_options or {})
+        if isinstance(options.get("view"), Mapping):
+            options["view"] = Camera.from_dict(options["view"])
+        return project_stars(value, **options)

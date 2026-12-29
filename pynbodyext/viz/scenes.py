@@ -347,6 +347,12 @@ class Scene:
             raise TypeError("Rendering requires a measured volume, joint scene or volume recipe.")
         return self._backend.render(camera, transfer, **options)
 
+    def stellar_maps(self, **options: Any) -> Any:
+        """Project a measured stellar sample or bind a stellar map postprocessor."""
+        from .stellar import stellar_maps
+
+        return stellar_maps(self.source, **options)
+
     def observe(self, request: View, *, batch_size: int | None = None) -> Observation | ObservationPlan:
         """Bind a recipe or observe a measured volume with optional ray batching."""
         if (recipe := self._recipe(explicit_batch=batch_size is not None)) is not None:
@@ -415,6 +421,8 @@ def scene(source: Any, *, key: Any = None, **options: Any) -> Scene:
     >>> image = viz.scene(gas).sph().project(camera)
     >>> np.testing.assert_allclose(image.data, 1.5 / np.pi)
     """
+    from pynbodyext.analysis.stellar import StellarComponents, StellarFeatures
+
     source = _select(source, key)
     if isinstance(source, Scene):
         _check_options(options)
@@ -438,6 +446,8 @@ def scene(source: Any, *, key: Any = None, **options: Any) -> Scene:
         source,
         (
             SimSnap,
+            StellarFeatures,
+            StellarComponents,
             VoronoiData,
             VoronoiVolume,
             LeafVolume,

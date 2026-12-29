@@ -197,7 +197,10 @@ if TYPE_CHECKING:
         power_spectrum as power_spectrum,
     )
     from pynbodyext.extensions.postprocessors.species import GasSpeciesField as GasSpeciesField
-    from pynbodyext.extensions.postprocessors.stellar import StellarDecomposition as StellarDecomposition
+    from pynbodyext.extensions.postprocessors.stellar import (
+        StellarDecomposition as StellarDecomposition,
+        StellarMaps as StellarMaps,
+    )
     from pynbodyext.extensions.postprocessors.streamlines import Streamline as Streamline
     from pynbodyext.extensions.postprocessors.surface_transport import (
         AngularMomentumFlux as AngularMomentumFlux,

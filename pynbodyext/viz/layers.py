@@ -37,6 +37,25 @@ def definition(source: Observation, field: str) -> tuple[Any, ...]:
     if field in source.images:
         for output, statistic, column, weight in source.projections:
             if output == field:
+                if source.geometry == "stellar":
+                    frame = source["frame"]
+                    pole = frame["axis"]
+                    return (
+                        source.geometry,
+                        output,
+                        statistic,
+                        column,
+                        weight,
+                        source["membership"],
+                        source["soft"],
+                        source["sigma"],
+                        source["min_effective"],
+                        source["time"],
+                        tuple(frame["center"]),
+                        tuple(frame["bulk_velocity"]),
+                        tuple(pole) if np.isfinite(pole).all() else None,
+                        frame["box_size"],
+                    )
                 vectors = tuple(
                     (name, tuple(components))
                     for name, components in source.vectors

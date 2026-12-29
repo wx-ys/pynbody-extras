@@ -9,7 +9,7 @@ from pynbody import units
 from pynbody.array import SimArray
 
 from pynbodyext.kernels.grids import _normalize_psf
-from pynbodyext.kernels.moments import grouped_mean, grouped_velocity_moments
+from pynbodyext.kernels.moments import grouped_mean, grouped_velocity_moments, merge_moments
 from pynbodyext.util import deps
 from pynbodyext.util.arrays import increasing_edges as _boundaries
 
@@ -163,12 +163,7 @@ def _blur(
         src = tuple(slice(max(0, -d), -d if d > 0 else None) for d in offset)
         dst = tuple(slice(max(0, d), d if d < 0 else None) for d in offset)
         incoming = kernel[index] * weight[src]
-        updated = total[dst] + incoming
-        fraction = np.divide(incoming, updated, out=np.zeros_like(incoming), where=updated > 0)
-        delta = v[src] - mean[dst]
-        m2[dst] += incoming * s[src] ** 2 + total[dst] * fraction * delta**2
-        mean[dst] += fraction * delta
-        total[dst] = updated
+        merge_moments(total[dst], mean[dst], m2[dst], incoming, v[src], s[src] ** 2)
     return total, mean, np.sqrt(np.divide(m2, total, out=np.zeros_like(total), where=total > 0))
 
 

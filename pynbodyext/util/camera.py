@@ -11,7 +11,45 @@ from pynbody.array import SimArray
 
 from .arrays import increasing_edges, lengths_in_kpc, scalar_in_units
 
-__all__ = ["Camera", "orientation_basis", "alignment_basis"]
+__all__ = ["Camera", "orientation_basis", "alignment_basis", "point_pixels"]
+
+
+def point_pixels(delta: np.ndarray, axes: np.ndarray, size: np.ndarray, nx: int, ny: int) -> np.ndarray:
+    """Assign centred points to a half-open orthographic detector.
+
+    Parameters
+    ----------
+    delta, axes, size : ndarray
+        Centred xyz points (N, 3), three orthonormal camera rows and positive
+        detector width, height and depth in the same physical length unit.
+    nx, ny : int
+        Number of columns and rows.
+
+    Returns
+    -------
+    ndarray
+        Flat image indices or nx * ny for misses.
+
+    Notes
+    -----
+    Each lower face is included and each upper face excluded. One extra
+    bin retains clipped weights separately from the image.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from pynbodyext.util.camera import point_pixels
+    >>> point_pixels(np.array([[-1, 0, 0], [1, 0, 0]]), np.eye(3), np.full(3, 2), 2, 1).tolist()
+    [0, 2]
+    """
+    local = delta @ axes.T
+    keep = ((local >= -size / 2) & (local < size / 2)).all(axis=1)
+    coords = (local[keep, :2] / size[:2] + 0.5) * (nx, ny)
+    ix, iy = np.minimum(coords.astype(np.intp), (nx - 1, ny - 1)).T
+    pixels = np.full(len(delta), nx * ny, dtype=np.intp)
+    pixels[keep] = iy * nx + ix
+    return pixels
+
 
 # Ignore round-off at detector corners tangent to the circular aperture.
 _DISK_LIMIT = 1 - 8 * np.finfo(float).eps

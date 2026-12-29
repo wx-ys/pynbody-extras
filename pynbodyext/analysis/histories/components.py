@@ -10,6 +10,7 @@ from pynbody.array import SimArray
 from pynbodyext.analysis.histories import _stellar_alignment as alignment
 from pynbodyext.analysis.histories.timeline import coordinates, snapshot_axis, timeline_values
 from pynbodyext.analysis.stellar import StellarComponents
+from pynbodyext.analysis.stellar_features import check_shared_births, formation_boundary
 from pynbodyext.calculate.store.measurements import Measurement
 from pynbodyext.calculate.study.table import SavedResultRef, StudyTable
 from pynbodyext.util._integers import is_integer
@@ -208,19 +209,6 @@ def _evidence(confirmed: Mapping[tuple[int, int], Any] | None) -> dict[tuple[int
     return dict(confirmed)
 
 
-def _boundary(result: StellarComponents, value: float) -> float:
-    """Compare clocks at the precision and in the unit used to store stellar births."""
-    factor = result.features.get("formation_single_scale")
-    if factor is not None:
-        if not np.isfinite(factor) or factor <= 0:
-            raise ValueError("Invalid formation coordinate scale.")
-        return float(np.float32(value / factor)) * factor
-    dates = result.features.formation
-    if dates is not None and dates.dtype == np.float32:
-        return float(np.float32(value))
-    return value
-
-
 def _formation(result: StellarComponents, time: float, scale: float | None) -> np.ndarray | None:
     f = result.features
     if f.formation is None:
@@ -232,7 +220,7 @@ def _formation(result: StellarComponents, time: float, scale: float | None) -> n
     if upper is None:
         raise ValueError("Supply scale_factors for formation scale coordinates.")
     values = np.asarray(f.formation.in_units("Gyr" if physical else "1"))
-    upper = _boundary(result, upper)
+    upper = formation_boundary(result.features, upper)
     if (
         values.shape != (len(f.ids),)
         or np.ma.is_masked(f.formation)
@@ -242,20 +230,6 @@ def _formation(result: StellarComponents, time: float, scale: float | None) -> n
     ):
         raise ValueError("Invalid formation coordinates or birth after the observed epoch.")
     return values
-
-
-def _check_shared_births(left: StellarComponents, right: StellarComponents, i: np.ndarray, j: np.ndarray) -> None:
-    a, b = left.features, right.features
-    if a.formation is None or b.formation is None or a.formation_kind != b.formation_kind:
-        return
-    unit = "Gyr" if a.formation_kind == "time" else "1"
-    first, last = np.asarray(a.formation.in_units(unit))[i], np.asarray(b.formation.in_units(unit))[j]
-    rounded = any(
-        f.get("formation_single_scale") is not None or (f.formation is not None and f.formation.dtype == np.float32)
-        for f in (a, b)
-    )
-    if not np.allclose(first, last, rtol=2e-7 if rounded else 1e-12, atol=0.0):
-        raise ValueError("Inconsistent formation coordinates for a shared ID. Check the ID namespace.")
 
 
 def _compare(
@@ -282,7 +256,7 @@ def _compare(
     entered[j] = False
     if born is not None and born[j].any():
         raise ValueError("A shared ID cannot have formed after its earlier observation.")
-    _check_shared_births(left, right, i, j)
+    check_shared_births(left.features, right.features, i, j)
     newborn = entered & born if born is not None else np.zeros(len(b), dtype=bool)
     entered &= ~newborn
     evidence = alignment.distinguish(
@@ -468,7 +442,7 @@ def component_history(
             if result.features.formation_kind == "scale_factor":
                 assert scales is not None and result.features.formation is not None
                 lower = scales[idx - 1]
-            born = dates > _boundary(result, lower)
+            born = dates > formation_boundary(result.features, lower)
         intervals[idx - 1] = _compare(
             measured[earlier],
             result,
