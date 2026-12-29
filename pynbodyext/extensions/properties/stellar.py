@@ -5,14 +5,14 @@ from typing import Any
 import numpy as np
 from pynbody.snapshot import SimSnap
 
-from pynbodyext.analysis._stellar_features import mass_sources, measure
 from pynbodyext.analysis.stellar import StellarFeatures
+from pynbodyext.analysis.stellar_features import mass_sources, measure
 from pynbodyext.calculate.nodes.base import CalculatorBase
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
 from pynbodyext.extensions.properties._axes import _same_frame
-from pynbodyext.kernels._orbit_units import vectors
+from pynbodyext.kernels.orbit_units import vectors
 
 __all__ = ["StellarKinematics"]
 

@@ -15,7 +15,7 @@ The requested workflow starts from main 417a7ec. Smooth potentials and orbit dia
 
 ## Design notes and non-goals
 
-Use existing extension points, numerical layers and detached measurements. No new graph, reader, native solver or dependency. Follow the papers independently. Do not infer orbit families from statistical clusters or publish private input data. Integration into main requires separate review.
+Use existing extension points, numerical layers and detached measurements. Share named orbital units and the same orthonormal basis with torque and camera code. Verify that the branch introduces no cross-package private imports. No new graph, reader, native solver or dependency. Follow the papers independently. Do not infer orbit families from statistical clusters or publish private input data. Integration into main requires separate review.
 
 ## Test plan and outcome
 

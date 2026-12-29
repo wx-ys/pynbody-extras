@@ -6,10 +6,10 @@ import numpy as np
 from pynbody.array import SimArray
 
 from pynbodyext.calculate.store.measurements import Measurement
-from pynbodyext.kernels._orbit_units import ACCELERATION, ENERGY
 from pynbodyext.kernels.intervals import SampleAxis
+from pynbodyext.kernels.orbit_units import ACCELERATION, ENERGY
 from pynbodyext.util.arrays import lengths_in_kpc
-from pynbodyext.util.camera import _camera
+from pynbodyext.util.camera import orientation_basis
 
 __all__ = ["TorqueResult"]
 
@@ -170,7 +170,7 @@ class TorqueResult(Measurement):
             Torque is integrated per pixel. Specific torque is the mass-weighted mean.
         """
         x, y = _edges(x_edges), _edges(y_edges)
-        _, east, up = _camera(self.axis, north)
+        _, east, up = orientation_basis(self.axis, north)
         levers = np.asarray(self.position.in_units("kpc"))
         col, inside_x = x.assign(levers @ east)
         row, inside_y = y.assign(levers @ up)

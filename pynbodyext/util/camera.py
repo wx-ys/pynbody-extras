@@ -11,7 +11,7 @@ from pynbody.array import SimArray
 
 from .arrays import increasing_edges, lengths_in_kpc, scalar_in_units
 
-__all__ = ["Camera"]
+__all__ = ["Camera", "orientation_basis"]
 
 # Ignore round-off at detector corners tangent to the circular aperture.
 _DISK_LIMIT = 1 - 8 * np.finfo(float).eps
@@ -47,7 +47,43 @@ def _unit_vector(vector: Any) -> np.ndarray:
     return direction / np.linalg.norm(direction)
 
 
-def _camera(normal: Any, north: Any) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def orientation_basis(normal: Any, north: Any = None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Return the normal, horizontal and vertical unit vectors of a plane.
+
+    Parameters
+    ----------
+    normal : array-like
+        Finite nonzero three-vector perpendicular to the plane.
+    north : array-like, optional
+        Finite nonzero three-vector specifying up, distinct from the normal axis.
+
+    Returns
+    -------
+    tuple of ndarray
+        Three dimensionless Cartesian vectors of length three.
+
+    Raises
+    ------
+    ValueError
+        A direction is invalid or north is parallel to the normal.
+
+    See Also
+    --------
+    Camera : Construct the physical projection using these directions.
+
+    Notes
+    -----
+    The cross product of horizontal and vertical points along the normal.
+    A supplied north vector sets the vertical direction by projection onto
+    the plane. Without one, project the y axis or, near its poles, the z axis.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from pynbodyext.util.camera import orientation_basis
+    >>> normal, x, y = orientation_basis([1, 2, 3], north=[0, 0, 1])
+    >>> np.testing.assert_allclose(np.cross(x, y), normal)
+    """
     axis = _unit_vector(normal)
     if north is None:
         north = [0.0, 1.0, 0.0] if abs(axis[1]) < 0.999 else [0.0, 0.0, 1.0]
@@ -323,7 +359,7 @@ class Camera:
             raise ValueError("depth must be positive.")
         if near is not None and not near < near + length < np.inf:
             raise ValueError("The far distance must be finite and greater than near.")
-        axis, x, y = _camera(normal, north)
+        axis, x, y = orientation_basis(normal, north)
         unit = "kpc" if near is None else "1"
         projection = "orthographic" if near is None else "perspective"
         if wide:

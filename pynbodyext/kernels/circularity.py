@@ -6,7 +6,7 @@ from typing import Any
 import numpy as np
 from scipy.interpolate import PchipInterpolator
 
-from pynbodyext.util.camera import _camera
+from pynbodyext.util.camera import orientation_basis
 
 # Codes are persisted with their meanings. A missing field is different from escape.
 REASONS = ("valid", "outside_field", "unbound", "weak_spin", "no_circular_orbit", "ambiguous_orbit")
@@ -41,7 +41,7 @@ def sample_curve(
     evaluate: Callable[..., Any], axis: np.ndarray, radii: np.ndarray, nphi: int, limits: tuple[float, float, float]
 ) -> dict[str, np.ndarray]:
     """Average potential and radial force on complete rings, preserving invalid gaps."""
-    normal, x, y = _camera(axis, None)
+    normal, x, y = orientation_basis(axis)
     theta = (2 * np.pi / nphi) * np.arange(nphi)
     direction = np.outer(np.cos(theta), x) + np.outer(np.sin(theta), y)
     # Require coverage of the continuous tilted ring, including between angular nodes.
@@ -161,7 +161,7 @@ def diagnostics(
     rc: np.ndarray,
 ) -> dict[str, float]:
     """Summarize observable warning signs without assigning orbital families."""
-    normal, x, y = _camera(axis, None)
+    normal, x, y = orientation_basis(axis)
     xy = np.column_stack((position @ x, position @ y))
     off_axis = np.hypot(*xy.T) > 0
     keep = valid & off_axis

@@ -9,13 +9,13 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.analysis.potential import PotentialModel, fit_potential
-from pynbodyext.kernels import _circularity as circ
-from pynbodyext.kernels._orbit_units import ENERGY, MOMENTUM, SPEED, physical, vectors
+from pynbodyext.kernels import circularity as circ
 from pynbodyext.kernels.neighbourhood import minimum_image
+from pynbodyext.kernels.orbit_units import ENERGY, MOMENTUM, SPEED, physical, vectors
 from pynbodyext.util._integers import as_integer
 from pynbodyext.util._particle_fields import ParticleFamilyView, check_field_names, stored_field
 from pynbodyext.util.arrays import increasing_edges, integer_ids, scalar_in_units
-from pynbodyext.util.camera import _unit_vector
+from pynbodyext.util.camera import orientation_basis
 
 
 def stellar_ids(stars: SimSnap, field: str, *, unique: bool = True) -> np.ndarray:
@@ -182,7 +182,7 @@ def _projection(
     spin = float(np.linalg.norm(total) / norm) if norm > 0 else 0.0
     weak = axis is None and spin <= min_spin
     # A temporary basis only permits common empty-output handling. No projections survive a weak axis.
-    direction = _unit_vector(axis if axis is not None else ([0, 0, 1] if weak else total))
+    direction, _, _ = orientation_basis(axis if axis is not None else ([0, 0, 1] if weak else total))
     jz = j @ direction
     jp = np.linalg.norm(np.cross(j, direction), axis=1)
     R = np.linalg.norm(np.cross(p, direction), axis=1)

@@ -7,7 +7,7 @@ from pynbodyext.analysis.stellar import StellarComponents, StellarFeatures
 from pynbodyext.calculate.nodes.base import CalculatorBase  # noqa: F401 - generated annotation
 from pynbodyext.calculate.nodes.postprocessors import PostprocessorBase
 from pynbodyext.calculate.params.fields import Param, record_init_value
-from pynbodyext.kernels._stellar_classification import settings
+from pynbodyext.kernels.stellar_classification import settings
 
 __all__ = ["StellarDecomposition"]
 

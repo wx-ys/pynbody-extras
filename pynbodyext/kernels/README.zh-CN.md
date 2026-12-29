@@ -20,8 +20,8 @@ np.testing.assert_allclose(epicyclic_frequency([1, 2, 4], [10, 20, 40]), [20, 20
 | 计算内容 | 实现 |
 | --- | --- |
 | 向量方向、环带与轨道频率 | [向量](vectors.py)、[动力学](dynamics.py)、[径向质量](radial.py) |
-| 平滑势和测试粒子 | [球谐展开](_scf.py)、[盘样条](_cylindrical.py)、[积分](_orbits.py)、[谱线](frequencies.py) |
-| 恒星运动学 | [圆轨道参考](_circularity.py)、[归属](_stellar_classification.py)、[镜像](_stellar_histograms.py)、[混合模型](_stellar_mixture.py)和[高斯 EM](_gaussian_em.py) |
+| 平滑势和测试粒子 | [球谐展开](_scf.py)、[物理单位](orbit_units.py)、[盘样条](_cylindrical.py)、[积分](_orbits.py)、[谱线](frequencies.py) |
+| 恒星运动学 | [圆轨道参考](circularity.py)、[归属](stellar_classification.py)、[镜像](_stellar_histograms.py)、[混合模型](_stellar_mixture.py)和[高斯 EM](_gaussian_em.py) |
 | 暗晕边界 | [局部斜率](_steepening.py)、[球壳积分拟合](_truncated.py)、[轨道转向](_passages.py) |
 | 网格分配、插值与投影覆盖率 | [网格](grids.py)、[覆盖率](coverage.py) |
 | 周期引力势海森矩阵、速度剪切与潮汐不变量 | [宇宙网](cosmic_web.py) |

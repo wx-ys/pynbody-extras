@@ -11,8 +11,10 @@ from pynbodyext.calculate import CalculatorBase, ValueCodec
 from pynbodyext.extensions.properties.potential import PotentialExpansion
 from pynbodyext.extensions.properties.stellar import StellarKinematics
 from pynbodyext.filters import FamilyFilter, Sphere
-from pynbodyext.kernels._circularity import lookup
+from pynbodyext.kernels.circularity import lookup
+from pynbodyext.kernels.orbit_units import SPEED, vectors
 from pynbodyext.properties import fit_cylindrical_potential, fit_potential
+from pynbodyext.util.camera import orientation_basis
 
 
 def test_hernquist_features_match_the_same_energy_and_live_in_physical_units():
@@ -69,6 +71,25 @@ def test_mixed_units_periodic_shift_rotation_and_portable_replay():
     assert len(result.orbits(result.ids[::-1], dt=0.02, steps=32).position) == 33
     with pytest.raises(ValueError, match="IDs"):
         result.orbits([6], dt=1, steps=3)
+
+
+def test_shared_plane_preserves_a_tilted_disk_with_nontrivial_north_and_velocity_units():
+    direction = np.array([1.0, -3.0, 2.0])
+    normal, u, v = orientation_basis(direction * 1e250, north=[2, 1, 3])
+    rotation = np.array([u, v, normal])
+    np.testing.assert_allclose(rotation @ rotation.T, np.eye(3), atol=1e-15)
+    np.testing.assert_allclose(np.cross(u, v), direction / np.sqrt(14), atol=1e-15)
+    sim = tracers([0.93, 0.88, -0.72], polar=0.12)
+    sim["pos"][:] = np.asarray(sim["pos"]) @ rotation
+    reference = np.asarray(sim["vel"]) @ rotation
+    sim["vel"].units = "m s^-1"
+    sim["vel"][:] = reference * 1000
+    np.testing.assert_allclose(vectors(sim["vel"], SPEED, "velocity"), reference)
+    f = StellarKinematics(field(), axis=direction)(sim)
+    np.testing.assert_allclose(f.epsilon, [0.93, 0.88, -0.72], atol=2e-6)
+    np.testing.assert_allclose(f.jp_over_jc, 0.12, atol=2e-6)
+    with pytest.raises(ValueError, match="North"):
+        orientation_basis(direction, north=direction)
 
 
 def test_spin_cancellation_tilt_and_opposite_disks():

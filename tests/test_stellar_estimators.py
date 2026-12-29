@@ -6,7 +6,7 @@ from scipy.special import logsumexp
 from scipy.stats import multivariate_normal
 from stellar_helpers import field, measured, planted, tracers
 
-from pynbodyext.kernels import _gaussian_em, _stellar_classification
+from pynbodyext.kernels import _gaussian_em, stellar_classification
 from pynbodyext.kernels._stellar_histograms import _split
 from pynbodyext.kernels._stellar_mixture import mixture_options
 from pynbodyext.properties import StellarDecomposition, StellarKinematics
@@ -146,14 +146,14 @@ def test_initialization_sensitivity_uses_physical_labels_on_all_eligible_rows_be
     w[3] = 0
     eligible = f.valid & (w > 0)
     models = []
-    fit = _stellar_classification.fit_mixture
+    fit = stellar_classification.fit_mixture
 
     def capture(*args):
         starts, search = fit(*args)
         models.extend(starts)
         return starts, search
 
-    monkeypatch.setattr(_stellar_classification, "fit_mixture", capture)
+    monkeypatch.setattr(stellar_classification, "fit_mixture", capture)
     c = f.decompose(n_components=3, weight=w, fit_limit=100, batch_size=19, min_probability=1.0)
     assert len(models) == 3 and "initialization_sensitive" in c.warnings
     assert (c.status == 3).any()

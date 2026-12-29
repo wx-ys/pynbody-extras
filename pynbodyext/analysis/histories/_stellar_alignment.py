@@ -6,8 +6,14 @@ import numpy as np
 from scipy.optimize import linear_sum_assignment
 
 from pynbodyext.analysis.stellar import StellarComponents, StellarFeatures
-from pynbodyext.kernels._stellar_classification import FIXED, coordinates, in_domain, predict, validate_names
-from pynbodyext.kernels._stellar_mixture import COORDINATES
+from pynbodyext.kernels.stellar_classification import (
+    COORDINATES,
+    FIXED,
+    coordinates,
+    in_domain,
+    predict,
+    validate_names,
+)
 from pynbodyext.util._integers import as_integer
 from pynbodyext.util.arrays import integer_ids, match_ids, scalar_in_units
 

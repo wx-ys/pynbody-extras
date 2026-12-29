@@ -9,7 +9,6 @@ pynbodyext._routes,private,module,,pynbodyext/_routes.py,,,,,one-line,Generated 
 pynbodyext._sublink_io,private,module,,pynbodyext/_sublink_io.py,,,,,one-line,Read SubLink topology from an HDF5 chunk or an illustris_python.loadTree mapping.
 pynbodyext._wiring,private,module,,pynbodyext/_wiring.py,,,,,one-line,"Declare trusted host, extension and node factory owners without importing them."
 pynbodyext.analysis,source,module,,pynbodyext/analysis/__init__.py,,,,,one-line,"Analyse catalogues, histories and measured fields independently of calculators."
-pynbodyext.analysis._stellar_features,private,module,,pynbodyext/analysis/_stellar_features.py,,,,,one-line,Read stellar targets separately from the mass catalogue and resolve their orbital features.
 pynbodyext.analysis.catalogues,source,module,,pynbodyext/analysis/catalogues/__init__.py,,,,,one-line,"Galaxy samples, cross-matching, clustering and population statistics."
 pynbodyext.analysis.catalogues.alignment,source,module,,pynbodyext/analysis/catalogues/alignment.py,,,,,one-line,"Object and time alignment of scalar, array and radial measurements."
 pynbodyext.analysis.catalogues.alignment.AlignedResults,export,record,pynbodyext.analysis.catalogues.alignment.AlignedResults pynbodyext.properties.AlignedResults,pynbodyext/analysis/catalogues/alignment.py,,objects coordinates actual indices values reasons refs radial_edges temperature_cuts,objects coordinates actual indices values reasons refs radial_edges temperature_cuts,Attributes|See Also|Notes|Examples,multi-line,"Measurements ordered by object, target coordinate and remaining dimensions."
@@ -174,6 +173,10 @@ pynbodyext.analysis.stellar.StellarFeatures,export,result,pynbodyext.analysis.st
 pynbodyext.analysis.stellar.StellarFeatures.decompose,member,method,,pynbodyext/analysis/stellar.py,,method n_components weight seed min_probability options,,Parameters|Returns,multi-line,Classify measured stars without reading the source snapshot again.
 pynbodyext.analysis.stellar.StellarFeatures.orbits,member,method,,pynbodyext/analysis/stellar.py,,ids dt steps options,,Parameters|Returns|Notes,multi-line,Integrate requested IDs in query order with the stored model and rest frame.
 pynbodyext.analysis.stellar.StellarFeatures.with_membership,member,method,,pynbodyext/analysis/stellar.py,,names probabilities rule min_probability,,Parameters|Returns,multi-line,Wrap an independent classification in the same portable result.
+pynbodyext.analysis.stellar_features,source,module,,pynbodyext/analysis/stellar_features.py,,,,,one-line,Read stellar targets separately from the mass catalogue and resolve their orbital features.
+pynbodyext.analysis.stellar_features.mass_sources,candidate,function,,pynbodyext/analysis/stellar_features.py,,sim,,,one-line,Reject accidental stellar-only inputs to automatic and upstream field fits.
+pynbodyext.analysis.stellar_features.measure,candidate,function,,pynbodyext/analysis/stellar_features.py,,sim potential center bulk_velocity axis selection aperture box_size id_field formation_field formation_kind radii nphi min_spin energy_scale,,,one-line,Work in one physical chart. No transform or derived array is installed on the input.
+pynbodyext.analysis.stellar_features.stellar_ids,candidate,function,,pynbodyext/analysis/stellar_features.py,,stars field unique,,,one-line,"Require supplied, stable keys, including for views with wide unsigned IDs."
 pynbodyext.analysis.torque,source,module,,pynbodyext/analysis/torque.py,,,,,one-line,Detached torque measurements and mass-preserving spatial reductions.
 pynbodyext.analysis.torque.TorqueResult,export,result,pynbodyext.analysis.torque.TorqueResult pynbodyext.properties.TorqueResult,pynbodyext/analysis/torque.py,,?,,Attributes|See Also|Notes|Examples,multi-line,Retain source-resolved forces and torques on an ordered target selection.
 pynbodyext.analysis.torque.TorqueResult.compare,member,method,,pynbodyext/analysis/torque.py,,reference,,Parameters|Returns,multi-line,Compare acceleration and torque against a second solve on identical targets.
@@ -2974,19 +2977,17 @@ pynbodyext.imaging.volume.voronoi.VoronoiVolume.project,member,method,,pynbodyex
 pynbodyext.imaging.volume.voronoi.VoronoiVolume.render,member,method,,pynbodyext/imaging/volume/voronoi.py,,camera transfer batch_size samples_per_cell stars,,,multi-line,Integrate gas emission and attenuated stars in observer order.
 pynbodyext.imaging.volume.voronoi.VoronoiVolume.with_gradients,member,method,,pynbodyext/imaging/volume/voronoi.py,,fields gradients reference_points neighbors limit conservative bounds cell_integrals,,,multi-line,Reconstruct selected scalar fields on a new scene sharing the site index.
 pynbodyext.kernels,source,module,,pynbodyext/kernels/__init__.py,,,,,one-line,Numerical routines shared by live measurements and detached analysis.
-pynbodyext.kernels._circularity,private,module,,pynbodyext/kernels/_circularity.py,,,,,one-line,Equatorial circular orbits in the azimuthal average of a frozen potential.
 pynbodyext.kernels._cylindrical,private,module,,pynbodyext/kernels/_cylindrical.py,,,,,one-line,Represent a disk by azimuthal potential modes and a bicubic meridional interpolant.
 pynbodyext.kernels._filament_detection,private,module,,pynbodyext/kernels/_filament_detection.py,,,,,one-line,"Digital thinning, normal-plane ridge localization and superlevel peak pairing."
 pynbodyext.kernels._filament_sections,private,module,,pynbodyext/kernels/_filament_sections.py,,,,,one-line,"Quadrature positions, ownership and support on a branch's normal planes."
 pynbodyext.kernels._gaussian_em,private,module,,pynbodyext/kernels/_gaussian_em.py,,,,,one-line,Full-covariance Gaussian EM with reusable first and second moments.
 pynbodyext.kernels._orbit_families,private,module,,pynbodyext/kernels/_orbit_families.py,,,,,one-line,"Conservative orbit-family candidates from resolved lines, shape and circulation."
-pynbodyext.kernels._orbit_units,private,module,,pynbodyext/kernels/_orbit_units.py,,,,,one-line,Physical units and finite array checks shared by potential fits and test-particle orbits.
+pynbodyext.kernels._orbit_units,private,module,,pynbodyext/kernels/_orbit_units.py,,,,,one-line,Private orbit backend selection and the original unit imports for existing kernels.
 pynbodyext.kernels._orbits,private,module,,pynbodyext/kernels/_orbits.py,,,,,one-line,Fixed and adaptive integration of test particles in static and rigidly rotating fields.
 pynbodyext.kernels._passages,private,module,,pynbodyext/kernels/_passages.py,,,,,one-line,"Measure ordered, time-bracketed turns of continuously observed particle radii."
 pynbodyext.kernels._phase_space,private,module,,pynbodyext/kernels/_phase_space.py,,,,,one-line,"Entropy-guided local metrics, compact six-dimensional kernels and positive upper-tail sums."
 pynbodyext.kernels._scf,private,module,,pynbodyext/kernels/_scf.py,,,,,one-line,Project particles onto real spherical cusp or core bases and differentiate the expansion.
 pynbodyext.kernels._steepening,private,module,,pynbodyext/kernels/_steepening.py,,,,,one-line,Locate interior slope minima without differentiating across unsupported shells.
-pynbodyext.kernels._stellar_classification,private,module,,pynbodyext/kernels/_stellar_classification.py,,,,,one-line,"Common membership, weighting and abstention rules for stellar estimators."
 pynbodyext.kernels._stellar_histograms,private,module,,pynbodyext/kernels/_stellar_histograms.py,,,,,one-line,Reflection estimators in circularity and binding energy.
 pynbodyext.kernels._stellar_mixture,private,module,,pynbodyext/kernels/_stellar_mixture.py,,,,,one-line,Weighted full-covariance mixtures for low-dimensional stellar feature vectors.
 pynbodyext.kernels._truncated,private,module,,pynbodyext/kernels/_truncated.py,,,,,one-line,Fit a truncated Einasto component and an outer term to spherical shell averages.
@@ -3013,6 +3014,16 @@ pynbodyext.kernels.catalogue.with_unit,candidate,function,,pynbodyext/kernels/ca
 pynbodyext.kernels.catalogue_groups,source,module,,pynbodyext/kernels/catalogue_groups.py,,,,,one-line,Assign catalogue columns to bin axes and retain stable row indices.
 pynbodyext.kernels.catalogue_groups.group_rows,candidate,function,,pynbodyext/kernels/catalogue_groups.py,,index size,,,one-line,"Return counts and original rows per bin, skipping BinAxis's -1 sentinel."
 pynbodyext.kernels.catalogue_groups.sample_axis,candidate,function,,pynbodyext/kernels/catalogue_groups.py,,edges unit,,,one-line,Return detached boundaries together with their shared bin assignment rule.
+pynbodyext.kernels.circularity,source,module,,pynbodyext/kernels/circularity.py,,,,,one-line,Equatorial circular orbits in the azimuthal average of a frozen potential.
+pynbodyext.kernels.circularity.angular_lengths,candidate,function,,pynbodyext/kernels/circularity.py,,j p v,,,one-line,Suppress round-off directions from almost parallel cross products.
+pynbodyext.kernels.circularity.angular_order,candidate,function,,pynbodyext/kernels/circularity.py,,components,,,one-line,Bound ring harmonics for spherical expansions and aligned cylindrical grids.
+pynbodyext.kernels.circularity.covered,candidate,function,,pynbodyext/kernels/circularity.py,,points limits,,,one-line,Return coverage of individual Cartesian points without extrapolating.
+pynbodyext.kernels.circularity.diagnostics,candidate,function,,pynbodyext/kernels/circularity.py,,position velocity mass axis epsilon polar valid curve rc,,,one-line,Summarize observable warning signs without assigning orbital families.
+pynbodyext.kernels.circularity.domain,candidate,function,,pynbodyext/kernels/circularity.py,,components,,,one-line,Intersect all cylindrical grids in the original model frame.
+pynbodyext.kernels.circularity.lookup,candidate,function,,pynbodyext/kernels/circularity.py,,curve energy radius,,,one-line,Invert each contiguous stable branch. Never sort across a turn or a gap.
+pynbodyext.kernels.circularity.pole_tensor,candidate,function,,pynbodyext/kernels/circularity.py,,j length mass bound,,,one-line,Find unsigned orbital-pole concentration even when equal opposite streams cancel.
+pynbodyext.kernels.circularity.radial_grid,candidate,function,,pynbodyext/kernels/circularity.py,,distance limits axis,,,one-line,Bracket tracer scales and resolve the edge of a finite field.
+pynbodyext.kernels.circularity.sample_curve,candidate,function,,pynbodyext/kernels/circularity.py,,evaluate axis radii nphi limits,,,one-line,"Average potential and radial force on complete rings, preserving invalid gaps."
 pynbodyext.kernels.clump_catalogue,source,module,,pynbodyext/kernels/clump_catalogue.py,,,,,one-line,Physical measurements and auditable selections on existing clump hierarchies.
 pynbodyext.kernels.clump_catalogue.grid_clump_catalogue,export,function,pynbodyext.kernels.clump_catalogue.grid_clump_catalogue pynbodyext.properties.grid_clump_catalogue,pynbodyext/kernels/clump_catalogue.py,,groups grid velocity temperature sound_speed min_count min_mass leaves_only max_unresolved_mass_fraction min_length_ratio min_mass_ratio,,Parameters|Returns|See Also|Notes|Examples,multi-line,Measure existing GridClumps labels on a matching physical density grid.
 pynbodyext.kernels.conditional,source,module,,pynbodyext/kernels/conditional.py,,,,,one-line,Normalize additive cell arrays and compute directional cumulative means.
@@ -3085,6 +3096,9 @@ pynbodyext.kernels.moments.grouped_velocity_moments,candidate,function,,pynbodye
 pynbodyext.kernels.neighbourhood,source,module,,pynbodyext/kernels/neighbourhood.py,,,,,one-line,Shared geometry of the selected particles in the current frame.
 pynbodyext.kernels.neighbourhood.minimum_image,candidate,function,,pynbodyext/kernels/neighbourhood.py,,delta box_size,,,multi-line,Wrap Cartesian displacements in the same units as the supplied sides.
 pynbodyext.kernels.observation,source,module,,pynbodyext/kernels/observation.py,,,,,one-line,Flat-universe survey paths and flux measurements for a present-day observer.
+pynbodyext.kernels.orbit_units,source,module,,pynbodyext/kernels/orbit_units.py,,,,,one-line,Physical units and finite array checks shared by potential fits and test-particle orbits.
+pynbodyext.kernels.orbit_units.physical,candidate,function,,pynbodyext/kernels/orbit_units.py,,value unit name context,,,multi-line,"Read finite physical values, promoting before cosmological conversions."
+pynbodyext.kernels.orbit_units.vectors,candidate,function,,pynbodyext/kernels/orbit_units.py,,value unit name context,,,one-line,"Convert physical vectors of shape (..., 3) without flattening batch dimensions."
 pynbodyext.kernels.photometry,source,module,,pynbodyext/kernels/photometry.py,,,,,one-line,Shared photometric band validation and integrated magnitudes.
 pynbodyext.kernels.photometry.bands,candidate,function,,pynbodyext/kernels/photometry.py,,columns order count starts magnitudes zero_points radius_measure,,,one-line,Pass complete input-order weights to the growth curve and grouped values to the bins.
 pynbodyext.kernels.photometry.validate,candidate,function,,pynbodyext/kernels/photometry.py,,fields magnitudes zero_points,,,missing,
@@ -3095,6 +3109,14 @@ pynbodyext.kernels.radial,source,module,,pynbodyext/kernels/radial.py,,,,,one-li
 pynbodyext.kernels.radial.validate_annuli,candidate,function,,pynbodyext/kernels/radial.py,,lo hi,,,one-line,Apply identical radial checks to live geometry and detached profiles.
 pynbodyext.kernels.sampling,source,module,,pynbodyext/kernels/sampling.py,,,,,one-line,Sample several particle fields with a common neighbourhood search.
 pynbodyext.kernels.spectra,source,module,,pynbodyext/kernels/spectra.py,,,,,one-line,Integrate spectral channels on explicit velocity and weight arrays.
+pynbodyext.kernels.stellar_classification,source,module,,pynbodyext/kernels/stellar_classification.py,,,,,multi-line,"Shared implementation of membership, weighting and abstention for stellar estimators."
+pynbodyext.kernels.stellar_classification.classify,candidate,function,,pynbodyext/kernels/stellar_classification.py,,features method n_components weight seed min_probability options,,,one-line,Fit in exact ID order and apply common probability and abstention rules.
+pynbodyext.kernels.stellar_classification.coordinates,candidate,function,,pynbodyext/kernels/stellar_classification.py,,features,,,one-line,Validate measured coordinates before fitting or applying a stored model.
+pynbodyext.kernels.stellar_classification.custom_membership,candidate,function,,pynbodyext/kernels/stellar_classification.py,,features names probabilities rule min_probability,,,one-line,"Import a portable, named probability rule without registering any executable object."
+pynbodyext.kernels.stellar_classification.in_domain,candidate,function,,pynbodyext/kernels/stellar_classification.py,,x config,,,one-line,Apply estimator-specific range cuts without modifying the measured features.
+pynbodyext.kernels.stellar_classification.predict,candidate,function,,pynbodyext/kernels/stellar_classification.py,,method x names config model,,,one-line,Apply a fixed decision function to an independent feature matrix.
+pynbodyext.kernels.stellar_classification.settings,candidate,function,,pynbodyext/kernels/stellar_classification.py,,method n_components seed min_probability options,,,one-line,Validate options even for empty epochs.
+pynbodyext.kernels.stellar_classification.validate_names,candidate,function,,pynbodyext/kernels/stellar_classification.py,,names,,,one-line,Reserve the abstention channel and keep component identity unambiguous.
 pynbodyext.kernels.streamlines,source,module,,pynbodyext/kernels/streamlines.py,,,,,one-line,Arc-length integration of static vector fields in physical coordinates.
 pynbodyext.kernels.streamlines.streamline,export,function,pynbodyext.kernels.streamlines.streamline pynbodyext.properties.streamline,pynbodyext/kernels/streamlines.py,,grid seed step length field fields direction,,Parameters|Returns|See Also|Notes|Examples,multi-line,Integrate the normalized vector field in a single frozen 3D grid.
 pynbodyext.kernels.surfaces,source,module,,pynbodyext/kernels/surfaces.py,,,,,one-line,"Threshold hierarchies, oriented triangular surfaces and transport across them."
@@ -3549,6 +3571,7 @@ pynbodyext.util.camera.Camera.solid_angle,member,property,,pynbodyext/util/camer
 pynbodyext.util.camera.Camera.subview,member,method,,pynbodyext/util/camera.py,,roi resolution,,,multi-line,Resample a rectangle in this orthographic camera's detector plane.
 pynbodyext.util.camera.Camera.to_dict,member,method,,pynbodyext/util/camera.py,,,,,multi-line,Return compact JSON-compatible parameters for exactly replaying these rays.
 pynbodyext.util.camera.Camera.valid_pixels,member,property,,pynbodyext/util/camera.py,,,,,one-line,"Pixels with nonzero detector area in horizontal, vertical order."
+pynbodyext.util.camera.orientation_basis,export,function,pynbodyext.util.camera.orientation_basis,pynbodyext/util/camera.py,,normal north,,Parameters|Returns|Raises|See Also|Notes|Examples,multi-line,"Return the normal, horizontal and vertical unit vectors of a plane."
 pynbodyext.util.deps,source,module,,pynbodyext/util/deps.py,,,,,one-line,Probe optional packages and cache native extension import failures.
 pynbodyext.util.deps.GRAVITY_NATIVE_AVAILABLE,export,value,pynbodyext.util.deps.GRAVITY_NATIVE_AVAILABLE,pynbodyext/util/deps.py,,,,,n/a,
 pynbodyext.util.deps.NATIVE_MODULE,export,value,pynbodyext.util.deps.NATIVE_MODULE,pynbodyext/util/deps.py,,,,,n/a,

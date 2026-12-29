@@ -8,10 +8,10 @@ from pynbody import family
 from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
-from pynbodyext.analysis._stellar_features import stellar_ids
 from pynbodyext.analysis.orbits import OrbitTrack
+from pynbodyext.analysis.stellar_features import stellar_ids
 from pynbodyext.calculate.store.measurements import Measurement
-from pynbodyext.kernels._stellar_classification import classify, custom_membership
+from pynbodyext.kernels.stellar_classification import classify, custom_membership
 from pynbodyext.util._particle_fields import ParticleFamilyView
 from pynbodyext.util.arrays import match_ids, scalar_in_units
 

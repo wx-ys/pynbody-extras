@@ -1,4 +1,8 @@
-"""Common membership, weighting and abstention rules for stellar estimators."""
+"""Shared implementation of membership, weighting and abstention for stellar estimators.
+
+Measurement and history code both use this contract. The high-level entry
+points are StellarFeatures.decompose and StellarDecomposition.
+"""
 
 from typing import Any
 
@@ -6,7 +10,7 @@ import numpy as np
 from scipy.special import xlogy
 
 from pynbodyext.kernels._stellar_histograms import disk_cut, histogram_options, reflect
-from pynbodyext.kernels._stellar_mixture import COORDINATES, fit_mixture, mixture_options, posterior
+from pynbodyext.kernels._stellar_mixture import COORDINATES as COORDINATES, fit_mixture, mixture_options, posterior
 from pynbodyext.util._integers import as_integer
 from pynbodyext.util.arrays import integer_ids, scalar_in_units
 
