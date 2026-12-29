@@ -1,7 +1,7 @@
 {
   "id": "FEAT-0090",
   "type": "feature",
-  "status": "in-progress",
+  "status": "review",
   "title_en": "Stellar kinematic decomposition and particle histories",
   "title_zh": "恒星动力学成分分解和粒子演化",
   "owner": "codex",
@@ -9,9 +9,20 @@
   "created": "2026-12-29",
   "updated": "2026-12-29",
   "completed": null,
-  "promoted": null,
+  "promoted": [
+    "docs/adr/0082-stellar-decomposition.md",
+    "docs/adr/0082-stellar-decomposition.zh-CN.md",
+    "docs/stellar_decomposition.md",
+    "docs/stellar_decomposition.zh-CN.md",
+    "examples/stellar_decomposition.py",
+    "benchmarks/compare/stellar_decomposition.py",
+    "tests/test_stellar_features.py",
+    "tests/test_stellar_estimators.py",
+    "tests/test_stellar_history.py",
+    "tests/test_stellar_workflow.py"
+  ],
   "resolution": null,
-  "pr": null,
+  "pr": 179,
   "related": [],
   "locales": [
     "en",
