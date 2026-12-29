@@ -1,0 +1,20 @@
+{
+  "id": "FEAT-0090",
+  "type": "feature",
+  "status": "in-progress",
+  "title_en": "Stellar kinematic decomposition and particle histories",
+  "title_zh": "恒星动力学成分分解和粒子演化",
+  "owner": "codex",
+  "issue": 0,
+  "created": "2026-12-29",
+  "updated": "2026-12-29",
+  "completed": null,
+  "promoted": null,
+  "resolution": null,
+  "pr": null,
+  "related": [],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}
