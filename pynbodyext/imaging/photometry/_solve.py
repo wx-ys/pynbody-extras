@@ -52,18 +52,18 @@ class Problem:
 
     def __init__(self, bands: list[Band], parts: list[Component], params: Parameters) -> None:
         self.bands, self.parts, self.params = bands, parts, params
-        self.grid = Grid.covering([b.grid for b in bands])
         self.cache: dict[str, dict[tuple[float, ...], dict[str, np.ndarray]]] = {}
         # Bands with the same normalized response can also share a convolution.
         self.response = {}
-        self.detectors: dict[str, Grid] = {}
-        keys: dict[tuple[tuple[int, ...], bytes] | None, str] = {}
+        groups: dict[int, dict[str, Grid]] = {}
+        keys: dict[tuple[int, tuple[int, ...], bytes] | None, str] = {}
         for b in bands:
-            kernel = b.grid.kernel
-            key = (kernel.shape, kernel.tobytes()) if kernel is not None else None
+            kernel, sampling = b.grid.kernel, b.grid.psf_oversample
+            key = (sampling, kernel.shape, kernel.tobytes()) if kernel is not None else None
             owner = keys.setdefault(key, b.name)
             self.response[b.name] = owner
-            self.detectors[owner] = b.grid
+            groups.setdefault(sampling, {})[owner] = b.grid
+        self.detectors = [(Grid.covering(list(group.values())), group) for group in groups.values()]
         self.sky = {b.name: _sky(b, params.roots) for b in bands}
         self.index = {name: i for i, name in enumerate(params.names)}
         self.n = sum(len(band.data) for band in bands)
@@ -77,8 +77,11 @@ class Problem:
             if key not in cache:
                 if len(cache) == 2:
                     del cache[next(iter(cache))]
-                source = part.template(self.grid, coords)
-                cache[key] = {name: grid.observe(source) for name, grid in self.detectors.items()}
+                images_at_key = {}
+                for support, group in self.detectors:
+                    source = part.template(support, coords)
+                    images_at_key.update({name: grid.observe(source) for name, grid in group.items()})
+                cache[key] = images_at_key
             else:
                 cache[key] = cache.pop(key)
             images[by_band(part.name + ".flux", band.name)] = cache[key][self.response[band.name]]

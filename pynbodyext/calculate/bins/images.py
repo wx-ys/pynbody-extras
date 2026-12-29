@@ -418,6 +418,7 @@ class ImagePlan(BoundPost["ImageData"]):
         objective: str = "auto",
         surface_brightness: bool | None = None,
         psf: Any = None,
+        psf_oversample: int = 1,
         mask: MaskLike = None,
         variance: Any = None,
         background: Any = 0.0,
@@ -449,7 +450,9 @@ class ImagePlan(BoundPost["ImageData"]):
         surface_brightness : bool, optional
             Interpret pixels as averages per squared x-axis unit.
         psf : array-like, optional
-            Odd, nonnegative detector kernel in row and column order.
+            Odd, nonnegative response kernel in row and column order.
+        psf_oversample : int, optional
+            Kernel samples along each detector pixel axis, one by default.
         mask, aperture : image-like of bool, optional
             True selects pixels for fitting and for aperture sums respectively.
         variance : scalar or map, optional
@@ -494,6 +497,7 @@ class ImagePlan(BoundPost["ImageData"]):
             objective=objective,
             surface_brightness=surface_brightness,
             psf=psf,
+            psf_oversample=psf_oversample,
             mask=mask,
             variance=variance,
             background=background,

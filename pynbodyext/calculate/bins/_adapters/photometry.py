@@ -52,6 +52,7 @@ class PhotometrySettings:
     objective: str = "auto"
     surface_brightness: bool | None = None
     psf: Any = None
+    psf_oversample: int | dict[str, int] = 1
     mask: Any = None
     variance: Any = None
     background: Any = 0.0
@@ -72,9 +73,14 @@ class PhotometrySettings:
         for name in ("starts", "order", "max_nfev"):
             check_integer(getattr(self, name), name)
         check_integer(self.seed, "seed", 0)
+        if isinstance(self.psf_oversample, dict):
+            for ratio in self.psf_oversample.values():
+                check_integer(ratio, "psf_oversample")
+        else:
+            check_integer(self.psf_oversample, "psf_oversample")
         if not isinstance(self.objective, str) or not isinstance(self.backend, str):
             raise TypeError("Use named objectives and backends in a replayable photometry Post.")
-        for key in ("model", "fixed", "bounds", "ties", "softening"):
+        for key in ("model", "fixed", "bounds", "ties", "softening", "psf_oversample"):
             object.__setattr__(self, key, deepcopy(getattr(self, key)))
         for key in _FIELDS:
             object.__setattr__(self, key, _field(getattr(self, key), restore=False))

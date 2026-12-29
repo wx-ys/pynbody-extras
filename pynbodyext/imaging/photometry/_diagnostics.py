@@ -35,6 +35,8 @@ def fingerprint(problem: Problem, kind: str) -> str:
             sorted(im.conversion_context.items()),
         )
         digest.update(repr(meta).encode())
+        if grid.psf_oversample > 1:
+            digest.update(f"psf_oversample={grid.psf_oversample}".encode())
         for a in (im.x_edges, im.y_edges, band.valid, band.data, band.background, band.sigma, grid.kernel):
             if a is None:
                 digest.update(b"none")
@@ -50,7 +52,16 @@ def _likelihood(problem: Problem, result: Solution) -> float | None:
         return -0.5 * (result.score + problem.n * np.log(2 * np.pi)) - constant
     if problem.bands[0].objective == "poisson":
         data = np.concatenate([b.data for b in problem.bands])
-        saturated = np.sum(xlogy(data, data) - data - gammaln(data + 1))
+        # In a very bright pixel the factorial nearly cancels d log d - d.
+        # Use the Stirling remainder above 128, where the next term is < 1e-17.
+        large = data >= 128
+        small = data[~large]
+        saturated = np.sum(xlogy(small, small) - small - gammaln(small + 1))
+        if np.any(large):
+            d = data[large]
+            u = 1 / d
+            correction = u * (1 / 12 - u**2 * (1 / 360 - u**2 / 1260))
+            saturated -= np.sum(0.5 * (np.log(2 * np.pi) + np.log(d)) + correction)
         return float(saturated - 0.5 * result.score)
     return None
 

@@ -82,6 +82,16 @@ tests and procedures. Keep local simulation products private.
 - Rebuild the detector prediction from a saved result using the reference
   geometry with the selected band's own flux and sky calibration, including
   registered axes expressed in different units.
+- For undersampled images accept a supplied finer PSF with an integer
+  sampling ratio per band. Integrate once per sampling scale with exterior
+  support, convolve and sum to detector pixels. Preserve detector geometry,
+  calibration, response identity, stored values and joint replay. Measure
+  point-source interpolation error and execution cost across sampling ratios.
+  Check sparse responses against independent convolution at detector edges.
+- Retain finite positive Poisson means below the normal floating-point range
+  and test large counts. Report a conventional small-sample AIC correction
+  separately where defined. Verify against likelihoods and nested models
+  with known parameter counts and inclusive pixel selections.
 
 ## Test plan and handoff
 

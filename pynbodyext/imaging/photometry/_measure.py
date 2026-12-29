@@ -54,11 +54,8 @@ def _edge_outside(part: Component, pars: dict[str, float], band: Band) -> bool:
     pa = np.deg2rad(pars["pa"])
     radii = np.array([pars[key], -pars[key]]) / angular_scale(np.array([0.0, np.pi]), 2.0, part.modes)
     x, y = band.grid.centres
-    for axis, widths, centre, direction in (
-        (x, band.grid.dx, pars["x0"], np.cos(pa)),
-        (y, band.grid.dy, pars["y0"], np.sin(pa)),
-    ):
-        # Exterior PSF pixels have the same width as the adjacent detector cell.
+    dx, dy = band.grid.widths
+    for axis, widths, centre, direction in ((x, dx, pars["x0"], np.cos(pa)), (y, dy, pars["y0"], np.sin(pa))):
         ends = axis[[0, -1]]
         half = widths[[0, -1]] / 2
         tips = centre + radii * direction
@@ -162,6 +159,7 @@ def _measure_band(
         b.grid.kernel,
         flux_unit(im, problem.bands[0].image, b.grid.surface_brightness),
         b.softening,
+        b.grid.psf_oversample,
     )
 
 

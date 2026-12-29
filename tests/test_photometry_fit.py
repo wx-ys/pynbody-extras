@@ -231,6 +231,66 @@ def test_joint_sampling_once_for_distinct_psf_footprints(monkeypatch):
         np.testing.assert_allclose(record.model.data, data[name].data, atol=1.0e-12)
 
 
+def test_fine_and_detector_bands_use_distinct_responses_and_likelihoods():
+    image = template((9, 11))
+    kernel = gaussian_psf(sigma=1.2)
+    sampling = {"g": 3, "i": 1, "r": 3}
+    fixed = {"star.x0": 5.66, "star.y0": 4.54}
+    targets = {band: 100 + 40 * i for i, band in enumerate(sampling)}
+    model = {"star": {"profile": "point", "x0": 5.66, "y0": 4.54}}
+    images = {
+        band: render(
+            image, {"star": dict(model["star"], flux=targets[band])}, psf=kernel, psf_oversample=s, background=2
+        )
+        for band, s in sampling.items()
+    }
+    args = {"psf": kernel, "fixed": fixed, "variance": 0.03, "sky": "plane"}
+    result = fit(images, model, psf_oversample=sampling, **args)
+    assert result.success and result.n_pixels == 3 * image.data.size
+    assert result.dof == result.n_pixels - 12
+    for band, s in sampling.items():
+        assert result.bands[band].psf_oversample == s
+        assert result.params[f"star.flux@{band}"] == pytest.approx(targets[band])
+        np.testing.assert_allclose(result.render(band).data, images[band].data, atol=1e-11)
+        measured = (images[band].data - 2).sum()
+        assert result.bands[band].aperture_flux["star"] == pytest.approx(measured, abs=1e-10)
+    assert result.bands["i"].aperture_flux["star"] < targets["i"]
+    with pytest.raises(ValueError, match="same data"):
+        compare(result, fit(images, model, **args))
+
+
+def test_small_sample_correction_uses_independent_parameters_and_included_pixels():
+    data = ImageData(np.array([[3, 7, 2, 3, np.nan]]))
+    fixed = {"point.x0": 1.5, "point.y0": 0.5}
+    simple = fit(data, "point", fixed=fixed, variance=1)
+    with_sky = fit(data, "point", fixed=fixed, variance=1, sky=True)
+    assert simple.aicc == pytest.approx(simple.aic + 2)
+    assert with_sky.aicc == pytest.approx(with_sky.aic + 12)
+    comparison = compare(simple, with_sky)
+    assert comparison["delta_aicc"] == pytest.approx(comparison["delta_aic"] + 10)
+    assert with_sky.summary()["aicc"] == with_sky.aicc
+    too_few = fit(data, "point", fixed=fixed, objective="poisson", sky=True, mask=np.array([[1, 1, 1, 0, 0]], bool))
+    assert too_few.aicc is None and too_few.aic is not None
+    assert compare(too_few, too_few)["delta_aicc"] is None
+    linear = fit(data, "point", fixed=fixed, kind="mass")
+    assert linear.aicc is None and compare(linear, linear)["delta_aicc"] is None
+
+
+@pytest.mark.parametrize("count, mean", [(1, 1e-312), (8, np.finfo(float).smallest_subnormal), (10**14, 10**14)])
+def test_poisson_extreme_probabilities_match_log_space_reference(count, mean):
+    import math
+
+    data = ImageData(np.array([[count]]))
+    fixed = {"point.x0": 0.5, "point.y0": 0.5, "point.flux": 0.0}
+    result = fit(data, "point", fixed=fixed, objective="poisson", background=mean)
+    if count < 100:
+        expected = count * math.log(mean) - mean - math.lgamma(count + 1)
+    else:
+        # Independent leading large-count asymptote with error below 1e-14.
+        expected = -0.5 * math.log(2 * math.pi * count)
+    assert result.success and result.log_likelihood == pytest.approx(expected, abs=1e-10)
+
+
 def test_count_likelihood_zero_pixels_and_analytic_flux_error():
     # Integer counts on three pixels, model mean [f/4, f/2, f/4].
     data = ImageData(np.array([[0, 12, 5]]))

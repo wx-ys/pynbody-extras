@@ -30,6 +30,7 @@ def fit(
     objective: Objective = "auto",
     surface_brightness: bool | None = None,
     psf: Any = None,
+    psf_oversample: int | Mapping[str, int] = 1,
     mask: Any = None,
     variance: Any = None,
     background: Any = 0.0,
@@ -69,7 +70,10 @@ def fit(
         True for averages per squared common x unit. Auto for labelled mass
         density, otherwise defaults to pixel sums.
     psf : array, optional
-        Odd nonnegative detector kernel. Omit for an unblurred model.
+        Odd nonnegative kernel. Omit for an unblurred model.
+    psf_oversample : int or mapping, optional
+        Samples per detector pixel along each PSF axis. Supply a finer kernel
+        for values above one. Each band may use its own sampling.
     mask : array, optional
         True includes the pixel. Nonfinite pixels are excluded independently.
     variance : scalar or map, optional
@@ -128,6 +132,7 @@ def fit(
         objective=objective,
         mask=mask,
         psf=psf,
+        psf_oversample=psf_oversample,
         variance=variance,
         background=background,
         aperture=aperture,

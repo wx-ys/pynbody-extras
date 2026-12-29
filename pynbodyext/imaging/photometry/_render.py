@@ -25,6 +25,7 @@ def render(
     model: Model,
     *,
     psf: Any = None,
+    psf_oversample: int = 1,
     background: Any = 0,
     surface_brightness: bool | None = None,
     order: int = 2,
@@ -40,7 +41,10 @@ def render(
         Names and component specifications. The flux of each component defaults
         to one. Omitted centres use the detector midpoint.
     psf : array, optional
-        Nonnegative odd kernel in detector pixels, centred on its middle element.
+        Nonnegative odd kernel, centred on its middle element.
+    psf_oversample : int, optional
+        Samples per detector pixel along each kernel axis. Supply the actual
+        fine PSF for factors above one. Fine fluxes sum after convolution.
     background : scalar or map, optional
         Add a detector background in image units after convolution.
     surface_brightness : bool, optional
@@ -73,7 +77,7 @@ def render(
     if not isinstance(image, ImageData):
         raise TypeError("Provide an ImageData template.")
     _, surface_brightness = interpretation((image,), "auto", surface_brightness)
-    grid = Grid.prepare(image, psf, order, surface_brightness)
+    grid = Grid.prepare(image, psf, order, surface_brightness, psf_oversample)
     parts, limits = components(model, grid, Calibration({"": image}, surface_brightness), profiles)
     params = {key: v[0] for key, v in limits.items()}
     values = _field(background, image, "background").copy()
@@ -81,4 +85,7 @@ def render(
         raise ValueError("The known background must be finite.")
     for part in parts:
         values += params[part.name + ".flux"] * grid.observe(part.template(grid, geometry(part, params)))
-    return image._derived(values, "photometric_model", {"order": order, "surface_brightness": surface_brightness})
+    settings = {"order": order, "surface_brightness": surface_brightness}
+    if grid.psf_oversample > 1:
+        settings["psf_oversample"] = grid.psf_oversample
+    return image._derived(values, "photometric_model", settings)

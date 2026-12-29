@@ -49,7 +49,9 @@ class BandFit:
     specification : dict
         Fitted component settings suitable for rendering on the reference grid.
     psf : ndarray or None
-        Unit-sum detector kernel.
+        Unit-sum response kernel.
+    psf_oversample : int
+        Samples per detector pixel along each kernel axis.
     flux_unit : str or None
         Unit label for the integrated source quantities, when available.
 
@@ -84,6 +86,7 @@ class BandFit:
     psf: np.ndarray | None
     flux_unit: str | None
     softening: float | None
+    psf_oversample: int = 1
 
 
 @dataclass(frozen=True, repr=False)
@@ -104,8 +107,9 @@ class PhotometricFit:
     score, dof, n_pixels : numbers
         Sum of squared residuals in objective space, nominal residual degrees
         of freedom and total included pixel count.
-    log_likelihood, aic, bic : float or None
-        Independent-pixel Gaussian or Poisson likelihood diagnostics only.
+    log_likelihood, aic, aicc, bic : float or None
+        Independent-pixel Gaussian or Poisson diagnostics. The conventional
+        AICc adjustment is undefined unless n_pixels exceeds len(names) + 1.
     flags, at_bound, unidentified : tuple
         Review warnings, roots at an active limit and names affected by
         numerically singular directions, including tied aliases.
@@ -171,6 +175,18 @@ class PhotometricFit:
             f"score={self.score:.6g}, dof={self.dof}, flags={self.flags!r})"
         )
 
+    def _small_sample_penalty(self) -> float | None:
+        k = len(self.names)
+        if self.aic is None or self.n_pixels <= k + 1:
+            return None
+        return 2 * k * (k + 1) / (self.n_pixels - k - 1)
+
+    @property
+    def aicc(self) -> float | None:
+        """Conventional regression AICc, a heuristic for general nonlinear or count models."""
+        penalty = self._small_sample_penalty()
+        return None if self.aic is None or penalty is None else self.aic + penalty
+
     @property
     def band(self) -> BandFit:
         """Access the only band, requiring an explicit name for a joint fit."""
@@ -212,6 +228,7 @@ class PhotometricFit:
             reference,
             chosen.specification,
             psf=chosen.psf,
+            psf_oversample=chosen.psf_oversample,
             background=chosen.sky.data,
             surface_brightness=self.surface_brightness,
             order=self.order,
@@ -222,7 +239,7 @@ class PhotometricFit:
     def summary(self) -> dict[str, Any]:
         """Flatten estimates, errors and ratios into one row for catalogue analysis."""
         row: dict[str, Any] = {
-            k: getattr(self, k) for k in ("success", "kind", "objective", "score", "dof", "aic", "bic", "flags")
+            k: getattr(self, k) for k in ("success", "kind", "objective", "score", "dof", "aic", "aicc", "bic", "flags")
         }
         row.update(rank=self.rank, condition=self.condition, at_bound=self.at_bound, unidentified=self.unidentified)
         row.update(self.params)
@@ -271,7 +288,8 @@ def compare(reference: PhotometricFit, candidate: PhotometricFit) -> dict[str, A
     -------
     dict
         Candidate minus reference score and, for likelihood fits, AIC and BIC.
-        The flags from both fits remain visible.
+        AICc differences require a positive correction denominator for each
+        model. The flags from both fits remain visible.
 
     Notes
     -----
@@ -293,9 +311,11 @@ def compare(reference: PhotometricFit, candidate: PhotometricFit) -> dict[str, A
         raise ValueError("Fit comparison requires the same data, mask, response and built-in objective.")
     delta = candidate.score - reference.score
     dk = len(candidate.names) - len(reference.names)
+    left, right = reference._small_sample_penalty(), candidate._small_sample_penalty()
     return {
         "delta_score": delta,
         "delta_aic": None if reference.aic is None else delta + 2 * dk,
+        "delta_aicc": None if left is None or right is None else delta + 2 * dk + (right - left),
         "delta_bic": None if reference.bic is None else delta + dk * np.log(reference.n_pixels),
         "flags": tuple(sorted(set(reference.flags + candidate.flags))),
     }

@@ -106,8 +106,9 @@ def components(
     model: Model, grid: Grid, convert: Calibration, profiles: Mapping[str, Profile] | None, guess: Guess | None = None
 ) -> tuple[list[Component], dict[str, Limits]]:
     x, y = grid.centres
-    scale = min(np.ptp(x) + grid.dx.mean(), np.ptp(y) + grid.dy.mean())
-    pixel = min(grid.dx.min(), grid.dy.min())
+    dx, dy = grid.widths
+    scale = min(np.ptp(x) + dx.mean(), np.ptp(y) + dy.mean())
+    pixel = min(dx.min(), dy.min())
     fitting = guess is not None
     if guess is None:
         guess = Guess((x[0] + x[-1]) / 2, (y[0] + y[-1]) / 2, 1, 0, scale / 5, {"": 1.0})

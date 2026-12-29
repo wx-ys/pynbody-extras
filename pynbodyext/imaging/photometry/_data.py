@@ -81,11 +81,18 @@ def _poisson(predicted: np.ndarray, data: np.ndarray) -> np.ndarray:
     d, m = data[positive], predicted[positive]
     # Keep a finite search residual outside the support. The final likelihood
     # separately rejects any zero model where a positive count was observed.
-    ratio = np.maximum(m, np.finfo(float).tiny) / d
+    ratio = m / d
     z = ratio - 1
     near = abs(z) < 1e-4
-    term = z - np.log(ratio)
-    t = z[near]
+    # A positive subnormal mean can vanish in the quotient. Take the two
+    # logarithms separately in this tail, even if the quotient is zero.
+    tiny = np.finfo(float).tiny
+    tail = ratio < tiny
+    log_ratio = np.log(np.maximum(ratio, tiny))
+    if np.any(tail):
+        log_ratio[tail] = np.log(np.maximum(m[tail], np.finfo(float).smallest_subnormal)) - np.log(d[tail])
+    term = z - log_ratio
+    t = (m[near] - d[near]) / d[near]
     term[near] = t * t * (0.5 + t * (-1 / 3 + t * (0.25 - 0.2 * t)))
     score[positive] = d * term
     return np.sign(predicted - data) * np.sqrt(2 * np.maximum(score, 0))
@@ -184,6 +191,7 @@ def prepare(
     kind: str,
     objective: Objective,
     psf: Any,
+    psf_oversample: Any,
     mask: Any,
     variance: Any,
     background: Any,
@@ -212,7 +220,8 @@ def prepare(
             _registered(im, reference)
         if im.data.dtype.kind not in "iuf":
             raise ValueError("Each image must contain real pixels.")
-        grid = Grid.prepare(reference, in_band(psf, name, names), order, surface_brightness)
+        sampling = in_band(psf_oversample, name, names)
+        grid = Grid.prepare(reference, in_band(psf, name, names), order, surface_brightness, sampling)
         valid = np.isfinite(im.data) & _selection(in_band(mask, name, names), im)
         field = _selection(in_band(aperture, name, names), im)
         bg = _field(in_band(background, name, names), im, "background")
@@ -246,7 +255,7 @@ def initial(bands: list[Band], sky: bool) -> Guess:
     weights = band.weights
     if sky:
         weights = np.maximum(weights - np.median(weights), 0)
-    size = max(float(np.median(band.grid.dx)), float(np.median(band.grid.dy)))
+    size = max(float(np.median(width)) for width in band.grid.widths)
     if not np.any(weights):
         weights = np.ones_like(weights)
     xy = np.array([a[valid] for a in np.meshgrid(x, y)])

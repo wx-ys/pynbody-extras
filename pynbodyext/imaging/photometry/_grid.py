@@ -23,13 +23,24 @@ if TYPE_CHECKING:
     from ._profiles import Law, Modes
 
 
-def _axis(centres: np.ndarray, edges: np.ndarray | None, pad: int, scale: float) -> tuple[np.ndarray, np.ndarray]:
+def _axis(
+    centres: np.ndarray, edges: np.ndarray | None, pad: int, scale: float, sampling: int
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     widths = np.ones_like(centres) if edges is None else np.diff(edges)
+    detector_widths = abs(widths) * scale
+    if sampling > 1:
+        # Divide signed detector intervals before adding exterior kernel cells.
+        # Descending axes must keep the kernel in array order.
+        offsets = (np.arange(sampling) + 0.5) / sampling - 0.5
+        centres = (centres[:, None] + widths[:, None] * offsets).ravel()
+        widths = np.repeat(widths / sampling, sampling)
+        if np.any(np.diff(centres) == 0):
+            raise ValueError("Fine PSF cells are indistinguishable on this coordinate grid.")
     if pad:
         offset = np.arange(1, pad + 1) * widths[0]
         centres = np.concatenate((centres[0] - offset[::-1], centres, centres[-1] + offset))
         widths = np.pad(widths, pad, mode="edge")
-    return centres * scale, abs(widths) * scale
+    return centres * scale, abs(widths) * scale, detector_widths
 
 
 def _triangles(
@@ -88,14 +99,20 @@ class Grid:
     order: int
     surface_brightness: bool
     area: np.ndarray
+    psf_oversample: int
+    centres: tuple[np.ndarray, np.ndarray]
+    widths: tuple[np.ndarray, np.ndarray]
 
     @classmethod
-    def prepare(cls, image: ImageData, psf: Any, order: int, surface_brightness: bool) -> Grid:
+    def prepare(cls, image: ImageData, psf: Any, order: int, surface_brightness: bool, psf_oversample: int = 1) -> Grid:
         if min(image.shape) < 1 or image.data.dtype.kind not in "iuf":
             raise ValueError("Use a nonempty real image.")
         order = as_integer(order, "order")
         if order > 16 or not isinstance(surface_brightness, bool):
             raise ValueError("Use quadrature order 1 to 16 and boolean surface_brightness.")
+        sampling = as_integer(psf_oversample, "psf_oversample")
+        if sampling > 1 and psf is None:
+            raise ValueError("psf_oversample > 1 requires a PSF on the finer grid.")
         py = px = 0
         kernel = None
         if psf is not None:
@@ -113,10 +130,12 @@ class Grid:
             kernel = normalize_psf(raw)
             py, px = (v // 2 for v in kernel.shape)
         scale = factor(image.y_units, image.x_units, image.conversion_context)
-        x, dx = _axis(image.x_centers, image.x_edges, px, 1.0)
-        y, dy = _axis(image.y_centers, image.y_edges, py, scale)
-        area = np.outer(dy[py : py + image.shape[0]], dx[px : px + image.shape[1]])
-        return cls(x, y, dx, dy, kernel, order, surface_brightness, area)
+        cx, cy = image.x_centers, image.y_centers
+        x, dx, wx = _axis(cx, image.x_edges, px, 1.0, sampling)
+        y, dy, wy = _axis(cy, image.y_edges, py, scale, sampling)
+        return cls(
+            x, y, dx, dy, kernel, order, surface_brightness, np.outer(wy, wx), sampling, (cx, cy * scale), (wx, wy)
+        )
 
     @staticmethod
     def covering(grids: list[Grid]) -> Grid:
@@ -124,12 +143,6 @@ class Grid:
         widest = max(grids, key=lambda g: len(g.x))
         tallest = max(grids, key=lambda g: len(g.y))
         return replace(widest, y=tallest.y, dy=tallest.dy, kernel=None)
-
-    @property
-    def centres(self) -> tuple[np.ndarray, np.ndarray]:
-        rows, cols = self.area.shape
-        py, px = (len(self.y) - rows) // 2, (len(self.x) - cols) // 2
-        return self.x[px : px + cols], self.y[py : py + rows]
 
     def gaussian(self, x0: float, y0: float, sigma: float, q: float, pa: float) -> np.ndarray:
         def edges(axis: np.ndarray, widths: np.ndarray, offset: float) -> np.ndarray:
@@ -165,6 +178,11 @@ class Grid:
         if self.kernel is not None:
             # The selection belongs to the likelihood, never to this response.
             values = _positive_valid(values, self.kernel)
+        if self.psf_oversample > 1:
+            # Templates are integrated fluxes. Average per physical area only
+            # after the fine response has been collected in detector pixels.
+            n, (rows, cols) = self.psf_oversample, self.area.shape
+            values = values.reshape(rows, n, cols, n).sum(axis=(1, 3))
         return values / self.area if self.surface_brightness else values
 
     def _integrate(

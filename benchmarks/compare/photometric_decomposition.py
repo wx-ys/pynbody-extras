@@ -101,17 +101,58 @@ def recovery(draws):
         )
 
 
+def sampling_check():
+    """Fit 25 subpixel point-source positions against analytic pixel probabilities."""
+    from itertools import product
+
+    import numpy as np
+    from scipy.special import ndtr
+
+    from pynbodyext.imaging.image import ImageData
+    from pynbodyext.imaging.photometry import fit
+
+    def pixels(edges, centre, sigma):
+        return np.diff(ndtr((edges - centre) / sigma))
+
+    edges = np.arange(16) - 7.5
+    phases = (-0.41, -0.22, 0.0, 0.17, 0.39)
+    print("FWHM sampling completed median_abs_flux_error max_abs_flux_error median_offset max_offset")
+    for fwhm in (1.25, 2.5):
+        sigma = fwhm / np.sqrt(8 * np.log(2))
+        for sampling in (1, 2, 4, 8):
+            # Supply the PSF integrated over each fine cell. Construct the
+            # target separately using the shifted continuous CDF on the detector.
+            radius = 7 * sampling
+            fine = (np.arange(2 * radius + 2) - radius - 0.5) / sampling
+            mass = pixels(fine, 0.0, sigma)
+            kernel = np.outer(mass, mass)
+            errors, offsets = [], []
+            for x, y in product(phases, repeat=2):
+                probability = np.outer(pixels(edges, y, sigma), pixels(edges, x, sigma))
+                data = ImageData(1000 * probability, x_edges=edges, y_edges=edges)
+                result = fit(data, "point", psf=kernel, psf_oversample=sampling)
+                if result.success:
+                    p = result.params
+                    errors.append(abs(p["point.flux"] / 1000 - 1))
+                    offsets.append(np.hypot(p["point.x0"] - x, p["point.y0"] - y))
+            metrics = [np.median(errors), max(errors), np.median(offsets), max(offsets)] if errors else [np.nan] * 4
+            print(fwhm, sampling, len(errors), *np.round(metrics, 8), flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--size", type=int, default=64)
     parser.add_argument("--source", type=Path, default=Path.cwd())
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--draws", type=int, default=0, help="Noise realizations per recovery condition.")
+    parser.add_argument("--sampling", action="store_true", help="Recover point sources across PSF sampling factors.")
     args = parser.parse_args()
     if args.repeats < 1 or args.size < 32 or args.draws < 0:
         parser.error("Use one or more repeats, at least 32 pixels per side and nonnegative draws.")
     load_source(args.source, (), threads=1)
     cost(args.size, args.repeats)
+    if args.sampling:
+        sampling_check()
     if args.draws:
         recovery(args.draws)
 

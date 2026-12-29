@@ -111,7 +111,9 @@ on any other name to include it in the corresponding numerator. Every
 source, including a nucleus or a ring labelled `other`, enters the denominator.
 
 Bare `x0`, `y0` and sizes use the x-axis unit, including when y is scaled
-or reversed. A detector without edges has centres 0.5, 1.5, … . Use
+or reversed. A detector without edges has centres 0.5, 1.5, … . Subtract
+0.5 from one-based pixel-centre coordinates on that grid, or pass
+`extent=(0.5, nx+0.5, 0.5, ny+0.5)` to retain them. Use
 `q=b/a` (0.01 to 1) and `pa` in degrees from positive x towards positive y.
 Explicit compatible quantities such as `"500 pc"` and `"30 deg"` are converted.
 To seed a component from an [isophote](isophotes.md), use a valid ring and
@@ -175,9 +177,25 @@ aperture integrals.
 
 Supply a nonnegative odd-sized kernel in detector pixel order. It is
 normalized once per band. Convolution requires uniform spacing within
-each axis. The PSF should include the intended sampling convention. Point
-interpolation approximates subpixel shifts of a sampled response. Oversample
-externally when intrapixel response or spatial PSF variation matters.
+each axis. Point interpolation approximates subpixel shifts of a sampled
+response.
+
+For a narrow or undersampled response, supply a genuinely finer kernel.
+For example, a Gaussian PSF with detector FWHM 1.25 pixels can be sampled
+four times per axis with `psf=gaussian_psf(fwhm=5), psf_oversample=4`.
+This allocates a fine grid over the full padded image, integrates the source,
+convolves, then sums each 4 by 4 block. A density uses the original pixel area.
+Background, masks and variance live on the detector. For joint fits use, for
+example, `psf_oversample={"g": 4, "i": 1}` with matching kernels. Templates
+are shared only at the same sampling. Cost grows with the fine-grid area.
+Keep the original sampling with an effective response that already includes
+detector pixel integration. Interpolating a measured coarse kernel cannot
+restore missing information. Spatial variation needs separate treatment.
+
+Increasing `order` refines the **source integral**. It cannot improve the PSF
+sampling. Test sensitivity by supplying independently calibrated responses
+and comparing recovered parameters. `compare` requires matching responses.
+
 For the nonnegative detector model, the PSF operation checks overlap and
 directly sums faint samples susceptible to FFT cancellation. This keeps
 nonzero tails distinct from pixels outside finite support. It cannot recover
@@ -211,10 +229,22 @@ values below the floating-point range.
   dependence on geometry. Undefined fractions and errors are NaN.
 - `compare(a,b)` reports candidate minus reference. It checks data, valid
   pixels, response, units, known background, integration order and objective.
-  Only Gaussian and Poisson fits report log likelihood, AIC and BIC, counting
-  every independent amplitude and sky coefficient. Boundary or singular
-  fits violate regular information-criterion assumptions. For mass maps
-  reserve spatial blocks with `mask` and check predictions on withheld pixels.
+  Gaussian and Poisson fits report log likelihood, AIC and BIC, counting
+  each independent amplitude and sky coefficient. For $n$ included pixels
+  across the bands and $k$ free parameters, `aicc` adds
+  $2k(k+1)/(n-k-1)$ to AIC when $n>k+1$. Otherwise it is `None`.
+  `delta_aicc` requires both corrections to be defined. This conventional
+  regression adjustment is heuristic for nonlinear and count models.
+  Boundaries, singularities and correlated pixels can invalidate model
+  rankings. For mass maps, reserve spatial blocks with `mask` and check
+  predictions on withheld pixels.
+
+When the detector supplies rates or digitized values, establish the exposure,
+gain, pedestal and sky convention before choosing a likelihood. Supply an
+integer count image only when that is the actual measured quantity.
+Rounding a resampled flux map does not produce independent counts.
+For significant read noise use a calibrated variance in the well-exposed
+regime or supply an appropriate direct residual function.
 
 ## Joint bands, storage and experiments
 
@@ -291,6 +321,15 @@ in each control from that in its paired injection. Compare this difference
 with the injected flux. Repeat with the known host supplied as a background
 map and only a point source to fit. A free bulge can absorb a compact signal.
 A fixed-host control isolates the measurement from this degeneracy.
+
+The `--sampling` experiment fits the centroid and flux of one isolated
+point source at 25 subpixel positions. It integrates a shifted continuous
+Gaussian independently to form noiseless detector pixels. With FWHM 1.25
+pixels the median absolute fractional flux error dropped from 15.32% to
+0.36% between native and eightfold kernel sampling in a reference run.
+At FWHM 2.5 pixels the corresponding values were 6.56% and 0.12%.
+Noise, background, host structure and PSF uncertainty can dominate this
+interpolation error in observations.
 
 Run the [benchmark](../benchmarks/compare/photometric_decomposition.py)
 with `--size 64 --repeats 3 --draws 16` for solver timing, traced memory,

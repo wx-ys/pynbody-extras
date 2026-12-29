@@ -31,7 +31,9 @@ class PhotometricDecomposition(PhotometrySettings, ImagePost[PhotometricFit], na
     surface_brightness : bool, optional
         True for densities per squared common x-axis unit.
     psf : array, optional
-        Odd detector kernel normalized before convolution.
+        Odd response kernel normalized before convolution.
+    psf_oversample : int, optional
+        Kernel samples along each detector pixel axis, one by default.
     mask : array, optional
         True includes the pixel. Typed bins are oriented once.
     variance : scalar or array, optional

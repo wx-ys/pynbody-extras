@@ -21,6 +21,20 @@ response. Selection acts on the likelihood after convolution. A source flux
 is the integral of the intrinsic component over the entire plane. Aperture
 fractions use the convolved image. Both exclude the sky.
 
+For a supplied PSF sampled more finely than the detector, integrate on
+the finer grid and convolve before summing detector pixels. Use a common
+padded support at each sampling scale, keeping physical limits and the
+noise objective on the native detector. This covers off-centre point
+sources without local patch seams. Memory and work increase with the number
+of fine cells. Store the ratio with each response and include it in
+observation comparisons.
+
+Report AIC and the conventional small-sample AICc adjustment separately.
+[Hurvich and Tsai (1989)](https://doi.org/10.1093/biomet/76.2.297) derive a
+bias adjustment for regression and time series. In nonlinear count and
+bounded fits treat the adjustment as a sensitivity check. A positive
+denominator alone cannot establish a calibrated ranking.
+
 ## Evidence and alternatives
 
 | Question | Evidence and choice |

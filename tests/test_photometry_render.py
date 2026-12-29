@@ -14,6 +14,69 @@ def grid(rows=49, columns=63, step=1.0):
     return ImageData(np.zeros((rows, columns)), extent=(-x, x, -y, y))
 
 
+@pytest.mark.parametrize("sampling", [2, 3])
+@pytest.mark.parametrize("surface", [False, True])
+def test_fine_psf_binning_includes_exterior_flux_and_preserves_detector_area(sampling, surface):
+    from scipy.signal import convolve2d
+
+    frame = ImageData(np.zeros((7, 9)), extent=(4.5, -4.5, -7000, 7000), x_units="kpc", y_units="pc")
+    # Asymmetric response and a source just outside the measured footprint.
+    k = np.array([[0, 0, 1, 0, 0], [0, 1, 4, 2, 0], [1, 0, 0, 0, 0]], dtype=float)
+    model = {"spot": {"profile": "gaussian", "x0": 4.61, "y0": 1.18, "sigma": 0.45, "q": 0.6, "pa": 29, "flux": 33}}
+    result = render(frame, model, psf=k, psf_oversample=sampling, surface_brightness=surface, background=3.0)
+
+    # Make an independent fine image with two extra detector pixels on each edge.
+    high = ImageData(np.zeros((11 * sampling, 13 * sampling)), extent=(6.5, -6.5, -11, 11))
+    blurred = convolve2d(render(high, model).data, k / k.sum(), mode="same")
+    pad = 2 * sampling
+    core = blurred[pad:-pad, pad:-pad]
+    expected = core.reshape(7, sampling, 9, sampling).sum(axis=(1, 3))
+    assert 0 < expected.sum() < 33
+    np.testing.assert_allclose(result.data, expected / (2 if surface else 1) + 3, atol=1e-12)
+
+
+@pytest.mark.parametrize("x0,y0", [(0.13, 0.18), (-5.81, 3.73), (6.17, -5.27), (0.0, -1.0), (41.0, 0.5)])
+def test_sparse_response_against_full_convolution_at_detector_edges(x0, y0):
+    from scipy.signal import convolve2d
+
+    kernel = np.arange(9 * 13, dtype=float).reshape(9, 13) ** 2
+    kernel[::2, 1::3] = 0.0
+    point = {"source": {"profile": "point", "x0": x0, "y0": y0}}
+    # Pad by the exact kernel radii in fine-grid units.
+    large = ImageData(np.zeros((30, 38)), extent=(-9.5, 9.5, -7.5, 7.5))
+    pixels = render(large, point).data
+    fine = convolve2d(pixels, kernel / kernel.sum(), mode="valid")
+    expected = fine.reshape(11, 2, 13, 2).sum(axis=(1, 3))
+    observed = render(grid(11, 13), point, psf=kernel, psf_oversample=2).data
+    np.testing.assert_allclose(observed, expected, atol=1e-15)
+    np.testing.assert_array_equal(observed == 0, expected == 0)
+
+
+@pytest.mark.parametrize("profile", ["point", "gaussian"])
+def test_fine_psf_approaches_continuous_blur_for_offset_compact_sources(profile):
+    image = grid(11, 13)
+    sx = 0.65
+    model = {"p": {"profile": profile, "x0": 0.33, "y0": -0.21}}
+    if profile == "gaussian":
+        model["p"]["sigma"] = 0.21
+    width = np.hypot(sx, model["p"].get("sigma", 0))
+    expected = np.outer(np.diff(ndtr((image.y_edges + 0.21) / width)), np.diff(ndtr((image.x_edges - 0.33) / width)))
+    errors = []
+    for sampling in (1, 4, 8):
+        psf = gaussian_psf(sigma=sampling * sx, size=10 * sampling + 1)
+        data = render(image, model, psf=psf, psf_oversample=sampling).data
+        errors.append(np.abs(data - expected).sum())
+        assert data.sum() == pytest.approx(1.0, abs=1e-8)
+    assert errors[2] < errors[1] < errors[0]
+    assert errors[2] < 0.008 and errors[2] < errors[0] / 5
+
+
+@pytest.mark.parametrize("sampling", [0, -2, 1.5, True, 2])
+def test_fine_psf_requires_integer_scale_and_a_supplied_kernel(sampling):
+    with pytest.raises(ValueError, match="psf_oversample"):
+        render(grid(), "point", psf=None if sampling == 2 else np.ones((3, 3)), psf_oversample=sampling)
+
+
 @pytest.mark.parametrize("q,angle,i,j", [(1.0, 0.0, 12, 21), (0.38, 41.0, 19, 20), (0.08, -23.4, 8, 21)])
 def test_faint_gaussian_count_means_do_not_vanish_on_reflection(q, angle, i, j):
     image = grid(25, 25)

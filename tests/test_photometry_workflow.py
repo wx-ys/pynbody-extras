@@ -73,6 +73,26 @@ def test_image_post_replay_and_settings_identity():
         np.testing.assert_allclose(fit1.model.data, expected.model.data)
 
 
+def test_fine_response_recipe_identity_and_replay():
+    snap, grid = particles()
+    source = grid["mass.sum"].image
+    kernel = gaussian_psf(sigma=1.5)
+    fixed = {"point.x0": 0.1, "point.y0": 0.2}
+    op = source.decompose("point", fixed=fixed, psf=kernel, psf_oversample=2)
+    assert op.signature_key != source.decompose("point", fixed=fixed, psf=kernel).signature_key
+    assert CalculatorBase.from_key(op.signature_key)(snap).band.psf_oversample == 2
+    factors = {"g": 2, "i": 1}
+    joint = JointPhotometry("point", fixed=fixed, psf=kernel, psf_oversample=factors)
+    job = joint(Pipeline({"i": source, "g": grid["blue.sum"].image}))
+    factors["g"] = 3
+    restored = CalculatorBase.from_key(job.signature_key)(snap)
+    codec = ValueCodec(portable_only=True)
+    result = codec.decode(codec.encode(restored))
+    assert result.bands["g"].psf_oversample == 2 and result.bands["i"].psf_oversample == 1
+    for band in result.bands:
+        np.testing.assert_allclose(result.render(band).data, result.bands[band].model.data, atol=1e-11)
+
+
 def test_named_pipeline_and_portable_result(tmp_path):
     snap, grid = particles()
     pipeline = Pipeline({"i": grid["mass.sum"].image, "g": grid["blue.sum"].image})
