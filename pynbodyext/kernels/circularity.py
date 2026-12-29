@@ -4,8 +4,12 @@ from collections.abc import Callable
 from typing import Any
 
 import numpy as np
+from pynbody.array import SimArray
 from scipy.interpolate import PchipInterpolator
 
+from pynbodyext.kernels.bars import annular_harmonics, bar_structure
+from pynbodyext.kernels.intervals import assign_intervals
+from pynbodyext.kernels.weighted_quantiles import weighted_percentiles
 from pynbodyext.util.camera import orientation_basis
 
 # Codes are persisted with their meanings. A missing field is different from escape.
@@ -149,22 +153,62 @@ def pole_tensor(j: np.ndarray, length: np.ndarray, mass: np.ndarray, bound: np.n
     }
 
 
+def _m2_profiles(
+    position: np.ndarray, xy: np.ndarray, radius: np.ndarray, mass: np.ndarray, valid: np.ndarray
+) -> tuple[dict[str, Any], ...]:
+    """Resolve local patterns diluted by a global harmonic on two radial grids."""
+    keep = valid & (mass > 0)
+    if keep.sum() < 300:
+        return ()
+    distance = np.linalg.norm(position[keep], axis=1)
+    outer = 2 * float(weighted_percentiles(distance, mass[keep], 50, method="inverted_cdf"))
+    if not np.isfinite(outer) or outer <= 0:
+        return ()
+    keep &= (radius > 0) & (radius <= outer)
+    if keep.sum() < 300:
+        return ()
+    w = mass[keep]
+    z = xy[keep, 0] + 1j * xy[keep, 1]
+    profiles = []
+    for size in (16, 32):
+        edges = np.linspace(0, outer, size + 1)
+        index, _ = assign_intervals(radius[keep], edges[:-1], edges[1:])
+        profile = annular_harmonics(index, w, z, size, (2,), 100)
+        # Require independent mass support as well as a minimum raw count.
+        scaled = w / w.max()
+        sums = np.bincount(index, scaled, minlength=size)
+        squares = np.bincount(index, scaled**2, minlength=size)
+        effective = np.divide(sums**2, squares, out=np.zeros(size), where=squares > 0)
+        support = (profile["count"] >= 100) & (effective >= 50)
+        for key in ("amplitude", "angle", "coefficient", "phase"):
+            profile[key][~support] = np.nan
+        profile.update(
+            r_min=SimArray(edges[:-1].copy(), "kpc"),
+            r_max=SimArray(edges[1:].copy(), "kpc"),
+            radius=SimArray((edges[:-1] + edges[1:]) / 2, "kpc"),
+            effective_count=effective,
+            supported=support,
+            resolved=bool(np.any(support[:-2] & support[1:-1] & support[2:])),
+        )
+        profile["coherence"] = bar_structure(profile, min_bins=3)
+        profiles.append(profile)
+    return tuple(profiles)
+
+
 def diagnostics(
     position: np.ndarray,
     velocity: np.ndarray,
     mass: np.ndarray,
-    axis: np.ndarray,
+    xy: np.ndarray,
+    radius: np.ndarray,
     epsilon: np.ndarray,
     polar: np.ndarray,
     valid: np.ndarray,
     curve: dict[str, np.ndarray],
     rc: np.ndarray,
-) -> dict[str, float]:
+) -> tuple[dict[str, float], tuple[dict[str, Any], ...]]:
     """Summarize observable warning signs without assigning orbital families."""
-    normal, x, y = orientation_basis(axis)
-    xy = np.column_stack((position @ x, position @ y))
-    off_axis = np.hypot(*xy.T) > 0
-    keep = valid & off_axis
+    keep = valid & (radius > 0)
     w = mass[keep]
     a2 = np.nan
     if w.sum() > 0:
@@ -183,7 +227,7 @@ def diagnostics(
         sample = np.interp(rc[valid], curve["radius"], curve[name])
         return float(np.percentile(sample, 90))
 
-    return {
+    levels = {
         "a2": a2,
         "retrograde_fraction": fraction(epsilon < -0.5),
         "inclined_fraction": fraction(polar > 0.5),
@@ -192,3 +236,4 @@ def diagnostics(
         "force_scatter_p90": force_level("force_scatter"),
         "vertical_force_p90": force_level("vertical_force"),
     }
+    return levels, _m2_profiles(position, xy, radius, mass, valid)

@@ -247,3 +247,99 @@ def test_empty_selection_invalid_fields_and_parameters():
     sim["iord"][1] = sim["iord"][0]
     with pytest.raises(ValueError, match="unique"):
         StellarKinematics(field())(sim)
+
+
+def _ring_sample(inner, *, unequal=False):
+    # Six coherent inner rings can be hidden by the outer stars in the global harmonic.
+    n = 200
+    radii = np.repeat(np.arange(32) + 0.37, n)
+    sim = tracers(1.0, radii)
+    phi = np.tile(2 * np.pi * np.arange(n) / n, 32)
+    phi[: inner * n] = 0.2 + (np.arange(inner * n) % 2) * np.pi
+    d = np.column_stack((np.cos(phi), np.sin(phi), np.zeros_like(phi)))
+    sim["pos"][:] = radii[:, None] * d
+    sim["vel"][:] = np.cross([0, 0, 1], d) * (np.sqrt(GM * radii) / (radii + 2))[:, None]
+    if unequal:
+        sim["mass"][::n] = 10000
+    return sim
+
+
+def test_shared_harmonic_preserves_modes_empty_annuli_and_angular_rates():
+    from pynbodyext.kernels.bars import annular_harmonics
+
+    z = np.array([1, -1, 2j, -2j])
+    index = np.array([0, 0, 2, 2])
+    r = annular_harmonics(index, np.ones(4), z, 3, (0, 2), 2, velocity=4j * z)
+    np.testing.assert_array_equal(r["count"], [2, 0, 2])
+    np.testing.assert_allclose(r["coefficient"][:, 1], [1, np.nan, -1], atol=1e-14)
+    assert np.isnan(r["angle"][:, 0]).all() and np.isnan(r["amplitude"][1]).all()
+    assert r["pattern_speed"].units == units.Unit("km s^-1 kpc^-1")
+    np.testing.assert_allclose(r["pattern_speed"][:, 1], [4, np.nan, 4])
+    np.testing.assert_allclose(r["inertia_pattern_speed"], [4, np.nan, 4])
+
+
+@pytest.mark.parametrize("direction", [[1, -3, 2], [0, 1, 0]])
+def test_radial_coherence_survives_global_dilution_and_matches_live_tilted_profiles(direction):
+    from pynbodyext.calculate import Bin1D, Pipeline
+    from pynbodyext.properties import FourierModes, bar_structure
+    from pynbodyext.transforms import AlignVec
+
+    sim = _ring_sample(6)
+    axis, x, y = orientation_basis(direction)
+    for key in ("pos", "vel"):
+        sim[key][:] = np.asarray(sim[key]) @ np.array([x, y, axis])
+    original = np.asarray(sim["pos"]).copy()
+    f = StellarKinematics(field(), axis=axis)(sim)
+    assert "strong_m2" not in f.warnings and "coherent_m2" in f.warnings
+    assert f.diagnostics["a2"] == pytest.approx(6 / 32)
+    assert "m2_grid_sensitive" not in f.warnings
+    codec = ValueCodec(portable_only=True)
+    saved = codec.decode(codec.encode(f.decompose("circularity")))
+    assert saved.warnings == f.warnings
+    assert len(saved.features.m2_profiles) == 2
+    # These coplanar orbits sit on the middle edge. Keep the measured
+    # edges and share one rotation rather than rounding the half radius.
+    plans = {}
+    for bins, profile in zip((16, 32), saved.features.m2_profiles, strict=True):
+        assert profile["resolved"] and len(profile["count"]) == bins
+        edges = np.r_[0, np.asarray(profile["r_max"])]
+        np.testing.assert_allclose(edges, np.linspace(0, 2 * 15.37, bins + 1))
+        plans[str(bins)] = FourierModes(Bin1D("rxy", edges=edges), modes=(2,), min_particles=100, pattern_speed=False)
+    result = Pipeline(plans).transform(AlignVec(axis))(sim)
+    np.testing.assert_allclose(sim["pos"], original, atol=1e-12)
+    for bins, profile in zip((16, 32), saved.features.m2_profiles, strict=True):
+        live = result[str(bins)]
+        np.testing.assert_array_equal(profile["count"], live["count"])
+        np.testing.assert_allclose(profile["coefficient"], live["coefficient"], atol=1e-13)
+        assert profile["coherence"]["detected"]
+        np.testing.assert_array_equal(profile["coherence"]["mask"], bar_structure(live, min_bins=3)["mask"])
+
+
+def test_profile_diagnostics_distinguish_grid_dependence_from_limited_mass_support():
+    calc = StellarKinematics(field())
+    short = calc(_ring_sample(3))
+    assert {"coherent_m2", "m2_grid_sensitive"}.issubset(short.warnings)
+    assert "m2_underresolved" not in short.warnings
+    dominated = calc(_ring_sample(6, unequal=True))
+    assert "m2_underresolved" in dominated.warnings and "coherent_m2" not in dominated.warnings
+    for profile in dominated.m2_profiles:
+        assert profile["count"].max() >= 100 and not profile["supported"].any()
+        assert np.isnan(profile["amplitude"]).all()
+    tiny = calc(tracers([1.0] * 50))
+    assert tiny.m2_profiles == () and "m2_underresolved" in tiny.warnings
+    assert calc(tracers([1.0, -1.0])).m2_profiles == ()
+
+
+def test_alignment_is_scale_invariant_and_rejects_unstable_north_before_rotating():
+    from pynbodyext.transforms import AlignVec
+
+    sim = tracers([0.8, -0.4])
+    before = np.asarray(sim["pos"]).copy()
+    with pytest.raises(ValueError, match="parallel"):
+        AlignVec((0, 0, 1), up=(1e-14, 0, 1))(sim)
+    np.testing.assert_array_equal(sim["pos"], before)
+    for scale in (1e-250, 1e250):
+        handle = AlignVec((0, scale, 0), up=(scale, 0, 0))(sim)
+        np.testing.assert_allclose(sim["pos"], before[:, [2, 0, 1]])
+        handle.revert()
+        np.testing.assert_array_equal(sim["pos"], before)

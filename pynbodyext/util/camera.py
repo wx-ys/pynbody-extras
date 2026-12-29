@@ -11,7 +11,7 @@ from pynbody.array import SimArray
 
 from .arrays import increasing_edges, lengths_in_kpc, scalar_in_units
 
-__all__ = ["Camera", "orientation_basis"]
+__all__ = ["Camera", "orientation_basis", "alignment_basis"]
 
 # Ignore round-off at detector corners tangent to the circular aperture.
 _DISK_LIMIT = 1 - 8 * np.finfo(float).eps
@@ -94,6 +94,46 @@ def orientation_basis(normal: Any, north: Any = None) -> tuple[np.ndarray, np.nd
     if abs(horizontal @ axis) > 8 * np.finfo(float).eps:
         horizontal = _unit_vector(horizontal - (axis @ horizontal) * axis)
     return axis, horizontal, np.cross(axis, horizontal)
+
+
+def alignment_basis(normal: Any, up: Any = None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Use the historical AlignVec up convention for live and detached stellar measurements.
+
+    Parameters
+    ----------
+    normal : array-like
+        Nonzero vector defining the positive z direction in the new frame.
+    up : array-like, optional
+        Nonparallel direction whose projection defines the positive y axis.
+
+    Returns
+    -------
+    tuple of ndarray
+        Unit normal, horizontal and vertical, in the input frame.
+
+    See Also
+    --------
+    orientation_basis : Specify a viewing direction and camera north.
+
+    Notes
+    -----
+    Preserve the y reference except close to its poles, where the least
+    aligned Cartesian direction fixes the in-plane angle. A camera can
+    independently specify a different north through orientation_basis.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from pynbodyext.util.camera import alignment_basis
+    >>> z, x, y = alignment_basis([0, 1, 0])
+    >>> np.testing.assert_array_equal(y, [1, 0, 0])
+    >>> np.testing.assert_allclose(np.stack([x, y, z]) @ z, [0, 0, 1])
+    """
+    if up is None:
+        axis = _unit_vector(normal)
+        k = int(np.argmin(np.abs(axis))) if abs(axis[1]) > 1.0 - 1e-6 else 1
+        up = np.eye(3)[k]
+    return orientation_basis(normal, north=up)
 
 
 def _pixels(width: Any, resolution: Any) -> tuple[np.ndarray, np.ndarray]:

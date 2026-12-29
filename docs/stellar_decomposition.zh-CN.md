@@ -142,6 +142,21 @@ check = p.compare_components(restored, alternate)
 - **棒和偏心轨道。** 全局 A₂ 可能漏掉局部棒，也可能仅反映拉长的分布。检查随半径变化的 m=2 振幅和相位、引力残差及轨道诊断。可用 `f.orbits(f.ids[f.valid][:8], dt=0.5, steps=4096, method="dop853").frequency_map()` 在所存势场中积分，步长单位为 Myr。先按[轨道指南](orbits.zh-CN.md)检查积分结果。查看 `max_relative_error` 并收紧容差复测。默认蛙跳法的固定步长必须能解析最快的近心运动，可将步长减半、步数加倍检查收敛。对旋转模型，在相容的 z 轴坐标系传入独立测得的图样速度，比较不同时间窗、频率与漂移。冻结势无法追踪棒本身的演化。高斯簇没有轨道族含义。参见 [Silva-Castro 等（2026）](https://doi.org/10.1093/mnras/stag1734)。
 - **倾角和模型敏感性。** 检查径向自转剖面，改变法线，对比孔径和引力分辨率，并改变种子、分箱、簇数和权重复测。`compare_components` 把同一时刻的差异计为重新分类。相同的 K 不能保证归属稳定。
 
+### 局部二阶谐波
+
+外盘会稀释很强的内部信号。`f.m2_profiles` 与 `FourierModes` 共用谐波计算，分别划分 16 和 32 个等宽柱环。范围从零到有效恒星三维半质量半径的两倍，半质量半径取累计质量首次达到一半的位置。包含最外缘，其他共享边界归外侧环。角度使用 `AlignVec` 盘面约定。仅计入正质量、有效且不在轴上的恒星。每环至少需 100 颗星且有效数 (Σm)²/Σm² ≥ 50。样本不足时振幅和角度记 NaN。
+
+至少三个相邻环满足采样要求才认为该网格可用。范围内合格恒星不足 300 颗或半质量半径为零时返回空元组。若有有效恒星但任一网格不可用，会提示 `m2_underresolved`。从峰值向两侧搜索，要求至少三个连续环的 |A₂| ≥ 0.2，且方向角与峰值环相差不超过 10°，角度按 180° 周期比较。任一网格检出就提示 `coherent_m2`，两个可用网格结论不同则提示 `m2_grid_sensitive`。这些诊断不参与分类。相干区外沿受范围、样本和阈值影响，潮汐和旋臂结构也可能通过。
+
+```python
+for rings in f.m2_profiles:
+    baseline = rings["coherence"]
+    tighter = p.bar_structure(rings, min_amplitude=0.3, phase_tolerance_deg=5, min_bins=3)
+    print(len(rings["count"]), rings["resolved"], baseline["detected"], tighter["detected"])
+```
+
+若需换样本或孔径，可将所有环带测量放进同一个 `Pipeline` 共用一次定向。依次调用各自带旋转的独立属性可能累积旋转。对照时使用已保存的边界和同一物理坐标系。用舍入值重建边界或重复旋转会改变边界粒子的归属。
+
 ## 沿分支跟踪
 
 ```python

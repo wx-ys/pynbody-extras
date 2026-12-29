@@ -17,7 +17,7 @@ i, j = match_ids([42, 7, 18], [18, 99, 42, 18])
 assert i.tolist() == [2, 0, 2] and j.tolist() == [0, 2, 3]
 ```
 
-- [camera.py](camera.py) provides `orientation_basis(normal, north=None)` for a shared plane. It returns the unit normal and the two horizontal and vertical directions used by projections, torques and circular orbits.
+- [camera.py](camera.py) provides `orientation_basis(normal, north=None)` for a shared plane. It returns the unit normal and the two horizontal and vertical directions used by projections, torques and circular orbits. `alignment_basis(normal, up=None)` keeps the historical in-plane direction for `AlignVec` and detached stellar harmonics.
 - [deps.py](deps.py) provides `native_import_error()`, which returns the import exception or `None`. After a failure, `native_unavailable_reason()` distinguishes a missing build from a loading error.
 - [_integers.py](_integers.py) checks counts and indices. Use `check_integer` to preserve recipe scalar types or `as_integer` when the caller needs a Python integer. Both accept Python and NumPy integers and reject booleans, durations and floats.
 - [_type.py](_type.py) shares type aliases, annotation names and class path resolution.

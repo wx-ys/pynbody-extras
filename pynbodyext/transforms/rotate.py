@@ -1,10 +1,10 @@
 """Rotate a snapshot or selection to align a measured vector with the z-axis."""
 
 import numpy as np
-from pynbody.analysis.angmom import calc_faceon_matrix
 from pynbody.transformation import Rotation
 
 from pynbodyext.calculate import Param, TransformBase
+from pynbodyext.util.camera import alignment_basis
 
 __all__ = ["AlignVec"]
 
@@ -34,7 +34,8 @@ class AlignVec(TransformBase[Rotation]):
     Notes
     -----
     The orthonormal rotation maps vector/|vector| to the z unit vector.
-    A parallel up vector leaves the in-plane reference undefined and is rejected.
+    A parallel or numerically indistinguishable up vector (sine of the
+    separation below 1e-12) leaves the in-plane reference undefined.
     With move_all=True the transformation affects the ancestor snapshot.
     With move_all=False it acts on the current view.
 
@@ -65,7 +66,7 @@ class AlignVec(TransformBase[Rotation]):
         direction = self._unit_direction(values["vector"])
         if self.up is not None:
             up = self._unit_direction(self.up)
-            if np.linalg.norm(np.cross(up, direction)) == 0:
+            if np.linalg.norm(np.cross(up, direction)) < 1e-12:
                 raise ValueError("The up vector is parallel to the alignment direction")
         return super().prepare_params(sim, values)
 
@@ -74,25 +75,13 @@ class AlignVec(TransformBase[Rotation]):
         ang = np.asarray(vector, dtype=float)
         if ang.shape != (3,) or np.isinf(ang).any():
             raise ValueError("Alignment requires a finite three-component direction")
-        norm = np.linalg.norm(ang)
-        if np.isnan(ang).any() or norm == 0:
+        scale = np.max(np.abs(ang))
+        if np.isnan(ang).any() or scale == 0:
             raise ValueError(f"Angular momentum vector is zero or NaN {ang}")
-        if not np.isfinite(norm):
-            raise ValueError("Alignment requires a finite direction norm")
-        return ang / norm
+        scaled = ang / scale
+        return scaled / np.linalg.norm(scaled)
 
     def build_handle(self, sim, target, params=None):
         """Apply the transform and return a handle."""
-        vec = self._unit_direction(params.vector)
-        safe_up = self._unit_direction(params.up) if params.up is not None else self._safe_up(vec)
-
-        trans = calc_faceon_matrix(vec, up=safe_up)
-        return target.rotate(trans, description=self.__class__.__name__)
-
-    @staticmethod
-    def _safe_up(ang: np.ndarray) -> np.ndarray:
-        """Choose the least aligned axis if the usual y direction is nearly parallel."""
-        direction = AlignVec._unit_direction(ang)
-        if abs(direction[1]) > 1.0 - 1e-6:
-            return np.eye(3)[np.argmin(np.abs(direction))]
-        return np.array([0., 1., 0.])
+        normal, x, y = alignment_basis(params.vector, params.up)
+        return target.rotate(np.stack((x, y, normal)), description=self.__class__.__name__)

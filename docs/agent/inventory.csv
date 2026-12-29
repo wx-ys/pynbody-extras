@@ -2996,6 +2996,7 @@ pynbodyext.kernels.abundance.atomic_masses,candidate,function,,pynbodyext/kernel
 pynbodyext.kernels.abundance.gradient,candidate,function,,pynbodyext/kernels/abundance.py,,lower upper logarithm fit_range,,,one-line,Unweighted slope of the logarithmic abundance at physical midpoints in kpc.
 pynbodyext.kernels.abundance.validate_fit_range,candidate,function,,pynbodyext/kernels/abundance.py,,bounds,,,missing,
 pynbodyext.kernels.bars,source,module,,pynbodyext/kernels/bars.py,,,,,one-line,Peak-centred bar measurements from live or saved Fourier harmonics.
+pynbodyext.kernels.bars.annular_harmonics,candidate,function,,pynbodyext/kernels/bars.py,,index weight z size modes min_particles velocity,,,multi-line,"Sum mass harmonics of assigned, positive-mass off-axis rows."
 pynbodyext.kernels.bars.bar_structure,export,function,pynbodyext.properties.bar_structure,pynbodyext/kernels/bars.py,,data min_amplitude phase_tolerance_deg min_bins,,Parameters|Returns|Raises|See Also|Notes|Examples,multi-line,Measure a coherent m=2 interval from live or saved Fourier harmonics.
 pynbodyext.kernels.catalogue,source,module,,pynbodyext/kernels/catalogue.py,,,,,one-line,"Validate physical quantities, column shapes and catalogue row selections."
 pynbodyext.kernels.catalogue.bin_bounds,candidate,function,,pynbodyext/kernels/catalogue.py,,edges unit,,,one-line,Return detached boundaries defining at least one interval.
@@ -3018,7 +3019,7 @@ pynbodyext.kernels.circularity,source,module,,pynbodyext/kernels/circularity.py,
 pynbodyext.kernels.circularity.angular_lengths,candidate,function,,pynbodyext/kernels/circularity.py,,j p v,,,one-line,Suppress round-off directions from almost parallel cross products.
 pynbodyext.kernels.circularity.angular_order,candidate,function,,pynbodyext/kernels/circularity.py,,components,,,one-line,Bound ring harmonics for spherical expansions and aligned cylindrical grids.
 pynbodyext.kernels.circularity.covered,candidate,function,,pynbodyext/kernels/circularity.py,,points limits,,,one-line,Return coverage of individual Cartesian points without extrapolating.
-pynbodyext.kernels.circularity.diagnostics,candidate,function,,pynbodyext/kernels/circularity.py,,position velocity mass axis epsilon polar valid curve rc,,,one-line,Summarize observable warning signs without assigning orbital families.
+pynbodyext.kernels.circularity.diagnostics,candidate,function,,pynbodyext/kernels/circularity.py,,position velocity mass xy radius epsilon polar valid curve rc,,,one-line,Summarize observable warning signs without assigning orbital families.
 pynbodyext.kernels.circularity.domain,candidate,function,,pynbodyext/kernels/circularity.py,,components,,,one-line,Intersect all cylindrical grids in the original model frame.
 pynbodyext.kernels.circularity.lookup,candidate,function,,pynbodyext/kernels/circularity.py,,curve energy radius,,,one-line,Invert each contiguous stable branch. Never sort across a turn or a gap.
 pynbodyext.kernels.circularity.pole_tensor,candidate,function,,pynbodyext/kernels/circularity.py,,j length mass bound,,,one-line,Find unsigned orbital-pole concentration even when equal opposite streams cancel.
@@ -3571,6 +3572,7 @@ pynbodyext.util.camera.Camera.solid_angle,member,property,,pynbodyext/util/camer
 pynbodyext.util.camera.Camera.subview,member,method,,pynbodyext/util/camera.py,,roi resolution,,,multi-line,Resample a rectangle in this orthographic camera's detector plane.
 pynbodyext.util.camera.Camera.to_dict,member,method,,pynbodyext/util/camera.py,,,,,multi-line,Return compact JSON-compatible parameters for exactly replaying these rays.
 pynbodyext.util.camera.Camera.valid_pixels,member,property,,pynbodyext/util/camera.py,,,,,one-line,"Pixels with nonzero detector area in horizontal, vertical order."
+pynbodyext.util.camera.alignment_basis,export,function,pynbodyext.util.camera.alignment_basis,pynbodyext/util/camera.py,,normal up,,Parameters|Returns|See Also|Notes|Examples,multi-line,Use the historical AlignVec up convention for live and detached stellar measurements.
 pynbodyext.util.camera.orientation_basis,export,function,pynbodyext.util.camera.orientation_basis,pynbodyext/util/camera.py,,normal north,,Parameters|Returns|Raises|See Also|Notes|Examples,multi-line,"Return the normal, horizontal and vertical unit vectors of a plane."
 pynbodyext.util.deps,source,module,,pynbodyext/util/deps.py,,,,,one-line,Probe optional packages and cache native extension import failures.
 pynbodyext.util.deps.GRAVITY_NATIVE_AVAILABLE,export,value,pynbodyext.util.deps.GRAVITY_NATIVE_AVAILABLE,pynbodyext/util/deps.py,,,,,n/a,

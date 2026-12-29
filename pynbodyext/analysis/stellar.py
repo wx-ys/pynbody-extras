@@ -48,6 +48,10 @@ class StellarFeatures(Measurement):
         rows stay in the result with undefined ratios set to NaN.
     curve, diagnostics, warnings : dict and tuple
         Circular orbit samples, mass fractions and sensitivity indicators.
+    m2_profiles : tuple of dict
+        Two ring measurements with support, harmonics and phase coherence,
+        or an empty tuple when the stars cannot support a radial check.
+        A coherent pattern alone does not establish a bar or trapped orbits.
     poles : dict
         Bound nonradial mass coverage, ordered pole tensor eigenvalues, unsigned
         principal axis and mass fractions within 30 degrees of each end.
@@ -88,6 +92,7 @@ class StellarFeatures(Measurement):
         axis: np.ndarray
         auto_axis: bool
         spin: float
+        m2_profiles: tuple[dict[str, Any], ...]
         poles: dict[str, Any]
         diagnostics: dict[str, float]
         curve: dict[str, np.ndarray]

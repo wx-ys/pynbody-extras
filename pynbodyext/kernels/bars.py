@@ -1,15 +1,84 @@
 """Peak-centred bar measurements from live or saved Fourier harmonics."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 import numpy as np
 from pynbody.array import SimArray
 
-from pynbodyext.kernels.dynamics import _FREQUENCY
+from pynbodyext.kernels.dynamics import _FREQUENCY, _total
 from pynbodyext.kernels.radial import validate_annuli
 from pynbodyext.util._integers import check_integer
 from pynbodyext.util._particle_fields import _real_scalar
+
+# Suppress angles of symmetric rings where the signal is roundoff alone.
+_FLOOR = 1.0e-12
+
+
+def _sum_complex(index: np.ndarray, values: np.ndarray, size: int) -> np.ndarray:
+    return _total(index, values.real, size) + 1j * _total(index, values.imag, size)
+
+
+def _inertia_rate(
+    index: np.ndarray, mass: np.ndarray, z: np.ndarray, velocity: np.ndarray, valid: np.ndarray
+) -> SimArray:
+    """Equivalent to PatternSpeed, using complex second moments per ring."""
+    size = len(valid)
+    moment = _sum_complex(index, mass * z * z, size)
+    # d(z²)/dt = 2 z dz/dt and the orientation is half the complex argument.
+    half_derivative = _sum_complex(index, mass * z * velocity, size)
+    scale = _total(index, mass * np.abs(z) ** 2, size)
+    use = valid & (np.abs(moment) > _FLOOR * scale)
+    omega = np.full(size, np.nan)
+    omega[use] = (half_derivative[use] / moment[use]).imag
+    return SimArray(omega, _FREQUENCY)
+
+
+def annular_harmonics(
+    index: np.ndarray,
+    weight: np.ndarray,
+    z: np.ndarray,
+    size: int,
+    modes: Sequence[int],
+    min_particles: int,
+    velocity: np.ndarray | None = None,
+) -> dict[str, Any]:
+    """Sum mass harmonics of assigned, positive-mass off-axis rows.
+
+    Both callers pass validated ring numbers in [0, size), masses in Msol,
+    x + i y in kpc and optionally vx + i vy in km/s. Geometry, membership,
+    frame selection and velocity access remain with the caller.
+    """
+    total = _total(index, weight, size)
+    count = np.bincount(index, minlength=size)
+    valid = (count >= min_particles) & (total > 0)
+    result: dict[str, Any] = {"modes": modes, "count": count, "mass": SimArray(total, "Msol")}
+    coeff = np.full((size, len(modes)), complex(np.nan, np.nan))
+    angle = np.full(coeff.shape, np.nan)
+    phase = np.full(coeff.shape, np.nan)
+    if velocity is not None:
+        speed = np.full(coeff.shape, np.nan)
+        omega = (velocity / z).imag
+        result["inertia_pattern_speed"] = _inertia_rate(index, weight, z, velocity, valid)
+    phi = np.angle(z)
+    for j, m in enumerate(modes):
+        wave = weight * np.exp(-1j * m * phi)
+        moment = _sum_complex(index, wave, size)
+        coeff[valid, j] = moment[valid] / total[valid]
+        if m == 0:
+            continue
+        use = valid & (np.abs(coeff[:, j]) > _FLOOR)
+        phase[use, j] = np.angle(moment[use])
+        angle[use, j] = -phase[use, j] / m
+        if velocity is not None:
+            rate = _sum_complex(index, omega * wave, size)
+            speed[use, j] = (rate[use] / moment[use]).real
+    result.update(
+        coefficient=coeff, amplitude=np.abs(coeff), phase=SimArray(phase, "rad"), angle=SimArray(angle, "rad")
+    )
+    if velocity is not None:
+        result["pattern_speed"] = SimArray(speed, _FREQUENCY)
+    return result
 
 
 def _thresholds(min_amplitude: float, phase_tolerance_deg: float, min_bins: int) -> None:

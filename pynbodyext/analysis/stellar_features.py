@@ -15,7 +15,7 @@ from pynbodyext.kernels.orbit_units import ENERGY, MOMENTUM, SPEED, physical, ve
 from pynbodyext.util._integers import as_integer
 from pynbodyext.util._particle_fields import ParticleFamilyView, check_field_names, stored_field
 from pynbodyext.util.arrays import increasing_edges, integer_ids, scalar_in_units
-from pynbodyext.util.camera import orientation_basis
+from pynbodyext.util.camera import alignment_basis
 
 
 def stellar_ids(stars: SimSnap, field: str, *, unique: bool = True) -> np.ndarray:
@@ -182,10 +182,13 @@ def _projection(
     spin = float(np.linalg.norm(total) / norm) if norm > 0 else 0.0
     weak = axis is None and spin <= min_spin
     # A temporary basis only permits common empty-output handling. No projections survive a weak axis.
-    direction, _, _ = orientation_basis(axis if axis is not None else ([0, 0, 1] if weak else total))
+    direction, x, y = alignment_basis(axis if axis is not None else ([0, 0, 1] if weak else total))
     jz = j @ direction
     jp = np.linalg.norm(np.cross(j, direction), axis=1)
-    R = np.linalg.norm(np.cross(p, direction), axis=1)
+    # Use the rotation and cylindrical radius arithmetic of a live face-on
+    # grid. One ulp can change annulus membership right on a shared edge.
+    xy = np.dot(np.stack((x, y, direction)), p.T).T[:, :2]
+    R = np.linalg.norm(xy, axis=1)
     if radii is None:
         radii = circ.radial_grid(np.linalg.norm(p[field_ok], axis=1), limits, direction)
     else:
@@ -206,8 +209,15 @@ def _projection(
     valid = reason == 0
     jc[~valid] = rc[~valid] = np.nan
     epsilon, polar = jz / jc, jp / jc
-    levels = circ.diagnostics(p, v, m, direction, epsilon, polar, valid, curve, rc)
+    levels, profiles = circ.diagnostics(p, v, m, xy, R, epsilon, polar, valid, curve, rc)
     warnings = _warnings(levels, spin, min_spin)
+    outcomes = [r["coherence"]["detected"] for r in profiles if r["resolved"]]
+    if any(outcomes):
+        warnings += ("coherent_m2",)
+    if len(set(outcomes)) > 1:
+        warnings += ("m2_grid_sensitive",)
+    if valid.any() and len(outcomes) < 2:
+        warnings += ("m2_underresolved",)
     poles = circ.pole_tensor(j, length, m, bound)
     if np.all(poles["fractions"] >= 0.2):
         warnings += ("opposed_poles",)
@@ -230,6 +240,7 @@ def _projection(
         "reason": reason,
         "reasons": circ.REASONS,
         "diagnostics": levels,
+        "m2_profiles": profiles,
         "warnings": warnings,
         "curve": {k: SimArray(a, curve_units[k]) if k in curve_units else a for k, a in curve.items()},
         "nphi": nphi,

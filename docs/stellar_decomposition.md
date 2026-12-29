@@ -142,6 +142,21 @@ Check `f.warnings`, `parts.warnings` and the denominators behind them. On valid 
 - **Bars and eccentric orbits.** Global A₂ can miss a local bar or respond to an elongated distribution. Inspect radial m=2 amplitudes and phases, force residuals and orbit diagnostics. For example, `f.orbits(f.ids[f.valid][:8], dt=0.5, steps=4096, method="dop853").frequency_map()` integrates in the stored field with steps in Myr. Use the [orbit checks](orbits.md) before interpreting frequencies. Inspect the track’s `max_relative_error` and repeat with tighter tolerances. The default fixed leapfrog step must resolve the fastest pericentre passage. Halve the step and double the number of steps for a convergence check. For a rotating model supply an independently measured pattern speed in a compatible z frame, and compare windows, drift and frequencies. A frozen field cannot trace a changing bar. A Gaussian has no orbital-family interpretation. See [Silva-Castro et al. (2026)](https://doi.org/10.1093/mnras/stag1734).
 - **Tilt and model sensitivity.** Check the radial spin profile, vary the normal, compare aperture and force resolution, and repeat fits with different seeds, bin sizes, counts and weights. `compare_components` counts differences within a single epoch as reclassification. Equality of K does not establish stable membership.
 
+### Local second harmonics
+
+An outer disk can dilute a strong inner pattern. `f.m2_profiles` uses the same harmonic sums as `FourierModes`, with 16 and 32 equal-width annuli from zero to twice the valid stellar three-dimensional half-mass radius. The latter is the first radius reaching half the mass. The outer edge is included. Other shared edges go to the outer neighbour. Angles use the `AlignVec` plane. Only positive-mass, valid stars off the axis contribute. A ring needs at least 100 stars with effective count (Σm)²/Σm² ≥ 50. Unsupported amplitudes and angles are NaN.
+
+At least three consecutive supported rings are needed for a resolved grid. Fewer than 300 eligible stars in the aperture or a zero half-mass radius give an empty tuple. If there are valid stars but either grid lacks support, check `m2_underresolved`. The peak-centred test uses at least three adjoining rings with |A₂| ≥ 0.2 and orientations within 10° of the peak modulo 180°. A detection on either grid sets `coherent_m2`. Disagreement between two resolved grids sets `m2_grid_sensitive`. These are diagnostics only. The estimated outer edge depends on the radial range, sample and thresholds. Tidal and spiral patterns can also pass.
+
+```python
+for rings in f.m2_profiles:
+    baseline = rings["coherence"]
+    tighter = p.bar_structure(rings, min_amplitude=0.3, phase_tolerance_deg=5, min_bins=3)
+    print(len(rings["count"]), rings["resolved"], baseline["detected"], tighter["detected"])
+```
+
+For a different sample or aperture, share one alignment across all ring plans inside a `Pipeline`. Successive standalone properties with their own rotations can accumulate transformations. Use the saved edges and the same physical frame for comparisons. Rebuilding an edge from rounded values or applying another rotation can reassign stars on the boundary.
+
 ## Follow a branch
 
 ```python
