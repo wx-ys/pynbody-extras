@@ -119,19 +119,22 @@ class GravityField:
         multipole_order: int | None = None,
         split_scale: float | None = None,
         tolerance: float | None = None,
+        **options: Any,
     ) -> None:
-        if method not in ("direct", "tree", "ewald"):
+        if method not in ("direct", "tree", "ewald", "pm"):
             raise ValueError(f"Unknown method: {method}")
         default = "nearest_image" if method == "direct" and box_size is not None else "isolated"
-        if method == "ewald":
-            default = "periodic"
+        if options and method != "pm":
+            raise TypeError(f"Unknown gravity options: {', '.join(sorted(options))}")
+        if method in ("ewald", "pm"):
+            default = "isolated" if method == "pm" and boundary == "isolated" else "periodic"
             if box_size is None:
-                raise ValueError("Periodic gravity requires an explicit box_size for the supplied distribution.")
-        elif split_scale is not None or tolerance is not None:
+                raise ValueError(f"{method} requires an explicit box_size for the supplied distribution.")
+        if method != "ewald" and (split_scale is not None or tolerance is not None):
             raise ValueError("split_scale and tolerance require a split Green function.")
         if boundary is None:
             boundary = default
-        if boundary != default or (boundary == "isolated" and box_size is not None):
+        if boundary != default or (boundary == "isolated" and box_size is not None and method != "pm"):
             raise ValueError(f"Incompatible method={method}, boundary={boundary} and box_size.")
         self.box = None if box_size is None else box_length(box_size)
         self.method = method
@@ -169,6 +172,12 @@ class GravityField:
             tol = 1e-12 if tolerance is None else tolerance
             self.backend = Ewald(gravity, self.box, self.threads, split_scale, tol)
             self.diagnostics.update(self.backend.diagnostics)
+        if method == "pm":
+            from ._mesh import Mesh
+
+            assert self.box is not None
+            self.backend = Mesh(gravity, self.box, self.threads, isolated=boundary == "isolated", **options)
+            self.diagnostics.update(self.backend.diagnostics)
         self.tree = None
         if method == "tree" and len(gravity.pos):
             self.tree = gravity.get_tree(capacity, order)
@@ -194,6 +203,8 @@ class GravityField:
         targets = _targets(self.gravity, positions, source_indices, target_softening)
         n = len(targets.points)
         diagnostics = dict(self.diagnostics, targets=n, self_query=targets.internal, quantities=names)
+        if self.method == "pm" and "tidal" in names:
+            diagnostics["mesh_peak_estimate"] = self.backend._bytes(True)
         if self.method == "tree" and "tidal" in names:
             diagnostics["tidal_method"] = "direct"
         if not len(self.gravity.pos) or not n:

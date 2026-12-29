@@ -1,0 +1,263 @@
+"""Uniform particle–mesh fields with adjoint assignment and explicit boundaries."""
+
+from __future__ import annotations
+
+from itertools import combinations_with_replacement
+from threading import Lock
+from typing import TYPE_CHECKING, Any
+
+import numpy as np
+from scipy import fft
+
+from pynbodyext import _native
+from pynbodyext.kernels.cosmic_web import _frequencies
+from pynbodyext.kernels.grids import _BATCH
+
+from ._validation import integer
+
+if TYPE_CHECKING:
+    from ._solver import Targets
+    from .base import Gravity
+
+_ORDERS = {"ngp": 1, "cic": 2, "tsc": 3, "pcs": 4}
+_PAIRS = tuple(combinations_with_replacement(range(3), 2))
+# Regular part at a point in a cubic lattice with the homogeneous mode removed.
+_REGULAR = 2.837297479480619
+_CUBE = 3 * np.log(2 + np.sqrt(3.0)) - np.pi / 2
+
+
+def _periodic_kernel(
+    n: int, dx: float, order: int, poisson: str, compensate: bool, split_scale: float | None
+) -> np.ndarray:
+    """Poisson multiplier on mass per grid node. Include the volume conversion."""
+    wave, _ = _frequencies((n,) * 3, np.full(3, dx), ("x", "y", "z"))
+    k = wave if poisson == "spectral" else tuple(2 / dx * np.sin(0.5 * dx * q) for q in wave)
+    kernel = k[0] ** 2 + k[1] ** 2 + k[2] ** 2
+    kernel[0, 0, 0] = np.inf
+    np.reciprocal(kernel, out=kernel)
+    kernel *= -4 * np.pi / dx**3
+    for q in wave:
+        if split_scale is not None:
+            kernel *= np.exp(-((q * split_scale) ** 2))
+        if compensate:
+            # Both scatter and gather convolve by the same cardinal B-spline.
+            kernel /= np.sinc(q * dx / (2 * np.pi)) ** (2 * order)
+    return kernel
+
+
+def _symbols(n: int, dx: float, method: str) -> tuple[tuple[np.ndarray, ...], tuple[np.ndarray, ...]]:
+    """First derivative and negative diagonal second-derivative symbols."""
+    wave, odd = _frequencies((n,) * 3, np.full(3, dx), ("x", "y", "z"))
+    if method == "centered":
+        return tuple(np.sin(q * dx) / dx for q in odd), tuple((2 * np.sin(q * dx / 2) / dx) ** 2 for q in wave)
+    return odd, tuple(q * q for q in wave)
+
+
+def _isolated_kernel(n: int, dx: float, component: int) -> np.ndarray:
+    """Free-space convolution on a padded cube with a cell average at the origin."""
+    axis = np.fft.fftfreq(n) * (n * dx)
+    r = np.ix_(axis, axis, axis)
+    radius2 = r[0] ** 2 + r[1] ** 2 + r[2] ** 2
+    radius2[0, 0, 0] = 1.0
+    if component == 0:
+        np.sqrt(radius2, out=radius2)
+        np.reciprocal(radius2, out=radius2)
+        radius2 *= -1
+        radius2[0, 0, 0] = -_CUBE / dx
+        return radius2
+    if component <= 3:
+        np.power(radius2, -1.5, out=radius2)
+        radius2 *= -r[component - 1]
+        return radius2
+    i, j = _PAIRS[component - 4]
+    tensor = 3 * r[i] * r[j] / radius2
+    if i == j:
+        tensor -= 1
+    np.power(radius2, -1.5, out=radius2)
+    tensor *= radius2
+    tensor[0, 0, 0] = -4 * np.pi / (3 * dx**3) if i == j else 0.0
+    return tensor
+
+
+class Mesh:
+    """FFT Poisson field with a shared conservative scatter/gather and lazy tides."""
+
+    def __init__(
+        self,
+        gravity: Gravity,
+        box: float,
+        threads: int,
+        *,
+        isolated: bool,
+        mesh: int = 64,
+        assignment: str = "tsc",
+        origin: Any = None,
+        poisson: str = "spectral",
+        gradient: str | None = None,
+        compensate: bool | None = None,
+        interlace: bool = False,
+        fft_workers: int | None = None,
+        max_mesh_bytes: int | None = 2**31,
+        split_scale: float | None = None,
+    ):
+        self.gravity = gravity
+        self.box = box
+        self.threads = threads
+        self.workers = max(1, threads) if fft_workers is None else integer(fft_workers, "fft_workers", 1)
+        self.mesh = integer(mesh, "mesh", 4, 2043 if isolated else 4096)
+        self.dx = box / self.mesh
+        self.isolated = isolated
+        self.n = 2 * (self.mesh + 5) if isolated else self.mesh
+        self.shape = (self.n,) * 3
+        self.origin = np.asarray(origin, dtype=float) if origin is not None else np.zeros(3)
+        if self.origin.shape != (3,) or not np.isfinite(self.origin).all():
+            raise ValueError("origin must be a finite 3-vector in source units.")
+        self.origin = self.origin.copy()
+        if assignment not in _ORDERS:
+            raise ValueError("assignment must be ngp, cic, tsc or pcs.")
+        self.order = _ORDERS[assignment]
+        if not isinstance(interlace, bool) or (compensate is not None and not isinstance(compensate, bool)):
+            raise ValueError("interlace and compensate must be booleans.")
+        if gradient is None:
+            gradient = "analytic" if isolated else "spectral"
+        if compensate is None:
+            compensate = split_scale is not None
+        if isolated:
+            if compensate or interlace or poisson != "spectral" or gradient != "analytic" or split_scale is not None:
+                raise ValueError("Isolated PM uses a padded analytic Green function without periodic options.")
+        elif poisson not in ("spectral", "discrete") or gradient not in ("spectral", "centered"):
+            raise ValueError("Periodic PM requires spectral/discrete poisson and spectral/centered gradient.")
+        if split_scale is not None and (poisson != "spectral" or gradient != "spectral"):
+            raise ValueError("A matched Gaussian split requires spectral poisson and gradient.")
+        if gravity.softening is not None and np.any(gravity.softening) and split_scale is None:
+            raise ValueError("PM spatial resolution is set by assignment. Use a split solver for particle softening.")
+        self.split_scale = split_scale
+        self.gradient, self.poisson, self.compensate = gradient, poisson, compensate
+        self.shifts = (0.0, 0.5) if interlace else (0.0,)
+        self.limit = None if max_mesh_bytes is None else integer(max_mesh_bytes, "max_mesh_bytes", 1, 2**63 - 1)
+        self._check_size(False)
+        self.self_phi = 0.0 if isolated else _REGULAR / box
+        self.self_tidal = 0.0 if isolated else 4 * np.pi / (3 * box**3)
+        self._tides: tuple[list[np.ndarray], np.ndarray] | None = None
+        self._lock = Lock()
+        self.fields, self.response = self._build(False)
+        self.diagnostics: dict[str, Any] = {
+            "mesh": self.mesh,
+            "fft_shape": self.shape,
+            "dx": self.dx,
+            "origin": tuple(self.origin.tolist()),
+            "assignment": assignment,
+            "poisson": "free_space" if isolated else poisson,
+            "gradient": gradient,
+            "compensate": compensate,
+            "interlace": interlace,
+            "fft_workers": self.workers,
+            "mesh_peak_estimate": self._bytes(False),
+            "mean_density": None if isolated else float(np.sum(gravity.mass, dtype=float)) / box**3,
+        }
+
+    def _bytes(self, tidal: bool) -> int:
+        # Retained components plus mass, response, spectra and inverse work arrays.
+        return int(8 * self.n**3 * ((10 if tidal else 4) * len(self.shifts) + 8))
+
+    def _check_size(self, tidal: bool) -> None:
+        if self.limit is not None and self._bytes(tidal) > self.limit:
+            raise MemoryError(f"Estimated mesh requirement {self._bytes(tidal)} exceeds max_mesh_bytes={self.limit}.")
+
+    def _points(self, positions: np.ndarray, shift: float) -> np.ndarray:
+        xyz = np.asarray(positions, dtype=float) - self.origin
+        if self.isolated:
+            if np.any(xyz < 0.0) or np.any(xyz > self.box):
+                raise ValueError("Isolated PM needs all positions inside [origin, origin + box_size].")
+            return xyz / self.dx + 2.0
+        return np.remainder(xyz, self.box) / self.dx - shift
+
+    def _deposit(self, shift: float) -> np.ndarray:
+        grid = np.zeros(self.shape)
+        g = self.gravity
+        for start in range(0, len(g.pos), _BATCH):
+            rows = slice(start, start + _BATCH)
+            _native.gravity_deposit(self._points(g.pos[rows], shift), g.mass[rows], grid, self.order)
+        return grid
+
+    def _inverse(self, modes: np.ndarray) -> np.ndarray:
+        return fft.irfftn(modes, s=self.shape, workers=self.workers, overwrite_x=True)
+
+    def _build(self, tidal: bool) -> tuple[list[np.ndarray], np.ndarray]:
+        self._check_size(tidal)
+        channels = 6 if tidal else 4
+        response = np.empty((3 if tidal else 1, 4, 4, 4))
+        fields: list[np.ndarray] = []
+        if not self.isolated:
+            kernel = _periodic_kernel(self.n, self.dx, self.order, self.poisson, self.compensate, self.split_scale)
+            odd, second = _symbols(self.n, self.dx, self.gradient)
+            if not tidal:
+                response[0] = self._inverse(kernel.astype(complex))[:4, :4, :4]
+        for shift in self.shifts:
+            # Reuse one transform for the whole batch. A second grid at half a
+            # cell averages the odd aliases of the full scatter/gather operator.
+            modes = fft.rfftn(self._deposit(shift), workers=self.workers)
+            grid = np.empty((channels, *self.shape))
+            if self.isolated:
+                for j in range(channels):
+                    real = _isolated_kernel(self.n, self.dx, j + 4 if tidal else j)
+                    if not tidal and j == 0:
+                        response[0] = real[:4, :4, :4]
+                    if tidal and j in (0, 3, 5):
+                        response[_PAIRS[j][0]] = real[:4, :4, :4]
+                    symbol = fft.rfftn(real, workers=self.workers)
+                    del real
+                    symbol *= modes
+                    grid[j] = self._inverse(symbol)
+            elif tidal:
+                modes *= kernel
+                for j, (a, b) in enumerate(_PAIRS):
+                    multiplier = second[a] if a == b else odd[a] * odd[b]
+                    grid[j] = self._inverse(modes * multiplier)
+                    if a == b and shift == 0:
+                        response[a] = self._inverse((kernel * multiplier).astype(complex))[:4, :4, :4]
+            else:
+                modes *= kernel
+                for j, q in enumerate(odd):
+                    grid[j + 1] = self._inverse(modes * (-1j * q))
+                grid[0] = self._inverse(modes)
+            del modes
+            fields.append(grid)
+        return fields, response
+
+    def _sample(self, data: list[np.ndarray], response: np.ndarray, target: Targets, tidal: bool) -> np.ndarray:
+        values = np.zeros((len(target.points), data[0].shape[0]))
+        for shift, grid in zip(self.shifts, data, strict=True):
+            xyz = self._points(target.points, shift)
+            batch = _native.gravity_sample(xyz, grid, self.order, False, self.threads)
+            if target.rows is not None:
+                # A mesh particle has a phase-dependent self potential. Use
+                # the actual discrete diagonal, including both assignment
+                # windows, before restoring the analytic regular lattice part.
+                match = target.rows >= 0
+                if match.any():
+                    m = self.gravity.mass[target.rows[match]]
+                    own = _native.gravity_sample(xyz[match], response, self.order, True, self.threads)
+                    if tidal:
+                        for j, k in enumerate((0, 3, 5)):
+                            batch[match, k] += m * (self.self_tidal - own[:, j])
+                    else:
+                        batch[match, 0] += m * (self.self_phi - own[:, 0])
+            values += batch
+        values /= len(data)
+        return values
+
+    def evaluate(self, targets: Targets, tidal: bool) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        if self.split_scale is None and targets.lengths is not None and targets.lengths.any():
+            raise ValueError("Pure PM cannot apply target_softening. Use a split solver.")
+        data = self._sample(self.fields, self.response, targets, False)
+        tensor = np.empty((len(targets.points) if tidal else 0, 3, 3))
+        if tidal:
+            with self._lock:
+                if self._tides is None:
+                    self._tides = self._build(True)
+                tides = self._tides
+            components = self._sample(*tides, targets, True)
+            for j, (a, b) in enumerate(_PAIRS):
+                tensor[:, a, b] = tensor[:, b, a] = components[:, j]
+        return data[:, 0], data[:, 1:], tensor

@@ -278,7 +278,10 @@ static Sources source_view(PyArr& pos, OptionalArray& masses, OptionalArray& len
     return {xyz, m, h, parse_kernel_opt(kernel).value_or(KernelKind::Plummer)};
 }
 
+#include "gravity_mesh.hpp"
+
 PYBIND11_MODULE(_native, m) {
+    register_gravity_mesh(m);
     m.doc() = "Native gravity, particle measurements and image scattering";
     m.attr("__version__") = "0.0.1";
 

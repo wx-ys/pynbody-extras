@@ -49,3 +49,26 @@
 - Blockers: native review pending.
 - Files: cpp/gravity/periodic.*, pynbodyext/gravity/_ewald.py, tests/test_gravity_ewald.py.
 - Env: CPython 3.11, Windows OpenMP.
+
+## 2026-12-30 — Codex, particle mesh
+
+- State: in-progress
+- Done: native cardinal splines through order four, transpose interpolation
+  and phase-dependent self correction. Periodic real FFT and free-space
+  padded convolution share particle views. Retain one prepared field per
+  choice of mesh and stagger. Build tensor grids only on first use.
+- Next: Gaussian split and independent neighbour and tree comparisons.
+- Commands: the Ewald increment passed 289 regressions and all commit hooks.
+  An additional 4,096-source test changed split scale from 1/12 to 0.144
+  box lengths. Maximum differences were 1.46e-14 in potential and 2.36e-14
+  in acceleration components at 128 random points in a unit box (mass near one).
+  The first 45 mesh, Ewald and common tests, lint, types and standalone native
+  checks passed. Expanded checks cover shift averaging and gradient convergence.
+- Failing test: none in the first mesh pass.
+- Blockers: native review pending.
+- Files: cpp/gravity/mesh.*, cpp/bindings/gravity_mesh.hpp,
+  pynbodyext/gravity/_mesh.py, tests/test_gravity_mesh.py.
+- Env: Windows OpenMP. Four serial native TSC deposits of 100,000 sources
+  into a preallocated 64³ array took 0.014–0.040 s. These timings exclude
+  coordinate preparation. The net force norm divided by the sum of force
+  norms was below 4e-17 for meshes 16³ to 128³.
