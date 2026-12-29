@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 from pynbody.array import SimArray
 
+from pynbodyext.kernels.virial import moment
 from pynbodyext.properties import VirialResult, tensor_virial
 
 ENERGY = "Msol km^2 s^-2"
@@ -16,6 +17,19 @@ T = np.array([[2.0, 1, 0], [1, -1, 0.2], [0, 0.2, -1]])
 
 def sym(x, y):
     return (np.outer(x, y) + np.outer(y, x)) / 2
+
+
+@pytest.mark.parametrize("n,signed", [(70_003, False), (3 * 32768 + 17, True)])
+def test_blocked_moment_preserves_signed_off_diagonal_terms(n, signed):
+    data = np.random.default_rng(45).normal(size=(n, 8))
+    x, v = data[:, ::3], data[:, 1::3]
+    # Advection has signed face weights. For masses, give a single particle
+    # in the partial final block enough weight to detect any lost tail.
+    weights = data[:, 2] * 1e4 if signed else np.abs(data[:, 2])
+    if not signed:
+        weights[-1] += n
+    expected = np.einsum("ni,nj,n->ij", x, v, weights)
+    np.testing.assert_allclose(moment(x, v, weights), (expected + expected.T) / 2, rtol=1e-12, atol=1e-7)
 
 
 def test_mass_moments_by_particle_and_by_source():

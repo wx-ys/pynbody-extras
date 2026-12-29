@@ -175,6 +175,33 @@ def test_linear_pressure_gradient_force_and_spatial_convergence():
     assert errors[-1] < 0.02 * np.linalg.norm(exact)
 
 
+def test_nonuniform_maxwell_stress_recovers_the_lorentz_force_moment():
+    # In kpc, B = b(1, x, 0) is divergence-free. Curl B cross B is
+    # b²(-x, 1, 0). Integrate its moment analytically on a unit tetrahedron.
+    b = 1e-10
+    factor = b**2 * units.Unit("g cm^-1 s^-2").ratio(PRESSURE) / (4 * np.pi)
+    second = np.outer(C, C) + (XYZ - C).T @ (XYZ - C) / 20
+    force = np.column_stack((-second[:, 0], C, np.zeros(3)))
+    expected = 0.5 * (force + force.T) * factor
+
+    def field(x):
+        return SimArray(b * np.column_stack((np.ones(len(x)), x[:, 0], np.zeros(len(x)))), GAUSS)
+
+    x = C + (XYZ - C) / np.sqrt(5)
+    weights = np.full(4, 0.25)
+    g = tensor_virial(x, np.zeros_like(x), weights, np.zeros_like(x), frame="inertial")
+    errors = []
+    for wall in refined_surfaces():
+        boundary = virial_surface(wall, magnetic_field=field(np.asarray(wall["centroids"])))
+        result = eulerian_virial(
+            g, gravity_only=True, volume=SimArray(weights, "kpc^3"), magnetic_field=field(x), boundary=boundary
+        )
+        measured = np.asarray(result.terms.magnetic_volume) + np.asarray(result.terms.magnetic_surface)
+        errors.append(np.linalg.norm(measured - expected) / np.linalg.norm(expected))
+    assert errors[-1] < 0.01
+    np.testing.assert_allclose(np.divide(errors[:-1], errors[1:]), 4, rtol=0.1)
+
+
 def test_free_expansion_in_a_fixed_volume_with_changing_mass():
     # v = x / (5 + t) gives zero material acceleration and rho proportional
     # to (5 + t)^-3. The mass change is entirely due to boundary flow.

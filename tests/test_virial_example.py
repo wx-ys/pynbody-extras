@@ -1,4 +1,4 @@
-"""Check the runnable tensor virial example, units and blocked reduction at scale."""
+"""Check the runnable tensor virial example, its units and sampling convergence."""
 
 import numpy as np
 import pytest
@@ -26,15 +26,3 @@ def test_virial_example_outputs_and_sampling_orders(tmp_path):
         assert err[1, -1] < 5e-7
     with pytest.raises(FileExistsError):
         run(output)
-
-
-def test_blocked_moment_preserves_signed_off_diagonal_terms():
-    from pynbodyext.kernels.virial import moment
-
-    rng = np.random.default_rng(4912)
-    n = 3 * 32768 + 17
-    x, y = rng.normal(size=(2, n, 3))
-    m = rng.uniform(-1e4, 1e4, n)
-    # Strided operands, a final partial block and signed advective weights.
-    raw = np.einsum("ij,ik,i->jk", x[:, ::-1], y, m)
-    np.testing.assert_allclose(moment(x[:, ::-1], y, m), (raw + raw.T) / 2, rtol=1e-12, atol=1e-7)
