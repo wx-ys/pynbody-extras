@@ -21,6 +21,7 @@
 #include "gravity/direct.hpp"
 #include "gravity/field.hpp"
 #include "gravity/periodic.hpp"
+#include "gravity/short_range.hpp"
 #include "gravity/traversal.hpp"
 #include "gravity/kernel.hpp"
 #include "gravity/vec3.hpp"
@@ -332,6 +333,24 @@ PYBIND11_MODULE(_native, m) {
         });
     };
     m.def("particle_field", particle_field);
+
+    py::class_<CellList>(m, "GravityCells")
+        .def(py::init([](PyArr points, double box, double cutoff) {
+            const auto x = triples(points, "sources");
+            py::gil_scoped_release release;
+            return CellList(x,box,cutoff);
+        }))
+        .def_property_readonly("cells_per_axis", &CellList::cells_per_axis)
+        .def("evaluate", [](const CellList& cells, PyArr pos, OptionalArray masses, OptionalArray h,
+                std::optional<uint8_t> kernel, PyArr points, OptionalArray rows, OptionalArray lengths,
+                double box, size_t threads, bool tidal, double alpha, double cutoff) {
+            auto sources = source_view(pos,masses,h,kernel);
+            auto targets = triples(points,"points");
+            auto meta = particle_targets(sources.positions,targets,rows,lengths,box);
+            return evaluate_field(targets.size(),threads,tidal,[&](FieldOutput out) {
+                cells.evaluate(sources,targets,meta,ShortRange{{box,alpha,cutoff}},out);
+            });
+        });
 
     image::register_scatter(m);
     image::register_isophotes(m);

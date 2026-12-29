@@ -91,6 +91,35 @@ def _targets(gravity: Gravity, points: ArrayLike | None, rows: ArrayLike | None,
     return Targets(p, matched, lengths, False)
 
 
+def _boundary(method: str, boundary: str | None, box: float | None) -> str:
+    """Select one physical problem and reject contradictory box metadata."""
+    if method in ("ewald", "pm", "p3m"):
+        if box is None:
+            raise ValueError(f"{method} requires an explicit box_size for the supplied distribution.")
+        expected = "isolated" if method == "pm" and boundary == "isolated" else "periodic"
+    elif method == "direct":
+        expected = "nearest_image" if box is not None else "isolated"
+    elif method == "tree":
+        if box is not None:
+            raise ValueError("Isolated tree gravity does not take box_size.")
+        expected = "isolated"
+    else:
+        raise ValueError(f"Unknown method: {method}")
+    if boundary is not None and boundary != expected:
+        raise ValueError(f"Incompatible method={method}, boundary={boundary} and box_size.")
+    return expected
+
+
+def _validate_sources(gravity: Gravity) -> None:
+    if not np.isfinite(gravity.pos).all() or not np.isfinite(gravity.mass).all() or np.any(gravity.mass < 0):
+        raise ValueError("Gravity requires finite positions and finite nonnegative masses.")
+    if gravity.softening is not None:
+        if gravity.tree_options.kernel.value is None:
+            raise ValueError("softenings require an explicit kernel")
+        if not np.isfinite(gravity.softening).all() or np.any(gravity.softening < 0):
+            raise ValueError("Source softening must be finite and nonnegative")
+
+
 class GravityField:
     """Prepared solver for one set of sources and numerical choices.
 
@@ -121,21 +150,11 @@ class GravityField:
         tolerance: float | None = None,
         **options: Any,
     ) -> None:
-        if method not in ("direct", "tree", "ewald", "pm"):
-            raise ValueError(f"Unknown method: {method}")
-        default = "nearest_image" if method == "direct" and box_size is not None else "isolated"
-        if options and method != "pm":
+        boundary = _boundary(method, boundary, box_size)
+        if options and method not in ("pm", "p3m"):
             raise TypeError(f"Unknown gravity options: {', '.join(sorted(options))}")
-        if method in ("ewald", "pm"):
-            default = "isolated" if method == "pm" and boundary == "isolated" else "periodic"
-            if box_size is None:
-                raise ValueError(f"{method} requires an explicit box_size for the supplied distribution.")
-        if method != "ewald" and (split_scale is not None or tolerance is not None):
+        if method not in ("ewald", "p3m") and (split_scale is not None or tolerance is not None):
             raise ValueError("split_scale and tolerance require a split Green function.")
-        if boundary is None:
-            boundary = default
-        if boundary != default or (boundary == "isolated" and box_size is not None and method != "pm"):
-            raise ValueError(f"Incompatible method={method}, boundary={boundary} and box_size.")
         self.box = None if box_size is None else box_length(box_size)
         self.method = method
         self.gravity = gravity
@@ -147,13 +166,7 @@ class GravityField:
         order = integer(
             defaults.multipole_order if multipole_order is None else multipole_order, "multipole_order", 0, 5
         )
-        if not np.isfinite(gravity.pos).all() or not np.isfinite(gravity.mass).all() or np.any(gravity.mass < 0):
-            raise ValueError("Gravity requires finite positions and finite nonnegative masses.")
-        if gravity.softening is not None:
-            if defaults.kernel.value is None:
-                raise ValueError("softenings require an explicit kernel")
-            if not np.isfinite(gravity.softening).all() or np.any(gravity.softening < 0):
-                raise ValueError("Source softening must be finite and nonnegative")
+        _validate_sources(gravity)
         self.diagnostics: dict[str, Any] = {
             "method": method,
             "boundary": boundary,
@@ -171,12 +184,17 @@ class GravityField:
             assert self.box is not None
             tol = 1e-12 if tolerance is None else tolerance
             self.backend = Ewald(gravity, self.box, self.threads, split_scale, tol)
-            self.diagnostics.update(self.backend.diagnostics)
-        if method == "pm":
+        elif method == "pm":
             from ._mesh import Mesh
 
             assert self.box is not None
             self.backend = Mesh(gravity, self.box, self.threads, isolated=boundary == "isolated", **options)
+        elif method == "p3m":
+            from ._split import Hybrid
+
+            assert self.box is not None
+            self.backend = Hybrid(gravity, method, self.box, self.threads, split_scale, tolerance, **options)
+        if self.backend is not None:
             self.diagnostics.update(self.backend.diagnostics)
         self.tree = None
         if method == "tree" and len(gravity.pos):
@@ -203,8 +221,9 @@ class GravityField:
         targets = _targets(self.gravity, positions, source_indices, target_softening)
         n = len(targets.points)
         diagnostics = dict(self.diagnostics, targets=n, self_query=targets.internal, quantities=names)
-        if self.method == "pm" and "tidal" in names:
-            diagnostics["mesh_peak_estimate"] = self.backend._bytes(True)
+        if "mesh" in diagnostics and "tidal" in names:
+            mesh = self.backend if self.method == "pm" else self.backend.mesh
+            diagnostics["mesh_peak_estimate"] = mesh._bytes(True)
         if self.method == "tree" and "tidal" in names:
             diagnostics["tidal_method"] = "direct"
         if not len(self.gravity.pos) or not n:

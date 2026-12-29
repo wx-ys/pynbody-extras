@@ -27,7 +27,7 @@ _CUBE = 3 * np.log(2 + np.sqrt(3.0)) - np.pi / 2
 
 
 def _periodic_kernel(
-    n: int, dx: float, order: int, poisson: str, compensate: bool, split_scale: float | None
+    n: int, dx: float, order: int, poisson: str, compensate: bool, split_scale: float | None, plummer_h: float
 ) -> np.ndarray:
     """Poisson multiplier on mass per grid node. Include the volume conversion."""
     wave, _ = _frequencies((n,) * 3, np.full(3, dx), ("x", "y", "z"))
@@ -36,8 +36,19 @@ def _periodic_kernel(
     kernel[0, 0, 0] = np.inf
     np.reciprocal(kernel, out=kernel)
     kernel *= -4 * np.pi / dx**3
+    if split_scale is not None and plummer_h:
+        from ._ewald import _integral
+
+        # One common Plummer pair length changes the Gaussian filter.
+        # Evaluate the radial transform once per squared mode number.
+        step = 2 * np.pi / (n * dx)
+        indices = [np.rint((q / step) ** 2).astype(np.int32) for q in wave]
+        u = np.arange(1, 3 * (n // 2) ** 2 + 1) * (step * split_scale) ** 2
+        z = np.array([(0.5 * plummer_h / split_scale) ** 2])
+        window = np.r_[0.0, u * _integral(u, z)[0]]
+        kernel *= window[indices[0] + indices[1] + indices[2]]
     for q in wave:
-        if split_scale is not None:
+        if split_scale is not None and not plummer_h:
             kernel *= np.exp(-((q * split_scale) ** 2))
         if compensate:
             # Both scatter and gather convolve by the same cardinal B-spline.
@@ -189,7 +200,15 @@ class Mesh:
         response = np.empty((3 if tidal else 1, 4, 4, 4))
         fields: list[np.ndarray] = []
         if not self.isolated:
-            kernel = _periodic_kernel(self.n, self.dx, self.order, self.poisson, self.compensate, self.split_scale)
+            lengths = self.gravity.softening
+            plummer_h = (
+                float(lengths[0])
+                if (lengths is not None and len(lengths) and self.gravity.tree_options.kernel.name == "Plummer")
+                else 0.0
+            )
+            kernel = _periodic_kernel(
+                self.n, self.dx, self.order, self.poisson, self.compensate, self.split_scale, plummer_h
+            )
             odd, second = _symbols(self.n, self.dx, self.gradient)
             if not tidal:
                 response[0] = self._inverse(kernel.astype(complex))[:4, :4, :4]

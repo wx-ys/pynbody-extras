@@ -125,7 +125,7 @@ def calculate_gravity(
     """
     tree = {key: kwargs.pop(key) for key in ("leaf_capacity", "multipole_order") if key in kwargs}
     gravity, points = _prepare_gravity(sim, positions, softening, kernel, tree)
-    for key in ("box_size", "split_scale", "origin"):
+    for key in ("box_size", "split_scale", "origin", "cutoff"):
         if isinstance(kwargs.get(key), SimArray):
             kwargs[key] = _coerce_softening(sim, kwargs[key])
     result = gravity.solve(
@@ -177,7 +177,7 @@ def calculate_potential(
         Softening length(s). Scalars apply a uniform softening; arrays are
         per-particle softenings. If a SimArray is provided, it is converted
         to ``sim["pos"].units`` before passing to the backend.
-    method : {"direct", "tree", "ewald", "pm"}, optional
+    method : {"direct", "tree", "ewald", "pm", "p3m"}, optional
         Supply box_size for Ewald or a mesh. Periodic methods solve for
         density minus its mean. Select boundary="isolated" for padded PM.
     threads : int, optional
@@ -261,7 +261,7 @@ def calculate_acceleration(
         Softening length(s). Scalars apply a uniform softening; arrays are
         per-particle softenings. If a SimArray is provided, it is converted
         to ``sim["pos"].units`` before passing to the backend.
-    method : {"direct", "tree", "ewald", "pm"}, optional
+    method : {"direct", "tree", "ewald", "pm", "p3m"}, optional
         Supply box_size for Ewald or a mesh. Periodic methods solve for
         density minus its mean. Select boundary="isolated" for padded PM.
     threads : int, optional

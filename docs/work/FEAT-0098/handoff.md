@@ -72,3 +72,24 @@
   into a preallocated 64³ array took 0.014–0.040 s. These timings exclude
   coordinate preparation. The net force norm divided by the sum of force
   norms was below 4e-17 for meshes 16³ to 128³.
+
+## 2026-12-30 — Codex, Gaussian split and neighbour sum
+
+- State: in-progress
+- Done: the long mesh replaces the reciprocal sum. Apply one screened
+  short sum over unique nearby cells. Correct the self response and the
+  mean, including the taper deficit. Allow mixed compact supports or one
+  common Plummer length. A spatially varying Plummer spectrum needs the
+  grouped Ewald reference.
+- Next: reuse this split for the hierarchical solvers.
+- Commands: the PM increment passed 117 tests and all hooks. All 58
+  joint, Ewald, mesh and split tests passed after the taper revision.
+  Gravity lint and typing passed. A 185-particle unit cube with a 48³
+  staggered PCS mesh gave relative acceleration norm errors of 8.95e-6
+  for point masses, 1.37e-5 for mixed splines and 9.15e-6 for Plummer.
+- Failing test: at a C² taper join a centred difference of the force
+  missed the tidal component by 5.53e-5 for a step of 2e-7. Changed to
+  a C³ taper and updated its integral without relaxing the test.
+- Blockers: native review pending.
+- Files: cpp/gravity/short_range.*, pynbodyext/gravity/_split.py, tests/test_gravity_split.py.
+- Env: CPython 3.11, Windows OpenMP.
