@@ -164,6 +164,7 @@ struct PotentialDerivatives {
     double d131;
     double d113;
 
+    static PotentialDerivatives from_radial(double dx, double dy, double dz, const double d[6], int order);
     static PotentialDerivatives new_derivatives(double dx, double dy, double dz, double eps2, int order);
 };
 

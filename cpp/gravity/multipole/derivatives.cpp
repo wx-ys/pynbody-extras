@@ -165,19 +165,12 @@ PotentialDerivatives4 PotentialDerivatives4::new_derivatives(double dx, double d
 // PotentialDerivatives — full order-5
 // ===========================================================================
 
-PotentialDerivatives PotentialDerivatives::new_derivatives(double dx, double dy, double dz, double eps2, int order) {
-    int max = order < 5 ? order : 5;
-    double r2 = dx * dx + dy * dy + dz * dz + eps2 + R2_TINY;
-    double r = std::sqrt(r2);
-    double r_inv = 1.0 / r;
-
-    double dt_1 = r_inv;
-    double dt_2 = -dt_1 * r_inv;
-    double dt_3 = -3.0 * dt_2 * r_inv;
-    double dt_4 = -5.0 * dt_3 * r_inv;
-    double dt_5 = -7.0 * dt_4 * r_inv;
-    double dt_6 = -9.0 * dt_5 * r_inv;
-
+// Lift radial derivatives to symmetric Cartesian tensors. The Newtonian
+// path supplies normalised coordinates, screened kernels supply D^n g and
+// raw coordinates. Both use the same contraction and multiplicities.
+static inline PotentialDerivatives cartesian_derivatives(double dx, double dy, double dz,
+        double r_inv, double dt_1, double dt_2, double dt_3, double dt_4, double dt_5,
+        double dt_6, int max) {
     double rx_r = dx * r_inv;
     double ry_r = dy * r_inv;
     double rz_r = dz * r_inv;
@@ -279,6 +272,27 @@ PotentialDerivatives PotentialDerivatives::new_derivatives(double dx, double dy,
     d.d221 = dt_6 * rz_r * rx_r2 * ry_r2 + dt_5 * rz_r * rx_r2 + dt_5 * rz_r * ry_r2 + dt_4 * rz_r;
 
     return d;
+}
+
+PotentialDerivatives PotentialDerivatives::new_derivatives(double dx, double dy, double dz, double eps2, int order) {
+    int max = order < 5 ? order : 5;
+    double r2 = dx * dx + dy * dy + dz * dz + eps2 + R2_TINY;
+    double r = std::sqrt(r2);
+    double r_inv = 1.0 / r;
+
+    double dt_1 = r_inv;
+    double dt_2 = -dt_1 * r_inv;
+    double dt_3 = -3.0 * dt_2 * r_inv;
+    double dt_4 = -5.0 * dt_3 * r_inv;
+    double dt_5 = -7.0 * dt_4 * r_inv;
+    double dt_6 = -9.0 * dt_5 * r_inv;
+
+    return cartesian_derivatives(dx,dy,dz,r_inv,dt_1,dt_2,dt_3,dt_4,dt_5,dt_6,max);
+}
+
+PotentialDerivatives PotentialDerivatives::from_radial(double dx, double dy, double dz,
+                                                       const double d[6], int order) {
+    return cartesian_derivatives(dx,dy,dz,1.0,d[0],d[1],d[2],d[3],d[4],d[5],order);
 }
 
 } // namespace gravity

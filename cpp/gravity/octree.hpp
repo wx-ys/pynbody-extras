@@ -28,6 +28,9 @@ struct Node {
     double half_size;
     // Squared maximum of cell width and enclosing radius about the mass centre.
     double opening_size2 = 0.0;
+    // Bounding radius about the expansion centre, including zero-mass targets.
+    double radius = 0.0;
+    size_t population = 0;
     // Octant children indices into the nodes vec, or nullopt for a leaf.
     std::optional<std::array<size_t, 8>> children;
     // Particle indices in this node's subtree.

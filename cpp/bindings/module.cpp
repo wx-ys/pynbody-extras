@@ -280,6 +280,7 @@ static Sources source_view(PyArr& pos, OptionalArray& masses, OptionalArray& len
 }
 
 #include "gravity_mesh.hpp"
+#include "gravity_walk.hpp"
 
 PYBIND11_MODULE(_native, m) {
     register_gravity_mesh(m);
@@ -332,6 +333,7 @@ PYBIND11_MODULE(_native, m) {
             else ewald_real(sources, targets, meta, {box, alpha, cutoff}, out);
         });
     };
+    m.def("walk_field",&walk_field);
     m.def("particle_field", particle_field);
 
     py::class_<CellList>(m, "GravityCells")

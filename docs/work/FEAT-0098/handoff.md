@@ -93,3 +93,25 @@
 - Blockers: native review pending.
 - Files: cpp/gravity/short_range.*, pynbodyext/gravity/_split.py, tests/test_gravity_split.py.
 - Env: CPython 3.11, Windows OpenMP.
+
+## 2026-12-30 — Codex, shared tree split and Cartesian translations
+
+- State: in-progress
+- Done: retained the existing octree and its cached mass moments. Reuse
+  translation monomials and indices. Evaluate screened M2P derivatives on
+  periodic images for Tree-Ewald and TreePM. Open across softening branches
+  and the taper. Share the reciprocal or mesh backend with each pair sum.
+- Next: dual-tree local expansions, then caller integration and validation.
+- Commands: the neighbour increment passed 86 tests and all hooks. Standalone
+  C++ tests, lint, types and 72 joint field and periodic tests passed.
+  A separate comparison saved all potentials and accelerations of 512 points
+  from 20,031 sources before changing M2M. All 18 arrays were bitwise
+  identical afterwards across three kernels and orders 0–5.
+- Failing test: none in this stage.
+- Blockers: native review pending.
+- Files: cpp/gravity/{walk.*,multipole/,octree.*}, cpp/bindings/gravity_walk.hpp,
+  pynbodyext/gravity/_hierarchy.py and tests/test_gravity_walk.py.
+- Env: Windows OpenMP, CPython 3.11. Median of three order-five builds on
+  100,000 uniform points fell from 1.30 s to 0.37 s on a shared host.
+  Query times varied even for the unmodified monopole traversal. No speedup
+  is inferred for that operation.

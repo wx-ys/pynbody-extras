@@ -266,9 +266,13 @@ class Mesh:
         values /= len(data)
         return values
 
-    def evaluate(self, targets: Targets, tidal: bool) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    def evaluate(
+        self, targets: Targets, tidal: bool, diagnostics: dict[str, Any]
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         if self.split_scale is None and targets.lengths is not None and targets.lengths.any():
             raise ValueError("Pure PM cannot apply target_softening. Use a split solver.")
+        if tidal:
+            diagnostics["mesh_peak_estimate"] = self._bytes(True)
         data = self._sample(self.fields, self.response, targets, False)
         tensor = np.empty((len(targets.points) if tidal else 0, 3, 3))
         if tidal:

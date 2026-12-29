@@ -299,6 +299,12 @@ class Gravity:
             positions, quantities=quantities, source_indices=source_indices, target_softening=target_softening
         )
 
+    def _source_tree(self, points: np.ndarray, capacity: int, order: int) -> _Octree:
+        """Reuse the cached chart when possible, or own its periodic reduction."""
+        if points is self.pos:
+            return self.get_tree(capacity, order)
+        return _build_tree(points, self.mass, self.softening, TreeOptions(capacity, order, self.tree_options.kernel))
+
     def get_tree(
         self, leaf_capacity: int | None = None, multipole_order: int | None = None, kernel: KernelKind | None = None
     ) -> _Octree:

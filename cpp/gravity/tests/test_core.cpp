@@ -20,6 +20,7 @@
 #include "gravity/multipole/moment.hpp"
 #include "gravity/multipole/derivatives.hpp"
 #include "gravity/multipole/eval.hpp"
+#include "gravity/multipole/local.hpp"
 
 static int failures = 0;
 #define CHECK(cond) \
@@ -581,7 +582,38 @@ static void test_screened_kernel() {
     }
 }
 
+static void test_cartesian_translations() {
+    using namespace gravity;
+    using namespace gravity::cartesian;
+    const Vec3 x{-0.98,1.74,0.52};
+    const double h2 = 0.1;
+    const double q2 = norm2(x)+h2+R2_TINY;
+    double radial[6] = {1.0/std::sqrt(q2)};
+    for (int i = 1; i <= 5; ++i) radial[i] = -(2*i-1)*radial[i-1]/q2;
+    for (int p = 2; p <= 5; ++p) {
+        const auto ref = pack(PotentialDerivatives::new_derivatives(x.x,x.y,x.z,h2,p));
+        const auto d = pack(PotentialDerivatives::from_radial(x.x,x.y,x.z,radial,p));
+        for (int i = 0; i < count(p); ++i) {
+            CHECK_NEAR(d[i],ref[i],5e-14);
+            const auto a = powers[i];
+            CHECK(basis.index[a.x][a.y][a.z] == i);
+        }
+        // Shifting a polynomial never changes its value or derivatives
+        // evaluated at the same physical point.
+        const Vec3 u{-0.1,0.04,0.05}, v{0.03,0.09,-0.01};
+        Local shifted{};
+        descend(shifted,d,u,p);
+        Field left, right;
+        evaluate(left,d,u+v,p,true);
+        evaluate(right,shifted,v,p,true);
+        CHECK_NEAR(left.phi,right.phi,1e-14);
+        for (int i = 0; i < 3; ++i) CHECK_NEAR(left.acc[i],right.acc[i],1e-14);
+        for (int i = 0; i < 6; ++i) CHECK_NEAR(left.tensor[i],right.tensor[i],1e-14);
+    }
+}
+
 int main() {
+    test_cartesian_translations();
     test_screened_kernel();
     test_opening_and_length_updates();
     test_softened_node_queries();

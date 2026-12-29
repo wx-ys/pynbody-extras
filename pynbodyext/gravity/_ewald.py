@@ -12,6 +12,7 @@ from pynbodyext import _native
 from ._validation import scalar
 
 if TYPE_CHECKING:
+    from ._hierarchy import Hierarchy
     from ._solver import Targets
     from .base import Gravity
 
@@ -193,7 +194,16 @@ class Spectrum:
 class Ewald:
     """Combine screened image pairs, regular self interaction and reciprocal modes."""
 
-    def __init__(self, gravity: Gravity, box: float, threads: int, split_scale: float | None, tolerance: float):
+    def __init__(
+        self,
+        gravity: Gravity,
+        box: float,
+        threads: int,
+        split_scale: float | None,
+        tolerance: float,
+        hierarchy: Hierarchy | None,
+    ):
+        self.hierarchy = hierarchy
         self.gravity, self.box, self.threads = gravity, box, threads
         if not 1e-15 <= scalar(tolerance, "tolerance") <= 0.01:
             raise ValueError("Ewald tolerance must be in [1e-15, 0.01].")
@@ -216,25 +226,32 @@ class Ewald:
             "mean_density": self.background.mass / box**3,
         }
 
-    def evaluate(self, targets: Targets, tidal: bool) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    def evaluate(
+        self, targets: Targets, tidal: bool, diagnostics: dict[str, Any]
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         g = self.gravity
         cutoff = self.cutoff
         if self.compact and targets.lengths is not None:
             cutoff = max(cutoff, float(np.max(targets.lengths, initial=0.0)))
-        phi, acc, tensor = _native.particle_field(
-            g.pos,
-            g.mass,
-            g.softening,
-            g.tree_options.kernel.value,
-            targets.points,
-            targets.rows,
-            targets.lengths,
-            self.box,
-            self.threads,
-            tidal,
-            self.alpha,
-            cutoff,
-        )
+        if self.hierarchy is not None:
+            phi, acc, tensor = self.hierarchy.evaluate(
+                targets, tidal, diagnostics, alpha=self.alpha, cutoff=cutoff, taper=False
+            )
+        else:
+            phi, acc, tensor = _native.particle_field(
+                g.pos,
+                g.mass,
+                g.softening,
+                g.tree_options.kernel.value,
+                targets.points,
+                targets.rows,
+                targets.lengths,
+                self.box,
+                self.threads,
+                tidal,
+                self.alpha,
+                cutoff,
+            )
         phi += self.background(targets.lengths)
         self.spectrum.add(targets, phi, acc, tensor)
         return phi, acc, tensor

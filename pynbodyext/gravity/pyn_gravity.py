@@ -177,7 +177,7 @@ def calculate_potential(
         Softening length(s). Scalars apply a uniform softening; arrays are
         per-particle softenings. If a SimArray is provided, it is converted
         to ``sim["pos"].units`` before passing to the backend.
-    method : {"direct", "tree", "ewald", "pm", "p3m"}, optional
+    method : {"direct", "tree", "ewald", "tree_ewald", "pm", "p3m", "treepm"}, optional
         Supply box_size for Ewald or a mesh. Periodic methods solve for
         density minus its mean. Select boundary="isolated" for padded PM.
     threads : int, optional
@@ -188,11 +188,11 @@ def calculate_potential(
     Other Parameters
     ----------------
     theta : float, optional
-        Finite nonnegative opening angle, capped at one (tree method only).
+        Finite nonnegative opening angle, capped at one (hierarchical methods).
     leaf_capacity : int, optional
-        Octree leaf capacity (tree method only).
+        Octree leaf capacity (hierarchical methods).
     multipole_order : int, optional
-        Multipole expansion order (tree method only).
+        Multipole expansion order (hierarchical methods).
 
     Returns
     -------
@@ -261,7 +261,7 @@ def calculate_acceleration(
         Softening length(s). Scalars apply a uniform softening; arrays are
         per-particle softenings. If a SimArray is provided, it is converted
         to ``sim["pos"].units`` before passing to the backend.
-    method : {"direct", "tree", "ewald", "pm", "p3m"}, optional
+    method : {"direct", "tree", "ewald", "tree_ewald", "pm", "p3m", "treepm"}, optional
         Supply box_size for Ewald or a mesh. Periodic methods solve for
         density minus its mean. Select boundary="isolated" for padded PM.
     threads : int, optional
@@ -272,11 +272,11 @@ def calculate_acceleration(
     Other Parameters
     ----------------
     theta : float, optional
-        Finite nonnegative opening angle, capped at one (tree method only).
+        Finite nonnegative opening angle, capped at one (hierarchical methods).
     leaf_capacity : int, optional
-        Octree leaf capacity (tree method only).
+        Octree leaf capacity (hierarchical methods).
     multipole_order : int, optional
-        Multipole expansion order (tree method only).
+        Multipole expansion order (hierarchical methods).
 
     Returns
     -------

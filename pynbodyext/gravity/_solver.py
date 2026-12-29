@@ -10,6 +10,7 @@ import numpy as np
 from pynbodyext import _native
 from pynbodyext.util.arrays import box_length
 
+from ._hierarchy import Hierarchy
 from ._validation import integer, scalar
 
 if TYPE_CHECKING:
@@ -17,6 +18,9 @@ if TYPE_CHECKING:
 
     from .base import Gravity
 
+_EWALD = ("ewald", "tree_ewald")
+_HYBRID = ("p3m", "treepm")
+_HIERARCHICAL = ("tree_ewald", "treepm")
 _SHAPES = {"potential": (), "acceleration": (3,), "tidal": (3, 3)}
 
 
@@ -93,7 +97,7 @@ def _targets(gravity: Gravity, points: ArrayLike | None, rows: ArrayLike | None,
 
 def _boundary(method: str, boundary: str | None, box: float | None) -> str:
     """Select one physical problem and reject contradictory box metadata."""
-    if method in ("ewald", "pm", "p3m"):
+    if method in (*_EWALD, *_HYBRID, "pm"):
         if box is None:
             raise ValueError(f"{method} requires an explicit box_size for the supplied distribution.")
         expected = "isolated" if method == "pm" and boundary == "isolated" else "periodic"
@@ -151,9 +155,9 @@ class GravityField:
         **options: Any,
     ) -> None:
         boundary = _boundary(method, boundary, box_size)
-        if options and method not in ("pm", "p3m"):
+        if options and method not in ("pm", *_HYBRID):
             raise TypeError(f"Unknown gravity options: {', '.join(sorted(options))}")
-        if method not in ("ewald", "p3m") and (split_scale is not None or tolerance is not None):
+        if method not in (*_EWALD, *_HYBRID) and (split_scale is not None or tolerance is not None):
             raise ValueError("split_scale and tolerance require a split Green function.")
         self.box = None if box_size is None else box_length(box_size)
         self.method = method
@@ -178,22 +182,26 @@ class GravityField:
             "gauge": {"isolated": "infinity", "nearest_image": "nearest_image", "periodic": "zero_mean"}[boundary],
         }
         self.backend: Any = None
-        if method == "ewald":
+        hierarchy = None
+        if method in _HIERARCHICAL:
+            hierarchy = Hierarchy(gravity, self.box or 0.0, self.threads, self.theta, capacity, order)
+            self.diagnostics.update(hierarchy.diagnostics)
+        if method in _EWALD:
             from ._ewald import Ewald
 
             assert self.box is not None
             tol = 1e-12 if tolerance is None else tolerance
-            self.backend = Ewald(gravity, self.box, self.threads, split_scale, tol)
+            self.backend = Ewald(gravity, self.box, self.threads, split_scale, tol, hierarchy)
         elif method == "pm":
             from ._mesh import Mesh
 
             assert self.box is not None
             self.backend = Mesh(gravity, self.box, self.threads, isolated=boundary == "isolated", **options)
-        elif method == "p3m":
+        elif method in _HYBRID:
             from ._split import Hybrid
 
             assert self.box is not None
-            self.backend = Hybrid(gravity, method, self.box, self.threads, split_scale, tolerance, **options)
+            self.backend = Hybrid(gravity, self.box, self.threads, split_scale, tolerance, hierarchy, **options)
         if self.backend is not None:
             self.diagnostics.update(self.backend.diagnostics)
         self.tree = None
@@ -221,27 +229,24 @@ class GravityField:
         targets = _targets(self.gravity, positions, source_indices, target_softening)
         n = len(targets.points)
         diagnostics = dict(self.diagnostics, targets=n, self_query=targets.internal, quantities=names)
-        if "mesh" in diagnostics and "tidal" in names:
-            mesh = self.backend if self.method == "pm" else self.backend.mesh
-            diagnostics["mesh_peak_estimate"] = mesh._bytes(True)
         if self.method == "tree" and "tidal" in names:
             diagnostics["tidal_method"] = "direct"
         if not len(self.gravity.pos) or not n:
             values = {name: np.zeros((n, *_SHAPES[name])) for name in names}
         elif self.block_size is None or self.block_size >= n:
-            values = self._batch(targets, names)
+            values = self._batch(targets, names, diagnostics)
         else:
             values = {name: np.empty((n, *_SHAPES[name])) for name in names}
             for start in range(0, n, self.block_size):
                 stop = min(n, start + self.block_size)
-                batch = self._batch(targets.slice(start, stop), names)
+                batch = self._batch(targets.slice(start, stop), names, diagnostics)
                 for name in names:
                     values[name][start:stop] = batch[name]
         return GravityResult(values.get("potential"), values.get("acceleration"), values.get("tidal"), diagnostics)
 
-    def _batch(self, targets: Targets, names: tuple[str, ...]) -> dict[str, np.ndarray]:
+    def _batch(self, targets: Targets, names: tuple[str, ...], diagnostics: dict[str, Any]) -> dict[str, np.ndarray]:
         if self.backend is not None:
-            outputs = self.backend.evaluate(targets, "tidal" in names)
+            outputs = self.backend.evaluate(targets, "tidal" in names, diagnostics)
             return {k: v for k, v in zip(_SHAPES, outputs, strict=True) if k in names}
         g = self.gravity
         p, rows, h = targets.points, targets.rows, targets.lengths

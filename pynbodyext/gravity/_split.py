@@ -16,6 +16,7 @@ from ._mesh import Mesh
 from ._validation import integer, scalar
 
 if TYPE_CHECKING:
+    from ._hierarchy import Hierarchy
     from ._solver import Targets
     from .base import Gravity
 
@@ -60,11 +61,11 @@ class Hybrid:
     def __init__(
         self,
         gravity: Gravity,
-        method: str,
         box: float,
         threads: int,
         split_scale: float | None,
         tolerance: float | None,
+        hierarchy: Hierarchy | None,
         *,
         mesh: int = 64,
         cutoff: float | None = None,
@@ -101,37 +102,47 @@ class Hybrid:
         self.tail = self.background.mass * _tail_mean(box, self.alpha, self.cutoff, self.h)
         self.mesh = Mesh(gravity, box, threads, isolated=False, mesh=mesh, split_scale=scale, **options)
         self.mesh.self_phi, self.mesh.self_tidal = _long_self(box, self.alpha, self.h)
-        self.cells = _native.GravityCells(gravity.pos, box, self.cutoff)
+        self.hierarchy = hierarchy
+        self.cells = None if hierarchy else _native.GravityCells(gravity.pos, box, self.cutoff)
         self.diagnostics = {
             **self.mesh.diagnostics,
             "split_scale": scale,
             "cutoff": self.cutoff,
             "taper_start": 0.9 * self.cutoff,
             "tail_tolerance": tol if cutoff is None else None,
-            "cells_per_axis": self.cells.cells_per_axis,
         }
+        if self.cells is not None:
+            self.diagnostics["cells_per_axis"] = self.cells.cells_per_axis
 
-    def evaluate(self, targets: Targets, tidal: bool) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    def evaluate(
+        self, targets: Targets, tidal: bool, diagnostics: dict[str, Any]
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         if targets.lengths is not None:
             limit = 0.9 * self.cutoff if self.compact else self.h
             if np.any(targets.lengths > limit):
                 raise ValueError("target_softening exceeds the matched short-range support or common Plummer length.")
         g = self.gravity
-        phi, acc, tensor = self.mesh.evaluate(targets, tidal)
-        short = self.cells.evaluate(
-            g.pos,
-            g.mass,
-            g.softening,
-            g.tree_options.kernel.value,
-            targets.points,
-            targets.rows,
-            targets.lengths,
-            self.box,
-            self.threads,
-            tidal,
-            self.alpha,
-            self.cutoff,
-        )
+        phi, acc, tensor = self.mesh.evaluate(targets, tidal, diagnostics)
+        if self.hierarchy is not None:
+            short = self.hierarchy.evaluate(
+                targets, tidal, diagnostics, alpha=self.alpha, cutoff=self.cutoff, taper=True
+            )
+        else:
+            assert self.cells is not None
+            short = self.cells.evaluate(
+                g.pos,
+                g.mass,
+                g.softening,
+                g.tree_options.kernel.value,
+                targets.points,
+                targets.rows,
+                targets.lengths,
+                self.box,
+                self.threads,
+                tidal,
+                self.alpha,
+                self.cutoff,
+            )
         phi += short[0]
         phi += self.background(targets.lengths) - self.tail
         acc += short[1]
