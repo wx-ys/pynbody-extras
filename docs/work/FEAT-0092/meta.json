@@ -24,7 +24,7 @@
     "tests/test_photometry_profiles.py"
   ],
   "resolution": null,
-  "pr": null,
+  "pr": 181,
   "related": [],
   "locales": [
     "en",
