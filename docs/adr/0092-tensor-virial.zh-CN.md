@@ -1,6 +1,6 @@
-# ADR-085 · 物理坐标中的张量维里测量
+# ADR-092 · 物理坐标中的张量维里测量
 
-[English](0085-tensor-virial.md) · FEAT-0093 · 提交评审
+[English](0092-tensor-virial.md) · FEAT-0093 · 提交评审
 
 ## 决策
 

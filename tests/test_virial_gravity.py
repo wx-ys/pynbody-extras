@@ -187,6 +187,30 @@ def test_shared_torque_pipeline_adds_components_only_with_a_common_observer():
         VirialFromTorque(ids=[1, 1], **settings)
 
 
+def test_component_offsets_and_torque_recover_the_full_force_moment():
+    sim = particles()
+    raw = GravitationalTorque(target="star", method="direct", id_field="iord", center=(1, 2, -1))(sim)
+    common = VirialResult.from_torque(raw, frame="inertial", frame_velocity=(4, -2, 1))
+    local = VirialResult.from_torque(raw)
+    d = np.asarray(local.center - common.center)
+    u = np.asarray(local.frame_velocity - common.frame_velocity)
+    mass = float(local.mass)
+    for key, correction in (
+        ("I", np.outer(d, d)),
+        ("I_dot", np.outer(d, u) + np.outer(u, d)),
+        ("K", 0.5 * np.outer(u, u)),
+    ):
+        np.testing.assert_allclose(np.asarray(local[key]) + mass * correction, common[key])
+
+    for i, a in enumerate(np.asarray(local.source_acceleration)):
+        offset = 0.5 * mass * (np.outer(d, a) + np.outer(a, d))
+        np.testing.assert_allclose(np.asarray(local.W[i]) + offset, common.W[i])
+        x, y, z = np.asarray(raw.total[i])
+        antisymmetric = 0.5 * np.array([[0, z, -y], [-z, 0, x], [y, -x, 0]])
+        complete = (np.asarray(raw.position).T * np.asarray(raw.mass)) @ np.asarray(raw.acceleration[i])
+        np.testing.assert_allclose(np.asarray(common.W[i]) + antisymmetric, complete, atol=1e-7)
+
+
 def test_family_only_target_velocities_and_missing_target():
     s = particles()
     expected = TensorVirial(target="star", method="direct", id_field="iord")(s)

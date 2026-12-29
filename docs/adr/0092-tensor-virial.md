@@ -1,6 +1,6 @@
-# ADR-085 · Tensor virial measurements in physical coordinates
+# ADR-092 · Tensor virial measurements in physical coordinates
 
-[简体中文](0085-tensor-virial.zh-CN.md) · FEAT-0093 · Proposed for review
+[简体中文](0092-tensor-virial.zh-CN.md) · FEAT-0093 · Proposed for review
 
 ## Decision
 

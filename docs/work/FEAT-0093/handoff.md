@@ -28,5 +28,5 @@
 - Commands: run the tests listed in the tensor virial section of tests/README.md, the example and benchmark in the guide, the two type checks, the disclosure checks and the full repository suites.
 - Failing test: an independent replay found that moving common solver settings had reordered two keyword-only torque parameters. Preserved the order and pinned both constructors and their default keys. Ten earlier recipes now reproduce their signatures and original numerical products exactly. Kept regression cases for missing velocity, incomplete gas fields, frame changes, membership drift and area loss. The first fast run passed, then the catalogue check detected stale source locations after editing. Regenerated the catalogue.
 - Blockers: none. Force completeness and resolution remain physical limitations. A valid time stencil alone cannot certify a closed budget.
-- Files: docs/adr/0085-tensor-virial.md, docs/tensor_virial.md, their translations, the virial modules in analysis, kernels and extensions, and the associated examples and tests.
+- Files: docs/adr/0092-tensor-virial.md, docs/tensor_virial.md, their translations, the virial modules in analysis, kernels and extensions, and the associated examples and tests.
 - Env: Windows, managed CPython 3.11.15, no new dependencies or native code.

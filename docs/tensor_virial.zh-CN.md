@@ -1,6 +1,6 @@
 # 张量维里分析
 
-[English](tensor_virial.md) · [可运行示例](../examples/tensor_virial.py) · [推导和文献](adr/0085-tensor-virial.zh-CN.md) · [引力矩](torque.zh-CN.md)
+[English](tensor_virial.md) · [可运行示例](../examples/tensor_virial.py) · [推导和文献](adr/0092-tensor-virial.zh-CN.md) · [引力矩](torque.zh-CN.md)
 
 以恒定图样速度旋转的棒，在固定轴上的质量二阶矩仍会变化。稳定气流也会持续把动量带过静止边界。只看标量维里比可能漏掉这些信息。先明确要追踪什么。
 
@@ -90,6 +90,16 @@ parts = [
 ```
 
 `VirialFromTorque` 也接受精确的 `ids`，可以固定查询各成分。比较可加性时须使用相同的原点、速度、坐标轴和力场。各成分单独转到质心系会扣除各自的整体运动，通常不再可加。对目标子集复用求解时，力的抽检仍对应母样本。缺失或重复的 ID、缺失的速度都会报错。不同粒子族若共用同一编号范围，应按命名空间分别追踪或使用全局唯一的存储字段。成员会变化的孔径可直接用目标掩码。
+
+### 恢复成分之间的相对运动
+
+设某一成分质量为 $M$，其质心相对共同惯性参考系的位置和速度分别为 $d$ 和 $u$。令 $A_s$ 为该成分受到的第 $s$ 个源的质量加权平均加速度（`source_acceleration`）。从各自质心系还原到共同参考系时，先给每个成分的各项加上下列修正，再合并成分。
+
+| $I$ | $\dot I$ | $K$ | $W_s$ |
+| --- | --- | --- | --- |
+| $M dd^\mathsf{T}$ | $2M\,\mathrm{sym}(du^\mathsf{T})$ | $M uu^\mathsf{T}/2$ | $M\,\mathrm{sym}(dA_s^\mathsf{T})$ |
+
+各轴须平行，受力样本须一致。无量纲残差不可直接相加，应在合并张量后重新计算。[成分检验](../tests/test_virial_gravity.py)还用对称部分和关于同一原点的引力力矩重建完整的 $\sum m ra_s^\mathsf{T}$。
 
 ## 时间和成员
 

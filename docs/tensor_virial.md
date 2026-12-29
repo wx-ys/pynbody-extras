@@ -1,6 +1,6 @@
 # Tensor virial analysis
 
-[简体中文](tensor_virial.zh-CN.md) · [Reproducible example](../examples/tensor_virial.py) · [Derivation and papers](adr/0085-tensor-virial.md) · [Torque](torque.md)
+[简体中文](tensor_virial.zh-CN.md) · [Reproducible example](../examples/tensor_virial.py) · [Derivation and papers](adr/0092-tensor-virial.md) · [Torque](torque.md)
 
 A bar can rotate at constant pattern speed while its second mass moment changes in fixed axes. A steady gas stream can carry momentum across a stationary boundary. In both cases a small scalar virial ratio can obscure the dynamics. Start by choosing what is being followed.
 
@@ -90,6 +90,16 @@ parts = [
 ```
 
 The same exact `ids` option on `VirialFromTorque` accepts fixed component queries. Keep a common origin, velocity, axes and force fields for additive budgets. Separate mass-centre reductions remove each group's bulk motion and do not generally add. Reusing a subset preserves parent force checks. Missing IDs, duplicated IDs and missing velocities fail explicitly. If different families reuse IDs, track one namespace at a time or use a unique stored identifier. Use direct target masks for changing apertures.
+
+### Recover the motion between components
+
+For a component of mass $M$, let $d$ and $u$ be its mass-centre position and velocity relative to a shared inertial observer. Let $A_s$ be its mass-weighted mean acceleration from source $s$ (`source_acceleration`). To express its mass-centred moments in the shared frame, add these terms before summing components.
+
+| $I$ | $\dot I$ | $K$ | $W_s$ |
+| --- | --- | --- | --- |
+| $M dd^\mathsf{T}$ | $2M\,\mathrm{sym}(du^\mathsf{T})$ | $M uu^\mathsf{T}/2$ | $M\,\mathrm{sym}(dA_s^\mathsf{T})$ |
+
+Use parallel axes and the same force samples. Normalized residuals are nonlinear. Recompute the ratio after adding tensors. The [component test](../tests/test_virial_gravity.py) also reconstructs the full $\sum m ra_s^\mathsf{T}$ from its symmetric part and the measured torque about that origin.
 
 ## Time and membership
 
