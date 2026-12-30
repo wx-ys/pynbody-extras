@@ -22,6 +22,29 @@ def _report(method, result, reference):
     return float(relative)
 
 
+def _mesh_mode(threads):
+    """Check the force and potential signs on a resolved periodic density."""
+    n = 16
+    sites = np.indices((n, n, n)).reshape(3, -1).T / n
+    k = 2 * np.pi
+    amplitude = 0.25
+    # The mass of each cell is its density times its volume.
+    masses = (1 + amplitude * np.cos(k * sites[:, 0])) / n**3
+    probes = np.zeros((n, 3))
+    probes[:, 0] = np.arange(n) / n
+    # These are samples of the continuous grid field. Even at grid nodes
+    # we do not remove the mass in the cell at the probe.
+    mesh = Gravity(sites, masses)
+    field = mesh.solve(probes, method="pm", mesh=n, box_size=1.0, assignment="cic", threads=threads)
+    phase = k * probes[:, 0]
+    phi = -4 * np.pi * amplitude * np.cos(phase) / k**2
+    ax = -4 * np.pi * amplitude * np.sin(phase) / k
+    np.testing.assert_allclose(field.potential, phi, rtol=0, atol=1e-13)
+    np.testing.assert_allclose(field.acceleration[:, 0], ax, rtol=0, atol=1e-13)
+    np.testing.assert_allclose(field.acceleration[:, 1:], 0, atol=1e-13)
+    print("PM Fourier mode, max |dax|", np.max(np.abs(field.acceleration[:, 0] - ax)))
+
+
 def run(*, threads: int = 1) -> dict[str, float]:
     """Evaluate both boundary conditions and a detached field with physical units."""
     rng = np.random.default_rng(150)
@@ -49,9 +72,9 @@ def run(*, threads: int = 1) -> dict[str, float]:
     # Now the synthetic cube is the complete repeating distribution.
     # The reference has a different potential gauge from the isolated run.
     periodic = g.solve(points, method="ewald", box_size=1.0, tolerance=1e-13, threads=threads)
-    for method in ("p3m", "treepm", "fmmpm"):
-        angles = {} if method == "p3m" else {"theta": 0.45}
-        field = g.prepare(method, box_size=1.0, mesh=48, assignment="pcs", threads=threads, **angles)
+    for method in ("tree_ewald", "fmm_ewald", "p3m", "treepm", "fmmpm"):
+        grid = {} if method in ("tree_ewald", "fmm_ewald") else {"mesh": 48, "assignment": "pcs"}
+        field = g.prepare(method, box_size=1.0, theta=0.45, threads=threads, **grid)
         result = field.evaluate(points)
         errors[method] = _report(method, result, periodic)
         shifted = field.evaluate(points + [1.0, 0.0, -1.0], quantities="acceleration")
@@ -89,6 +112,7 @@ def run(*, threads: int = 1) -> dict[str, float]:
     r = fixed.evaluate(SimArray([[2000.0, 0.0, 500.0]], "pc"))
     print("  physical ax", r.acceleration[0, 0], r.acceleration.units)
     assert np.isfinite(r.acceleration).all()
+    _mesh_mode(threads)
     return errors
 
 

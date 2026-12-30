@@ -51,9 +51,11 @@ With the native extension built, run
 `uv run --no-sync python examples/gravity_solvers.py --threads 2`.
 The [example](gravity_solvers.py) creates a synthetic unit cube, checks
 the isolated tree and FMM against direct sums, then treats the same cube
-as a complete periodic distribution and compares three split solvers
-with a lattice sum. It also checks image translations, matched targets
-and physical units at a fixed epoch. See the [solver guide](../pynbodyext/gravity/README.md).
+as a complete periodic distribution. It compares two screened tree walks
+and three mesh splits with direct Ewald sums. A separate density wave
+checks the potential and acceleration of pure PM against their analytic
+values. The example also checks image translations, matched targets and
+physical units at a fixed epoch. See the [solver guide](../pynbodyext/gravity/README.md).
 
 ## Choose and validate a potential
 

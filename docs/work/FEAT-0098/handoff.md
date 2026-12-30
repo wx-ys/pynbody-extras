@@ -1010,3 +1010,21 @@
 - Blockers: final suites and native scientific review.
 - Files: _mesh.py, test_gravity_mesh.py, solver and benchmark guides.
 - Env: Windows, MSVC, Python 3.11, four workers for the measurements.
+
+## 2026-12-30 — Codex, executable reference comparisons
+
+- State: in-progress
+- Done: the synthetic example now compares all seven approximate particle
+  methods with boundary-matched references and exercises pure PM on a
+  density wave. The batch error and explicit physical units share the
+  original fixed-field example. The mesh batch increment passed 273 tests.
+- Next: rerun cross-platform and data suites and open the review.
+- Commands: examples/gravity_solvers.py --threads 2, also one worker.
+  The largest norm ratio was 1.16e-4 and the largest absolute error in
+  the x component of the wave force was below 2e-16. The analysis module
+  passed 41 tests, including a regression that exercises the whole script.
+- Failing tests: none at this step.
+- Blockers: final suites and native scientific review.
+- Files: examples/gravity_solvers.py, paired example guides,
+  tests/test_gravity_analysis.py.
+- Env: Python 3.11 with the rebuilt native extension.

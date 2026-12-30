@@ -392,3 +392,12 @@ def test_adaptive_reference_shares_one_walk_per_source_partition(monkeypatch, th
     assert calls == [(p.solver, "tree" if theta else "direct") for p in parts.values()]
     np.testing.assert_array_equal(phi, expected_phi * GRAVITY)
     np.testing.assert_array_equal(acceleration, expected_acc * GRAVITY)
+
+
+def test_example_checks_both_particle_references_and_the_mesh_mode():
+    from examples.gravity_solvers import run
+
+    errors = run(threads=2)
+    assert set(errors) == {"tree", "fmm", "tree_ewald", "fmm_ewald", "p3m", "treepm", "fmmpm"}
+    # The ratio here uses the norm over the entire seeded probe batch.
+    assert all(0 <= ratio < 5e-4 for ratio in errors.values())

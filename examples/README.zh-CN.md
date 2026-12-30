@@ -43,7 +43,8 @@ uv run --no-sync python examples/compare_galaxies.py
 
 构建原生扩展后运行 `uv run --no-sync python examples/gravity_solvers.py --threads 2`。
 [示例](gravity_solvers.py)生成单位立方体，用直接求和检验孤立树和 FMM。
-随后把同一立方体看作完整周期分布，用周期求和检验三种分裂求解器。
+随后把同一立方体看作完整周期分布，用直接 Ewald 求和检验两种屏蔽核树遍历和三种网格分裂算法。
+再单独构造余弦密度波，将纯 PM 的势和加速度与解析解比较。
 示例还检验跨盒平移、目标与源行匹配，以及固定历元下的物理单位。
 参见[求解器指南](../pynbodyext/gravity/README.zh-CN.md)。
 
