@@ -49,6 +49,8 @@ Here $\mathrm{sym}(A)=(A+A^\mathsf{T})/2$. All tensors are symmetric with final 
 
 For an [adaptive potential](adaptive_potential.md), inspect `v.gravity.potential_quality[name]`. The recorded `passed` applies to the fit's own targets and tolerances. `in_sample_count` and `in_sample_mass` describe the current receivers inside the coarse radial and vertical bounds, evaluated in the model chart before recentering. The counts follow ID subsets of a new torque result. Fixed fits and older records without this information have no entry. The raw force moments remain available for failed fits and outlying receivers. The history's `valid` flag tests the comparison, leaving the quality of the adopted field to be checked in `gravity_samples`.
 
+Test the fitted field on separate receivers. Compare each $W_s$ with a direct sum for the same particles, centre and force law. Check its trace and its traceless part $W_s-\mathrm{tr}(W_s)\mathbf{1}/3$ separately. A small trace error can hide a large error in the anisotropy. If a reference norm is near zero, report absolute differences. Comparing an unsoftened expansion with a softened reference also measures a change of force law.
+
 ## Coordinates and external acceleration
 
 Positions are physical kpc, velocities km/s and accelerations (km/s)²/kpc. Unit-bearing inputs are converted. Bare arrays to `tensor_virial` already use these units. Supply true physical velocities even for rotating observers. No velocity is imputed. Converting a comoving length unit alone does not convert a peculiar velocity into the derivative of physical separation. Add the appropriate expansion term for the simulation convention only once. The acceleration must describe the same physical equation of motion. Resolve image seams before following a history. A single live measurement can use `box_size` for a compact shared chart.
@@ -92,6 +94,8 @@ parts = [
 ```
 
 The same exact `ids` option on `VirialFromTorque` accepts fixed component queries. Keep a common origin, velocity, axes and force fields for additive budgets. Separate mass-centre reductions remove each group's bulk motion and do not generally add. Reusing a subset preserves parent force checks. Missing IDs, duplicated IDs and missing velocities fail explicitly. If different families reuse IDs, track one namespace at a time or use a unique stored identifier. Use direct target masks for changing apertures.
+
+A signature can store only a digest for a large mask or a fitted model's validation arrays. In that case `signature_key` cannot reproduce the inputs. For a stable file-backed snapshot and an open [database](database.md), save the result with `ref = forces.run(sim).save(db)`. Recover the moments with `VirialResult.from_torque(db.fetch(ref).value)` even when the calculator cannot be rebuilt. Keep the original selection and use `model.save(path)` to preserve a fitted field.
 
 ### Recover the motion between components
 
