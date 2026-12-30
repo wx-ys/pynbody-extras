@@ -48,6 +48,15 @@ def covered_rings(radii: np.ndarray, normal: np.ndarray, limits: tuple[float, fl
     return (radii <= r) & (height <= min(hi, -lo))
 
 
+def sampled_circles(
+    radii: np.ndarray, normal: np.ndarray, bounds: tuple[float, float, float, float, float]
+) -> np.ndarray:
+    """Check entire matching circles against the radial and height envelope of a fit."""
+    low, high, max_r, zmin, zmax = bounds
+    rings = covered_rings(radii, normal, (max_r, zmin, zmax))
+    return rings & (radii >= low) & (radii <= high)
+
+
 def sample_curve(
     evaluate: Callable[..., Any], axis: np.ndarray, radii: np.ndarray, nphi: int, limits: tuple[float, float, float]
 ) -> dict[str, np.ndarray]:

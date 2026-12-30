@@ -41,3 +41,14 @@
 - Blockers: human review pending.
 - Files: paired specifications, metadata and handoff for FEAT-0097.
 - Env: same managed environment as above.
+
+## 2026-12-30 — Codex
+
+- State: review
+- Done: merged f35bdbae after PR #182 landed during review. Retained both public surfaces and regenerated the shared catalogue. Applied the same fit decision and coverage before subsampling on measured and batched library paths. Preserved decision settings through detached tracks. Checked fixed archives against the new base and compared library paths and HDF5 replay on private inputs.
+- Next: check PR #183 for the final fast and full suite totals on the integrated branch. Review the separation of numerical validity, fit acceptance and family labels before merge.
+- Commands: uv run --no-sync python scripts/locate.py OrbitLibrary, both mypy checks (616 package and typing sources), Ruff and format checks, version and lock checks, 273 focused pytest cases, 66 portable cases with 20 native-only skips, nine catalogue tests, both examples, adaptive_accuracy and adaptive_dynamics. The documentation, import and catalogue audits passed. Repeated both repository pytest commands for the integrated tree.
+- Failing test: two circular starts reproduced extra family labels in the prepared path. Three coverage tests failed before the fix. Differing thresholds and permuted lengths also produced one library identity instead of three. A type check required the contiguous array buffer for the length and mask digests. All these checks now pass.
+- Blockers: human review pending.
+- Files: analysis/orbits.py, analysis/potential.py, analysis/_potential_sources.py, analysis/stellar_features.py, the library and integration modules in analysis/schwarzschild, the circularity and field diagnostics kernels, tests/test_adaptive_workflow.py, paired guide, ADR-089 and generated indexes.
+- Env: managed CPython 3.11.15 on Windows with the native module. Snapshot controls and detailed comparison files stay local.

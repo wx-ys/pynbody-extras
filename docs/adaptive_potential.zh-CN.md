@@ -248,6 +248,17 @@ report = p.replay_quality(restored)
 归一化失谐范围，用 `signed_detuning` 查看偏差方向。重复测量所声明的参考系须一致。
 稳定整数比本身不能证明共振俘获或混沌。
 
+构建[轨道库](schwarzschild.zh-CN.md)时可将势模型传给 `build_library`，或用
+`OrbitOccupations` 归约已有积分轨迹。单独的回调没有拟合判定。分批积分只准备一次势场。
+两条路径都在缩减驻留时间样本前检查所有已保存位置。拟合未通过或轨迹越出采样范围时，
+相应轨道族保持未分类。用 `lib.valid & lib.in_sample_bounds & lib.potential_quality["passed"]`
+同时要求积分有效和通过这项科研筛选。原始驻留列仍可使用。直接从静态模型积分的轨道库
+也会给出匹配圆轨道的 `circle_in_sample_bounds`，单独的轨迹没有圆速度曲线。
+
+`field.quality_summary()` 可在不传入新位置时取得判定。数值场的 `field_id` 标识系数。
+即使最差分数没有变化，`fit_settings_id` 也能区分拟合选项、分量设置和分区预算。
+新拟合按输入顺序记录逐源软化长度与布尔掩码的摘要，摘要不能证明不同快照中的粒子身份相同。
+
 跨时刻用 `first.coefficient_difference(second)` 得到滤波前的第二组减第一组。
 保持基底、尺度、阶数、对称性、网格、单位、网格采样引力规则、分量定义及坐标系一致。
 另行核查轴向、中心和源身份，标签相同不能证明对齐。自适应选择不同时应在固定参考基底下重拟合。

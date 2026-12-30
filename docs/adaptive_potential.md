@@ -332,6 +332,24 @@ detuning over full and half windows and repeats. Inspect `signed_detuning`
 for its direction. Repeat measurements must use matching declared frames.
 A stable commensurability alone cannot establish resonance trapping or chaos.
 
+For [orbit libraries](schwarzschild.md), pass the model to `build_library`
+or reduce its measured track with `OrbitOccupations`. A bare callback
+has no stored fit decision. The batched path prepares the model once.
+Both paths check all saved positions before reducing the occupation
+sample. A failed fit or an uncovered orbit withholds its family label.
+Use `lib.valid & lib.in_sample_bounds & lib.potential_quality["passed"]`
+to require both numerical validity and this scientific screen. The
+unfiltered occupation columns remain available. A library integrated
+directly from a static model also reports `circle_in_sample_bounds` for
+the matching circular orbits. A track alone lacks the circular speed curve.
+
+`field.quality_summary()` returns the decision without testing new points.
+The numerical `field_id` identifies the coefficients. The additional
+`fit_settings_id` distinguishes fit options, component settings and
+regional budgets even when the worst score is unchanged. New fits record
+digests of per-source lengths and Boolean masks in input order. They
+cannot confirm particle identity between different snapshots.
+
 For different epochs, `first.coefficient_difference(second)` gives second minus
 first before filtering. Fix the basis, scales, orders, symmetry, grid, units,
 force law for grid sampling, component definitions and chart. Independently

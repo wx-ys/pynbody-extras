@@ -42,6 +42,19 @@ METRICS = frozenset(
 )
 
 
+def inside_sample(points: np.ndarray, bounds: tuple[float, float, float, float, float]) -> np.ndarray:
+    """Apply the coarse radial and vertical coverage test in physical coordinates."""
+    lo, hi, max_r, low_z, high_z = bounds
+    radius = np.linalg.norm(points, axis=-1)
+    return (
+        (radius >= lo)
+        & (radius <= hi)
+        & (points[..., 2] >= low_z)
+        & (points[..., 2] <= high_z)
+        & (np.hypot(points[..., 0], points[..., 1]) <= max_r)
+    )
+
+
 def limit_unit(key: str) -> str | None:
     """Return the physical unit for an absolute or angular threshold."""
     if key in ("direction", "m1_phase", "m2_phase"):

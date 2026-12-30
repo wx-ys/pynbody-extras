@@ -10,6 +10,7 @@ from pynbody.snapshot import SimSnap
 from pynbodyext.analysis.frequencies import FrequencyMap, frequency_map
 from pynbodyext.calculate.store.measurements import Measurement
 from pynbodyext.kernels import _orbits
+from pynbodyext.kernels.field_diagnostics import inside_sample
 from pynbodyext.kernels.orbit_units import ENERGY, FREQUENCY, KPC_PER_MYR, MOMENTUM, SPEED, TIME, physical, vectors
 from pynbodyext.util.arrays import scalar_in_units
 
@@ -24,13 +25,18 @@ class PreparedOrbitField:
 
     def __init__(self, potential: Any, *, backend: str = "auto") -> None:
         self.evaluate: Field
+        self.potential_quality: dict[str, Any] | None = None
         if isinstance(potential, PreparedOrbitField):
             self.evaluate = potential.evaluate
+            self.potential_quality = potential.potential_quality
         elif callable(potential):
             if backend != "auto":
                 raise ValueError("A custom field controls its own numerical backend.")
             self.evaluate = _orbits.external_field(potential)
         elif callable(getattr(potential, "_field", None)):
+            if hasattr(potential, "quality_summary"):
+                # Check the fitted coefficients once, before dispatching batches.
+                self.potential_quality = potential.quality_summary().get("potential_quality")
             self.evaluate = potential._field() if backend == "auto" else potential._field(backend)
         else:
             raise TypeError("Supply a PotentialModel or a callable returning potential and acceleration.")
@@ -256,8 +262,12 @@ def integrate_orbit(
         if not units.has_unit(position) or not units.has_unit(velocity):
             raise ValueError("Tracer pos and vel require physical or convertible units.")
     q, v = _orbits.initial(position, velocity)
-    field = PreparedOrbitField(potential).evaluate
-    data = _orbits.advance(field, q, v, method, *config, accuracy)
+    field = PreparedOrbitField(potential)
+    data = _orbits.advance(field.evaluate, q, v, method, *config, accuracy)
+    if field.potential_quality is not None:
+        summary = field.potential_quality
+        data["potential_quality"] = summary.copy()
+        data["in_sample_bounds"] = inside_sample(data["position"], summary["sample_bounds_kpc"]).all(axis=0)
     for name, unit in (
         ("time", TIME),
         ("position", "kpc"),
@@ -269,11 +279,6 @@ def integrate_orbit(
         ("max_absolute_error", ENERGY),
     ):
         data[name] = SimArray(data[name], unit)
-    if hasattr(potential, "quality_summary"):
-        check = potential.quality_summary(data["position"])
-        if check:
-            check["in_sample_bounds"] = check["in_sample_bounds"].all(axis=0)
-            data.update(check)
     return OrbitTrack(
         **data,
         dt=SimArray(delta, TIME),

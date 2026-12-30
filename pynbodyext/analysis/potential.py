@@ -16,7 +16,7 @@ from pynbodyext.calculate.store.measurements import Measurement
 from pynbodyext.kernels import _cylindrical, _scf
 from pynbodyext.kernels._orbit_units import ACCELERATION, ENERGY, GRAVITY, Field, physical, vectors
 from pynbodyext.kernels.expansion import matched_scale
-from pynbodyext.kernels.field_diagnostics import DENSITY, TIDAL, derivatives
+from pynbodyext.kernels.field_diagnostics import DENSITY, TIDAL, derivatives, inside_sample
 from pynbodyext.kernels.weighted_quantiles import weighted_percentiles
 from pynbodyext.products._potential import read_model, write_model
 from pynbodyext.util._integers import as_integer
@@ -106,19 +106,6 @@ def _combine_fields(fields: list[Field]) -> Field:
         return phi, acc
 
     return total
-
-
-def _inside_sample(points: np.ndarray, bounds: tuple[float, float, float, float, float]) -> np.ndarray:
-    """Apply the coarse radial and vertical coverage test in physical coordinates."""
-    lo, hi, max_r, low_z, high_z = bounds
-    radius = np.linalg.norm(points, axis=-1)
-    return (
-        (radius >= lo)
-        & (radius <= hi)
-        & (points[..., 2] >= low_z)
-        & (points[..., 2] <= high_z)
-        & (np.hypot(points[..., 0], points[..., 1]) <= max_r)
-    )
 
 
 def _decode_quality(payload: bytes) -> dict[str, Any]:
@@ -309,7 +296,7 @@ class PotentialModel(Measurement):
             inside = check["in_sample_bounds"].copy()
             for direction in np.eye(3):
                 for distance in (-4, -2, -1, 1, 2, 4):
-                    inside &= _inside_sample(xyz + distance * dx * direction, bounds)
+                    inside &= inside_sample(xyz + distance * dx * direction, bounds)
             check["stencil_in_sample_bounds"] = inside
         return {
             "positions": SimArray(xyz.copy(), "kpc"),
@@ -353,17 +340,17 @@ class PotentialModel(Measurement):
         except (KeyError, TypeError, IndexError) as exc:
             raise ValueError("Incomplete potential quality record.") from exc
 
-    def quality_summary(self, positions: Any) -> dict[str, Any]:
+    def quality_summary(self, positions: Any = None) -> dict[str, Any]:
         """Attach the recorded decision and a coarse sample envelope to new targets.
 
         Cartesian positions in physical kpc are compared with the measured
         radial and height extrema. Passing this necessary condition gives no
         local accuracy guarantee. Fixed fields have no recorded decision.
+        Omit positions to prepare just the decision and bounds for reuse.
         """
         if "quality" not in self:
             return {}
         self.check_quality()
-        points = vectors(positions, "kpc", "positions")
         q = self.quality
         tested = q["validation"] or q["selection"]
         groups = tuple(tested["regions"].values())
@@ -373,16 +360,23 @@ class PotentialModel(Measurement):
         high_z = max(g["height_kpc"][1] for g in groups)
         max_r = max(g["cylindrical_kpc"][1] for g in groups)
         bounds = (lo, hi, max_r, low_z, high_z)
-        inside = _inside_sample(points, bounds)
         summary = {k: q[k] for k in ("field_id", "frame", "goal", "passed", "selected")}
+        # The same coefficients and worst error can satisfy different budgets.
+        # Carry the settings through detached tracks without retaining projections.
+        settings = {name: {k: v for k, v in part.items() if k != "statistics"} for name, part in q["source"].items()}
+        limits = (q["selection"]["limits"], q["validation"] and q["validation"]["limits"])
         summary.update(
+            fit_settings_id=ValueCodec(portable_only=True).content_hash((q["goal"], q["options"], settings, limits)),
             selection_passed=q["selection"]["passed"],
             reference_passed=q["reference"]["passed"],
             validation_passed=None if q["validation"] is None else q["validation"]["passed"],
             score=tested["score"],
             sample_bounds_kpc=bounds,
         )
-        return {"potential_quality": summary, "in_sample_bounds": inside}
+        if positions is None:
+            return {"potential_quality": summary}
+        points = vectors(positions, "kpc", "positions")
+        return {"potential_quality": summary, "in_sample_bounds": inside_sample(points, bounds)}
 
     def coefficient_difference(self, other: "PotentialModel") -> tuple[np.ndarray, ...]:
         """Return other minus self in the same basis and declared frame.

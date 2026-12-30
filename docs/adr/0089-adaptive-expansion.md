@@ -26,6 +26,13 @@ samples only for the same force law, solver settings and matching nodes.
 Rebuild the spline for the actual grid. Its derivatives come from that spline.
 Treat a grid edge as a hard boundary.
 
+[Orbit superposition](0085-orbit-superposition.md) reuses one prepared
+field across batches. Verify the fit once when preparing it. Preserve
+the decision, settings identity and coverage of every saved track before
+sampling residence times. Withhold unsupported families on both library
+paths. Keep numerical integration validity and the scientific screen
+separate so an investigator can still examine the affected columns.
+
 ## Evidence and alternatives
 
 - [Weinberg (1996)](https://arxiv.org/abs/astro-ph/9511121) motivates estimating

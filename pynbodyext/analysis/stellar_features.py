@@ -333,10 +333,8 @@ def measure(
             projected["warnings"] += ("potential_budget_failed",)
         if not check["in_sample_bounds"].all():
             projected["warnings"] += ("potential_outside_sample",)
-        low, high, max_r, zmin, zmax = check["potential_quality"]["sample_bounds_kpc"]
         rc = np.asarray(projected["circular_radius"])
-        rings = circ.covered_rings(rc, projected["axis"], (max_r, zmin, zmax))
-        matched = rings & (rc >= low) & (rc <= high)
+        matched = circ.sampled_circles(rc, projected["axis"], check["potential_quality"]["sample_bounds_kpc"])
         projected["circle_in_sample_bounds"] = matched
         if (projected["valid"] & ~matched).any():
             projected["warnings"] += ("potential_circle_outside_sample",)

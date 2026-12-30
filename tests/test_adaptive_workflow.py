@@ -108,6 +108,7 @@ def test_quality_follows_orbits_lines_stellar_components_and_tides():
             "quality": report,
             "orbits": orbit,
             "lines": freq,
+            "occupations": p.OrbitOccupations(classify=True, source=orbit),
             "features": features,
             "parts": decomp,
             "tides": tides,
@@ -121,10 +122,12 @@ def test_quality_follows_orbits_lines_stellar_components_and_tides():
     model = result["field"]
     assert not model.quality["passed"]
     assert not result["quality"]["passed"]
-    for name in ("orbits", "lines", "features", "tides"):
+    for name in ("orbits", "lines", "occupations", "features", "tides"):
         assert result[name]["potential_quality"]["field_id"] == model.quality["field_id"]
         assert not result[name]["potential_quality"]["passed"]
     assert result["lines"].family.tolist() == ["unclassified"]
+    assert result["occupations"].family.tolist() == ["unclassified"]
+    np.testing.assert_array_equal(result["occupations"].in_sample_bounds, result["orbits"].in_sample_bounds)
     assert np.isfinite(result["lines"].omega[0, 0])
     assert "potential_budget_failed" in result["parts"].features.warnings
     assert "potential_outside_sample" in result["parts"].features.warnings
@@ -195,3 +198,93 @@ def test_screen_matched_circles_and_stencils_separately_from_target_coverage():
     assert tide["in_sample_bounds"].tolist() == [True, True, False]
     assert tide["stencil_in_sample_bounds"].tolist() == [True, False, False]
     assert not model.tidal_diagnostics(q[0], step=0.006)["stencil_in_sample_bounds"]
+
+
+@pytest.mark.parametrize("tolerance, passed", [(0.05, True), (1e-11, False)])
+def test_prepared_batches_keep_the_same_family_screen_as_measured_tracks(tmp_path, monkeypatch, tolerance, passed):
+    from test_potential_quality import ring
+
+    sample = {"inner": ring(0.84, -0.02), "outer": ring(1.16, 0.02)}
+    model = p.fit_adaptive_potential(
+        *sphere(192), targets=sample, goal="smooth", reference=truth, candidates=scf(0, 0), limits={"force": tolerance}
+    )
+    assert model.quality["passed"] is passed
+    pos = np.array([[1.0, 0, 0], [1.4, 0, 0]])
+    vel = np.zeros_like(pos)
+    vel[:, 1] = np.sqrt(-pos[:, 0] * np.asarray(model.acceleration(pos))[:, 0])
+    starts = p.orbit_starts(pos, vel)
+    track = model.integrate(pos, vel, dt=0.5, steps=1024)
+    measured = p.build_library(track, classify=True, max_samples=12)
+    calls = []
+    check = p.PotentialModel.check_quality
+
+    def record_check(field):
+        calls.append(id(field))
+        check(field)
+
+    monkeypatch.setattr(p.PotentialModel, "check_quality", record_check)
+    path = tmp_path / "occupations.h5"
+    batched = p.build_library(
+        model, starts, batch_size=1, workers=2, dt=0.5, steps=1024, classify=True, max_samples=12, path=path
+    )
+    assert calls == [id(model)]
+    expected = ["tube" if passed else "unclassified", "unclassified"]
+    for lib in (measured, batched, p.OrbitLibrary.load(path, lazy=True)):
+        assert lib.family.tolist() == expected
+        assert lib.potential_quality == track.potential_quality
+        assert lib.in_sample_bounds.tolist() == [True, False]
+        assert lib.valid.all() and lib.sampled
+        assert np.isfinite(lib.omega[:, 0]).all()
+    assert batched.circle_in_sample_bounds.tolist() == [True, False]
+    assert "circle_in_sample_bounds" not in measured
+    np.testing.assert_allclose(batched.omega, measured.omega, equal_nan=True)
+    np.testing.assert_allclose(batched.epsilon, 1, atol=0.002)
+
+
+def test_reducing_tracks_keeps_nonbinding_settings_when_the_force_and_score_match(tmp_path):
+    x, m = sphere(192)
+    soft = np.linspace(0.1, 0.2, len(m))
+    ids = set()
+    baseline = None
+    for i, (tolerance, eps) in enumerate(((0.1, soft), (0.2, soft), (0.2, soft[::-1]))):
+        model = p.fit_adaptive_potential(
+            x,
+            m,
+            targets=targets(),
+            goal="smooth",
+            reference=truth,
+            candidates=scf(0, 0),
+            softening=eps,
+            limits={"force": 0.02, "tangential": tolerance},
+        )
+        path = tmp_path / f"field{i}.npz"
+        model.save(path)
+        restored = p.PotentialModel.load(path)
+        assert restored.quality_summary() == model.quality_summary()
+        track = restored.integrate([1, 0, 0], [0, 110, 0], dt=0.2, steps=8)
+        if baseline is None:
+            baseline = track
+        np.testing.assert_array_equal(track.position, baseline.position)
+        assert track.potential_quality["score"] == baseline.potential_quality["score"]
+        ids.add(p.build_library(track).signature)
+    assert len(ids) == 3
+
+
+def test_disjoint_subsets_with_equal_fields_have_distinct_fit_settings():
+    x, m = sphere(64)
+    first = np.arange(2 * len(m)) < len(m)
+    models = [
+        p.fit_adaptive_potential(
+            np.vstack((x, x)),
+            np.tile(m, 2),
+            targets=targets(),
+            goal="smooth",
+            reference=truth,
+            candidates=scf(0, 0),
+            components={"source": {"selection": mask}},
+        )
+        for mask in (first, ~first)
+    ]
+    a, b = [model.quality_summary()["potential_quality"] for model in models]
+    assert a["field_id"] == b["field_id"]
+    assert a["fit_settings_id"] != b["fit_settings_id"]

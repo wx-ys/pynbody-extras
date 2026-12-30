@@ -1,5 +1,6 @@
 """Partition a centred mass budget and audit its chosen gravitational reference."""
 
+import hashlib
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from typing import Any
@@ -137,6 +138,11 @@ def _partition(
         "softening": eps if np.ndim(eps) == 0 else "per_source",
         "softening_range_kpc": None if eps is None else (float(np.min(eps)), float(np.max(eps))),
     }
+    if isinstance(eps, np.ndarray):
+        # The range alone cannot identify a permutation of the softening lengths.
+        metadata["softening_id"] = hashlib.sha256(np.ascontiguousarray(eps, dtype="<f8").data).hexdigest()
+    if not isinstance(selection, str):
+        metadata["mask_id"] = hashlib.sha256(np.ascontiguousarray(rows, dtype=np.uint8).data).hexdigest()
     return Partition(selected, masses, eps, kernel, choices, metadata)
 
 

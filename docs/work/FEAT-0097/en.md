@@ -117,3 +117,20 @@ A failed validation remains a failure. A later experiment with stricter
 selection criteria used fresh validation positions. Numerical results and
 source data stay local. The checks support the bounded static workflow.
 Review [ADR-089](../../adr/0089-adaptive-expansion.md) before merge.
+
+## Integration with FEAT-0095
+
+The updated main at f35bdbae prepares a field once across library batches.
+With two circular starts, reducing the measured track withheld a family
+outside the sampled region. Batched integration classified both, even
+when the fit itself failed. Carry the detached decision through preparation
+and library storage. Test coverage on all saved positions before reducing
+the time sample. Check agreement between the two paths, multiple workers
+and the graph postprocessor. Keep numerical validity separate from the
+scientific screen. Report coverage of matched circles when available.
+
+Two nonbinding tangential budgets can yield identical accelerations and
+worst errors. Track reductions must still distinguish their declared
+settings, including softening arrays, filtering, goals and validation
+limits. Avoid retaining source rows or hashing the projection statistics
+for each batch.
