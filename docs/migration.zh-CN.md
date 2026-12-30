@@ -79,6 +79,22 @@ np.testing.assert_allclose(split.covariance.sum(), split.total_std**2)
 
 `step.matrix("guiding_radius")` 和 `step.matrix("radius")` 的行是早期分箱，列是晚期分箱。分箱含左边界，最后一箱还含右边界。每张表都保留 `count`、`mass_before` 和 `mass_after`。`probability()` 只在**已匹配、有效且位于范围内**的目标上归一化。空行保留 NaN。范围内的总和加上 `outside` 与 `invalid` 应还原 `matched`。未匹配的 ID 另行核算。
 
+要比较 3 kpc 内外的质量变化，把分界放在箱边，分箱范围须覆盖两端。两个方向都采用初始质量。这里小于 3 kpc 的半径对应索引为 0 的行或列。
+
+```python
+cut = step.matrix("guiding_radius", edges=[0, 3, 15])
+assert cut.invalid.count == cut.outside.count == 0
+m0, m1 = cut.mass_before, cut.mass_after
+net_out = m0[0, 1] - m0[1, 0]
+mass_change_inside = (m1[:, 0] - m0[:, 0]).sum()
+np.testing.assert_allclose(
+    m1[:, 0].sum() - m0[0, :].sum(), mass_change_inside - net_out,
+)
+print(cut.count[0, 1], cut.count[1, 0], net_out)
+```
+
+在这个受控例子中，按导引半径有一颗恒星移到外侧，没有恒星移到内侧。按初始质量计算，净向外转移了 10 万太阳质量。内侧匹配恒星的总质量减少了 17 万太阳质量，其中另有 7 万来自末期内侧目标自身的质量损失。要得到内侧总质量变化，还须加上末期内侧的新生和进入质量，再减去初期内侧而后来缺失的质量。换用 `"radius"` 或 `reference="epoch"` 复算。两端分居两侧的恒星可能多次穿过分界。向内与向外的转移可以几乎抵消，应同时报告两者。
+
 `step.exchange()` 将匹配恒星的总角动量变化分为 $m_0(\ell_1-\ell_0)+(m_1-m_0)\ell_1$，其中 $\ell$ 是单位质量的 $L_z$。再加上新进入和新生恒星在末期的角动量，减去缺失恒星在初期的角动量。`loss` 已包含该负号。应以两端角动量绝对值的总量为尺度检查 `residual`。没有形成日期时，所有新出现的恒星均计入新进入。缺席可能源于筛选或数据缺失，无法据此判定恒星消失。
 
 ```python

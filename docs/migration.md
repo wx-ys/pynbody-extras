@@ -79,6 +79,22 @@ Use **all** entries of either matrix, including both off-diagonal halves. The ca
 
 `step.matrix("guiding_radius")` and `step.matrix("radius")` have early rows and late columns. Bins include the left edge and the very last right edge. Each table retains `count`, `mass_before` and `mass_after`. `probability()` conditions on **matched, valid, in-range** destinations. Empty rows are NaN. Add `outside` and `invalid` to the in-range totals to recover `matched`. Compare unmatched IDs separately.
 
+To compare the two sides of 3 kpc, place the cut on a bin edge and include both endpoints in the table. Use initial masses for both directions. Here the rows and columns below 3 kpc have index 0.
+
+```python
+cut = step.matrix("guiding_radius", edges=[0, 3, 15])
+assert cut.invalid.count == cut.outside.count == 0
+m0, m1 = cut.mass_before, cut.mass_after
+net_out = m0[0, 1] - m0[1, 0]
+mass_change_inside = (m1[:, 0] - m0[:, 0]).sum()
+np.testing.assert_allclose(
+    m1[:, 0].sum() - m0[0, :].sum(), mass_change_inside - net_out,
+)
+print(cut.count[0, 1], cut.count[1, 0], net_out)
+```
+
+In the controlled example one star moves outside and none move inside by guiding radius. The net outward transfer is 100,000 solar masses at initial weight. The matched mass inside falls by 170,000 solar masses. The other 70,000 comes from mass loss of the stars ending inside. To obtain the total interior mass change, add births and entries inside at the end and subtract stars inside at the start that went missing. Repeat with `"radius"` and with `reference="epoch"`. A star on opposite sides at the endpoints may have crossed repeatedly. The two directions of transfer can nearly cancel, so report both.
+
 For shared stars, `step.exchange()` splits the extensive angular momentum change as $m_0(\ell_1-\ell_0)+(m_1-m_0)\ell_1$ with $\ell=L_z$ per unit mass. Add the final momenta of entrants and births, then subtract the initial momenta of missing stars. The signed `loss` includes that subtraction. Check `residual` against the scale of the absolute endpoint momenta. Without formation dates, all arrivals are entrants. Absence can reflect a cut or missing data. It does not diagnose destruction.
 
 ```python
