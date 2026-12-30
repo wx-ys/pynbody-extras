@@ -12,6 +12,12 @@ from pynbodyext.gravity import Gravity, KernelKind
 ALL = ("potential", "acceleration", "tidal")
 
 
+def _screened(x, m, h, law, q, rows, lengths, box, threads, tidal, alpha, cutoff):
+    """Apply the same inputs as the unsmoothed-cutoff Ewald reference."""
+    cells = _native.GravityCells(x, m, h, law, box, alpha, cutoff)
+    return cells.evaluate(q, rows, lengths, threads, tidal)
+
+
 def _sample(n, law):
     rng = np.random.default_rng(73)
     x = rng.random((n, 3))
@@ -54,7 +60,7 @@ def test_neighbour_cells_cover_each_pair_once_including_wrapped_seams(cut):
     # split. The omitted annulus lies at more than 9 screening lengths.
     args = (xyz, g.mass, g.softening, 1, targets, skip, h, 1.0, 2, True, 10 / cut, cut)
     ref = _native.particle_field(*args)
-    actual = _native.GravityCells(xyz, 1.0, cut).evaluate(*args)
+    actual = _screened(*args)
     for a, b in zip(actual, ref, strict=True):
         np.testing.assert_allclose(a, b, rtol=2e-12, atol=1e-11)
 
@@ -62,12 +68,12 @@ def test_neighbour_cells_cover_each_pair_once_including_wrapped_seams(cut):
 def test_short_kernel_matches_potential_and_curvature_through_taper():
     src = np.array([[0.0, 0.0, 0.0]])
     cut = 0.3
-    cells = _native.GravityCells(src, 1.0, cut)
+    cells = _native.GravityCells(src, None, None, None, 1.0, 10.0, cut)
 
     def short(x):
         p = np.zeros((len(x), 3))
         p[:, 0] = x
-        return cells.evaluate(src, np.ones(1), None, None, p, None, None, 1.0, 1, True, 10.0, cut)
+        return cells.evaluate(p, None, None, 1, True)
 
     x = np.array([0.26, 0.27, 0.29, 0.299, 0.3, 0.301])
     eps = 2.0e-7
@@ -118,7 +124,7 @@ def test_tabulated_complement_matches_analytic_lattice_near_every_interval_edge(
     h = np.array([0.037]) if kind is not None else None
     args = (src, np.ones(1), h, kind, q, None, None, 4.0, 2, True, 5.0, 1.6)
     ref = _native.particle_field(*args)
-    fast = _native.GravityCells(src, 4.0, 1.6).evaluate(*args)
+    fast = _screened(*args)
     for actual, exact in zip(fast, ref, strict=True):
         np.testing.assert_allclose(actual, exact, atol=2e-15, rtol=8e-14)
 
@@ -131,21 +137,20 @@ def test_wrapped_cell_distances_keep_close_coordinates_and_half_box_cut():
     h = np.array([1.0e-19, 1.0e-19, 0.0])
     args = (src, np.ones(3), h, 0, q, None, None, 1.0, 1, True, 32.0, 0.5)
     exact = _native.particle_field(*args)
-    cells = _native.GravityCells(src, 1.0, 0.5)
-    for actual, reference in zip(cells.evaluate(*args), exact, strict=True):
+    for actual, reference in zip(_screened(*args), exact, strict=True):
         np.testing.assert_allclose(actual, reference, rtol=5e-14, atol=1e-15)
 
 
 @pytest.mark.parametrize("cut", [0.5, 0.49, 0.34, 0.19])
 def test_second_neighbour_layer_at_corners_and_cell_faces(cut):
     g = _sample(8192, KernelKind.Spline)
-    cells = _native.GravityCells(g.pos, 1.0, cut)
+    cells = _native.GravityCells(g.pos, g.mass, g.softening, 1, 1.0, 10 / cut, cut)
     assert cells.cells_per_axis * cut > 1
     dx = 1.0 / cells.cells_per_axis
     q = np.array([[0.0, 0.0, 0.0], [1.0, 1.0, 1.0], [2 * dx, dx, dx], [dx / 2, 1 - dx, 0.01]])
     args = (g.pos, g.mass, g.softening, 1, q, None, None, 1.0, 2, True, 10 / cut, cut)
     exact = _native.particle_field(*args)
-    for actual, reference in zip(cells.evaluate(*args), exact, strict=True):
+    for actual, reference in zip(cells.evaluate(q, None, None, 2, True), exact, strict=True):
         np.testing.assert_allclose(actual, reference, rtol=3e-12, atol=2e-11)
 
 
@@ -167,6 +172,40 @@ def test_translated_cell_charts_preserve_near_pairs_and_external_images(offset, 
         for cut in (0.19, 0.5):
             args = (src, mass, h, 1, both, None, None, 1.0, 2, True, 10 / cut, cut)
             ref = _native.particle_field(*args)
-            got = _native.GravityCells(src, 1.0, cut).evaluate(*args)
+            got = _screened(*args)
             for a, b in zip(got, ref, strict=True):
                 np.testing.assert_allclose(a, b, rtol=2e-11, atol=2e-9)
+
+
+@pytest.mark.parametrize("periods", [1, 3])
+@pytest.mark.parametrize("broadcast", [False, True])
+def test_fixed_cells_own_source_columns_and_restore_original_particle_order(periods, broadcast):
+    rng = np.random.default_rng(42)
+    n = 1031
+    x = rng.uniform(0.0, periods, (n, 6)).astype("f4")[::-1, ::2]
+    m = rng.lognormal(size=n).astype("f4")[::-1]
+    length = rng.uniform(0.02, 0.03, n)
+    h = np.broadcast_to(length[:1], (n,)) if broadcast else length[::-1]
+    q, ht = x.copy(), h.copy()
+    rows = np.arange(n, dtype=np.int64)
+    cells = _native.GravityCells(x, m, h, 1, 1.0, 36.0, 0.3)
+    expected = _native.particle_field(x, m, h, 1, q, rows, ht, 1.0, 1, True, 36.0, 0.3)
+    before = cells.evaluate(q, rows, ht, 1, True)
+    x[:] = np.nan
+    m[:] = -1
+    length[:] = np.inf
+    after = cells.evaluate(q, rows, ht, 3, True)
+    ix = rng.permutation(n)
+    shuffled = cells.evaluate(q[ix], rows[ix], ht[ix], 2, True)
+    for value, old, reindexed, ref in zip(after, before, shuffled, expected, strict=True):
+        np.testing.assert_array_equal(value, old)
+        np.testing.assert_array_equal(value[ix], reindexed)
+        np.testing.assert_allclose(value, ref, atol=5e-9, rtol=2e-11)
+    with pytest.raises(ValueError, match="positions"):
+        cells.evaluate(q, rows[ix], ht, 1, False)
+    with pytest.raises(ValueError, match="source_indices"):
+        cells.evaluate(q, rows + 1, ht, 1, False)
+    with pytest.raises(ValueError, match="target_softening"):
+        cells.evaluate(q, rows, -ht, 1, False)
+    with pytest.raises(ValueError, match="soften"):
+        _native.GravityCells(q, None, length, 1, 1.0, 36.0, 0.3)

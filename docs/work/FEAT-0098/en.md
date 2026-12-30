@@ -32,6 +32,9 @@ counts as upper limits. Check the new orbit library on a prepared field,
 including launch identity and the effect of splitting tracer batches.
 Convert local patch geometry at both the snapshot and orbit boundaries.
 Support the existing unit-string convention for scalar lengths.
+Validate fixed P³M sources once. Subsequent queries must visit only target
+metadata and neighbouring source cells. Preserve physical row identity,
+the within-target sum and raw separations across the periodic seam.
 
 For fixed-source orbit probes offer an opt-in cubic mesh potential with
 analytic first and second target derivatives. Compare force errors and

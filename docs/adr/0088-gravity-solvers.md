@@ -25,6 +25,16 @@ function, builds FFT or harmonic data, manages memory and reports diagnostics.
 Use the existing real FFT wave-number convention. Retain a serial C++17 path.
 Profile numerical loops before moving work across the extension boundary.
 
+The P³M neighbour index owns a cell-ordered copy of the positions, masses,
+variable softenings and optional patch weights. Store a common softening once.
+Keep both directions of the row map to validate matched targets and schedule
+a complete self query in cell order. When sources span more than one period,
+keep the original coordinates in input order instead of the inverse map.
+This preserves close separations across a seam. The extra storage avoids an
+O(N) source validation pass on each orbit probe. The cell index accepts
+only targets after construction, so its geometry and its source columns
+cannot diverge.
+
 ## Boundary and gauge
 
 An isolated potential tends to zero at infinity. A box passed to the original

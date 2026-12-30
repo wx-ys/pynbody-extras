@@ -13,12 +13,11 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from scipy.special import expn
 
-from pynbodyext import _native
 from pynbodyext.kernels.grids import _BATCH
 
 from ._contract import MeshRefinement, Targets
 from ._mesh import Mesh, mesh_bytes
-from ._screening import long_self, neighbours, tail_mean
+from ._screening import Neighbours, long_self, tail_mean
 from ._validation import integer, scalar
 
 if TYPE_CHECKING:
@@ -74,7 +73,7 @@ class Patch:
         if self.cutoff > self.box / 2:
             raise ValueError("refinement is too small to cover the compact softening support.")
 
-        self.cells = _native.GravityCells(self.gravity.pos, self.box, self.cutoff)
+        self.cells = Neighbours(self.gravity, self.box, self.alpha, self.cutoff, self.threads)
         self.mesh = Mesh(
             self.gravity,
             self.box,
@@ -156,16 +155,7 @@ class Patch:
             raise ValueError("target_softening exceeds refined short-range support.")
         q = Targets(points[selected], rows, h, False)
         smooth = self.mesh.evaluate(q, tidal, {})
-        short = neighbours(
-            self.cells,
-            self.gravity,
-            q,
-            box=self.box,
-            alpha=self.alpha,
-            cutoff=self.cutoff,
-            threads=self.threads,
-            tidal=tidal,
-        )
+        short = self.cells.evaluate(q, tidal)
         weight = w[selected]
         out[0][selected] += weight * (smooth[0] + short[0] + self.constant)
         out[1][selected] += weight[:, None] * (smooth[1] + short[1])

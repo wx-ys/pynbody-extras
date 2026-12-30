@@ -101,7 +101,8 @@ static const T* target_column(const OptionalArray& a, const char* name, size_t n
     return static_cast<const T*>(a->data());
 }
 
-static ParticleTargets particle_targets(Vec3View sources, Vec3View targets, const OptionalArray& rows,
+template<class Positions>
+static ParticleTargets particle_targets(const Positions& sources, Vec3View targets, const OptionalArray& rows,
                                          const OptionalArray& lengths, double box = 0.0) {
     ParticleTargets data{target_column<std::int64_t>(rows, "source_indices", targets.size()),
                          target_column<double>(lengths, "target_softening", targets.size()), box};
@@ -354,26 +355,25 @@ PYBIND11_MODULE(_native, m) {
           py::arg("threads"),py::arg("tidal"),py::arg("alpha"),py::arg("cutoff"),py::arg("compensated")=false);
 
     py::class_<CellList>(m, "GravityCells")
-        .def(py::init([](PyArr points, double box, double cutoff, OptionalArray refinement) {
-            const auto x = triples(points, "sources");
-            const auto w = target_column<double>(refinement,"source_weights",x.size());
-            py::gil_scoped_release release;
-            return CellList(x,box,cutoff,w);
-        }), py::arg("points"),py::arg("box"),py::arg("cutoff"),py::arg("source_weights")=py::none())
-        .def_property_readonly("cells_per_axis", &CellList::cells_per_axis)
-        .def("evaluate", [](const CellList& cells, PyArr pos, OptionalArray masses, OptionalArray h,
-                std::optional<uint8_t> kernel, PyArr points, OptionalArray rows, OptionalArray lengths,
-                double box, size_t threads, bool tidal, double alpha, double cutoff, OptionalArray refinement) {
+        .def(py::init([](PyArr pos, OptionalArray masses, OptionalArray h, std::optional<uint8_t> kernel,
+                         double box, double alpha, double cutoff, OptionalArray refinement) {
             auto sources = source_view(pos,masses,h,kernel);
+            const auto w = target_column<double>(refinement,"source_weights",sources.positions.size());
+            py::gil_scoped_release release;
+            return CellList(sources,{box,alpha,cutoff},w);
+        }), py::arg("sources"),py::arg("masses"),py::arg("softenings"),py::arg("kernel"),
+            py::arg("box"),py::arg("alpha"),py::arg("cutoff"),py::arg("source_weights")=py::none())
+        .def_property_readonly("cells_per_axis", &CellList::cells_per_axis)
+        .def("evaluate", [](const CellList& cells, PyArr points, OptionalArray rows, OptionalArray lengths,
+                             size_t threads, bool tidal, OptionalArray refinement) {
             auto targets = triples(points,"points");
             const auto w = target_column<double>(refinement,"target_weights",targets.size());
-            auto meta = particle_targets(sources.positions,targets,rows,lengths,box);
+            auto meta = particle_targets(cells,targets,rows,lengths,cells.box_size());
             return evaluate_field(targets.size(),threads,tidal,[&](FieldOutput out) {
-                cells.evaluate(sources,targets,meta,ShortRange{{box,alpha,cutoff}},out,w);
+                cells.evaluate(targets,meta,out,w);
             });
-        }, py::arg("sources"),py::arg("masses"),py::arg("softenings"),py::arg("kernel"),
-           py::arg("points"),py::arg("rows"),py::arg("lengths"),py::arg("box"),py::arg("threads"),
-           py::arg("tidal"),py::arg("alpha"),py::arg("cutoff"),py::arg("target_weights")=py::none());
+        }, py::arg("points"),py::arg("rows"),py::arg("lengths"),py::arg("threads"),
+           py::arg("tidal"),py::arg("target_weights")=py::none());
 
     image::register_scatter(m);
     image::register_isophotes(m);

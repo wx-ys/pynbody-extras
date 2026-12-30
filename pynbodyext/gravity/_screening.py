@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from math import erfc, pi, sqrt
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import numpy as np
 from scipy import fft
 from scipy.special import expn
+
+from pynbodyext import _native
 
 if TYPE_CHECKING:
     from ._contract import Targets
@@ -115,31 +117,19 @@ def tail_mean(box: float, alpha: float, cutoff: float, h: float) -> float:
     return 4 * pi / (box**3 * alpha**2) * (inner + outer)
 
 
-def neighbours(
-    cells: Any,
-    gravity: Gravity,
-    targets: Targets,
-    *,
-    box: float,
-    alpha: float,
-    cutoff: float,
-    threads: int,
-    tidal: bool,
-    weights: np.ndarray | None = None,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Evaluate a screened particle list, optionally reserving work for a finer level."""
-    return cells.evaluate(
-        gravity.pos,
-        gravity.mass,
-        gravity.softening,
-        gravity.tree_options.kernel.value,
-        targets.points,
-        targets.rows,
-        targets.lengths,
-        box,
-        threads,
-        tidal,
-        alpha,
-        cutoff,
-        weights,
-    )
+class Neighbours:
+    """Fixed screened sources shared by the parent and the finer patch."""
+
+    def __init__(
+        self, gravity: Gravity, box: float, alpha: float, cutoff: float, threads: int, weights: np.ndarray | None = None
+    ):
+        self.threads = threads
+        self._cells = _native.GravityCells(
+            gravity.pos, gravity.mass, gravity.softening, gravity.tree_options.kernel.value, box, alpha, cutoff, weights
+        )
+        self.cells_per_axis = self._cells.cells_per_axis
+
+    def evaluate(
+        self, targets: Targets, tidal: bool, weights: np.ndarray | None = None
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        return self._cells.evaluate(targets.points, targets.rows, targets.lengths, self.threads, tidal, weights)

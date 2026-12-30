@@ -13,15 +13,19 @@ struct ShortRange {
 };
 
 // Contiguous cell ranges for an immutable particle set. Store one
-// chart in cell order. The original indices address masses and h.
+// cell-ordered copy, with original row identities for the central terms.
 class CellList {
     size_t n;
     double box;
+    ShortRange range;
+    KernelKind law;
     int side;
     Vec3 origin{};
     bool reduced = false;
-    std::vector<Vec3> positions;
-    std::vector<size_t> offsets, rows;
+    std::vector<Vec3> positions, originals;
+    std::vector<size_t> offsets, rows, slots;
+    std::vector<double> masses, lengths;
+    double common_h = 0;
     // Within each cell, put unit refinement weights last. A unit-weight
     // target can skip that whole range before testing particle distances.
     std::vector<size_t> coarse_end;
@@ -35,9 +39,12 @@ class CellList {
     void intervals(double x, int reach, Interval* result) const;
     size_t flat(int x, int y, int z) const;
 public:
-    CellList(Vec3View points, double box_size, double cutoff, const double* refinement = nullptr);
-    void evaluate(Sources sources, Vec3View points, ParticleTargets targets, ShortRange range,
-                  FieldOutput out, const double* target_weights = nullptr) const;
+    CellList(Sources sources, Split split, const double* refinement = nullptr);
+    size_t size() const { return n; }
+    double box_size() const { return box; }
+    Vec3 operator[](size_t i) const { return reduced ? originals[i] : positions[slots[i]]; }
+    void evaluate(Vec3View points, ParticleTargets targets, FieldOutput out,
+                  const double* target_weights = nullptr) const;
     int cells_per_axis() const { return side; }
 };
 

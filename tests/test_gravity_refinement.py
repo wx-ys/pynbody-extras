@@ -158,17 +158,17 @@ def test_refinement_weight_validation_and_particle_partition():
     w = np.resize([0.0, 1.0, 1.0, 0.3], len(x))
     target = np.array([0.0, 0.55, 1.0])
     with pytest.raises(ValueError, match="weight"):
-        _native.GravityCells(x, 1.0, 0.4, w - 1.0)
-    plain = _native.GravityCells(x, 1.0, 0.4)
-    split = _native.GravityCells(x, 1.0, 0.4, w)
-    args = (None, None, q, None, None, 1.0, 1, True, 8.0, 0.4)
+        _native.GravityCells(x, m, None, None, 1.0, 8.0, 0.4, w - 1.0)
+    plain = _native.GravityCells(x, m, None, None, 1.0, 8.0, 0.4)
+    split = _native.GravityCells(x, m, None, None, 1.0, 8.0, 0.4, w)
+    args = (q, None, None, 1, True)
     with pytest.raises(ValueError, match="weights"):
-        split.evaluate(x, m, *args)
+        split.evaluate(*args)
     with pytest.raises(ValueError, match="weight"):
-        split.evaluate(x, m, *args, -target)
-    full = plain.evaluate(x, m, *args)
-    left = split.evaluate(x, m, *args, target)
-    right = plain.evaluate(x, m * w, *args)
+        split.evaluate(*args, -target)
+    full = plain.evaluate(*args)
+    left = split.evaluate(*args, target)
+    right = _native.GravityCells(x, m * w, None, None, 1.0, 8.0, 0.4).evaluate(*args)
     for k, (a, b, c) in enumerate(zip(full, left, right, strict=True)):
         np.testing.assert_allclose(a, b + target.reshape((-1,) + (1,) * k) * c, rtol=1e-13, atol=2.0e-12)
 

@@ -6,10 +6,8 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from pynbodyext import _native
-
 from ._mesh import Mesh
-from ._screening import Background, long_self, neighbours, tail_mean
+from ._screening import Background, Neighbours, long_self, tail_mean
 from ._validation import integer, scalar
 
 if TYPE_CHECKING:
@@ -78,7 +76,7 @@ class Hybrid:
 
             self.patch = Patch(self, refinement)
             weights = self.patch.weights
-        self.cells = None if hierarchy else _native.GravityCells(gravity.pos, box, self.cutoff, weights)
+        self.cells = None if hierarchy else Neighbours(gravity, box, self.alpha, self.cutoff, threads, weights)
         self.diagnostics = {
             **self.mesh.diagnostics,
             "split_scale": scale,
@@ -98,7 +96,6 @@ class Hybrid:
             limit = 0.9 * self.cutoff if self.compact else self.h
             if np.any(targets.lengths > limit):
                 raise ValueError("target_softening exceeds the matched short-range support or common Plummer length.")
-        g = self.gravity
         if self.patch is not None:
             self.patch.check_size(tidal)
         phi, acc, tensor = self.mesh.evaluate(targets, tidal, diagnostics)
@@ -111,17 +108,7 @@ class Hybrid:
             w = None
             if self.patch is not None:
                 w = self.patch.add(targets, (phi, acc, tensor), tidal, diagnostics)
-            short = neighbours(
-                self.cells,
-                g,
-                targets,
-                box=self.box,
-                threads=self.threads,
-                tidal=tidal,
-                alpha=self.alpha,
-                cutoff=self.cutoff,
-                weights=w,
-            )
+            short = self.cells.evaluate(targets, tidal, w)
         phi += short[0]
         phi += self.background(targets.lengths) - self.tail
         acc += short[1]

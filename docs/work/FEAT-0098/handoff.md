@@ -646,3 +646,26 @@
 - Files: shared pair accumulator and traversal, native adapter, hierarchy,
   joint tests, ASV, solver guides and decision.
 - Env: Windows, MSVC 14.44, Python 3.11. Synthetic pilot, shared CPU.
+
+## 2026-12-30 — Codex, fixed P³M source lists
+
+- State: in-progress
+- Done: store source columns in cell order and validate the split and
+  lengths once. Keep raw coordinates for multi-period charts, preserve
+  row identity and schedule complete self queries in cell order.
+  External target reordering does not change a target's pair sequence.
+- Next: check the new orbit library and repeat the final benchmark matrix.
+- Commands: 475 tests in test_gravity*.py passed. Standalone C++17 passed
+  with and without OpenMP. On 262,144 synthetic sources a four-run pilot
+  found median full short times of 2.70 s originally and 1.81 s using both
+  cell-ordered targets and packed mass and softening. A separate uniform
+  million-source, one-worker test used a 0.05 cutoff, alpha 100 and
+  length 0.002 in unit boxes. Median short-only latency with an explicit
+  length vector fell from 3.95 ms to 44.9 µs at one target and from
+  20.1 to 7.44 ms at 128 targets. Single list builds rose from 80 to
+  157 ms. Equal broadcast lengths already avoided the full length scan.
+- Failing tests: none. The private cell binding changed with its callers.
+- Blockers: native design review pending.
+- Files: short_range, gravity binding, screening, split, patch and tests.
+- Env: Windows, MSVC 14.44, Python 3.11, shared CPU. No PM or FFT times
+  in these isolated kernel measurements.
