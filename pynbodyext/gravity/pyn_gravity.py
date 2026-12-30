@@ -241,7 +241,10 @@ def calculate_gravity(
     softening : float, unit string or array-like, optional
         Common or per-source lengths. Select the matching kernel explicitly.
     method : str, optional
-        Numerical solver. The default is the isolated tree.
+        Choose tree (default), direct or fmm for isolated particles.
+        Use ewald, tree_ewald, fmm_ewald, pm, p3m, treepm or fmmpm
+        with box_size for a periodic cube. Direct with box_size uses
+        only the nearest image. Pure PM accepts boundary="isolated".
     threads : int, optional
         Native workers for this call. Zero inherits the runtime setting.
     kernel : KernelKind, optional
@@ -323,6 +326,12 @@ def calculate_potential(
         Octree leaf capacity (hierarchical methods).
     multipole_order : int, optional
         Multipole expansion order (hierarchical methods).
+    source_indices : integer array, optional
+        Original source row per target. Use -1 for external positions.
+    target_softening : array-like, optional
+        Length per target. Each pair uses the larger of the two lengths.
+    box_size : length, optional
+        Cubic side. On direct sums this selects nearest images only.
 
     Returns
     -------
@@ -336,11 +345,13 @@ def calculate_potential(
 
     Notes
     -----
-    For unsoftened sources, Phi(x) = -G sum_i m_i/|x_i-x|.
+    For isolated, unsoftened sources, Phi(x) = -G sum_i m_i/|x_i-x|.
     This expression assumes distinct source and target positions. Specify
     a kernel and compatible softening when modelling finite sources.
-    Tree grouping is approximate. Compare against direct summation with
-    the same kernel, inputs and units before adjusting the opening angle.
+    Compare like kernels and units. Use isolated direct sums or the
+    periodic Ewald reference as appropriate. Supply the entire modelled
+    distribution for periodic gravity. Repeating a cutout omits all
+    mass outside that selection.
 
     Examples
     --------
@@ -407,6 +418,12 @@ def calculate_acceleration(
         Octree leaf capacity (hierarchical methods).
     multipole_order : int, optional
         Multipole expansion order (hierarchical methods).
+    source_indices : integer array, optional
+        Original source row per target. Use -1 for external positions.
+    target_softening : array-like, optional
+        Length per target. Each pair uses the larger of the two lengths.
+    box_size : length, optional
+        Cubic side. On direct sums this selects nearest images only.
 
     Returns
     -------
@@ -420,11 +437,13 @@ def calculate_acceleration(
 
     Notes
     -----
-    For unsoftened sources, a(x) = G sum_i m_i (x_i-x)/|x_i-x|³.
+    For isolated, unsoftened sources, a(x) = G sum_i m_i (x_i-x)/|x_i-x|³.
     This expression assumes distinct source and target positions. Specify
     a kernel and compatible softening when modelling finite sources.
-    Tree grouping is approximate. Compare against direct summation with
-    the same kernel, inputs and units before adjusting the opening angle.
+    Compare like kernels and units. Use isolated direct sums or the
+    periodic Ewald reference as appropriate. Supply the entire modelled
+    distribution for periodic gravity. Repeating a cutout omits all
+    mass outside that selection.
 
     Examples
     --------

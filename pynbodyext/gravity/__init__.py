@@ -13,8 +13,14 @@ Without a working ``pynbodyext._native`` extension, only
 
 Example
 -------
+>>> import pynbody
 >>> from pynbodyext.gravity import calculate_acceleration, KernelKind
+>>> sim = pynbody.new(dm=2)
+>>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
+>>> sim["pos"][:, 0] = [-1.0, 1.0]
+>>> sim["mass"][:] = 1e6
 >>> a = calculate_acceleration(sim, method="tree", theta=0.7, softening=0.01, kernel=KernelKind.Plummer)
+>>> assert a[0, 0] > 0 > a[1, 0]
 """
 
 from pynbodyext.util.deps import GRAVITY_NATIVE_AVAILABLE

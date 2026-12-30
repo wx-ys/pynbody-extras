@@ -1,11 +1,9 @@
-"""High-performance gravity solvers (TreeBH + direct summation).
+"""Particle gravity with reusable sources and numerical units.
 
-This module provides a thin, stable Python API over a C++ backend
-(`pynbodyext._native`) implementing:
-
-- direct summation (potentials and accelerations),
-- a Barnes–Hut TreeBH solver backed by an Octree,
-- optional gravitational softening with selectable softening kernel.
+Use Gravity.solve for one query or Gravity.prepare to retain a tree,
+Fourier coefficients or a mesh. The isolated default is Barnes–Hut.
+A box on a direct query selects nearest images. For a cubic periodic
+Poisson problem select Ewald or a mesh method and supply the box size.
 
 Softening and kernels
 ---------------------
@@ -27,8 +25,8 @@ Compute accelerations for a particle set (TreeBH):
 
 >>> import numpy as np
 >>> from pynbodyext.gravity import Gravity, KernelKind
->>> pos = np.random.rand(10000, 3)
->>> mass = np.ones(10000)
+>>> pos = np.random.default_rng(31).random((512, 3))
+>>> mass = np.ones(len(pos))
 >>> g = Gravity(pos, mass, softening=0.01, kernel=KernelKind.Spline)
 >>> acc = g.tree_accelerations(theta=0.7)
 
@@ -74,14 +72,14 @@ __all__ = ["Gravity"]
 
 
 class KernelKind(Enum):
-    """Softening kernel type used by direct and TreeBH solvers.
+    """Softening kernel used in gravitational particle pairs.
 
     Notes
     -----
-    - A reusable solver takes its own copies of the input positions, masses
-      and softening lengths. Rebuild it when changing the source particles.
-      Do not mutate target arrays until the query returns.
-    The actual kernel implementation is provided by the C++ backend.
+    Use the full support radius for the compact spline. Plummer softening
+    changes even the long-range field. The native particle kernels use
+    the larger of the source and target lengths for each pair. Pure PM
+    uses the mesh resolution and assignment rule.
 
     Examples
     --------
@@ -174,14 +172,14 @@ def _particle_targets(
 
 
 class Gravity:
-    """TreeBH and direct-summation gravity helper for a fixed particle set.
+    """Prepare or evaluate gravitational fields for a fixed set of particles.
 
     Parameters
     ----------
-    positions : ndarray of shape (N, 3), float64
-        Particle positions.
-    masses : ndarray of shape (N,), float64
-        Particle masses.
+    positions : array-like of shape (N, 3)
+        Particle positions in one chart.
+    masses : array-like of shape (N,)
+        Nonnegative particle masses.
     softening : None | float | ndarray of shape (N,), optional
         Finite, nonnegative lengths. A scalar applies to all sources.
         An array supplies one length per source. Choose a kernel explicitly
@@ -203,6 +201,7 @@ class Gravity:
     -----
     For an unsoftened target away from the sources the direct potential
     is -sum(m_i / r_i) with G = 1. Use consistent length and mass units.
+    The solver copies the source arrays. Keep those copies unchanged.
     Rebuild the solver after changing the source particles.
     The cached Octree (property :pyattr:`tree`) is built lazily on first access.
     Calls to :meth:`tree_potentials` or :meth:`tree_accelerations` may
@@ -232,9 +231,9 @@ class Gravity:
 
     def __init__(
         self,
-        positions: NDArray[np.float64],
-        masses: NDArray[np.float64],
-        softening: NDArray[np.float64] | float | None = None,
+        positions: ArrayLike,
+        masses: ArrayLike,
+        softening: ArrayLike | None = None,
         kernel: KernelKind = KernelKind.No,
         leaf_capacity: int = TreeOptions.leaf_capacity,
         multipole_order: int = TreeOptions.multipole_order,
@@ -280,7 +279,11 @@ class Gravity:
 
         Keep the returned field and call its evaluate method on each target
         batch. Tree defaults inherit this solver's construction options.
-        A direct query with box_size uses nearest images.
+        Isolated fields accept tree, direct or fmm. A direct query with
+        box_size uses nearest images. For periodic fields choose ewald,
+        tree_ewald, fmm_ewald, pm, p3m, treepm or fmmpm and specify
+        box_size. For a padded free-space mesh use pm with box_size
+        and boundary="isolated". See GravityField for numerical options.
         """
         return GravityField(self, method, **options)
 
@@ -299,7 +302,9 @@ class Gravity:
         Default targets are the source particles with the self term removed.
         Pass explicit positions for external points. Optional source_indices
         identify matching particles and target_softening sets pairwise floors.
-        Use prepare to retain expensive field construction across calls.
+        Use quantities to select potential, acceleration and optionally
+        tidal, the symmetric Jacobian of acceleration. Use prepare to
+        retain expensive field construction across calls.
         """
         return self.prepare(method, **options).evaluate(
             positions, quantities=quantities, source_indices=source_indices, target_softening=target_softening
@@ -395,18 +400,20 @@ class Gravity:
 
         Examples
         --------
-        Potentials at particle positions:
+        At a particle position only the other mass contributes.
 
-        >>> pot = g.direct_potentials()
+        >>> import numpy as np
+        >>> from pynbodyext.gravity import Gravity, KernelKind
+        >>> g = Gravity([[-1, 0, 0], [1, 0, 0]], [2, 3], 0.1, KernelKind.Spline)
+        >>> np.testing.assert_allclose(g.direct_potentials(), [-1.5, -1.0])
 
-        Potentials at custom target points:
+        An external point at a source still feels the softened particle.
 
-        >>> targets = np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]], dtype=np.float64)
-        >>> pot_t = g.direct_potentials(positions=targets, threads=4)
-
-        Temporarily override kernel without rebuilding the instance:
-
+        >>> targets = np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]])
+        >>> pot = g.direct_potentials(positions=targets, threads=2)
+        >>> assert pot[0] == -5.0 and pot[1] < -1.0
         >>> pot_plummer = g.direct_potentials(kernel=KernelKind.Plummer)
+        >>> assert np.all(pot_plummer > g.direct_potentials())
         """
         k = self.tree_options.kernel if kernel is None else KernelKind(kernel)
         options = _particle_targets(positions, k, source_indices, target_softening, box_size)
@@ -459,18 +466,17 @@ class Gravity:
 
         Examples
         --------
-        Accelerations at particle positions:
+        Equal softened masses accelerate toward each other.
 
+        >>> import numpy as np
+        >>> from pynbodyext.gravity import Gravity, KernelKind
+        >>> g = Gravity([[-1, 0, 0], [1, 0, 0]], [2, 2], 0.1, KernelKind.Plummer)
         >>> acc = g.direct_accelerations()
-
-        Accelerations at custom target points:
-
-        >>> targets = np.random.rand(128, 3).astype(np.float64)
-        >>> acc_t = g.direct_accelerations(positions=targets, threads=8)
-
-        Override kernel for just this call:
-
+        >>> assert acc[0, 0] > 0 and np.array_equal(acc[0], -acc[1])
+        >>> targets = np.zeros((1, 3))
+        >>> np.testing.assert_allclose(g.direct_accelerations(positions=targets, threads=2), 0.0)
         >>> acc_spline = g.direct_accelerations(kernel=KernelKind.Spline)
+        >>> np.testing.assert_allclose(acc_spline[:, 0], [0.5, -0.5])
         """
         k = self.tree_options.kernel if kernel is None else KernelKind(kernel)
         options = _particle_targets(positions, k, source_indices, target_softening, box_size)
@@ -530,22 +536,20 @@ class Gravity:
 
         Examples
         --------
-        Typical TreeBH call:
+        Check the tree on a fixed sample. Changing the order or kernel
+        for one call leaves the default tree intact.
 
-        >>> pot = g.tree_potentials(theta=0.7, threads=0)
-
-        Higher accuracy (smaller theta) and higher multipole order:
-
+        >>> import numpy as np
+        >>> from pynbodyext.gravity import Gravity, KernelKind
+        >>> x = np.random.default_rng(4).random((128, 3))
+        >>> g = Gravity(x, np.ones(len(x)), 0.03, KernelKind.Spline)
+        >>> pot = g.tree_potentials(theta=0.7)
         >>> pot_hi = g.tree_potentials(theta=0.4, multipole_order=5)
-
-        Evaluate at target points (no need to create another Gravity):
-
-        >>> targets = np.array([[0.2, 0.3, 0.4]], dtype=np.float64)
-        >>> pot_t = g.tree_potentials(positions=targets, theta=0.6)
-
-        Use a different kernel for this call (builds a tree with that kernel):
-
+        >>> assert np.isfinite(pot).all() and np.isfinite(pot_hi).all()
+        >>> targets = np.array([[0.2, 0.3, 0.4]])
+        >>> np.testing.assert_allclose(g.tree_potentials(targets, theta=0), g.direct_potentials(targets))
         >>> pot_plum = g.tree_potentials(kernel=KernelKind.Plummer)
+        >>> np.testing.assert_array_equal(g.tree_potentials(theta=0.7), pot)
         """
         k = self.tree_options.kernel if kernel is None else KernelKind(kernel)
         options = _particle_targets(positions, k, source_indices, target_softening)
@@ -606,22 +610,18 @@ class Gravity:
 
         Examples
         --------
-        Typical TreeBH call:
+        Evaluate the particles and some separate tracer positions.
 
+        >>> import numpy as np
+        >>> from pynbodyext.gravity import Gravity, KernelKind
+        >>> rng = np.random.default_rng(5)
+        >>> g = Gravity(rng.random((128, 3)), np.ones(128), 0.02, KernelKind.Plummer)
         >>> acc = g.tree_accelerations(theta=0.7)
-
-        Faster (less accurate) evaluation:
-
-        >>> acc_fast = g.tree_accelerations(theta=0.9)
-
-        Evaluate at custom points:
-
-        >>> targets = np.random.rand(256, 3).astype(np.float64)
-        >>> acc_t = g.tree_accelerations(positions=targets, theta=0.7, threads=4)
-
-        Override kernel for this call:
-
+        >>> targets = rng.random((16, 3))
+        >>> acc_t = g.tree_accelerations(positions=targets, theta=0.7, threads=2)
+        >>> assert acc.shape == (128, 3) and acc_t.shape == (16, 3)
         >>> acc_spline = g.tree_accelerations(kernel=KernelKind.Spline)
+        >>> assert np.isfinite(acc_spline).all()
         """
         k = self.tree_options.kernel if kernel is None else KernelKind(kernel)
         options = _particle_targets(positions, k, source_indices, target_softening)

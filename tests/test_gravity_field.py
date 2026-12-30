@@ -125,3 +125,13 @@ def test_absolute_force_acceptance_converts_with_comoving_snapshot_units():
     np.testing.assert_allclose(r.diagnostics["atol"], 0.01, rtol=2e-14)
     with pytest.raises(ValueError, match="scalar acceleration"):
         calculate_gravity(s, method="fmm", atol=SimArray([0.01], "km s^-2"))
+
+
+def test_gravity_docstrings_run_independently():
+    import doctest
+
+    from pynbodyext import gravity
+
+    for module in (gravity, gravity.base, gravity._solver, gravity._contract, gravity.pyn_gravity):
+        result = doctest.testmod(module)
+        assert result.attempted and not result.failed, module.__name__

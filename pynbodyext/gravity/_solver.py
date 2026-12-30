@@ -96,8 +96,48 @@ def _leaf_capacities(method: str, default: int, source: int | None, target: int 
 class GravityField:
     """Prepared solver for one set of sources and numerical choices.
 
-    Construct with Gravity.prepare. Keep the solver's own arrays unchanged
-    between queries. The constructor of Gravity copies input arrays.
+    Construct with Gravity.prepare. The source owner copies its input
+    arrays. Keep those copies unchanged between queries.
+
+    Parameters
+    ----------
+    gravity : Gravity
+        The fixed source set. Gravity.prepare supplies this argument.
+    method : str
+        For isolated gravity select tree, direct or fmm. For a periodic
+        model select ewald, tree_ewald, fmm_ewald, pm, p3m, treepm or fmmpm.
+    boundary : str, optional
+        Check the inferred boundary or select isolated for padded PM.
+    box_size : float, optional
+        Required cubic side for periodic methods and isolated PM. On
+        direct sums a side selects nearest images only.
+    threads : int, optional
+        Native worker ceiling. Zero inherits the native runtime setting.
+    block_size : int, optional
+        Maximum targets per batch. Splitting self queries changes FMM
+        receiver geometry and disables its symmetric opening.
+    theta : float, optional
+        Tree opening angle, capped at one. Zero opens to the leaves.
+    leaf_capacity, target_leaf_capacity : int, optional
+        Source leaf size and optional FMM external receiver leaf size.
+    multipole_order : int, optional
+        Use orders 2–5 for FMM and screened trees. The isolated tree
+        also accepts 0 and 1 for the monopole.
+    split_scale, tolerance : float, optional
+        Gaussian split length and tail tolerance. Change the split and
+        mesh independently when testing convergence.
+    rtol, atol : float, optional
+        Relative and absolute force budgets for isolated FMM.
+    error_policy : {"local", "bounded"}, optional
+        A per-interaction indicator or a total Taylor truncation bound
+        for acceleration. Neither controls the tidal error.
+    summation : {"standard", "compensated"}, optional
+        Direct and Ewald references can opt into compensated sums.
+    **options
+        Mesh methods accept mesh, assignment, interlace, compensate,
+        gradient, origin, fft_workers and max_mesh_bytes. Pure periodic
+        PM also accepts poisson. For hybrids choose cutoff or tolerance.
+        P³M can add a MeshRefinement.
 
     Examples
     --------

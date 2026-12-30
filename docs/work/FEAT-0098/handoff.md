@@ -793,3 +793,21 @@
 - Blockers: native design review pending.
 - Files: field displacements, neighbourhood, Ewald, torque, tests and guides.
 - Env: Windows, MSVC 14.44 and Python 3.11.
+
+## 2026-12-30 — Codex, executable Python help
+
+- State: in-progress
+- Done: describe field preparation, solver options, nearest images and
+  periodic references in Python help. Give each method a complete input
+  and a numerical assertion. Exercise the package examples in a normal
+  extension-enabled test.
+- Next: freeze synthetic workloads for the benchmark report.
+- Commands: 136 doctest statements across five modules passed. Another
+  140 package, interface, unit and field tests passed. Regenerated the
+  English analysis catalogue.
+- Failing tests: 14 expressions in four legacy method examples depended on
+  a source object created in a separate docstring. The catalogue also
+  flagged a two-sentence summary. Both checks now pass without exclusions.
+- Blockers: native design review pending.
+- Files: gravity Python help and field tests.
+- Env: Python 3.11, native Windows build.
