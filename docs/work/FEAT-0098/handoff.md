@@ -371,3 +371,24 @@
   tests/test_gravity_joint.py and both specifications.
 - Env: Windows, one worker in the comparison, shared CPU. Absolute timings
   depend on system load. No architecture-specific intrinsics required.
+
+## 2026-12-30 — Codex, reproducible accuracy and cost comparisons
+
+- State: in-progress
+- Done: add synthetic ASV and independent process benchmarks, reuse the
+  platform peak-memory reader and separate the preparation, first call,
+  cached queries, ordering and full source evaluation. Record error tails
+  at fixed probes and matched source rows. Group cost fronts by physical
+  problem, field and oracle and keep mesh-only density separate.
+- Next: run the matched scaling study and verify unitful patch options.
+- Commands: eight benchmark tests and a small numerical and plotting
+  smoke run passed. 445 gravity and caller tests passed in the preceding
+  commit. Standalone native checks passed both with and without OpenMP.
+- Failing test: the first help smoke test imported NumPy without site
+  packages. Moving lazy numerical validation to the option check fixed it.
+- Blockers: native and public review pending.
+- Files: benchmarks/bench_gravity_solvers.py, benchmarks/compare/_peak.py,
+  gravity_solvers.py, gravity_frontier.py, viz_mesh_scaling.py and
+  tests/test_gravity_benchmarks.py.
+- Env: fixed seeds. Worker peak includes the interpreter and input data.
+  The cost of building reference samples is outside solver timings.
