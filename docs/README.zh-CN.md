@@ -11,6 +11,7 @@
 | 初次测量 | [在内存中创建三颗恒星](../README.zh-CN.md#第一次分箱) · [球壳流率、形态、剖面和 SPH 图](particle_recipes.zh-CN.md) |
 | 快照输入 | [读取 AREPO 区域](arepo.zh-CN.md) · [选择粒子](../pynbodyext/filters/README.zh-CN.md) · [选定坐标系](../pynbodyext/transforms/README.zh-CN.md) |
 | 星系结构与演化 | [自旋、束缚能与径向输运](galaxy_diagnostics.zh-CN.md) · [盘稳定性、棒模与空间场](fields_and_dynamics.zh-CN.md) |
+| 自适应引力势 | [选择与筛选势场](adaptive_potential.zh-CN.md) · [精度与性能](adaptive_validation.zh-CN.md) |
 | 测试粒子动力学 | [重建引力势、积分轨道与解读频率图](orbits.zh-CN.md) |
 | 恒星成分 | [测量同能量圆度、分类恒星并追踪粒子身份](stellar_decomposition.zh-CN.md) |
 | 恒星成分制图 | [对比投影、轨道坐标与各成分收支](stellar_maps.zh-CN.md) |

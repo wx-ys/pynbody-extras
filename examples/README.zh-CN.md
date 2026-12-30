@@ -39,6 +39,13 @@ uv run --no-sync python examples/compare_galaxies.py
 运行 `uv run --no-sync python examples/splashback.py`。[示例](splashback.py)先恢复已知的截断密度模型，
 再用另一组偏心轨迹测量首次远心点。[暗晕边界指南](../docs/splashback.zh-CN.md)介绍采样检查和主分支研究流程。
 
+## 选择并验证势模型
+
+运行 `uv run --no-sync python examples/adaptive_potential.py --output .cache/abe-demo`。
+[示例](adaptive_potential.py)用解析真值比较两种球谐基底，重放获选模型后再决定是否积分。
+另选新目录并加 `--particles` 可检验软化的有限粒子场，未达标时参阅
+[指南](../docs/adaptive_potential.zh-CN.md)。
+
 ## 重建引力势并积分轨道
 
 [orbits.py](orbits.py) 拟合一个合成三轴星系，读回势模型并积分 24 条测试粒子轨道。

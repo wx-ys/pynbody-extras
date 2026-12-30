@@ -5,7 +5,7 @@ from typing import Any
 import numpy as np
 from scipy.interpolate import CubicSpline
 
-from pynbodyext.kernels._orbit_units import Field, operation, physical
+from pynbodyext.kernels._orbit_units import GRAVITY, Field, operation, physical
 from pynbodyext.util._integers import as_integer
 from pynbodyext.util.arrays import increasing_edges, scalar_in_units
 
@@ -62,6 +62,57 @@ def grid_points(radii: np.ndarray, heights: np.ndarray, nphi: int) -> np.ndarray
     return np.stack(np.broadcast_arrays(r * np.cos(phase), r * np.sin(phase), heights[None, :, None]), axis=-1).reshape(
         -1, 3
     )
+
+
+class GridTemplates:
+    """Share unique Cartesian queries within a fit, independently of mass and solver."""
+
+    def __init__(self) -> None:
+        self._points: dict[tuple[bytes, bytes, int], np.ndarray] = {}
+        self._remaining = 64 << 20
+        self.created = 0
+
+    def get(self, radii: np.ndarray, heights: np.ndarray, nphi: int) -> np.ndarray:
+        """Store a single axis query per height, then full positive-radius rings."""
+        key = (radii.tobytes(), heights.tobytes(), nphi)
+        if key not in self._points:
+            axis = np.zeros((len(heights), 3))
+            axis[:, 2] = heights
+            points = np.vstack((axis, grid_points(radii[1:], heights, nphi)))
+            self.created += 1
+            # Bound the extra memory retained between independent large grids.
+            if points.nbytes <= self._remaining:
+                self._points[key] = points
+                self._remaining -= points.nbytes
+            return points
+        return self._points[key]
+
+
+def sample(
+    solver: Any,
+    radii: np.ndarray,
+    heights: np.ndarray,
+    nphi: int,
+    theta: float,
+    threads: int,
+    *,
+    template: np.ndarray | None = None,
+) -> np.ndarray:
+    """Sample a prepared solver. An optional compact template folds coincident axis points."""
+    grid = grid_points(radii, heights, nphi) if template is None else template
+    if theta:
+        values = solver.tree_potentials(grid, theta=theta, threads=threads)
+    else:
+        values = solver.direct_potentials(grid, threads=threads)
+    if not np.isfinite(values).all():
+        raise ValueError("Non-finite cylindrical potential samples.")
+    if template is None:
+        return GRAVITY * values.reshape(len(radii), len(heights), nphi)
+    nz = len(heights)
+    ring = np.empty((len(radii), nz, nphi))
+    ring[0] = GRAVITY * values[:nz, None]
+    np.multiply(values[nz:].reshape(-1, nz, nphi), GRAVITY, out=ring[1:])
+    return ring
 
 
 def modes(values: np.ndarray, mmax: int) -> np.ndarray:

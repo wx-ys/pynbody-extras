@@ -13,6 +13,7 @@
 | 剖面或网格测量 | [测量组合](test_composable_measurements.py)、[单位](test_bin_scientific_units.py)、[归档值](test_saved_bins.py) |
 | 物理量 | [惯量](test_inertia.py)、[径向流率](test_radial_mass_flux.py)、[星系样本](test_galaxy_populations.py) |
 | 二维光度分解 | [轮廓](test_photometry_profiles.py)、[像素](test_photometry_render.py)、[拟合](test_photometry_fit.py)、[边界](test_photometry_contracts.py)、[恢复](test_photometry_recovery.py)、[重放](test_photometry_workflow.py) |
+| 自适应引力势 | [选模](test_adaptive_potential.py)、[解析检验](test_adaptive_science.py)、[球谐](test_expansion_statistics.py)与[网格](test_cylindrical_statistics.py)统计、[轨道](test_orbit_fidelity.py)及[重放](test_adaptive_workflow.py) |
 | 恒星动力学分解 | [轨道特征](test_stellar_features.py)、[估计器](test_stellar_estimators.py)、[演化](test_stellar_history.py)、[流程与重放](test_stellar_workflow.py) |
 | 恒星制图 | [测量、对齐与配方](test_stellar_maps.py)、[总览与布局](test_stellar_overview.py) |
 | 图像或原生加速 | [像素顺序](test_plot_image_bins.py)、[扩展可用性](test_native_availability.py)、[原生计算对照](../cpp/README.zh-CN.md) |

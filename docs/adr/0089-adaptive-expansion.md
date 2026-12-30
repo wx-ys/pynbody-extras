@@ -50,6 +50,34 @@ Treat a grid edge as a hard boundary.
   phase, line changes and decision stability separately. No time interpolation
   or claim of physical trapping follows from this static experiment.
 
+- [Lilley and van de Ven](https://arxiv.org/abs/2302.06944) derive bases
+  from a self-energy inner product. A new family needs a normalization,
+  projection and derivative check before a measured bias can justify it.
+  [Foote et al.](https://arxiv.org/abs/2601.00946) choose a density objective
+  sensitive to outer structure. Here the scientific target is acceleration.
+  A global integrated density error can miss a weak torque in a single ring.
+
+## Implications of the controls
+
+The [analytic checks](../adaptive_validation.md) recover both rotated modes
+in a positive, matched density. Finite independent realizations limit the
+recovery. A softened sheet needs vertical resolution. The existing grid
+resolves it as the source quadrature and knots are refined. These tests
+support retaining the two analytic bases plus grids. At a limit of nine
+coefficients the first menu had no radial refinement. It missed all five
+[Dehnen profiles](https://doi.org/10.1093/mnras/265.1.250) in the check.
+Add (4,0) and (8,0) at each matched scale, reusing the same projection.
+These choices meet the outer force target and miss finer inner probes.
+A fixed 64th radial order resolves the latter in the quadrature experiment.
+The appropriate order for noisy central samples remains open. Consider a radial spline or
+conditioned basis if the error persists with adequate sampling in the
+appropriate geometry.
+
+Use one volume-weighted gain per grid harmonic in a resampled fit. Independent
+knot weights could introduce short-scale gradients. Grid resamples have
+different masses and require fresh solvers. Report their extra work. Keep
+the original grid and coefficients when bootstrap is disabled.
+
 ## Boundaries
 
 The softened finite-particle reference depends on kernel, length, source
@@ -60,3 +88,22 @@ the scale, axial limits, near-zero forces, far field and Poisson residuals
 where defined. An error budget for one task gives no bound for other orbits.
 Only compare coefficients in a fixed chart and basis with matching units and
 filter conventions. Keep private data and machine paths out of the release.
+
+## Solver calibration and stability boundaries
+
+For an explicit `reference_theta="auto"`, choose the reference opening on
+the selection audit alone. Small samples use direct summation. At larger N
+try decreasing openings with independent force and optional torque limits,
+retain the trials and fall back to direct if none passes. Recheck the
+chosen reference separately on held-out regions. A failed validation
+cannot trigger a new choice. Reuse grid coordinates across mass draws
+and solver settings, with only one gravity query per height on the axis.
+Report signed and absolute normalized relations across repeated frequency
+maps. Reject comparisons in different declared frames.
+
+A point mass at the chart origin with Plummer softening ε has the exact
+potential −GM/√(r²+ε²). Store this as an existing zero-order Plummer
+component with coefficient M and scale ε. Projecting a delta function
+onto the unsoftened SCF basis uses a different normalization. Label the
+exact option `central_mass` in the decision. Require the specified kernel,
+a common positive length and zero displacement for all positive masses.

@@ -56,6 +56,10 @@ class OrbitTrack(Measurement):
     integration in the assumed potential. A trajectory can still accumulate phase
     error or respond to inaccuracies of the field.
 
+    For an adaptive field, potential_quality preserves the fit decision.
+    The optional in_sample_bounds flag is true per orbit only if all saved
+    positions stay inside the coarse tested radial and height envelope.
+
     Examples
     --------
     >>> from pynbodyext.properties import fit_potential
@@ -65,6 +69,8 @@ class OrbitTrack(Measurement):
     """
 
     if TYPE_CHECKING:
+        potential_quality: dict[str, Any]
+        in_sample_bounds: np.ndarray
         time: SimArray
         dt: SimArray
         position: SimArray
@@ -218,6 +224,11 @@ def integrate_orbit(
         ("max_absolute_error", ENERGY),
     ):
         data[name] = SimArray(data[name], unit)
+    if hasattr(potential, "quality_summary"):
+        check = potential.quality_summary(data["position"])
+        if check:
+            check["in_sample_bounds"] = check["in_sample_bounds"].all(axis=0)
+            data.update(check)
     return OrbitTrack(
         **data,
         dt=SimArray(delta, TIME),

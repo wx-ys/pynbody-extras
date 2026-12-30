@@ -1,5 +1,6 @@
 """Fit and reuse detached gravitational potential expansions in a specified physical frame."""
 
+import json
 from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -10,9 +11,12 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.analysis.orbits import OrbitTrack, integrate_orbit
+from pynbodyext.calculate.store.codec import ValueCodec
 from pynbodyext.calculate.store.measurements import Measurement
 from pynbodyext.kernels import _cylindrical, _scf
 from pynbodyext.kernels._orbit_units import ACCELERATION, ENERGY, GRAVITY, Field, physical, vectors
+from pynbodyext.kernels.expansion import matched_scale
+from pynbodyext.kernels.field_diagnostics import DENSITY, TIDAL, derivatives
 from pynbodyext.kernels.weighted_quantiles import weighted_percentiles
 from pynbodyext.products._potential import read_model, write_model
 from pynbodyext.util._integers import as_integer
@@ -77,6 +81,74 @@ def _compile(c: dict[str, Any], gravity: float, backend: str) -> Field:
     raise ValueError("Unknown potential kind or unexpected component fields.")
 
 
+def _field_values(field: Field, flat: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Bound the working arrays for the NumPy backend, including large comparison samples."""
+    if 0 < len(flat) <= 4096:
+        return field(flat)
+    phi, acc = np.empty(len(flat)), np.empty_like(flat)
+    for start in range(0, len(flat), 4096):
+        block = slice(start, start + 4096)
+        phi[block], acc[block] = field(flat[block])
+    return phi, acc
+
+
+def _combine_fields(fields: list[Field]) -> Field:
+    """Sum fresh arrays from independently compiled components in input order."""
+    if len(fields) == 1:
+        return fields[0]
+
+    def total(points: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        phi, acc = fields[0](points)
+        for field in fields[1:]:
+            p, a = field(points)
+            phi += p
+            acc += a
+        return phi, acc
+
+    return total
+
+
+def _inside_sample(points: np.ndarray, bounds: tuple[float, float, float, float, float]) -> np.ndarray:
+    """Apply the coarse radial and vertical coverage test in physical coordinates."""
+    lo, hi, max_r, low_z, high_z = bounds
+    radius = np.linalg.norm(points, axis=-1)
+    return (
+        (radius >= lo)
+        & (radius <= hi)
+        & (points[..., 2] >= low_z)
+        & (points[..., 2] <= high_z)
+        & (np.hypot(points[..., 0], points[..., 1]) <= max_r)
+    )
+
+
+def _decode_quality(payload: bytes) -> dict[str, Any]:
+    """Accept only portable scalar, sequence, mapping and numeric array tags."""
+
+    def checked(record: dict[str, Any]) -> dict[str, Any]:
+        if "__kind" in record and record["__kind"] not in (
+            "none",
+            "bool",
+            "str",
+            "int",
+            "float",
+            "np_scalar",
+            "dict",
+            "seq",
+            "array",
+        ):
+            raise ValueError("Unexpected potential quality data type.")
+        return record
+
+    try:
+        encoded = json.loads(payload, object_hook=checked)
+        report = ValueCodec(portable_only=True).decode(encoded)
+    except (TypeError, KeyError, AttributeError, IndexError, ValueError, OverflowError) as exc:
+        raise ValueError("Invalid potential quality payload.") from exc
+    if not isinstance(report, dict):
+        raise ValueError("Expected a potential quality mapping.")
+    return report
+
+
 class PotentialModel(Measurement):
     """Detached gravitational potential with one or more additive mass components.
 
@@ -88,8 +160,14 @@ class PotentialModel(Measurement):
     gravity : float
         Gravitational constant in kpc (km/s)² per Msol.
 
+    quality : dict, optional
+        Adaptive fits record the reference, regions, budgets, candidate errors,
+        source partitions and selection. Addition creates a new field without
+        a joint accuracy measurement.
+
     See Also
     --------
+    fit_adaptive_potential : Select a field using named target samples.
     fit_potential : Fit a spherical expansion to a selected snapshot.
     fit_cylindrical_potential : Sample a softened field on a cylindrical grid.
 
@@ -110,28 +188,18 @@ class PotentialModel(Measurement):
     if TYPE_CHECKING:
         components: tuple[dict[str, Any], ...]
         gravity: float
+        quality: dict[str, Any]
 
     def _field(self, backend: str = "auto") -> Field:
         if (
-            set(self) != {"gravity", "components"}
+            set(self) not in ({"gravity", "components"}, {"gravity", "components", "quality"})
             or not isinstance(self["components"], tuple)
             or not self["components"]
         ):
             raise ValueError("Invalid potential model.")
         gravity = _positive(self["gravity"], "gravity")
         fields = [_compile(c, gravity, backend) for c in self["components"]]
-        if len(fields) == 1:
-            return fields[0]
-
-        def total(points: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-            phi, acc = fields[0](points)
-            for field in fields[1:]:
-                p, a = field(points)
-                phi += p
-                acc += a
-            return phi, acc
-
-        return total
+        return _combine_fields(fields)
 
     def __add__(self, other: "PotentialModel") -> "PotentialModel":
         if not isinstance(other, PotentialModel):
@@ -174,10 +242,7 @@ class PotentialModel(Measurement):
     def _evaluate(field: Field, positions: Any) -> tuple[SimArray, SimArray]:
         points = vectors(positions, "kpc", "positions")
         flat = points.reshape(-1, 3)
-        phi, acc = np.empty(len(flat)), np.empty_like(flat)
-        for start in range(0, len(flat), 4096):
-            block = slice(start, start + 4096)
-            phi[block], acc[block] = field(flat[block])
+        phi, acc = _field_values(field, flat)
         if not (np.isfinite(phi).all() and np.isfinite(acc).all()):
             raise ValueError("Non-finite potential or acceleration.")
         return SimArray(phi.reshape(points.shape[:-1]), ENERGY), SimArray(acc.reshape(points.shape), ACCELERATION)
@@ -190,21 +255,190 @@ class PotentialModel(Measurement):
         """Return the negative potential gradient in (km/s)²/kpc at positions (..., 3) in kpc."""
         return self.evaluate(positions)[1]
 
+    def hessian(self, positions: Any, *, step: Any) -> SimArray:
+        """Return the symmetric Hessian of Phi in (km/s)²/kpc² using a kpc step.
+
+        Use a fourth-order Cartesian stencil of the compiled analytic force.
+        Compare two step sizes before interpreting small eigenvalues. Refuse
+        stencils across the cusp, unresolved higher harmonics on the axis and
+        points outside a bounded spline.
+        """
+        xyz = vectors(positions, "kpc", "positions")
+        dx = scalar_in_units(step, "kpc", "step")
+        return SimArray(self._hessian(self._field(), xyz, dx), TIDAL)
+
+    def _hessian(self, field: Field, xyz: np.ndarray, dx: float) -> np.ndarray:
+        points = xyz.reshape(-1, 3)
+        if dx <= 0:
+            raise ValueError("Use a positive step.")
+        for c in self.components:
+            if c.get("basis") == "hernquist" and (np.linalg.norm(points, axis=1) <= 2 * dx).any():
+                raise ValueError("Derivative stencil reaches a central cusp. Reduce step or move the target.")
+            if c["kind"] == "cylindrical" and c["coefficients"].shape[-1] > 5:
+                if (np.hypot(points[:, 0], points[:, 1]) <= 2 * dx).any():
+                    raise ValueError(
+                        "Higher cylindrical modes can lack an axial Hessian. Reduce step or move the target."
+                    )
+        h, _ = derivatives(field, points, np.full(len(points), dx), scalar_check=False)
+        return ((h + h.transpose(0, 2, 1)) * 0.5).reshape(*xyz.shape, 3)
+
+    def tidal_tensor(self, positions: Any, *, step: Any) -> SimArray:
+        """Return the acceleration Jacobian, minus the potential Hessian, in (km/s)²/kpc²."""
+        return -self.hessian(positions, step=step)
+
+    def tidal_diagnostics(self, positions: Any, *, step: Any) -> dict[str, Any]:
+        """Measure tidal eigenvalues, Poisson density and relative step sensitivity.
+
+        Evaluate the symmetric acceleration Jacobian at Cartesian kpc positions
+        with the specified kpc step and twice that step. Return ascending
+        eigenvalues in (km/s)²/kpc², with positive values for stretching,
+        and density in Msol/kpc³. For adaptive fields, stencil_in_sample_bounds
+        tests the centre and every offset of both stencils. A step test alone
+        cannot validate the fit.
+        """
+        xyz = vectors(positions, "kpc", "positions")
+        dx = scalar_in_units(step, "kpc", "step")
+        field = self._field()
+        fine = -self._hessian(field, xyz, dx)
+        coarse = -self._hessian(field, xyz, 2 * dx)
+        delta = np.linalg.norm(fine - coarse, axis=(-2, -1))
+        size = np.linalg.norm(fine, axis=(-2, -1))
+        check = self.quality_summary(xyz)
+        if check:
+            bounds = check["potential_quality"]["sample_bounds_kpc"]
+            inside = check["in_sample_bounds"].copy()
+            for direction in np.eye(3):
+                for distance in (-4, -2, -1, 1, 2, 4):
+                    inside &= _inside_sample(xyz + distance * dx * direction, bounds)
+            check["stencil_in_sample_bounds"] = inside
+        return {
+            "positions": SimArray(xyz.copy(), "kpc"),
+            "step": SimArray(dx, "kpc"),
+            "tensor": SimArray(fine, TIDAL),
+            "eigenvalues": SimArray(np.linalg.eigvalsh(fine), TIDAL),
+            "density": SimArray(-np.trace(fine, axis1=-2, axis2=-1) / (4 * np.pi * self.gravity), DENSITY),
+            "step_error": np.divide(delta, size, where=size > 0, out=np.full_like(size, np.nan)),
+            **check,
+        }
+
     def integrate(self, position: Any, velocity: Any = None, *, dt: Any, steps: int, **options: Any) -> OrbitTrack:
         """Integrate selected tracers or kpc and km/s vectors with integrate_orbit options."""
         return integrate_orbit(self, position, velocity, dt=dt, steps=steps, **options)
 
+    def _field_id(self) -> str:
+        """Bind numerical decisions to one field, independently of compiled state."""
+        return ValueCodec(portable_only=True).content_hash((float(self.gravity), self.components))
+
+    def check_quality(self) -> None:
+        """Reject missing or stale adaptive decisions before storing or screening the field."""
+        q = self.get("quality")
+        if not isinstance(q, dict) or q.get("version") != 1 or q.get("field_id") != self._field_id():
+            raise ValueError("Missing or stale potential quality record.")
+        try:
+            selected = q["candidates"][q["selected"]]
+            valid = (
+                q["selection"]["passed"]
+                and q["reference"]["passed"] is not False
+                and (q["validation"] is None or q["validation"]["passed"])
+            )
+            if (
+                not isinstance(q["passed"], bool)
+                or q["passed"] != valid
+                or selected["passed"] != q["selection"]["passed"]
+                or selected["index"] != q["selected"]
+                or len(q["source"]) != len(self.components)
+                or q["goal"] not in ("particles", "smooth")
+            ):
+                raise ValueError("Inconsistent potential quality decision.")
+        except (KeyError, TypeError, IndexError) as exc:
+            raise ValueError("Incomplete potential quality record.") from exc
+
+    def quality_summary(self, positions: Any) -> dict[str, Any]:
+        """Attach the recorded decision and a coarse sample envelope to new targets.
+
+        Cartesian positions in physical kpc are compared with the measured
+        radial and height extrema. Passing this necessary condition gives no
+        local accuracy guarantee. Fixed fields have no recorded decision.
+        """
+        if "quality" not in self:
+            return {}
+        self.check_quality()
+        points = vectors(positions, "kpc", "positions")
+        q = self.quality
+        tested = q["validation"] or q["selection"]
+        groups = tuple(tested["regions"].values())
+        lo = min(g["radius_kpc"][0] for g in groups)
+        hi = max(g["radius_kpc"][1] for g in groups)
+        low_z = min(g["height_kpc"][0] for g in groups)
+        high_z = max(g["height_kpc"][1] for g in groups)
+        max_r = max(g["cylindrical_kpc"][1] for g in groups)
+        bounds = (lo, hi, max_r, low_z, high_z)
+        inside = _inside_sample(points, bounds)
+        summary = {k: q[k] for k in ("field_id", "frame", "goal", "passed", "selected")}
+        summary.update(
+            selection_passed=q["selection"]["passed"],
+            reference_passed=q["reference"]["passed"],
+            validation_passed=None if q["validation"] is None else q["validation"]["passed"],
+            score=tested["score"],
+            sample_bounds_kpc=bounds,
+        )
+        return {"potential_quality": summary, "in_sample_bounds": inside}
+
+    def coefficient_difference(self, other: "PotentialModel") -> tuple[np.ndarray, ...]:
+        """Return other minus self in the same basis and declared frame.
+
+        Compare raw SCF coefficients in Msol before any shrinkage. Compare
+        cylindrical potential amplitudes in (km/s)² on identical knots with
+        a common angular sampling and force law. Check mass selection and
+        centring independently. Matching labels cannot prove alignment.
+        """
+        self.check_quality()
+        other.check_quality()
+        qa, qb = self.quality, other.quality
+        if qa["frame"] != qb["frame"] or self.gravity != other.gravity:
+            raise ValueError("Compare coefficients only in a common frame and units.")
+        if set(qa["source"]) != set(qb["source"]):
+            raise ValueError("Compare matching source components.")
+        delta = []
+        for key, a, b in zip(sorted(qa["source"]), self.components, other.components, strict=True):
+            if (
+                a.keys() != b.keys()
+                or a["coefficients"].shape != b["coefficients"].shape
+                or any(not np.array_equal(a[k], b[k]) for k in a if k not in ("coefficients", "count", "mass"))
+            ):
+                raise ValueError("Use a fixed basis, scale, symmetry, orders and grid across snapshots.")
+            sa, sb = qa["source"][key], qb["source"][key]
+            if sa["settings"]["kind"] != sb["settings"]["kind"]:
+                raise ValueError("Use a common basis and coefficient construction across snapshots.")
+            if sa["selection"] != sb["selection"] or sa["weight"] != sb["weight"]:
+                raise ValueError("Compare matching source selections and weights.")
+            if a["kind"] == "cylindrical" and qa["options"]["multipole_order"] != qb["options"]["multipole_order"]:
+                raise ValueError("Use matching grid solver settings.")
+            raw_a = a["coefficients"] if sa["statistics"] is None else sa["statistics"]["raw"]
+            raw_b = b["coefficients"] if sb["statistics"] is None else sb["statistics"]["raw"]
+            delta.append(raw_b - raw_a)
+        return tuple(delta)
+
     def save(self, path: str | Path) -> None:
         """Create a new versioned coefficient archive at path, refusing to overwrite files."""
         self._field()
-        write_model(path, self["gravity"], self["components"])
+        payload = None
+        if "quality" in self:
+            self.check_quality()
+            payload = json.dumps(
+                ValueCodec(portable_only=True).encode(self.quality), separators=(",", ":"), allow_nan=False
+            ).encode("utf-8")
+        write_model(path, self["gravity"], self["components"], payload)
 
     @classmethod
     def load(cls, path: str | Path) -> "PotentialModel":
         """Validate and load coefficients from a numerical archive without the original snapshot."""
-        gravity, components = read_model(path)
+        gravity, components, payload = read_model(path)
         model = cls(gravity=gravity, components=components)
         model._field()
+        if payload is not None:
+            model["quality"] = _decode_quality(payload)
+            model.check_quality()
         return model
 
 
@@ -273,8 +507,7 @@ def fit_potential(
     xyz, mass, context = _sources(positions, masses)
     if scale_radius is None:
         median = weighted_percentiles(np.linalg.norm(xyz, axis=1), mass, 50, method="inverted_cdf")
-        ratio = np.sqrt(2 ** (2 / 3) - 1) if basis == "plummer" else 1 / (1 + np.sqrt(2))
-        scale_radius = float(median) * ratio
+        scale_radius = matched_scale(float(median), basis)
     scale = _positive(scalar_in_units(scale_radius, "kpc", "scale_radius", **context), "scale_radius")
     coefficients = _scf.project(xyz, mass, scale, nmax, lmax, symmetry, basis)
     component = {
@@ -289,7 +522,9 @@ def fit_potential(
     return PotentialModel(gravity=GRAVITY, components=(component,))
 
 
-def _particle_solver(xyz: np.ndarray, mass: np.ndarray, softening: float | np.ndarray, kernel: str) -> Any:
+def _particle_solver(
+    xyz: np.ndarray, mass: np.ndarray, softening: float | np.ndarray, kernel: str, *, multipole_order: int = 3
+) -> Any:
     _cylindrical.check_kernel(kernel)
     from pynbodyext.gravity import GRAVITY_NATIVE_AVAILABLE
 
@@ -298,7 +533,7 @@ def _particle_solver(xyz: np.ndarray, mass: np.ndarray, softening: float | np.nd
     from pynbodyext.gravity import Gravity, KernelKind
 
     kind = KernelKind.Plummer if kernel == "plummer" else KernelKind.Spline
-    return Gravity(xyz, mass, softening=softening, kernel=kind)
+    return Gravity(xyz, mass, softening=softening, kernel=kind, multipole_order=multipole_order)
 
 
 def direct_field(
@@ -432,12 +667,7 @@ def fit_cylindrical_potential(
         radii, heights, softening, mmax, nphi, theta, threads, context
     )
     solver = _particle_solver(xyz, mass, eps, kernel)
-    grid = _cylindrical.grid_points(r, z, nphi)
-    if theta:
-        samples = solver.tree_potentials(grid, theta=theta, threads=threads)
-    else:
-        samples = solver.direct_potentials(grid, threads=threads)
-    table = _cylindrical.modes(GRAVITY * samples.reshape(len(r), len(z), nphi), mmax)
+    table = _cylindrical.modes(_cylindrical.sample(solver, r, z, nphi, theta, threads), mmax)
     if not np.isfinite(table).all():
         raise ValueError("Non-finite cylindrical potential samples.")
     component = {

@@ -33,6 +33,10 @@ class StellarFeatures(Measurement):
         and stellar masses (N,) in Msol.
     potential, source_counts : PotentialModel and dict
         Detached field and fitted family counts, empty counts for an explicit model.
+    potential_quality, in_sample_bounds, circle_in_sample_bounds : optional
+        Adaptive decision and per-star coverage of the target and the complete
+        energy-matched circle. A missing circle has false coverage. Failed
+        budgets add a warning and retain raw circularities.
     center, bulk_velocity, axis : array-like
         Origin in kpc, velocity zero in km/s and unit normal. An unresolved
         automatic axis has three NaNs.
@@ -77,6 +81,9 @@ class StellarFeatures(Measurement):
     """
 
     if TYPE_CHECKING:
+        potential_quality: dict[str, Any]
+        in_sample_bounds: np.ndarray
+        circle_in_sample_bounds: np.ndarray
         ids: np.ndarray
         indices: np.ndarray
         position: SimArray

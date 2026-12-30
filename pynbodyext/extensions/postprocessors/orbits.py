@@ -5,13 +5,16 @@ from typing import Any
 from pynbodyext.analysis.frequencies import FrequencyMap, frequency_map
 from pynbodyext.analysis.orbits import OrbitTrack, integrate_orbit
 from pynbodyext.analysis.potential import PotentialModel
+from pynbodyext.analysis.potential_quality import replay_quality
 from pynbodyext.calculate.nodes.base import CalculatorBase  # noqa: F401 - generated source annotation
 from pynbodyext.calculate.nodes.postprocessors import PostprocessorBase
 from pynbodyext.calculate.params.fields import Param, record_init_value
 from pynbodyext.kernels import _orbits
+from pynbodyext.kernels.field_diagnostics import normalize_limits
+from pynbodyext.kernels.orbit_units import vectors
 from pynbodyext.util.arrays import scalar_in_units
 
-__all__ = ["OrbitIntegration", "OrbitFrequencies"]
+__all__ = ["OrbitIntegration", "OrbitFrequencies", "PotentialQuality", "PotentialTides"]
 
 
 @PostprocessorBase.dataclass
@@ -203,3 +206,133 @@ class OrbitFrequencies(PostprocessorBase[FrequencyMap]):
             classify=self.classify,
             max_drift=self.max_drift,
         )
+
+
+@PostprocessorBase.dataclass
+class PotentialQuality(PostprocessorBase[dict[str, Any]]):
+    """Recheck an adaptive field on its original physical reference sample.
+
+    Parameters
+    ----------
+    validation : bool, optional
+        True requires the held-out positions. False uses the search sample.
+        Default to the held-out sample when available.
+    limits : mapping, optional
+        Replace the stored limits for this replay. Specify positive P95
+        limits by metric and optionally by region.
+    source : calculator
+        An adaptive potential measured in the same axes and physical units.
+
+    Returns
+    -------
+    dict
+        Both calc(sim) and calc.run(sim).value contain regions, thresholds,
+        reference status, field identifier and an overall pass flag.
+
+    Notes
+    -----
+    Replay uses the stored acceleration and potential values without accessing
+    particles. The overall flag also requires a successful particle reference
+    check when available. The default also requires the full original fit
+    to have passed. Explicit options screen the requested sample separately.
+
+    Examples
+    --------
+    For a centred snapshot named sim,
+
+    >>> from pynbodyext.properties import AdaptiveExpansion, PotentialQuality
+    >>> fit = AdaptiveExpansion("bar", softening=0.2, candidates="scf")
+    >>> check = PotentialQuality(source=fit)(sim)
+    >>> assert "bar" in check["regions"]
+    """
+
+    signature_name = "pynbodyext.properties.PotentialQuality"
+
+    validation: bool | None = None
+    limits: Any = None
+
+    def __post_init__(self) -> None:
+        if self.validation is not None and not isinstance(self.validation, bool):
+            raise ValueError("validation must be boolean or None.")
+        self.limits = normalize_limits(self.limits)
+        record_init_value(self, "limits", self.limits)
+
+    def process(self, value: PotentialModel) -> dict[str, Any]:
+        """Evaluate the selected budget and keep reference quality distinct."""
+        result = replay_quality(value, validation=self.validation, limits=self.limits)
+        report = value.quality
+        solver_ok = report["reference"]["passed"]
+        result.update(
+            field_id=report["field_id"],
+            goal=report["goal"],
+            reference_passed=solver_ok,
+            original_passed=report["passed"],
+            sample_passed=result["passed"],
+        )
+        result["passed"] = result["passed"] and solver_ok is not False
+        if self.validation is None and self.limits is None:
+            result["passed"] = result["passed"] and report["passed"]
+        return result
+
+
+@PostprocessorBase.dataclass
+class PotentialTides(PostprocessorBase[dict[str, Any]]):
+    """Measure the potential Hessian and signed tidal eigenvalues on a common field.
+
+    Parameters
+    ----------
+    positions : array-like
+        One or more Cartesian positions (..., 3) in physical kpc.
+    step : length
+        Positive stencil spacing in kpc. Also checked at twice this step.
+    source : calculator
+        A fixed or adaptive PotentialModel in the same physical chart.
+
+    Returns
+    -------
+    dict
+        Both calc(sim) and calc.run(sim).value include the acceleration Jacobian
+        tensor (..., 3, 3), ascending eigenvalues (..., 3) in (km/s)²/kpc²,
+        density in Msol/kpc³, relative step change and optional fit quality.
+        For adaptive fields, stencil_in_sample_bounds also checks all
+        differentiation offsets against the sample envelope.
+
+    Notes
+    -----
+    Positive eigenvalues mean stretching. Use the symmetric negative Hessian
+    of the conservative field. Stencils must stay in the interpolation domain.
+    Small step changes cannot establish that the parent potential is accurate.
+
+    Examples
+    --------
+    For a centred snapshot named sim,
+
+    >>> from pynbodyext.properties import PotentialExpansion, PotentialTides
+    >>> fit = PotentialExpansion(1.0, nmax=0, lmax=0, basis="plummer")
+    >>> data = PotentialTides([0.0, 0.0, 0.0], step="1 pc", source=fit)(sim)
+    >>> assert data["eigenvalues"].max() < 0
+    """
+
+    signature_name = "pynbodyext.properties.PotentialTides"
+
+    positions: Any
+    step: Any = Param.static(kw_only=True)
+
+    def __post_init__(self) -> None:
+        xyz = vectors(self.positions, "kpc", "positions")
+        if not xyz.size:
+            raise ValueError("Use nonempty Cartesian positions.")
+        self.positions = tuple(xyz.tolist()) if xyz.ndim == 1 else _nested_tuple(xyz.tolist())
+        self.step = scalar_in_units(self.step, "kpc", "step")
+        if self.step <= 0:
+            raise ValueError("Use a positive step.")
+        record_init_value(self, "positions", self.positions)
+        record_init_value(self, "step", self.step)
+
+    def process(self, value: PotentialModel) -> dict[str, Any]:
+        """Compare two stencil spacings on the same physical coordinates."""
+        return value.tidal_diagnostics(self.positions, step=self.step)
+
+
+def _nested_tuple(value: Any) -> Any:
+    return tuple(_nested_tuple(v) for v in value) if isinstance(value, list) else value

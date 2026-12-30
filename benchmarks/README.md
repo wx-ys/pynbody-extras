@@ -4,6 +4,7 @@
 
 | Question | Entry point |
 | --- | --- |
+| Which static field resolves my signal? | [Analytic controls](compare/adaptive_accuracy.py), [downstream comparison](compare/adaptive_dynamics.py), [scaling](compare/adaptive_scaling.py) and [measured results](../docs/adaptive_validation.md) |
 | How does gravity performance change across revisions? | [ASV gravity suite](bench_gravity.py) and [configuration](../asv.conf.json) |
 | How fast and stable are projected fits? | Run [photometric_decomposition.py](compare/photometric_decomposition.py) with `--size 64 --repeats 3 --draws 16`. Compare variable projection, joint fitting and fixed shapes, then test pure disks and injected bulges. Add `--sampling` to measure point-source errors at 25 subpixel offsets. |
 | How accurate are the stellar features and how much does caching moments save? | [stellar_decomposition.py](compare/stellar_decomposition.py) with `--particles 20000 --repeats 3 --auto`. Compare posterior differences, median times and traced peak memory. |

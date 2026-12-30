@@ -43,3 +43,39 @@ values, calculator signatures and trusted store. Test the simplest failing
 cases first, then numerical convergence and the repository checks. Require
 evidence before extending native code or introducing a different basis.
 No live evolution or inference of trapping or chaos. Human review is pending.
+
+## Solver calibration and stability boundaries
+
+For an explicit `reference_theta="auto"`, choose the reference opening on
+the selection audit alone. Small samples use direct summation. At larger N
+try decreasing openings with independent force and optional torque limits,
+retain the trials and fall back to direct if none passes. Recheck the
+chosen reference separately on held-out regions. A failed validation
+cannot trigger a new choice. Reuse grid coordinates across mass draws
+and solver settings, with only one gravity query per height on the axis.
+Report signed and absolute normalized relations across repeated frequency
+maps. Reject comparisons in different declared frames.
+
+For a mass at the exact origin with a single Plummer softening, validate
+the exact softened monopole against individual summation. Reject this
+shortcut for displaced sources, nonuniform lengths or a different kernel.
+
+For an adaptive field, distinguish the sample coverage of tracer positions,
+matched circular orbits and tidal stencils. Preserve the physical feature
+validity test and expose extra flags for scientific screening.
+
+Do not certify forces at the exact origin of a Hernquist component using
+the conventional zero radial vector. Preserve the potential there.
+A relative harmonic limit must account for all measured rings,
+including a nonzero residual without a reference scale. Keep the absolute
+errors and permit a physical force floor for this case.
+
+Under a tight term cap, include higher radial orders with lmax=0 at
+the matched scale. Test double power laws with slopes between the
+reference profiles and steeper cusps. Validate the supported radial
+interval and report inner failures and density errors separately.
+
+On complete uniform rings, distinguish tangential power outside the
+supported azimuthal orders from errors within those orders. Report the
+discrete minimum RMS across possible orders. Verify it by direct least
+squares. It must never act as a bound on P95 or unsampled positions.

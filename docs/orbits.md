@@ -9,6 +9,12 @@ then reloads it and writes `lines.csv` and `map.png`. Choose a fresh directory.
 The table includes a second measurement at half the timestep. With native
 gravity available, add `--direct` to check the initial accelerations.
 
+Use an [adaptive expansion](adaptive_potential.md) to compare resolutions on
+chosen physical targets. A failed decision or a track outside the tested
+envelope withholds a family label. Inspect `lines.relation_stability((1,-1,0), repeat)`
+for the range of detuning across time windows and a repeated measurement.
+The [oscillator control](adaptive_validation.md) separates phase and energy errors.
+
 ## Start with a centred snapshot
 
 Prepare `sim` in one physical frame. Unwrap periodic positions around the galaxy,

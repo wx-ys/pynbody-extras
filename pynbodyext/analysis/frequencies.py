@@ -54,6 +54,10 @@ class FrequencyMap(Measurement):
     max_relative_error, conservation_ok : ndarray, optional
         Per-orbit invariant drift and finite threshold test if diagnostics
         were supplied. Excluded orbits keep their measured lines.
+    potential_quality, in_sample_bounds : dict and ndarray, optional
+        Adaptive field decision and coarse per-orbit coverage of saved samples.
+        A failed fit or a saved point outside the tested envelope withholds
+        the family label while retaining spectral diagnostics.
     family, circulation_axis : ndarray, optional
         Candidate family and tube axis per orbit. Empty axis for other families.
     omega_R, omega_phi : SimArray, optional
@@ -86,6 +90,8 @@ class FrequencyMap(Measurement):
     """
 
     if TYPE_CHECKING:
+        potential_quality: dict[str, Any]
+        in_sample_bounds: np.ndarray
         omega: SimArray
         omega_first: SimArray
         omega_last: SimArray
@@ -188,6 +194,80 @@ class FrequencyMap(Measurement):
             result["family"] = np.where(keep, self.family, "unclassified")
         return result
 
+    def relation_stability(
+        self, relation: Any, *repeats: "FrequencyMap", tolerance: float | None = None
+    ) -> dict[str, np.ndarray]:
+        """Measure one integer relation across full windows, half windows and repeats.
+
+        Parameters
+        ----------
+        relation : sequence of three integers
+            Cartesian coefficients with both signs, such as (1, -2, 0).
+        *repeats : FrequencyMap
+            Additional fields, step sizes or durations in the same frame and
+            tracer order. The caller is responsible for matching the initial states.
+        tolerance : float, optional
+            Maximum normalized detuning in every window. Defaults to this map's
+            tolerance. A missing required line makes the range unresolved.
+
+        Returns
+        -------
+        dict
+            Absolute detuning and signed_detuning (maps, 3, orbits) for the
+            full, first and last windows. Divide the signed sum of the
+            frequency terms by the sum of their absolute values.
+            Per-orbit extrema, line-switch, resolution and stability flags.
+            A stable candidate also requires spatial coverage, fit and invariant checks
+            when supplied. This test does not establish trapping or chaos.
+        """
+        coeff = np.asarray(relation)
+        if (
+            coeff.shape != (3,)
+            or coeff.dtype.kind not in "iu"
+            or np.ma.is_masked(relation)
+            or not coeff.min() < 0 < coeff.max()
+        ):
+            raise ValueError("Give a signed three-integer frequency relation with both signs.")
+        limit = self.tolerance if tolerance is None else scalar_in_units(tolerance, None, "tolerance")
+        if not 0 <= limit < 1:
+            raise ValueError("Use a relative tolerance in [0,1).")
+        keep = coeff != 0
+        detuning = []
+        switch = np.zeros(len(self.omega), dtype=bool)
+        eligible = np.ones_like(switch)
+        for measurement in (self, *repeats):
+            if measurement is not self:
+                comparison = self.compare(measurement)
+                switch |= comparison["possible_line_switch"][:, keep].any(axis=1)
+            switch |= measurement.possible_line_switch[:, keep].any(axis=1)
+            if "conservation_ok" in measurement:
+                eligible &= measurement.conservation_ok
+            if "potential_quality" in measurement:
+                eligible &= measurement["potential_quality"]["passed"]
+                eligible &= measurement["in_sample_bounds"]
+            windows = np.stack(
+                [
+                    np.asarray(measurement[name].in_units(FREQUENCY))[:, keep]
+                    for name in ("omega", "omega_first", "omega_last")
+                ]
+            )
+            terms = windows * coeff[keep]
+            scale = np.sum(np.abs(terms), axis=2)
+            detuning.append(np.divide(np.sum(terms, axis=2), scale, where=scale > 0, out=np.full_like(scale, np.nan)))
+        signed = np.stack(detuning)
+        values = np.abs(signed)
+        maximum = values.max(axis=(0, 1))
+        return {
+            "detuning": values,
+            "signed_detuning": signed,
+            "min_detuning": values.min(axis=(0, 1)),
+            "max_detuning": maximum,
+            "resolved": np.isfinite(maximum),
+            "possible_line_switch": switch,
+            "quality_ok": eligible,
+            "stable": (maximum <= limit) & ~switch & eligible,
+        }
+
     def plot(self, ax: Any = None, *, plane: str = "ratios", **options: Any) -> Any:
         """Plot a frequency map, colouring by log10 Cartesian drift unless c or color is supplied.
 
@@ -226,6 +306,9 @@ class FrequencyMap(Measurement):
 
 def _same_frame(left: FrequencyMap, right: FrequencyMap) -> bool:
     if left.frame != right.frame:
+        return False
+    frames = {m["potential_quality"]["frame"] for m in (left, right) if "frame" in m.get("potential_quality", {})}
+    if len(frames) > 1:
         return False
     if left.frame == "inertial":
         return True
@@ -467,6 +550,20 @@ def frequency_map(
         good = np.isfinite(drift) & (drift <= max_drift)
         result.update(max_relative_error=drift.copy(), conservation_ok=good)
         ambiguous |= ~good
+    if "potential_quality" in track:
+        check = track["potential_quality"]
+        coverage = np.asarray(track["in_sample_bounds"])
+        if (
+            not isinstance(check, Mapping)
+            or not isinstance(check.get("passed"), bool)
+            or coverage.shape != ambiguous.shape
+            or coverage.dtype.kind != "b"
+        ):
+            raise ValueError("Expected a potential quality decision and one sample flag per orbit.")
+        result.update(potential_quality=dict(check), in_sample_bounds=coverage.copy())
+        ambiguous |= ~coverage
+        if not check["passed"]:
+            ambiguous[:] = True
     if classify:
         result["family"][ambiguous] = "unclassified"
         result["circulation_axis"][ambiguous] = ""
