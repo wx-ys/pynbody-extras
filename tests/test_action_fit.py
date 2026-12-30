@@ -35,6 +35,29 @@ def test_nontrivial_fourier_fit_and_spectral_check_in_both_time_directions(dt):
     assert np.all(high.condition < 1e8)
 
 
+def test_inclined_orbit_has_a_dominant_cylindrical_harmonic_in_both_directions():
+    from pynbodyext.properties import naff
+
+    model = isochrone_potential(1e11, 2)
+    p = np.array([[5.0, 0, 0], [5.0, 0, 0]])
+    vc = np.sqrt(-5 * float(model.acceleration(p[0])[0]))
+    v = 0.99 * vc * np.array([[0, np.cos(0.75), np.sin(0.75)], [0, -np.cos(0.75), np.sin(0.75)]])
+    exact = np.asarray(orbital_actions(model, p, v).frequencies)
+    track = model.integrate(p, v, dt=1, steps=4096, method="dop853")
+    fit = fit_orbit_actions(track, toy=model, spectrum=True)
+    assert fit.valid.all()
+    np.testing.assert_allclose(fit.frequencies, exact, rtol=1e-7)
+    np.testing.assert_allclose(fit.spectrum.omega_phi, exact[:, 1], rtol=1e-6)
+    # At fixed spherical radius each turn of the orbital plane angle gives two maxima in R.
+    np.testing.assert_allclose(fit.spectrum.omega_R, 2 * exact[:, 2], rtol=1e-6)
+    assert np.all(fit.spectrum.omega_R > 1.4 * exact[:, 0])
+    xyz = np.asarray(track.position)[:, 0]
+    peaks = naff(np.hypot(xyz[:, 0], xyz[:, 1]), dt=1, n_terms=3)
+    np.testing.assert_allclose(peaks["omega"][1], exact[0, 0], rtol=1e-6)
+    radial = naff(np.linalg.norm(xyz, axis=1), dt=1)
+    np.testing.assert_allclose(radial["omega"][0], exact[0, 0], rtol=1e-6)
+
+
 def test_spherical_toy_recovers_the_same_torus_and_checks_cadence():
     model = isochrone_potential(1e11, 2)
     p, v = [5, 0, 1], [30, 115, 40]

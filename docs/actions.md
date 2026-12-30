@@ -126,6 +126,25 @@ Compare `fit.max_phase_step` for the observed harmonics with `fit.toy_phase_step
 
 An alternative is to iterate on invariant tori and interpolate between them. [Binney, Wright & Vasiliev (2026 revision)](https://arxiv.org/abs/2512.06512) discuss improvements for highly eccentric and nearly circular orbits. The fit above estimates frequencies and actions along a sampled orbit. It cannot generate arbitrary phase points given the actions.
 
+### When the strongest line is a harmonic
+
+In a spherical field let $i$ be the inclination and $\psi$ the in-plane angle from the node. Then $R^2=r^2(1-\sin^2 i\,\sin^2\psi)$. Even a circular tilted orbit has two cylindrical minima per revolution. In this nearly circular example the largest line of $R$ is $2\Omega_z$.
+
+```python
+sphere = p.isochrone_potential(1e11, 2)
+q = [5., 0., 0.]
+vc = np.sqrt(-5 * float(sphere.acceleration(q)[0]))
+u = .99 * vc * np.array([0., np.cos(.75), np.sin(.75)])
+orbit = sphere.integrate(q, u, dt=1, steps=4096, method="dop853")
+xyz = np.asarray(orbit.position)[:, 0]
+peaks = p.naff(np.hypot(xyz[:, 0], xyz[:, 1]), dt=1, n_terms=3)
+radial = p.naff(np.linalg.norm(xyz, axis=1), dt=1)
+print(p.orbital_actions(sphere, q, u).frequencies)
+print(peaks["omega"], radial["omega"])
+```
+
+The leading cylindrical peak is 77.39 km/s/kpc. The second peak and the leading line of three-dimensional radius both recover $\Omega_R=53.20$ km/s/kpc. A [regression](../tests/test_action_fit.py) checks that the generating-function fit keeps the canonical frequencies while its spectrum retains the observed lines for both senses of rotation. Counting minima of $R$ can confirm the harmonic too. In a general flattened field neither radius has a privileged peak. Compare multiple lines with the orbital phases over a separate interval.
+
 ## Follow a candidate resonant angle
 
 From the repository root, reuse the track above. Try $\theta_R-2\theta_z$ without assuming this orbit is resonant.

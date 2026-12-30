@@ -126,6 +126,25 @@ print([fit.reasons[i] for i in fit.reason])
 
 另一个方向是通过迭代构造不变环面，再在相邻环面之间插值。[Binney、Wright 与 Vasiliev（2026 年修订稿）](https://arxiv.org/abs/2512.06512)讨论了高偏心率和近圆轨道上的改进。上面的轨道拟合只求已采样轨道的频率与作用量，无法由指定作用量生成任意相位点。
 
+### 最强谱线可能是谐波
+
+在球对称势中，令 $i$ 为轨道倾角，$\psi$ 为从交点起算的轨道面内角，则 $R^2=r^2(1-\sin^2 i\,\sin^2\psi)$。即使是倾斜圆轨道，每周也有两个柱半径极小值。下面的近圆例子中，$R$ 的最强谱线为 $2\Omega_z$。
+
+```python
+sphere = p.isochrone_potential(1e11, 2)
+q = [5., 0., 0.]
+vc = np.sqrt(-5 * float(sphere.acceleration(q)[0]))
+u = .99 * vc * np.array([0., np.cos(.75), np.sin(.75)])
+orbit = sphere.integrate(q, u, dt=1, steps=4096, method="dop853")
+xyz = np.asarray(orbit.position)[:, 0]
+peaks = p.naff(np.hypot(xyz[:, 0], xyz[:, 1]), dt=1, n_terms=3)
+radial = p.naff(np.linalg.norm(xyz, axis=1), dt=1)
+print(p.orbital_actions(sphere, q, u).frequencies)
+print(peaks["omega"], radial["omega"])
+```
+
+柱半径的最强谱线为 77.39 km/s/kpc。次强线与三维半径的最强线都给出 $\Omega_R=53.20$ km/s/kpc。[回归测试](../tests/test_action_fit.py)对两种旋向都验证了生成函数拟合能恢复正则频率，同时保留坐标谱线。直接数柱半径极小值也可能复现这条谐波。在一般扁平势中，两种半径的最强线都未必对应基频。应在独立时间段内对照多条谱线和轨道相位。
+
 ## 跟踪候选共振角
 
 在仓库根目录运行以下代码，沿用上文的轨道。示例选择 $\theta_R-2\theta_z$，不预设这条轨道处在共振中。
