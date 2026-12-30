@@ -9,7 +9,7 @@ import numpy as np
 from scipy import fft
 from scipy.special import expn
 
-from pynbodyext import _native
+from pynbodyext.util.deps import require_native_symbol
 
 if TYPE_CHECKING:
     from ._contract import Targets
@@ -132,7 +132,7 @@ class Neighbours:
         positions: np.ndarray | None = None,
     ):
         self.threads = threads
-        self._cells = _native.GravityCells(
+        self._cells = require_native_symbol("GravityCells")(
             gravity.pos if positions is None else positions,
             gravity.mass,
             gravity.softening,

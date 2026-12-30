@@ -863,3 +863,34 @@
 - Blockers: native design review pending.
 - Files: benchmark guides, gravity_sweeps.json and benchmark tests.
 - Env: Python 3.11, Windows.
+
+## 2026-12-30 — Codex, share numerical dependencies and pin the import boundary
+
+- State: in-progress
+- Done: select new bindings through the dependency probe. Separate missing
+  builds, failed loads, missing symbols and execution errors. Verify that
+  existing kernels still work with an incomplete extension. Centralize the
+  wavevectors and Nyquist convention in grids and share bounded row slices.
+  Make the grid example executable in isolation.
+- Next: cross-platform installed builds and non-data tests, final matched
+  measurements, full suites and interpretation of error tails.
+- Commands: the pre-refactor make check equivalents passed with 10,075
+  fast tests, 11 skips and 76 deselections. The import check against
+  0622c5f7, Ruff, typing, docs, disclosure and 733 targeted tests passed
+  on the revised dependencies. Both numerical helpers and dependencies
+  passed 27 doctest statements. A further 123 tests passed after the
+  example update. A supplemental 36-case stress test of
+  fully opened walks against their respective particle solvers gave a
+  maximum scaled difference of 1.69e-14, including tides. For 96 isolated
+  tests on unequal-mass clumps, the maximum acceleration error consumed
+  13.1 percent of the per-point bounded budget. These samples do not
+  provide a worst-case empirical guarantee.
+- Failing tests: the CI import check, separate from the local make target,
+  found eight new private edges. A standalone run found two sample_grid
+  expressions missing a fixture. Fixed both without changing test
+  exclusions or the guard's list of shared modules. Rechecked formatting
+  after correcting a quote style in the grid input checks.
+- Blockers: native design review pending.
+- Files: gravity backends, shared grids and dependency probes, numerical
+  tests, guides, indexes and ADR-088.
+- Env: Python 3.11, MSVC 14.44, Windows.

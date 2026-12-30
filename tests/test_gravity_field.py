@@ -135,3 +135,32 @@ def test_gravity_docstrings_run_independently():
     for module in (gravity, gravity.base, gravity._solver, gravity._contract, gravity.pyn_gravity):
         result = doctest.testmod(module)
         assert result.attempted and not result.failed, module.__name__
+
+
+@pytest.mark.parametrize(
+    "method, symbol",
+    [
+        ("direct", "particle_field"),
+        ("tree", "Octree.field"),
+        ("fmm", "walk_field"),
+        ("pm", "gravity_deposit"),
+        ("ewald", "GravityModes"),
+        ("p3m", "GravityCells"),
+    ],
+)
+def test_missing_new_kernel_on_an_older_extension_only_affects_selected_calls(monkeypatch, method, symbol):
+    from pynbodyext import _native
+
+    g = Gravity([[1.0, 0, 0]], [1.0])
+    root, _, member = symbol.partition(".")
+    if member:
+        monkeypatch.setattr(_native, root, type("OlderOctree", (), {}))
+    else:
+        monkeypatch.delattr(_native, root)
+    x = [[0.0, 0, 0]]
+    kwargs = {"box_size": 2.0} if method in ("pm", "ewald", "p3m") else {}
+    with pytest.raises(ImportError, match="Rebuild") as missing:
+        g.solve(x, method=method, **kwargs)
+    assert symbol in str(missing.value)
+    assert missing.value.name == "pynbodyext._native"
+    assert g.direct_potentials(x)[0] == g.tree_potentials(x)[0] == -1

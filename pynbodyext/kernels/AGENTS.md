@@ -18,5 +18,6 @@
 - [Column conversion](catalogue.py) keeps masked data distinct from unit metadata. Use `column_values` for measurements, `cut_in_column` for a threshold and `values_in_column` for coordinates in the primary frame. Preserve the source for outputs that still need a cosmological conversion. Use [integer_ids](../util/arrays.py) for particle keys to avoid rounding wide identifiers.
 - [minimum_image](neighbourhood.py) accepts scalar or rectangular periods in displacement units. A tied half-period uses the nearest even image index. The estimator decides whether such a point is usable. Keep winding counts and coverage cuts explicit at the caller.
 - Use [periodic_offset](neighbourhood.py) for a cubic box when both positions are available. It keeps subtraction roundoff for close neighbours across a seam and distinguishes rounded from exact half-period ties.
+- [Grid kernels](grids.py) provide `grid_slices` and `real_fft_wavenumbers`. Supply physical labels in storage order. The returned axes follow x, y, z with separate symbols for odd derivatives at Nyquist.
 
 Run `python -m pytest tests/test_numerical_kernels.py tests/test_catalogue_columns.py tests/test_filament_numerics.py` for these contracts.

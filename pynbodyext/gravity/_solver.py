@@ -6,9 +6,9 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from pynbodyext import _native
 from pynbodyext.kernels.gravity_options import EWALD, EXPANSIONS, FMM, HYBRID, MESH, PERIODIC, check_order
 from pynbodyext.util.arrays import box_length
+from pynbodyext.util.deps import require_native_symbol
 
 from ._contract import GravityResult, Targets
 from ._hierarchy import Hierarchy
@@ -291,7 +291,7 @@ class GravityField:
         g = self.gravity
         p, rows, h = targets.points, targets.rows, targets.lengths
         if "tidal" in names or len(names) > 1 or self.compensated:
-            phi, acc, tensor = _native.particle_field(
+            phi, acc, tensor = require_native_symbol("particle_field")(
                 g.pos,
                 g.mass,
                 g.softening,

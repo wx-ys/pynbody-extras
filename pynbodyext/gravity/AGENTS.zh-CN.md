@@ -15,7 +15,7 @@
   对角修正。[分裂](_split.py)只组合一份长程和一份短程场。
   [局部细化](_refinement.py)只用于 P³M。参考解不采样网格。
 - 快照适配共用 [`_prepare_gravity`](pyn_gravity.py)。在 [base.py](base.py) 处理树参数、缓存和原有的原生调用。保留单次调用覆盖选项后的默认树配置。
-- [依赖探测](../util/deps.py)区分扩展缺失和加载失败。两种情况都保留警告与失败原因，见[可用性测试](../../tests/test_native_availability.py)。
+- [依赖探测](../util/deps.py)区分扩展缺失和加载失败。新增绑定通过 `require_native_symbol` 按需查找。保留警告与失败原因，见[可用性测试](../../tests/test_native_availability.py)。
 - 数值改动需对照[周期参考解](../../tests/test_gravity_ewald.py)、
   [傅里叶模式](../../tests/test_gravity_mesh.py)、[势的导数](../../tests/test_gravity_derivatives.py)、
   [短程配对](../../tests/test_gravity_split.py)、

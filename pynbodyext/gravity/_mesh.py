@@ -9,9 +9,8 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from scipy import fft
 
-from pynbodyext import _native
-from pynbodyext.kernels.cosmic_web import _frequencies
-from pynbodyext.kernels.grids import _BATCH
+from pynbodyext.kernels.grids import grid_slices, real_fft_wavenumbers
+from pynbodyext.util.deps import require_native_symbol
 
 from ._validation import integer, real_array, worker_limit
 
@@ -43,7 +42,7 @@ def _periodic_kernel(
         delta = _periodic_kernel(n, dx, order, poisson, compensate, fine, plummer_h)
         delta -= _periodic_kernel(n, dx, order, poisson, compensate, coarse, plummer_h)
         return delta
-    wave, _ = _frequencies((n,) * 3, np.full(3, dx), ("x", "y", "z"))
+    wave, _ = real_fft_wavenumbers((n,) * 3, np.full(3, dx), ("x", "y", "z"))
     k = wave if poisson == "spectral" else tuple(2 / dx * np.sin(0.5 * dx * q) for q in wave)
     kernel = k[0] ** 2 + k[1] ** 2 + k[2] ** 2
     kernel[0, 0, 0] = np.inf
@@ -71,7 +70,7 @@ def _periodic_kernel(
 
 def _symbols(n: int, dx: float, method: str) -> tuple[tuple[np.ndarray, ...], tuple[np.ndarray, ...]]:
     """First derivative and negative diagonal second-derivative symbols."""
-    wave, odd = _frequencies((n,) * 3, np.full(3, dx), ("x", "y", "z"))
+    wave, odd = real_fft_wavenumbers((n,) * 3, np.full(3, dx), ("x", "y", "z"))
     if method == "centered":
         return tuple(np.sin(q * dx) / dx for q in odd), tuple((2 * np.sin(q * dx / 2) / dx) ** 2 for q in wave)
     return odd, tuple(q * q for q in wave)
@@ -216,9 +215,9 @@ class Mesh:
     def _deposit(self, shift: float) -> np.ndarray:
         grid = np.zeros(self.shape)
         g = self.gravity
-        for start in range(0, len(g.pos), _BATCH):
-            rows = slice(start, start + _BATCH)
-            _native.gravity_deposit(self._points(g.pos[rows], shift), g.mass[rows], grid, self.order)
+        deposit = require_native_symbol("gravity_deposit")
+        for rows in grid_slices(len(g.pos)):
+            deposit(self._points(g.pos[rows], shift), g.mass[rows], grid, self.order)
         return grid
 
     def _inverse(self, modes: np.ndarray) -> np.ndarray:
@@ -277,9 +276,10 @@ class Mesh:
         return fields, response
 
     def _read(self, xyz: np.ndarray, grid: np.ndarray, diagonal: bool, tidal: bool) -> np.ndarray:
+        sample = require_native_symbol("gravity_sample")
         if not self.potential_only:
-            return _native.gravity_sample(xyz, grid, self.order, diagonal, self.threads)
-        field = _native.gravity_sample(xyz, grid, self.order, diagonal, self.threads, 2 if tidal else 1)
+            return sample(xyz, grid, self.order, diagonal, self.threads)
+        field = sample(xyz, grid, self.order, diagonal, self.threads, 2 if tidal else 1)
         # Native derivatives are with respect to cell coordinates.
         field[:, 1:4] /= -self.dx
         if tidal:

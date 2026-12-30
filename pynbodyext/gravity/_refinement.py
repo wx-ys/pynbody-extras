@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from scipy.special import expn
 
-from pynbodyext.kernels.grids import _BATCH
+from pynbodyext.kernels.grids import grid_slices
 
 from ._contract import MeshRefinement, Targets
 from ._coordinates import fundamental
@@ -128,8 +128,7 @@ class Patch:
         """Cubic core and a smooth, separable transition on each outer tenth."""
         out = np.empty(x.shape, dtype=float)
         weights = np.empty(len(x), dtype=float)
-        for i in range(0, len(x), _BATCH):
-            rows = slice(i, i + _BATCH)
+        for rows in grid_slices(len(x)):
             signed = fundamental(np.asarray(x[rows], dtype=float), self.period)
             delta = signed - self.anchor
             out[rows] = signed - self.period * np.rint(delta / self.period)

@@ -7,8 +7,8 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from pynbodyext import _native
 from pynbodyext.kernels.neighbourhood import periodic_offset
+from pynbodyext.util.deps import require_native_symbol
 
 from ._coordinates import fundamental
 from ._screening import Background, radial_integral
@@ -89,7 +89,7 @@ class Spectrum(ModeLattice):
         for start in range(0, len(self.wave), self.width):
             tile = slice(start, start + self.width)
             if len(self.h) == 1:
-                self.modes[start] = _native.GravityModes(self.index[tile], box)
+                self.modes[start] = require_native_symbol("GravityModes")(self.index[tile], box)
             self.blocks.append((tile, self._coefficients(tile) if self.cache else None))
         if self.cache:
             self.points = np.empty((0, 3))
@@ -166,7 +166,7 @@ class PairSpectrum(ModeLattice):
         self.blocks = []
         for start in range(0, len(self.wave), self.width):
             tile = slice(start, start + self.width)
-            mode = _native.GravityModes(self.index[tile], box)
+            mode = require_native_symbol("GravityModes")(self.index[tile], box)
             coeff = self.weights(tile, self.h).astype(complex) if self.cache else None
             self.blocks.append((tile, mode, coeff))
         self.rows: list[slice | np.ndarray] = [slice(None)]
@@ -272,7 +272,7 @@ class Ewald:
                 targets, tidal, diagnostics, alpha=self.alpha, cutoff=cutoff, taper=False
             )
         else:
-            phi, acc, tensor = _native.particle_field(
+            phi, acc, tensor = require_native_symbol("particle_field")(
                 g.pos,
                 g.mass,
                 g.softening,

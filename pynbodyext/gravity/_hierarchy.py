@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from pynbodyext import _native
+from pynbodyext.util.deps import require_native_symbol
 
 from ._coordinates import fundamental
 
@@ -72,10 +72,11 @@ class Hierarchy:
             result["tidal"] = self.evaluate(targets, True, diagnostics)[2]
         pair = [name for name in names if name != "tidal"]
         if len(pair) == 2:
+            field = require_native_symbol("Octree.field")
             if targets.internal:
-                fields = self.tree.field(None, self.theta, self.threads)
+                fields = field(self.tree, None, self.theta, self.threads)
             else:
-                fields = self.tree.field(targets.points, self.theta, self.threads, targets.rows, targets.lengths)
+                fields = field(self.tree, targets.points, self.theta, self.threads, targets.rows, targets.lengths)
             result["potential"], result["acceleration"], _ = fields
         elif pair:
             name = pair[0]
@@ -97,7 +98,7 @@ class Hierarchy:
         cutoff: float = 0.0,
         taper: bool = False,
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        fields, far, pairs, shifts, evaluated, bound, refined = _native.walk_field(
+        fields, far, pairs, shifts, evaluated, bound, refined = require_native_symbol("walk_field")(
             self.tree,
             fundamental(targets.points, self.box, self.upper),
             targets.rows,

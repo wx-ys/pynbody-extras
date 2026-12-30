@@ -52,7 +52,11 @@ Reuse the cylindrical grid sampler introduced with adaptive fields. Keep
 the signature and component layout of the legacy implicit sampler at
 order 3, including positive opening angles. Record explicit methods and
 nondefault orders in both recipes and models. Retain independent shell
-checks, validation decisions and the adaptive quality archive.
+checks, validation decisions and the adaptive quality archive. Resolve new
+native kernels through the dependency owner when selected. Missing symbols
+in an older build must produce a rebuild diagnostic without disabling
+existing methods. Share FFT axes and grid batches through named kernel
+contracts. Check private imports against the integration revision.
 
 For fixed-source orbit probes offer an opt-in cubic mesh potential with
 analytic first and second target derivatives. Compare force errors and

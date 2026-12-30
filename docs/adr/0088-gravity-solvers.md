@@ -25,6 +25,14 @@ function, builds FFT or harmonic data, manages memory and reports diagnostics.
 Use the existing real FFT wave-number convention. Retain a serial C++17 path.
 Profile numerical loops before moving work across the extension boundary.
 
+The [dependency probe](../../pynbodyext/util/deps.py) resolves each new
+binding on demand. An older binary can serve the existing interface even
+if a new solver requires rebuilding. A missing binding, a load failure
+and an exception inside the kernel have different diagnostics. The
+[grid kernels](../../pynbodyext/kernels/grids.py) own row batching and
+real FFT wavevectors, including odd symbols at Nyquist. Gravity and
+cosmic web calculations share the frequency convention.
+
 The P³M neighbour index owns a cell-ordered copy of the positions, masses,
 variable softenings and optional patch weights. Store a common softening once.
 Keep both directions of the row map to validate matched targets and schedule

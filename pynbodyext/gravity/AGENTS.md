@@ -19,7 +19,7 @@
   long and one short contribution, with [local refinement](_refinement.py)
   only for P³M. The reference never samples a mesh.
 - Share [`_prepare_gravity`](pyn_gravity.py) for snapshot and unit conversion. Keep tree options, caching and legacy native calls in [base.py](base.py). Single-call overrides must preserve the default tree configuration.
-- [Dependency checks](../util/deps.py) distinguish a missing extension from one that fails to load. Preserve the warning and reason in both cases. Check [native availability](../../tests/test_native_availability.py).
+- [Dependency checks](../util/deps.py) distinguish a missing extension from one that fails to load. Use `require_native_symbol` to resolve new bindings on demand. Preserve the warning and reason in both cases. Check [native availability](../../tests/test_native_availability.py).
 - Compare numerical changes with [periodic references](../../tests/test_gravity_ewald.py),
   [Fourier modes](../../tests/test_gravity_mesh.py), [potential derivatives](../../tests/test_gravity_derivatives.py),
   [short pairs](../../tests/test_gravity_split.py),
