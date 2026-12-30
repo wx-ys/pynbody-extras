@@ -213,3 +213,33 @@
 - Files: cpp/gravity/fmm.cpp, walk.*, cpp/bindings/gravity_walk.hpp,
   _hierarchy.py, _solver.py, tests/test_gravity_fmm.py.
 - Env: Windows OpenMP, one and three threads on the same prepared input.
+
+## 2026-12-30 — Codex, short screening and continuum checks
+
+- State: in-progress
+- Done: use cell-ordered positions and sphere vs cell bounds before the
+  neighbour loop. Keep original row IDs and handle image cells separately
+  even at a half-box cutoff. Evaluate erfc and its first two derivatives
+  from a common degree-ten local polynomial for resolved mesh complements.
+  The direct lattice sum, compact core and very far tail stay analytic.
+  Added uniform and Plummer sphere quadrature, zero-force probes and a
+  mixed-resolution test with unequal particle masses.
+- Next: run fresh-process scaling and compare precision at matched cost.
+- Commands: 356 solver checks passed before tuning. Standalone native suite,
+  48 walk and split tests and 22 continuum and split cases passed afterwards.
+  A separate scan of two million radii found maxima below 5e-15 in the
+  relative differences of all three radial factors vs analytic evaluation.
+  With 65,536 uniform sources and 1,536 probes in a unit cube, the four-worker
+  median near-field time fell from 0.736 to 0.137 s (three trials, split
+  length 1.25/64 and cutoff 10.6 times that length). The difference in
+  acceleration norm relative to the original was 1.2e-15.
+- Failing test: an initial equal-mass shell sample had a large angular
+  discretization error near some probes. The continuum check now refines
+  both radial and polar quadrature and checks it separately from agreement
+  with the discrete direct solution. The polynomial scan favoured degree
+  ten over eight to keep the second derivative accurate in the far tail.
+- Blockers: native review pending.
+- Files: cpp/gravity/short_range.*, tests/test_gravity_split.py and
+  tests/test_gravity_continuum.py.
+- Env: Windows OpenMP, shared host, synthetic input. The extra position
+  cache costs 24 bytes per source. Timings above exclude the FFT.

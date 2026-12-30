@@ -5,9 +5,60 @@
 #include <stdexcept>
 
 namespace gravity {
+// A local Taylor polynomial for erfc(t) and both of its derivatives.
+// The approximation is confined to the tapered particle-mesh complement.
+// Keep the direct Ewald reference and all compact interiors analytic.
+namespace {
+struct ErfcTable {
+    static constexpr int degree = 10;
+    static constexpr int scale = 64;
+    static constexpr int last = 6*scale;
+    double coef[last+1][degree+1];
+
+    ErfcTable() {
+        for (int k = 0; k <= last; ++k) {
+            const double t = double(k)/scale;
+            auto* c = coef[k];
+            c[0] = std::erfc(t);
+            c[1] = -1.12837916709551257390*std::exp(-t*t);
+            // y''(t) = -2 t y'(t). Coefficients include 1/n!.
+            for (int n = 0; n <= degree-2; ++n)
+                c[n+2] = -2*(t*c[n+1]+double(n)/(n+1)*c[n])/(n+2);
+        }
+    }
+    Radial operator()(double t, double q, bool tidal) const {
+        const int k = static_cast<int>(t*scale+0.5);
+        const double u = t-double(k)/scale;
+        const auto* c = coef[k];
+        double y = c[degree], d = degree*y;
+        for (int j = degree-1; j > 0; --j) {
+            y = y*u + c[j];
+            d = d*u + j*c[j];
+        }
+        y = y*u+c[0];
+        const double inv = 1/q, inv2 = inv*inv;
+        const double first = (t*d-y)*inv*inv2;
+        if (!tidal) return {y*inv,first,0.0};
+        double dd = 0;
+        for (int j = degree; j > 1; --j) dd = dd*u+j*(j-1)*c[j];
+        return {y*inv,first,(t*t*dd*inv*inv2 - 3*first)*inv2};
+    }
+};
+
+Radial mesh_green(Vec3 x, double h, KernelKind law, double alpha, bool matched, bool tidal) {
+    const double r2 = norm2(x);
+    const bool compact = law == KernelKind::CubicSplineW2;
+    if (matched || (compact && r2 < h*h)) return short_green(x,h,law,alpha,matched,tidal);
+    const double q = std::sqrt(compact ? r2 : r2+h*h);
+    const double t = alpha*q;
+    if (q == 0.0 || !(t <= 6.0)) return short_green(x,h,law,alpha,false,tidal);
+    static const ErfcTable table;
+    return table(t,q,tidal);
+}
+} // namespace
 
 Radial ShortRange::pair(Vec3 x, double h, KernelKind law, bool matched, bool tidal) const {
-    auto g = short_green(x, h, law, split.alpha, matched, tidal);
+    const auto g = mesh_green(x,h,law,split.alpha,matched,tidal);
     const double r2 = norm2(x);
     if (r2 <= inner()*inner()) return g;
     const double r = std::sqrt(r2);
@@ -19,10 +70,30 @@ Radial ShortRange::pair(Vec3 x, double h, KernelKind law, bool matched, bool tid
     return {f*g.g, f*g.d1+df*g.g, f*g.d2+2*df*g.d1+ddf*g.g};
 }
 
+double CellList::wrap(double x) const {
+    if (x >= 0 && x < box) return x;
+    const double y = std::fmod(x,box);
+    return y < 0 ? y+box : y;
+}
+
 int CellList::cell(double x) const {
-    double t = std::fmod(x,box);
-    if (t < 0) t += box;
-    return std::min(side-1, static_cast<int>((t/box)*side));
+    return std::min(side-1, static_cast<int>((x/box)*side));
+}
+
+void CellList::intervals(double x, int reach, Interval* result) const {
+    const int centre = cell(x);
+    const double dx = box/side;
+    for (int k = -reach; k <= reach; ++k) {
+        const int i = centre+k;
+        // Shift the target once per image cell, never once per source.
+        // Even when the same cell occurs twice, at most one image of
+        // a particle can be strictly inside a half-box cutoff.
+        const int turn = (i >= side) - (i < 0);
+        const int wrapped = i - side*turn;
+        const double target = x - turn*box;
+        const double gap = std::max({0.0,wrapped*dx-target,target-(wrapped+1)*dx});
+        result[reach+k] = {wrapped,turn*box,gap*gap};
+    }
 }
 
 size_t CellList::flat(int x, int y, int z) const {
@@ -33,57 +104,85 @@ CellList::CellList(Vec3View points, double box_size, double cutoff) : n(points.s
     if (!std::isfinite(box) || !std::isfinite(cutoff) || cutoff <= 0 || cutoff > box/2)
         throw std::invalid_argument("Cell list requires a cutoff in (0, box_size/2]");
     // Limit the auxiliary index to O(N) even when the split length is tiny.
-    side = static_cast<int>(std::min(std::floor(box/cutoff), 2+std::ceil(std::cbrt(static_cast<double>(n)))));
-    if (side > 2 && cutoff > box/side) --side;
+    // A second layer reduces the excess volume inspected in populated
+    // cells. Avoid sparse work lists with dozens of empty cells per pair.
+    const double per_axis = 2+std::floor(std::cbrt(static_cast<double>(n)/8));
+    side = static_cast<int>(std::min(std::floor(2*(box/cutoff)), per_axis));
+    if (side > 2 && cutoff > 2*(box/side)) --side;
     offsets.resize(static_cast<size_t>(side)*side*side+1);
+    const auto canonical = [&](Vec3 p) { return Vec3{wrap(p.x),wrap(p.y),wrap(p.z)}; };
     const auto index = [&](Vec3 p) { return flat(cell(p.x),cell(p.y),cell(p.z)); };
     for (size_t i = 0; i < n; ++i) {
         const Vec3 p = points[i];
         if (!std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(p.z))
             throw std::invalid_argument("Cell list requires finite coordinates");
-        ++offsets[index(p)+1];
+        ++offsets[index(canonical(p))+1];
     }
     std::partial_sum(offsets.begin(),offsets.end(),offsets.begin());
     auto cursor = offsets;
     rows.resize(n);
-    for (size_t i = 0; i < n; ++i) rows[cursor[index(points[i])]++] = i;
+    positions.resize(n);
+    for (size_t i = 0; i < n; ++i) {
+        const Vec3 original = points[i];
+        const auto p = canonical(original);
+        reduced |= p.x != original.x || p.y != original.y || p.z != original.z;
+        const auto slot = cursor[index(p)]++;
+        rows[slot] = i;
+        positions[slot] = p;
+    }
 }
 
 void CellList::evaluate(Sources sources, Vec3View points, ParticleTargets targets, ShortRange range, FieldOutput out) const {
     range.split.check();
-    if (sources.positions.size() != n || range.split.box != box || range.split.cutoff > box/side)
+    if (sources.positions.size() != n || range.split.box != box || range.split.cutoff > 2*(box/side) ||
+        range.split.cutoff > box/2)
         throw std::invalid_argument("Cell list and source or split configuration disagree");
     const double cut2 = range.split.cutoff * range.split.cutoff;
     const bool tidal = out.tidal != nullptr;
-    const int count = std::min(side,3);
+    const int reach = range.split.cutoff > box/side ? 2 : 1;
+    const int count = 2*reach+1;
     for (size_t i = 0; i < points.size(); ++i) {
         Vec3 p = points[i];
         if (!std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(p.z))
             throw std::invalid_argument("Cell list requires finite targets");
     }
-#pragma omp parallel for if(points.size() >= 128) schedule(dynamic,64)
+#pragma omp parallel for if(points.size() >= 32 && n >= 256) schedule(dynamic,8)
     for (std::ptrdiff_t i = 0; i < static_cast<std::ptrdiff_t>(points.size()); ++i) {
         const auto skip = targets.source_indices ? static_cast<size_t>(targets.source_indices[i]) : NO_INDEX;
         const double ht = targets.softenings ? targets.softenings[i] : 0;
         const Vec3 p = points[i];
-        int neighbours[3][3];
-        for (int d = 0; d < 3; ++d) {
-            const int mid = cell(p[d]);
-            for (int j = 0; j < count; ++j) neighbours[d][j] = (mid+j-1+side)%side;
-        }
+        const Vec3 q{wrap(p.x),wrap(p.y),wrap(p.z)};
+        const bool shifted = reduced || q.x != p.x || q.y != p.y || q.z != p.z;
+        Interval axis[3][5];
+        for (int d = 0; d < 3; ++d) intervals(q[d],reach,axis[d]);
         Field value;
-        for (int a = 0; a < count; ++a)
-            for (int b = 0; b < count; ++b)
+        for (int a = 0; a < count; ++a) {
+            const auto& u = axis[0][a];
+            if (u.gap2 >= cut2) continue;
+            for (int b = 0; b < count; ++b) {
+                const auto& v = axis[1][b];
+                const double d2 = u.gap2+v.gap2;
+                if (d2 >= cut2) continue;
                 for (int c = 0; c < count; ++c) {
-                    const auto id = flat(neighbours[0][a],neighbours[1][b],neighbours[2][c]);
+                    const auto& w = axis[2][c];
+                    if (d2+w.gap2 >= cut2) continue;
+                    const auto id = flat(u.index,v.index,w.index);
+                    const Vec3 shift{u.shift,v.shift,w.shift};
                     for (size_t k = offsets[id]; k < offsets[id+1]; ++k) {
+                        Vec3 x = (q-positions[k])-shift;
+                        if (norm2(x) >= cut2) continue;
                         const size_t j = rows[k];
-                        const Vec3 x = minimum_image(p-sources.positions[j], box);
-                        if (norm2(x) >= cut2 || sources.masses[j] == 0.0) continue;
+                        const double m = sources.masses[j];
+                        if (m == 0.0) continue;
+                        // Preserve sub-ulp separations across a coordinate
+                        // origin when reducing one coordinate rounded up to L.
+                        if (shifted) x = minimum_image(p-sources.positions[j],box);
                         const double h = std::max(ht, sources.length(j));
-                        value.add(x,sources.masses[j],range.pair(x,h,sources.law,j==skip,tidal),tidal);
+                        value.add(x,m,range.pair(x,h,sources.law,j==skip,tidal),tidal);
                     }
                 }
+            }
+        }
         value.store(out,i);
     }
 }

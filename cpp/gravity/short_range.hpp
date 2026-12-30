@@ -12,14 +12,22 @@ struct ShortRange {
     Radial pair(Vec3 x, double h, KernelKind law, bool matched, bool tidal) const;
 };
 
-// Contiguous cell index ranges for an immutable particle set. The arrays
-// themselves are shared with Gravity. Each neighbouring cell is visited once.
+// Contiguous cell ranges for an immutable particle set. Store wrapped
+// coordinates in cell order. The original indices address masses and h.
 class CellList {
     size_t n;
     double box;
     int side;
+    bool reduced = false;
+    std::vector<Vec3> positions;
     std::vector<size_t> offsets, rows;
+    double wrap(double x) const;
     int cell(double x) const;
+    struct Interval {
+        int index;
+        double shift, gap2;
+    };
+    void intervals(double x, int reach, Interval* result) const;
     size_t flat(int x, int y, int z) const;
 public:
     CellList(Vec3View points, double box_size, double cutoff);

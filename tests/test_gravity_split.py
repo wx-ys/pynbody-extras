@@ -89,12 +89,12 @@ def test_split_does_not_double_count_images_or_singular_self():
 
 def test_split_options_reject_unresolved_or_mismatched_physics():
     for options in (
-        dict(cutoff=0.51),
-        dict(split_scale=0.001),
-        dict(cutoff=0.2, tolerance=0.01),
-        dict(poisson="discrete"),
-        dict(gradient="centered"),
-        dict(cutoff=0.07),
+        {"cutoff": 0.51},
+        {"split_scale": 0.001},
+        {"cutoff": 0.2, "tolerance": 0.01},
+        {"poisson": "discrete"},
+        {"gradient": "centered"},
+        {"cutoff": 0.07},
     ):
         with pytest.raises(ValueError):
             _sample(50, KernelKind.Spline).prepare("p3m", box_size=1, **options)
@@ -103,3 +103,47 @@ def test_split_options_reject_unresolved_or_mismatched_physics():
         Gravity(g.pos, g.mass, g.softening, KernelKind.Plummer).prepare("p3m", box_size=1)
     with pytest.raises(ValueError, match="target_softening"):
         g.solve(g.pos[:1], method="p3m", box_size=1, target_softening=[0.45])
+
+
+@pytest.mark.parametrize("kind", [None, 0, 1])
+def test_tabulated_complement_matches_analytic_lattice_near_every_interval_edge(kind):
+    # Scan both sides of every nearest-polynomial boundary and across
+    # t = 6 where the exact erfc code resumes. Stay inside the taper.
+    edges = (np.arange(384) + 0.5) / 64
+    t = np.r_[edges, 6.0, 6.5]
+    t = np.concatenate((np.nextafter(t, 0.0), t, np.nextafter(t, np.inf)))
+    q = np.zeros((len(t), 3))
+    q[:, 0] = t / 5
+    src = np.zeros((1, 3))
+    h = np.array([0.037]) if kind is not None else None
+    args = (src, np.ones(1), h, kind, q, None, None, 4.0, 2, True, 5.0, 1.6)
+    ref = _native.particle_field(*args)
+    fast = _native.GravityCells(src, 4.0, 1.6).evaluate(*args)
+    for actual, exact in zip(fast, ref, strict=True):
+        np.testing.assert_allclose(actual, exact, atol=2e-15, rtol=8e-14)
+
+
+def test_wrapped_cell_distances_keep_close_coordinates_and_half_box_cut():
+    # Reduction alone maps the first two coordinates to the same floating
+    # point at one box. The unwrapped separation remains representable.
+    src = np.array([[-1.0e-18, 0.0, 0.0], [-2.0e-18, 0.0, 0.0], [0.5, 0.0, 0.0]])
+    q = np.array([[0.0, 0.0, 0.0], [0.25, 0.0, 0.0]])
+    h = np.array([1.0e-19, 1.0e-19, 0.0])
+    args = (src, np.ones(3), h, 0, q, None, None, 1.0, 1, True, 32.0, 0.5)
+    exact = _native.particle_field(*args)
+    cells = _native.GravityCells(src, 1.0, 0.5)
+    for actual, reference in zip(cells.evaluate(*args), exact, strict=True):
+        np.testing.assert_allclose(actual, reference, rtol=5e-14, atol=1e-15)
+
+
+@pytest.mark.parametrize("cut", [0.5, 0.49, 0.34, 0.19])
+def test_second_neighbour_layer_at_corners_and_cell_faces(cut):
+    g = _sample(8192, KernelKind.Spline)
+    cells = _native.GravityCells(g.pos, 1.0, cut)
+    assert cells.cells_per_axis * cut > 1
+    dx = 1.0 / cells.cells_per_axis
+    q = np.array([[0.0, 0.0, 0.0], [1.0, 1.0, 1.0], [2 * dx, dx, dx], [dx / 2, 1 - dx, 0.01]])
+    args = (g.pos, g.mass, g.softening, 1, q, None, None, 1.0, 2, True, 10 / cut, cut)
+    exact = _native.particle_field(*args)
+    for actual, reference in zip(cells.evaluate(*args), exact, strict=True):
+        np.testing.assert_allclose(actual, reference, rtol=3e-12, atol=2e-11)
