@@ -6,6 +6,8 @@ Use `from pynbodyext import viz`. A scene wraps a selected source. With a measur
 
 [Compare stellar components](../../docs/stellar_maps.md) with `viz.stellar_overview(parts)`. Use `viz.stellar_maps` for one observation, `viz.stellar_panels` for shared scales, `viz.stellar_rgb` for overlays and `viz.stellar_joint` for orbital coordinates. These calls accept measurements from the existing stellar decomposition.
 
+Compare [orbit mixtures](../../docs/schwarzschild.md), targets and residuals with `viz.orbit_panels`. Inspect candidate families, mass distributions and fit sensitivity with `viz.orbit_family_panels`, `viz.orbit_distribution` and `viz.orbit_sensitivity`.
+
 For particles, [colour and combine populations](../../docs/particle_rendering.md) with `viz.particles` or [measure finite SPH sightlines](../../docs/sph_cameras.md) with `viz.scene(gas).sph()`. See [large previews](../../docs/particle_scaling.md) and [particle motion and camera rigs](../../docs/particle_motion.md).
 
 [Explore and replay a camera](../../docs/interactive_observations.md) to compare a density map and a velocity map in linked windows. See [SPH sampling](../../docs/particle_previews.md), [threshold surfaces](../../docs/threshold_surfaces.md) and [optional GPU effects](../../docs/preview_effects.md).
