@@ -196,7 +196,10 @@ if TYPE_CHECKING:
     from pynbodyext.extensions.image_posts.transforms import Noise as Noise, Smooth as Smooth
     from pynbodyext.extensions.posts.conditional import Conditional as Conditional
     from pynbodyext.extensions.posts.kinematics import KinematicsPost as KinematicsPost
-    from pynbodyext.extensions.posts.photometry import JointPhotometry as JointPhotometry
+    from pynbodyext.extensions.posts.photometry import (
+        JointPhotometry as JointPhotometry,
+        PhotometricCalibration as PhotometricCalibration,
+    )
     from pynbodyext.extensions.profile_posts.stellar import (
         AbundanceGradient as AbundanceGradient,
         SpinAngle as SpinAngle,

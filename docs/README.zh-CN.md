@@ -24,6 +24,7 @@
 | 大尺度结构 | [宇宙网分类、潮汐各向异性与自旋对齐](cosmic_web.zh-CN.md) |
 | 丝状结构 | [提取骨架、匹配示踪物、测量剖面和输运](filaments.zh-CN.md) |
 | 暗晕外围 | [密度最陡斜率、首次远心点与粒子分解](splashback.zh-CN.md) |
+| 光度成分检出 | [在相关噪声下校准误检率、完整度与参数区间](photometric_calibration.zh-CN.md) |
 | 二维结构分解 | [联合拟合投影质量和光度，比较有限孔径与外推占比](photometric_decomposition.zh-CN.md) |
 | 模拟成像 | [光学薄 X 射线地图](xray_maps.zh-CN.md) · [拟合椭圆等光度线](isophotes.zh-CN.md) · [测量速度场椭圆](kinemetry.zh-CN.md) · [用多面板比较观测](observation_panels.zh-CN.md) |
 | 气体可视化 | [统一相机投影与有序体渲染](volume_rendering.zh-CN.md) |

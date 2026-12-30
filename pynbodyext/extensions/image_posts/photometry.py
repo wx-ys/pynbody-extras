@@ -26,7 +26,7 @@ class PhotometricDecomposition(PhotometrySettings, ImagePost[PhotometricFit], na
     kind : str, optional
         Interpret source fractions as light or mass.
     objective : str, optional
-        Auto selects Gaussian with variance and linear otherwise. Use
+        Auto selects Gaussian with known noise and linear otherwise. Use
         poisson for raw counts or asinh for softened residuals.
     surface_brightness : bool, optional
         True for densities per squared common x-axis unit.
@@ -38,6 +38,10 @@ class PhotometricDecomposition(PhotometrySettings, ImagePost[PhotometricFit], na
         True includes the pixel. Typed bins are oriented once.
     variance : scalar or array, optional
         Independent variances in squared pixel units.
+    covariance, noise_power : array or mapping, optional
+        Fixed Gaussian covariance in row-major image order or periodic
+        covariance eigenvalues in FFT order, in squared pixel units.
+        Supply one noise description, optionally by band.
     background : scalar or array, optional
         Known additive background in pixel units.
     aperture : array, optional
@@ -55,7 +59,7 @@ class PhotometricDecomposition(PhotometrySettings, ImagePost[PhotometricFit], na
     starts, seed, max_nfev : int, optional
         Trial count, random seed and nonlinear evaluation budget per trial.
     backend : str, optional
-        Auto, projected or joint least squares.
+        Auto, joint, projected or projected_jacobian least squares.
 
     Returns
     -------

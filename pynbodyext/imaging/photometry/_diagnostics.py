@@ -35,6 +35,9 @@ def fingerprint(problem: Problem, kind: str) -> str:
             sorted(im.conversion_context.items()),
         )
         digest.update(repr(meta).encode())
+        if band.noise is not None:
+            info = band.noise.info
+            digest.update(f"{info['method']}:{info['digest']}".encode())
         if grid.psf_oversample > 1:
             digest.update(f"psf_oversample={grid.psf_oversample}".encode())
         for a in (im.x_edges, im.y_edges, band.valid, band.data, band.background, band.sigma, grid.kernel):
@@ -49,6 +52,7 @@ def fingerprint(problem: Problem, kind: str) -> str:
 def _likelihood(problem: Problem, result: Solution) -> float | None:
     if problem.bands[0].objective == "gaussian":
         constant = sum(float(np.log(b.sigma).sum()) for b in problem.bands if b.sigma is not None)
+        constant += 0.5 * sum(b.noise.logdet for b in problem.bands if b.noise is not None)
         return -0.5 * (result.score + problem.n * np.log(2 * np.pi)) - constant
     if problem.bands[0].objective == "poisson":
         data = np.concatenate([b.data for b in problem.bands])
@@ -78,9 +82,13 @@ def _apertures(problem: Problem, x: np.ndarray) -> dict[str, np.ndarray]:
 
 def _jacobian(problem: Problem, x: np.ndarray) -> tuple[np.ndarray, dict[str, np.ndarray]]:
     """Differentiate the full problem, restoring all projected flux columns."""
+    if problem.accelerated:
+        from ._projection import full
+
+        return full(problem, x)
     p = problem.params
     poisson = problem.bands[0].objective == "poisson"
-    j = np.empty((problem.n, len(x)))
+    j = np.empty((problem.rows, len(x)))
     aperture = {b.name: np.zeros((len(problem.parts), len(x))) for b in problem.bands}
     for i, value in enumerate(x):
         step = np.cbrt(np.finfo(float).eps) * max(1.0, min(10.0, abs(value)))
@@ -107,8 +115,17 @@ def _uncertainty(problem: Problem, result: Solution, flags: list[str]) -> tuple[
     active = (x - p.low < 1e-5) | (p.high - x < 1e-5)
     if np.any(active):
         flags.append("at_bound")
-    j, aperture = _jacobian(problem, x)
-    _, singular, vt = np.linalg.svd(j, full_matrices=False)
+    try:
+        j, aperture = _jacobian(problem, x)
+        _, singular, vt = np.linalg.svd(j, full_matrices=False)
+        if not np.all(np.isfinite(singular)):
+            raise FloatingPointError("Nonfinite curvature.")
+    except (np.linalg.LinAlgError, FloatingPointError):
+        # The objective has already been evaluated. Keep that measurement,
+        # but certify no free directions or aperture errors on this draw.
+        flags.append("uncertainty_unavailable")
+        singular, vt = np.empty(0), np.empty((0, n))
+        aperture = {b.name: np.full((len(problem.parts), n), np.nan) for b in problem.bands}
     rank = int(np.count_nonzero(singular > singular.max(initial=0) * 1e-8))
     condition = 1.0 if not n else np.inf
     cov = np.full((n, n), np.nan)
@@ -117,9 +134,9 @@ def _uncertainty(problem: Problem, result: Solution, flags: list[str]) -> tuple[
     # singular vectors when there are fewer pixels than free parameters.
     lost = 1 - np.sum(vt[:rank] ** 2, axis=0)
     unresolved = {k for k, v in zip(p.names, lost, strict=True) if v > 1e-10}
-    if rank < n:
+    if rank < n and "uncertainty_unavailable" not in flags:
         flags.append("rank_deficient")
-    elif n:
+    elif rank:
         condition = float(singular[0] / singular[-1])
         if condition > 1e5:
             flags.append("ill_conditioned")
