@@ -137,6 +137,10 @@ assert screened.matched.count == 1 and pair.matrix().matched.count == 2
 
 `step.matrix("guiding_radius")` 和 `step.matrix("radius")` 的行是早期分箱，列是晚期分箱。分箱含左边界，最后一箱还含右边界。每张表都保留 `count`、`mass_before` 和 `mass_after`。`probability()` 只在**已匹配、有效且位于范围内**的目标上归一化。空行保留 NaN。范围内的总和加上 `outside` 与 `invalid` 应还原 `matched`。未匹配的 ID 另行核算。
 
+比较长时段时，用 `span = h.compare(start, stop)` 和 `span.matrix()` 直接匹配首尾。若要求每个已记录时刻都观测到该恒星，使用 `span.matrix(ids=span.shared_ids[span.continuous])`。中间时刻的数值有效性和半径范围仍需另查。采样稀疏时，恒星可能在两次观测之间离开孔径又返回。
+
+演化模型可以规定环间交换的概率（[Chen 等 2023](https://doi.org/10.1093/mnras/stad1568)）。若用实测的相邻条件概率表连乘来预测长时段的迁移，就假设当前分箱已经包含预测下一步所需的全部历史信息。例如四颗等质量恒星起初每箱两颗，中间时刻两箱各有一颗去了另一箱，末态四颗都回到原箱。两张相邻概率表的每个去向各占 50%，连乘仍为 50%。按 ID 直接匹配得到的对角线概率却是 100%。两种算法给出的末态分箱总质量完全相同。
+
 要比较 3 kpc 内外的质量变化，把分界放在箱边，分箱范围须覆盖两端。两个方向都采用初始质量。这里小于 3 kpc 的半径对应索引为 0 的行或列。
 
 ```python

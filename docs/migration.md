@@ -137,6 +137,10 @@ Inspect `fixed`, `tilted` and `epoch` separately. Each fitted view records its `
 
 `step.matrix("guiding_radius")` and `step.matrix("radius")` have early rows and late columns. Bins include the left edge and the very last right edge. Each table retains `count`, `mass_before` and `mass_after`. `probability()` conditions on **matched, valid, in-range** destinations. Empty rows are NaN. Add `outside` and `invalid` to the in-range totals to recover `matched`. Compare unmatched IDs separately.
 
+For a longer baseline, use `span = h.compare(start, stop)` and `span.matrix()`. To require a detection at every recorded epoch in the span, use `span.matrix(ids=span.shared_ids[span.continuous])`. Check intermediate validity and radial limits separately. With sparse observations a star can leave the aperture and return unseen.
+
+A model can prescribe exchange probabilities between rings ([Chen et al. 2023](https://doi.org/10.1093/mnras/stad1568)). Using a product of measured adjacent tables to predict a long interval assumes that the current bin captures all the history needed for the next step. Consider four equal-mass stars, two in each bin. At the middle observation one from each pair has switched bins. At the end all four are back in their original bins. Both adjacent tables give 50% in each destination. Their product also gives 50%, even though direct ID matching gives 100% on the diagonal. The final mass in each bin agrees either way.
+
 To compare the two sides of 3 kpc, place the cut on a bin edge and include both endpoints in the table. Use initial masses for both directions. Here the rows and columns below 3 kpc have index 0.
 
 ```python

@@ -72,6 +72,29 @@ def pair():
     return measure(a, b)
 
 
+@pytest.mark.parametrize("coordinate", ["radius", "guiding_radius"])
+def test_endpoint_matrix_matches_original_ids_after_bins_mix(coordinate):
+    history = radial_migration(
+        {
+            1: stars([0, 1, 2, 3], [1, 2, 4, 5]),
+            2: stars([0, 2, 1, 3], [1, 2, 4, 5]),
+            3: stars([3, 2, 1, 0], [5, 4, 2, 1]),
+        },
+        edges=[0, 3, 6],
+        times_gyr={1: 1, 2: 2, 3: 3},
+    )
+    span = history.compare(1, 3)
+    assert span.continuous.all()
+    ids = span.shared_ids[span.continuous]
+    direct = span.matrix(coordinate, ids=ids).probability("mass_before")
+    first, last = [step.matrix(coordinate, ids=ids).probability("mass_before") for step in history.intervals]
+    product = first @ last
+    np.testing.assert_array_equal(direct, np.eye(2))
+    np.testing.assert_array_equal(product, np.full((2, 2), 0.5))
+    # The two equal initial bin masses give the same final histogram in both calculations.
+    np.testing.assert_array_equal([2, 2] @ direct, [2, 2] @ product)
+
+
 def test_matching_births_counterrotation_matrices_and_extensive_budgets(pair):
     step = pair.intervals[0]
     assert step.shared_ids.dtype == np.uint64
