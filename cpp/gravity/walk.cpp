@@ -76,7 +76,7 @@ WalkCounts point_walk(const Octree& tree, Vec3View points, ParticleTargets targe
                     if (cell.opening_size2 < opt.theta*opt.theta*r*r &&
                         opt.expandable(r,cell.radius,tree.kernel,lo,hi)) {
                         cartesian::interact(derivatives,tree,idx,d,tree.kernel == KernelKind::Plummer ? hi*hi : 0.,
-                                             opt.split.alpha,order,true,tidal);
+                                             opt.split.alpha,order,cartesian::Receiver::TreePoint,tidal);
                         ++counts.far;
                         idx = next;
                     } else {

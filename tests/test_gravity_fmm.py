@@ -11,7 +11,7 @@ from pynbodyext.gravity import Gravity, KernelKind
 ALL = ("potential", "acceleration", "tidal")
 
 
-def _cloud(n=1152, law=KernelKind.Spline):
+def _cloud(n=1152, law=KernelKind.Spline, **options):
     rng = np.random.default_rng(8271)
     x = rng.random((n, 3))
     x[: n // 2] = rng.normal([0.98, 0.36, 0.53], 0.024, (n // 2, 3))
@@ -22,7 +22,7 @@ def _cloud(n=1152, law=KernelKind.Spline):
         h = rng.uniform(0.001, 0.012, n)
     if law == KernelKind.Plummer:
         h = 0.012
-    return Gravity(x, m / m.sum(), h, law)
+    return Gravity(x, m / m.sum(), h, law, **options)
 
 
 def _relative(result, ref):
@@ -307,3 +307,59 @@ def test_periodic_translation_keeps_the_same_receivers_and_batching_converges(me
     b = single.evaluate(q[[2, 4, 0]], quantities=ALL)
     for k in ALL:
         np.testing.assert_array_equal(getattr(a, k)[[2, 4, 0]], getattr(b, k))
+
+
+@pytest.mark.parametrize(("method", "reference"), [("fmm", "direct"), ("fmm_ewald", "ewald"), ("fmmpm", "p3m")])
+def test_external_leaf_capacity_reuses_sources_and_keeps_mutual_self_results(method, reference):
+    rng = np.random.default_rng(214)
+    g = _cloud(512)
+    rows = np.r_[np.arange(12), 9, -np.ones(51, dtype=np.int64)]
+    points = rng.random((len(rows), 3))
+    points[rows >= 0] = g.pos[rows[rows >= 0]]
+    kw = {
+        "positions": points,
+        "quantities": ALL,
+        "source_indices": rows,
+        "target_softening": rng.uniform(0.001, 0.02, len(rows)),
+    }
+    options = {} if method == "fmm" else {"box_size": 1.0}
+    if reference == "p3m":
+        options.update(mesh=32, assignment="pcs")
+    ref = g.solve(method=reference, **kw, **options)
+    settings = dict(theta=0.32, multipole_order=5, leaf_capacity=9, threads=2, **options)
+    base = g.prepare(method, **settings)
+    tight = g.prepare(method, target_leaf_capacity=1, **settings)
+    r0, r1 = base.evaluate(**kw), tight.evaluate(**kw)
+    assert r0.diagnostics["target_leaf_capacity"] == r1.diagnostics["leaf_capacity"] == 9
+    assert r1.diagnostics["target_leaf_capacity"] == 1
+    assert r1.diagnostics["l2l"] > r0.diagnostics["l2l"]
+    assert r1.diagnostics["l2p"] == len(rows)
+    for result in r0, r1:
+        np.testing.assert_array_less(_relative(result, ref), [0.0001, 0.001, 0.005])
+    a, b = base.evaluate(quantities=ALL), tight.evaluate(quantities=ALL)
+    assert b.diagnostics["target_leaf_capacity"] == 9
+    assert b.diagnostics["symmetric_walk"]
+    again = tight.evaluate(**kw)
+    for name in ALL:
+        np.testing.assert_array_equal(getattr(a, name), getattr(b, name))
+        np.testing.assert_array_equal(getattr(r1, name), getattr(again, name))
+
+
+def test_target_leaf_capacity_is_per_external_batch_and_is_validated():
+    g = _cloud(416, multipole_order=5)
+    for invalid in (False, 0, -1, 0.5, 2**32):
+        with pytest.raises(ValueError, match="target_leaf_capacity"):
+            g.prepare("fmm", target_leaf_capacity=invalid)
+    for method in "tree", "direct", "treepm", "ewald":
+        options = {"box_size": 1.0} if method in ("ewald", "treepm") else {}
+        with pytest.raises(ValueError, match="target_leaf_capacity"):
+            g.prepare(method, target_leaf_capacity=1, **options)
+    field = g.prepare("fmm", target_leaf_capacity=np.int64(2), block_size=100, theta=0.4, multipole_order=5)
+    other = g.prepare("fmm", leaf_capacity=8, multipole_order=5)
+    assert field.backend.tree is other.backend.tree
+    r = field.evaluate(quantities=ALL)
+    assert r.diagnostics["target_leaf_capacity"] == 2
+    assert r.diagnostics["self_query"] and not r.diagnostics["symmetric_walk"]
+    assert r.diagnostics["l2p"] == len(g.pos)
+    ref = g.solve(method="direct", quantities=ALL)
+    np.testing.assert_array_less(_relative(r, ref), [0.0002, 0.002, 0.01])

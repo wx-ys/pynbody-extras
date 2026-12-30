@@ -343,7 +343,10 @@ PYBIND11_MODULE(_native, m) {
             else ewald_real(sources, targets, meta, {box, alpha, cutoff}, out, compensated);
         });
     };
-    m.def("walk_field",&walk_field);
+    m.def("walk_field",walk_field,py::arg("tree"),py::arg("points"),py::arg("rows"),py::arg("lengths"),
+          py::arg("threads"),py::arg("tidal"),py::arg("theta"),py::arg("box"),py::arg("alpha"),
+          py::arg("cutoff"),py::arg("taper"),py::arg("dual"),py::arg("self"),py::arg("rtol"),
+          py::arg("atol"),py::arg("bounded"),py::arg("target_leaf_capacity")=0);
     m.def("particle_field", particle_field, py::arg("sources"),py::arg("masses"),py::arg("softenings"),
           py::arg("kernel"),py::arg("points"),py::arg("rows"),py::arg("lengths"),py::arg("box"),
           py::arg("threads"),py::arg("tidal"),py::arg("alpha"),py::arg("cutoff"),py::arg("compensated")=false);

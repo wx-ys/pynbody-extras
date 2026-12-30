@@ -31,7 +31,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from _peak import peak_mib
 
-from pynbodyext.kernels.gravity_options import EWALD, EXPANSIONS, HYBRID, ISOLATED, MESH, PERIODIC
+from pynbodyext.kernels.gravity_options import EWALD, EXPANSIONS, FMM, HYBRID, ISOLATED, MESH, PERIODIC
 
 _METHODS = (*ISOLATED, *PERIODIC)
 
@@ -213,12 +213,13 @@ def worker(spec):
 def configurations(args, method):
     tree = method == "tree" or method in EXPANSIONS
     splits = args.scales if method in HYBRID or method in EWALD else [None]
-    for threads, theta, order, mesh, scale in itertools.product(
+    for threads, theta, order, mesh, scale, capacity in itertools.product(
         args.threads,
         args.theta if tree else [None],
         args.orders if tree else [None],
         args.mesh if method in MESH else [None],
         splits,
+        args.target_capacity if method in FMM else [None],
     ):
         options = {"method": method, "threads": threads}
         if args.block_size is not None:
@@ -227,6 +228,8 @@ def configurations(args, method):
             options["box_size"] = 1.0
         if tree:
             options.update(theta=theta, multipole_order=order, leaf_capacity=args.capacity)
+        if capacity is not None:
+            options["target_leaf_capacity"] = capacity
         if mesh is not None:
             options.update(mesh=mesh, assignment=args.assignment, interlace=args.interlace)
             if args.fft_workers is not None:
@@ -313,6 +316,13 @@ def _arguments():
     )
     parser.add_argument("--fft-workers", type=int, help="Override the FFT worker count for each mesh solver")
     parser.add_argument("--capacity", type=int, default=8)
+    parser.add_argument(
+        "--target-capacity",
+        type=int,
+        nargs="+",
+        default=[None],
+        help="FMM receiver leaf capacities for external batches",
+    )
     parser.add_argument("--threads", nargs="+", type=int, default=[1])
     parser.add_argument("--mesh", nargs="+", type=int, default=[64])
     parser.add_argument("--assignment", choices=["ngp", "cic", "tsc", "pcs"], default="pcs")
@@ -364,6 +374,8 @@ def main():
         parser.error("Use --kernel No to include PM. Mesh-only results have a separate force model.")
     if args.mixed and (args.kernel == "No" or (args.kernel == "Plummer" and set(args.methods).intersection(HYBRID))):
         parser.error("Choose a compatible mixed softening law and solver family.")
+    if any(n is not None and n < 1 for n in args.target_capacity):
+        parser.error("Receiver leaf capacities must be positive.")
     if args.fft_workers is not None and args.fft_workers < 1:
         parser.error("FFT worker count must be positive.")
     if args.error_policy == "bounded" and not (args.rtol or args.atol):

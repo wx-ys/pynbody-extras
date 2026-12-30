@@ -65,6 +65,9 @@ and a change to the default boundary or physical definition of binding.
   FMM with a mesh and with periodic sums without a mesh. Test periodic
   translations at fixed receiver geometry. Assess changes of target
   batching against the reference and document a fixed-centre option.
+  Allow an independent target leaf capacity for sparse external probes.
+  Preserve the source tree and unblocked self results. Verify reduced
+  translations against full local expansions at a singleton receiver.
 - [ ] Integrate torque, binding, rotation curves, fixed fields and orbits.
   Test recipe identity, optional extension loading, examples and both
   language guides. Record a native decision for human review.

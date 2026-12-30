@@ -38,6 +38,18 @@ def test_storage_experiments_preserve_masses_lengths_and_target_rows(reports, di
         assert xx.flags.f_contiguous if layout == "columns" else xx.flags.c_contiguous
 
 
+def test_receiver_capacity_sweep_only_duplicates_dual_tree_cases(reports):
+    solver, _ = reports
+    args = solver["_arguments"]().parse_args(["--capacity", "7", "--target-capacity", "1", "3"])
+    for method in ("fmm", "fmm_ewald", "fmmpm"):
+        settings = list(solver["configurations"](args, method))
+        assert [s["target_leaf_capacity"] for s in settings] == [1, 3]
+        assert all(s["leaf_capacity"] == 7 for s in settings)
+    for method in ("tree", "direct", "treepm", "p3m", "pm", "ewald", "tree_ewald"):
+        (only,) = solver["configurations"](args, method)
+        assert "target_leaf_capacity" not in only
+
+
 def test_uncertain_relative_errors_do_not_define_a_lattice_front(reports):
     solver, _ = reports
     stats = solver["error"]({"acceleration": [[1e-13, 0, 0]]}, {"acceleration": [[1e-19, 0, 0]]})["acceleration"]

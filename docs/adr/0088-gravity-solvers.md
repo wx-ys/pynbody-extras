@@ -88,6 +88,14 @@ stores structure factors and uses conjugate symmetry and trigonometric
 recurrences for consecutive modes. Retain the independent direct real
 image sum and vary both truncation radii when checking convergence.
 
+Keep the original tree on both sides of an unblocked self interaction.
+An external batch may have fewer points and a different density. Its leaf
+capacity can be tuned independently to reduce the number of close pairs.
+For an individual receiver with unit weight, the expansion centre equals
+the target exactly. Only rows through derivative order one or two contribute
+there. Retain the full degree of the source for the potential. A single
+leaf per point still permits shared expansions on parent nodes.
+
 For isolated FMM let $r$ be the distance between expansion centres, $R$
 the sum of the two enclosing radii and $q=R/r<1$. For a total degree $p$
 the force remainder bound from [Dehnen (2014), equation 10](https://arxiv.org/abs/1405.2255)

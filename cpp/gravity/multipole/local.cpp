@@ -20,7 +20,7 @@ inline double row(const Coefficients& u, const Local& d, std::index_sequence<A..
     return value;
 }
 
-enum class Map { Cell, M2P, L2P };
+enum class Map { Cell, M2P, Sample };
 
 template<int P, Map Kind, size_t... B>
 inline void contract(Local& out, const Coefficients& u, const Local& d, std::index_sequence<B...>) {
@@ -75,11 +75,14 @@ inline Coefficients signed_moment(const Octree& tree, size_t node, int p) {
 } // namespace
 
 void interact(Local& sink, const Octree& sources, size_t node, Vec3 displacement,
-              double h2, double alpha, int order, bool point, bool tidal) {
+              double h2, double alpha, int order, Receiver receiver, bool tidal) {
     const auto m = signed_moment(sources,node,order);
     const auto d = derivatives(displacement,h2,alpha,order);
-    if (point) translate<Map::M2P>(sink,m,d,order,tidal);
-    else translate<Map::Cell>(sink,m,d,order);
+    switch (receiver) {
+        case Receiver::Cell: return translate<Map::Cell>(sink,m,d,order);
+        case Receiver::Centre: return translate<Map::Sample>(sink,m,d,order,tidal);
+        case Receiver::TreePoint: return translate<Map::M2P>(sink,m,d,order,tidal);
+    }
 }
 
 void descend(Local& child, const Local& parent, Vec3 offset, int order) {
@@ -97,7 +100,7 @@ void add_point(Field& value, const Local& d, bool tidal) {
 
 void evaluate(Field& value, const Local& local, Vec3 offset, int order, bool tidal) {
     Local point{};
-    translate<Map::L2P>(point,monomials(offset,order),local,order,tidal);
+    translate<Map::Sample>(point,monomials(offset,order),local,order,tidal);
     add_point(value,point,tidal);
 }
 

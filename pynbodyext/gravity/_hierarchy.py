@@ -46,6 +46,7 @@ class Hierarchy:
         order: int,
         *,
         dual: bool,
+        target_capacity: int,
         rtol: float,
         atol: float,
         bounded: bool,
@@ -54,6 +55,7 @@ class Hierarchy:
             raise ValueError("Bounded acceptance requires a positive rtol or atol.")
         self.bounded = bounded
         self.dual = dual
+        self.target_capacity = target_capacity
         self.rtol = rtol
         self.atol = atol
         self.box = box
@@ -72,6 +74,7 @@ class Hierarchy:
 
         if dual:
             self.diagnostics.update(
+                target_leaf_capacity=target_capacity,
                 rtol=rtol,
                 atol=atol,
                 acceptance="bounded" if bounded else "local_force" if rtol or atol else "geometric",
@@ -104,12 +107,15 @@ class Hierarchy:
             self.rtol,
             self.atol,
             self.bounded,
+            self.target_capacity,
         )
         if self.dual:
             diagnostics["m2l"] = diagnostics.get("m2l", 0) + far
             diagnostics["l2l"] = diagnostics.get("l2l", 0) + shifts
             diagnostics["l2p"] = diagnostics.get("l2p", 0) + evaluated
             diagnostics["symmetric_walk"] = targets.internal
+            if targets.internal:
+                diagnostics["target_leaf_capacity"] = self.diagnostics["leaf_capacity"]
             if self.bounded:
                 diagnostics["max_acceleration_bound"] = max(bound, diagnostics.get("max_acceleration_bound", 0.0))
                 diagnostics["refinements"] = int(refined) + diagnostics.get("refinements", 0)

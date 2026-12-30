@@ -638,6 +638,24 @@ static void test_dual_tree() {
         total += std::sqrt(norm2(f));
     }
     CHECK(std::sqrt(norm2(net)) < 1e-14*total);
+    // Verify every retained derivative against full M2L. The singleton
+    // receiver can drop unused rows but never degree-p source moments.
+    using namespace cartesian;
+    for (int order = 2; order <= 5; ++order) {
+        const auto src = Octree::build(x,masses.data(),4,order);
+        for (double alpha : {0.0, 0.19}) {
+            for (bool tidal : {false, true}) {
+                Local cell{}, singleton{};
+                const Vec3 offset{4.5,2.7,-1.25};
+                interact(cell,src,0,offset,0.03,alpha,order,Receiver::Cell,tidal);
+                interact(singleton,src,0,offset,0.03,alpha,order,Receiver::Centre,tidal);
+                for (int i = 0; i < count(tidal ? 2 : 1); ++i)
+                    CHECK_NEAR(singleton[i],cell[i],1e-15);
+                for (int i = count(tidal ? 2 : 1); i < count(order); ++i)
+                    CHECK(singleton[i] == 0.0);
+            }
+        }
+    }
 }
 
 static void test_mesh_curve() {

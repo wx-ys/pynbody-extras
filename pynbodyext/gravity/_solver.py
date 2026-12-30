@@ -160,6 +160,15 @@ def _compensated(method: str, summation: str) -> bool:
     return summation == "compensated"
 
 
+def _leaf_capacities(method: str, default: int, source: int | None, target: int | None) -> tuple[int, int]:
+    capacity = integer(default if source is None else source, "leaf_capacity", 1)
+    if target is None:
+        return capacity, capacity
+    if method not in FMM:
+        raise ValueError("target_leaf_capacity requires a dual-tree FMM method.")
+    return capacity, integer(target, "target_leaf_capacity", 1)
+
+
 class GravityField:
     """Prepared solver for one set of sources and numerical choices.
 
@@ -185,6 +194,7 @@ class GravityField:
         block_size: int | None = None,
         theta: float = 0.7,
         leaf_capacity: int | None = None,
+        target_leaf_capacity: int | None = None,
         multipole_order: int | None = None,
         split_scale: float | None = None,
         tolerance: float | None = None,
@@ -213,7 +223,9 @@ class GravityField:
         self.block_size = None if block_size is None else integer(block_size, "block_size", 1)
         self.theta = scalar(theta, "theta")
         defaults = gravity.tree_options
-        capacity = integer(defaults.leaf_capacity if leaf_capacity is None else leaf_capacity, "leaf_capacity", 1)
+        capacity, target_capacity = _leaf_capacities(
+            method, defaults.leaf_capacity, leaf_capacity, target_leaf_capacity
+        )
         order = integer(
             defaults.multipole_order if multipole_order is None else multipole_order, "multipole_order", 0, 5
         )
@@ -242,6 +254,7 @@ class GravityField:
                 capacity,
                 order,
                 dual=method in FMM,
+                target_capacity=target_capacity,
                 bounded=error_policy == "bounded",
                 rtol=0.0 if rtol is None else scalar(rtol, "rtol"),
                 atol=0.0 if atol is None else scalar(atol, "atol"),

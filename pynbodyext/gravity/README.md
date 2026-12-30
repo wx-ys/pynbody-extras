@@ -152,6 +152,14 @@ set `block_size=1` for external queries, at extra call cost. Check tidal
 errors separately as second derivatives lose two orders. Check `symmetric_walk`,
 `p2p`, `m2l`, `l2l` and `l2p`. A one-sided walk reports `m2p` when used.
 
+For sparse external probes try `target_leaf_capacity=1` or `2` with
+`fmm`, `fmm_ewald` or `fmmpm`. This controls only the separate receiver
+tree. It defaults to `leaf_capacity`. The result reports the effective
+capacity, including the original source capacity for an unblocked self
+query. Smaller leaves can reduce direct pairs but increase translations
+and change the error. Parent cells still share local polynomials.
+Compare the same probes against a reference before choosing a value.
+
 For isolated `fmm`, positive `rtol` or `atol` adds an acceptance test to
 the geometric one. Default `error_policy="local"` compares each interaction
 with a preliminary force scale. For a conservative bound choose

@@ -560,3 +560,29 @@
 - Files: paired decision, solver guide, maintenance and work item, FMM tests.
 - Env: Windows, Python 3.11, synthetic regression data. A separate local
   component experiment verified shard counts before selecting sources.
+
+## 2026-12-30 — Codex, separate FMM receivers
+
+- State: in-progress
+- Done: added an optional external receiver capacity to the existing
+  hierarchy. Unblocked self queries retain the same source tree in both
+  directions. Singleton M2L retains all source orders and only the local
+  rows needed at the centre. Added a receiver sweep to the benchmark driver.
+- Next: break the refinement import cycle and complete the contract of
+  the physical particle callback, then repeat integration checks.
+- Commands: the C++17 standalone checks passed with and without OpenMP.
+  The staged native library passed 487 gravity tests. An alternating
+  same-process comparison returned elementwise identical values with
+  full and reduced singleton rows. The synthetic sparse periodic pilot
+  reduced 24.7 million direct pairs to 3.25 million. Dense queries saw
+  little benefit or regressions. Retain the original default.
+- Failing tests: the initial cache assertion configured a non-default
+  order and expected a cached tree. Set the source default explicitly.
+  First fast suite had three failures in 9,846 tests. The sandboxed
+  local Git clone failed as noted above. Two independent package failures
+  involve the missing related API entry and the new deferred cycle.
+  The inventory check also ran during edits and needs regeneration.
+- Blockers: human review of ADR-088 pending.
+- Files: FMM, Cartesian translations, native adapter, prepared hierarchy,
+  receiver tests, benchmark driver and paired solver guides.
+- Env: Windows, MSVC 14.44, Python 3.11. Only synthetic timings recorded.

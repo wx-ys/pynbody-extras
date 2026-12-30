@@ -13,6 +13,7 @@ namespace gravity {
 namespace {
 
 using cartesian::Local;
+using cartesian::Receiver;
 
 // Reduce a lower estimate per particle to all of its ancestors. In the
 // corrective sweep the previous absolute error bounds certify the floor.
@@ -119,7 +120,11 @@ class DualTree {
         const double hi = std::max(node_max(sink,a),node_max(source,b));
         if (opt.expandable(r,radius,source.kernel,lo,hi) && accurate(a,b,radius,r)) {
             const double h2 = source.kernel == KernelKind::Plummer ? hi*hi : 0.0;
-            cartesian::interact(local,source,b,d,h2,opt.split.alpha,order,false,tidal);
+            // The external tree uses unit weights. A single point's
+            // centre is exactly its position, with no child translations.
+            const bool centred = !self && target.population == 1 && !target.children;
+            cartesian::interact(local,source,b,d,h2,opt.split.alpha,order,
+                                centred ? Receiver::Centre : Receiver::Cell,tidal);
             ++counts.far;
             return;
         }
@@ -246,7 +251,7 @@ private:
 } // namespace
 
 WalkCounts multipole_walk(const Octree& sources, Vec3View points, ParticleTargets targets,
-                          WalkOptions options, FieldOutput out, bool self) {
+                          WalkOptions options, FieldOutput out, bool self, size_t target_capacity) {
     options.check();
     if (sources.multipole_order < 2 || sources.multipole_order > 5 || !sources.multipoles)
         throw std::invalid_argument("FMM requires source moments of order 2 to 5");
@@ -264,8 +269,9 @@ WalkCounts multipole_walk(const Octree& sources, Vec3View points, ParticleTarget
     if (targets.softenings) lengths.emplace(targets.softenings,targets.softenings+points.size());
     // Reuse subdivision, bounding spheres and length extrema. The receiver
     // tree needs no multipoles and does not change the fixed source tree.
+    if (target_capacity == 0) target_capacity = sources.leaf_capacity;
     auto sink = Octree::from_owned(std::move(positions),std::nullopt,std::move(lengths),
-                                   sources.leaf_capacity,0,sources.kernel);
+                                   target_capacity,0,sources.kernel);
     sink.build_mass_payload();
     return DualTree(sources,sink,targets,options,out).run();
 }
