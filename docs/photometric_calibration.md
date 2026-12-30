@@ -73,9 +73,12 @@ flags, acceptance tests and selection among all candidates.
 | `validation_null=other` | Hold the training threshold fixed and test an independent control population, for example a different depth or an unmodelled host. |
 
 Keep training and test objects independent. Separate galaxies before
-constructing crops, projections or repeated observations of each one. A
-sequence split cannot establish this independence for you. The default
-plug-in null conditions on estimated nuisance parameters. Its rank can be
+constructing crops, projections or repeated observations of each one.
+For realized controls the code rejects reuse of the same detector array
+in training and the observation or either test arm, even inside a band
+mapping. This identity check cannot recognize copies, overlapping views or
+related targets. A noiseless mean can be reused with independent draws.
+The default plug-in null conditions on estimated nuisance parameters. Its rank can be
 approximate even if the fitted family is correct. Use true nulls, external
 controls or nuisance grids to measure transfer. A comparison of different
 sky or PSF assumptions requires a fresh analysis with the corresponding

@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass, field, replace
 from typing import TYPE_CHECKING, Any
+from weakref import WeakValueDictionary
 
 import numpy as np
 from scipy.special import ndtri
@@ -12,6 +13,7 @@ from scipy.special import ndtri
 from pynbodyext.util._integers import as_integer
 
 from ._bootstrap import displacement, estimates
+from ._data import detectors
 from ._model import number
 from ._statistics import Rate, Threshold, probability, rate
 from .experiments import Experiment, accepted, prediction, repeated
@@ -361,6 +363,19 @@ class _Trials:
     workers: int
     confidence: float
     level: float
+    _training: WeakValueDictionary[int, np.ndarray] = field(default_factory=WeakValueDictionary, init=False)
+
+    def _check_control(self, images: Images, *, training: bool) -> None:
+        """Reject shared realizations without rereading or pinning a lazy sequence."""
+        for band in detectors(images).values():
+            pixels = band.data
+            if training:
+                overlap = any(pixels is observed.data for observed in self.search.experiment.images.values())
+                self._training[id(pixels)] = pixels
+            else:
+                overlap = id(pixels) in self._training
+            if overlap:
+                raise ValueError("Use distinct realized images for threshold training and evaluation.")
 
     def evaluate(
         self, source: Source, stream: int, count: int, threshold: Threshold | None, offset: int = 0
@@ -370,7 +385,7 @@ class _Trials:
         if isinstance(source, Sequence) and len(source) < offset + count:
             raise ValueError("Supply distinct realized controls for the entire training and held-out samples.")
 
-        def run(i: int) -> tuple[Draw, dict[tuple[str, str], tuple[float | None, bool | None]]]:
+        def run(i: int) -> tuple[Draw, dict[tuple[str, str], tuple[float | None, bool | None]], Images | None]:
             recipe, noise = np.random.SeedSequence(self.seed, spawn_key=(stream, i)).spawn(2)
             item = (
                 source[offset + i]
@@ -379,23 +394,26 @@ class _Trials:
             )
             image = item.image if isinstance(item, Injection) else item
             truth = item.truth if isinstance(item, Injection) else {}
-            if not isinstance(source, Sequence):
+            control = image if isinstance(source, Sequence) else None
+            if control is None:
                 image = experiment.sample(image, np.random.default_rng(noise), self.seed, offset + i)
             draw, fits = self.search.measure(image)
             if threshold is None:
-                return draw, {}
+                return draw, {}, control
             draw = replace(draw, status=threshold.decide(draw.statistic))
-            return draw, _errors(fits, draw.failed, truth, critical)
+            return draw, _errors(fits, draw.failed, truth, critical), control
 
         draws = []
         measurements: dict[tuple[str, str], list[tuple[float | None, bool | None]]] = {}
-        for draw, errors in repeated(run, count, self.workers):
+        for draw, errors, control in repeated(run, count, self.workers):
+            if control is not None:
+                self._check_control(control, training=threshold is None)
             draws.append(draw)
             for key, value in errors.items():
                 measurements.setdefault(key, []).append(value)
         parameters: dict[str, dict[str, Recovery]] = {}
-        for (model, field), pairs in sorted(measurements.items()):
-            parameters.setdefault(model, {})[field] = _recovery(pairs, self.confidence)
+        for (model, parameter), pairs in sorted(measurements.items()):
+            parameters.setdefault(model, {})[parameter] = _recovery(pairs, self.confidence)
         yes = sum(d.status == "detected" for d in draws)
         no = sum(d.status == "not_detected" for d in draws)
         return Evaluation(tuple(draws), parameters, rate(yes, no, count, self.confidence))
@@ -518,6 +536,8 @@ def calibrate(
     experiment = Experiment(image, models, options, settings, fit_seed, noise)
     if len(models) < 2 or reference not in models:
         raise ValueError("Include a named reference and at least one alternative.")
+    if isinstance(null, Sequence) and null is validation_null:
+        raise ValueError("Use distinct control sequences or omit validation_null to split the sample.")
     search = _Search(experiment, reference, statistic, accept)
     observed, fits = search.measure(image)
     trials = _Trials(search, seed, workers, confidence, level)
@@ -531,8 +551,6 @@ def calibrate(
         training = trials.evaluate(null, 0, train, None).draws
     threshold = Threshold((r.statistic for r in training), alpha, confidence)
     if validation_null is not None:
-        if isinstance(null, Sequence) and null is validation_null:
-            raise ValueError("Use distinct control sequences or omit validation_null to split the sample.")
         controls = trials.evaluate(validation_null, 1, draws, threshold)
     elif null is not None:
         controls = trials.evaluate(null, 1, draws, threshold, train)

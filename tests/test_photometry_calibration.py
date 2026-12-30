@@ -288,6 +288,51 @@ def test_shifted_heldout_population_never_changes_training_or_observed_statistic
         calibrate(detector(3), models, null=clean, validation_null=clean, train=9, draws=4, alpha=0.2, **settings)
 
 
+@pytest.mark.parametrize("alias", ["observed", "split", "validation", "alternative"])
+def test_realized_training_images_cannot_leak_across_external_splits(alias):
+    models, settings = hypotheses()
+    controls = [detector(i) for i in range(6)]
+    sample = controls[1]
+    observed = sample if alias == "observed" else detector(9)
+    options = {"null": controls}
+    if alias == "split":
+        controls[-1] = sample
+    elif alias == "validation":
+        options["validation_null"] = controls[1:3]
+    elif alias == "alternative":
+        options["alternative"] = [Injection(sample, {}), detector()]
+    with pytest.raises(ValueError, match="distinct"):
+        calibrate(observed, models, train=4, draws=2, alpha=0.2, **settings, **options)
+
+
+def test_external_images_are_read_only_once_and_in_their_assigned_stream():
+    from collections import Counter
+
+    class Controls(list):
+        def __getitem__(self, index):
+            reads.append(index)
+            return super().__getitem__(index)
+
+    reads = []
+    models, settings = hypotheses()
+    controls = Controls(detector(i) for i in range(8))
+    calibrate(detector(3), models, null=controls, train=4, draws=3, alpha=0.2, workers=2, **settings)
+    assert Counter(reads[:4]) == Counter(range(4))
+    assert Counter(reads[4:]) == Counter(range(4, 7))
+
+
+def test_control_split_checks_band_identity_and_allows_independent_noise_on_the_same_mean():
+    models, settings = hypotheses()
+    shared = detector(1)
+    controls = [{"g": detector(i), "r": detector(i + 1)} for i in range(6)]
+    controls[3]["r"] = shared
+    controls[5]["r"] = shared
+    with pytest.raises(ValueError, match="distinct"):
+        calibrate({"g": detector(1), "r": detector(2)}, models, null=controls, train=4, draws=2, **settings)
+    result = calibrate(shared, models, null=shared, alternative=shared, train=4, draws=2, alpha=0.2, **settings)
+    assert result.null_source == "expectation" and result.fpr.total == 2
+
+
 def test_real_solver_budget_is_replayed_and_empirical_unknowns_are_counted():
     models, settings = hypotheses()
     models["short"] = "point"
