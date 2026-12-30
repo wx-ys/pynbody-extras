@@ -67,6 +67,12 @@ The [tilted ring example](schwarzschild.py) uses independent phases for the targ
 
 For a triaxial tracer with a known stationary distribution, run `uv run --no-sync python examples/schwarzschild_rotating.py --output .cache/rotating`. [The rotating example](schwarzschild_rotating.py) compares density, moment and velocity histogram fits against an independent detector.
 
+## Separate deformation from gas transport
+
+With native gravity available, run `uv run --no-sync python examples/tensor_virial.py --output .cache/virial`.
+The [example](tensor_virial.py) writes a figure and NPZ to a new directory. Test cadence on a rotating bar, share gravity between stars and a halo, and check stress and flux signs with gas flowing through a fixed volume.
+See [Tensor virial analysis](../docs/tensor_virial.md) for frames, errors and missing inputs.
+
 ## Measure torques and test the time sampling
 
 Run `uv run --no-sync python examples/torque_budget.py --output .cache/torque-demo`

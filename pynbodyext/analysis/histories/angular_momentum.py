@@ -12,7 +12,7 @@ from pynbodyext.kernels._orbit_units import FREQUENCY, KPC_PER_MYR, SPEED
 from pynbodyext.util._integers import check_integer
 from pynbodyext.util.arrays import integer_ids
 
-from ._angular import MOMENTUM, Samples, changes, channels, series, surface_rates, times_myr
+from ._angular import MOMENTUM, Samples, basis_series, changes, channels, series, surface_rates, times_myr
 from ._kicks import Impulses
 
 __all__ = ["AngularMomentumBudget", "angular_momentum_budget"]
@@ -140,10 +140,7 @@ class _Observer:
             self.center_jumps = np.any(np.abs(delta) >= 0.5, axis=1)
         self.bulk = series(frame_velocity, SPEED, "frame_velocity", n)
         self.spin = series(omega, FREQUENCY, "omega", n)
-        self.axes = series(np.eye(3) if basis is None else basis, "1", "basis", n, matrix=True)
-        gram = self.axes @ self.axes.swapaxes(1, 2)
-        if not np.allclose(gram, np.eye(3), rtol=0, atol=1e-10) or np.any(np.linalg.det(self.axes) < 0):
-            raise ValueError("basis requires right-handed orthonormal rows.")
+        self.axes = basis_series(basis, n)
         self.shift = np.diff(self.centers, axis=0) - step[:, None] * _average(self.bulk)
         self.boost = np.diff(self.bulk, axis=0)
 

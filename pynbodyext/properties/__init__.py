@@ -66,6 +66,7 @@ if TYPE_CHECKING:
         star_forming_sequence as star_forming_sequence,
     )
     from pynbodyext.analysis.frequencies import FrequencyMap as FrequencyMap, frequency_map as frequency_map
+    from pynbodyext.analysis.gas_virial import eulerian_virial as eulerian_virial
     from pynbodyext.analysis.histories.angular_momentum import (
         AngularMomentumBudget as AngularMomentumBudget,
         angular_momentum_budget as angular_momentum_budget,
@@ -112,6 +113,10 @@ if TYPE_CHECKING:
         RecyclingEvent as RecyclingEvent,
         particle_trajectories as particle_trajectories,
     )
+    from pynbodyext.analysis.histories.virial import (
+        eulerian_history as eulerian_history,
+        virial_history as virial_history,
+    )
     from pynbodyext.analysis.histories.windows import (
         EventStack as EventStack,
         EventWindow as EventWindow,
@@ -151,6 +156,7 @@ if TYPE_CHECKING:
     )
     from pynbodyext.analysis.stellar import StellarComponents as StellarComponents, StellarFeatures as StellarFeatures
     from pynbodyext.analysis.torque import TorqueResult as TorqueResult
+    from pynbodyext.analysis.virial import VirialResult as VirialResult, tensor_virial as tensor_virial
     from pynbodyext.calculate.bins.conditional import conditional_distribution as conditional_distribution
     from pynbodyext.calculate.bins.gas_maps import covering_fraction as covering_fraction
     from pynbodyext.calculate.nodes.properties import PropertyBase as PropertyBase
@@ -239,6 +245,11 @@ if TYPE_CHECKING:
         DensityVelocitySpectrum as DensityVelocitySpectrum,
         density_velocity_spectrum as density_velocity_spectrum,
         velocity_spectrum as velocity_spectrum,
+    )
+    from pynbodyext.extensions.postprocessors.virial import (
+        VirialFromTorque as VirialFromTorque,
+        VirialSurface as VirialSurface,
+        virial_surface as virial_surface,
     )
     from pynbodyext.extensions.posts.ppv import PositionVelocity as PositionVelocity, PPVSpectrum as PPVSpectrum
     from pynbodyext.extensions.properties._dehnen_result import DehnenResult as DehnenResult
@@ -357,6 +368,7 @@ if TYPE_CHECKING:
         Turbulence as Turbulence,
         VelocityStructureFunction as VelocityStructureFunction,
     )
+    from pynbodyext.extensions.properties.virial import GasVirial as GasVirial, TensorVirial as TensorVirial
     from pynbodyext.extensions.properties.voronoi import VoronoiMeasurement as VoronoiMeasurement
     from pynbodyext.extensions.properties.winds import WindProfile as WindProfile
     from pynbodyext.extensions.properties.xray import (

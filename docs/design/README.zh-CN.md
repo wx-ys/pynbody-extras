@@ -23,6 +23,7 @@
 | 固定势轨道反演 | [参考系和假设](../schwarzschild.zh-CN.md)、[解析对照](../../tests/test_schwarzschild_science.py) | [ADR-085](../adr/0085-orbit-superposition.zh-CN.md) |
 | 恒星归属和身份 | [方法与收支](../stellar_decomposition.zh-CN.md)、[工作流](../../tests/test_stellar_workflow.py) | [ADR-082](../adr/0082-stellar-decomposition.zh-CN.md) |
 | 恒星成分制图 | [投影与相空间图](../stellar_maps.zh-CN.md)、[测试](../../tests/test_stellar_maps.py) | [ADR-083](../adr/0083-stellar-maps.zh-CN.md) |
+| 张量维里分析 | [参考系与控制体](../tensor_virial.zh-CN.md)、[解析检验](../../tests/test_tensor_virial.py) | [ADR-092](../adr/0092-tensor-virial.zh-CN.md) |
 | 结果存储、元数据与 SQL 引擎 | [Database](../../pynbodyext/database/AGENTS.zh-CN.md)、[ORM](../../pynbodyext/orm/AGENTS.zh-CN.md)、[SQL](../../pynbodyext/sql/AGENTS.zh-CN.md)、[后端测试](../../tests/test_sql_workflows.py) | [SQL 后端](../adr/0032-flat-packages-and-sql-backends.md)、[SQLite 日志选项](../database.zh-CN.md#本地-sqlite-日志检查点与备份) |
 | 回放、卡片与图像 | [展示测试](../../tests/test_display_styles.py)、[图像测试](../../tests/test_plot_image_bins.py) | [ADR-031](../adr/0031-replay-and-display-boundaries.md) |
 | 模拟成像与图像排布 | [场景](../../pynbodyext/viz/README.zh-CN.md)、[面板](../observation_panels.zh-CN.md) | [交互观测](../adr/0055-interactive-observations.md)、[数值成像与绘图](../adr/0056-simulation-imaging-and-figures.zh-CN.md) |

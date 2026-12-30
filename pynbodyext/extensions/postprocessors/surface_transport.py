@@ -23,9 +23,13 @@ from pynbodyext.extensions.postprocessors._surface_transport import (
     _budget,
     _center,
     _coverage,
+    _face_sampler,
+    _freeze_fields,
+    _magnetic_traction,
+    _orientation,
 )
 from pynbodyext.kernels._orbit_units import vectors
-from pynbodyext.kernels.surfaces import _face_samples
+from pynbodyext.kernels.surfaces import face_samples
 
 __all__ = [
     "SurfaceStatistics",
@@ -94,7 +98,7 @@ def surface_statistics(
     area = np.asarray(surface["face_area"].in_units("kpc^2"))
     result = {}
     for name, source in data.items():
-        values = _face_samples(source, keys.get(name, "values"), surface["centroids"], ())
+        values = face_samples(source, keys.get(name, "values"), surface["centroids"], ())
         raw = np.asarray(values)
         valid = np.isfinite(raw)
         weight = area[valid]
@@ -168,32 +172,14 @@ def surface_integral(
     """
     centers = surface["centroids"]
     area = np.asarray(surface["face_area"].in_units("kpc^2"))
-    values = _face_samples(vector, field, centers, (3,))
+    values = face_samples(vector, field, centers, (3,))
     flux = np.einsum("ij,ij->i", np.asarray(values), surface["normals"]) * area
     unit = values.units * units.kpc**2
     if weight is not None:
-        factor = _face_samples(weight, weight_field, centers, ())
+        factor = face_samples(weight, weight_field, centers, ())
         flux *= np.asarray(factor)
         unit *= factor.units
     return _budget(area, flux, unit, flux)
-
-
-def _face_sampler(
-    surface: _Surface, sources: Mapping[str, Any], fields: Mapping[str, str] | None
-) -> Callable[..., np.ndarray]:
-    keys = _field_keys(fields, {k: v for k, v in sources.items() if v is not None})
-
-    def sample(name: str, unit: str, vector: bool = False) -> np.ndarray:
-        field = keys.get(name, "density" if name == "density" else "values")
-        source = sources[name]
-        if not vector and isinstance(source, Mapping) and np.any(np.asanyarray(source[field]) < 0):
-            raise ValueError(f"{name} grid must be nonnegative.")
-        values = np.asarray(_face_samples(source, field, surface["centroids"], (3,) if vector else (), unit))
-        if not vector and np.any(values < 0):
-            raise ValueError(f"{name} must be nonnegative.")
-        return values
-
-    return sample
 
 
 class _Advection:
@@ -343,12 +329,6 @@ def surface_transport(
                 power[key] = power[key].in_units("erg s^-1")
             result["poynting"] = power
     return result
-
-
-def _freeze_fields(node: Any) -> None:
-    if node.fields is not None:
-        node.fields = dict(node.fields)
-        record_init_value(node, "fields", node.fields)
 
 
 @PostprocessorBase.dataclass
@@ -531,21 +511,6 @@ class SurfaceTransport(PostprocessorBase[dict[str, _Budget]]):
         return surface_transport(**value, center=self.center, fields=self.fields, ideal_mhd=self.ideal_mhd)
 
 
-def _orientation(surface: _Surface, area: np.ndarray) -> tuple[bool, bool]:
-    """Check directed edge pairing and the sign of the summed oriented volume."""
-    faces = np.asarray(surface["faces"])
-    if not len(faces):
-        return False, False
-    edges = np.stack((faces.ravel(), np.roll(faces, -1, axis=1).ravel()), axis=1)
-    ordered = edges[np.lexsort((edges[:, 1], edges[:, 0]))]
-    reverse = edges[np.lexsort((edges[:, 0], edges[:, 1])), ::-1]
-    if not np.array_equal(ordered, reverse) or np.any(np.all(ordered[1:] == ordered[:-1], axis=1)):
-        return False, False
-    centers = np.asarray(surface["centroids"].in_units("kpc"))
-    volumes = np.einsum("ij,ij->i", centers - centers[0], surface["normals"]) * area
-    return True, bool(volumes.sum() > 0)
-
-
 def _origin_velocity(value: Any) -> np.ndarray:
     velocity = vectors(value, _SPEED, "frame_velocity")
     if velocity.shape != (3,):
@@ -654,10 +619,7 @@ def angular_momentum_flux(
         result["pressure_torque"] = stress(-sample("pressure", pressure_unit)[:, None] * normals)
     if magnetic_field is not None:
         b = sample("magnetic_field", _GAUSS, True)
-        bn = np.einsum("ij,ij->i", b, normals)
-        b2 = np.einsum("ij,ij->i", b, b)
-        convert = units.Unit("g cm^-1 s^-2").ratio(pressure_unit)
-        result["magnetic_torque"] = stress((b * bn[:, None] - 0.5 * b2[:, None] * normals) * (convert / (4 * np.pi)))
+        result["magnetic_torque"] = stress(_magnetic_traction(b, normals))
     return result
 
 

@@ -9,71 +9,31 @@ from pynbody.snapshot import SimSnap
 from pynbodyext.analysis.torque import TORQUE, TorqueResult, _sum_xyz
 from pynbodyext.calculate.nodes.base import CalculatorBase
 from pynbodyext.calculate.nodes.properties import PropertyBase
-from pynbodyext.calculate.params import RuntimeValueResolver, resolve_value_for
-from pynbodyext.calculate.params.fields import Param, record_init_value
-from pynbodyext.calculate.runtime import CalcRuntime
+from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.store.measurements import Measurement
-from pynbodyext.kernels._cylindrical import check_kernel
 from pynbodyext.kernels._orbit_units import ACCELERATION, ENERGY
-from pynbodyext.util._integers import check_integer
-from pynbodyext.util.arrays import scalar_in_units
 
-from ._torque import Selection, named_groups, tracking
+from ._torque import Selection, _GravityBase, tracking
 
 __all__ = ["GravitationalTorque", "TorqueMatrix"]
 
 _T = TypeVar("_T", bound=Measurement)
 
 
-class _TorqueBase(PropertyBase[_T]):
-    """Shared configuration for instantaneous gravitational measurements."""
+class _TorqueOptions:
+    """Append reporting parameters after solver options in the original signature."""
 
-    sources: Param[Any] = Param(default=None)
-    center: Param[Any] = Param(default=(0.0, 0.0, 0.0), kw_only=True)
-    axis: Param[Any] = Param(default=(0.0, 0.0, 1.0), kw_only=True)
-    softening: Param[Any] = Param(default=0.0, kw_only=True)
-    kernel: str = Param.static(default="plummer", kw_only=True)
-    method: str = Param.static(default="tree", kw_only=True)
-    theta: float = Param.static(default=0.5, kw_only=True)
-    leaf_capacity: int = Param.static(default=8, kw_only=True)
-    multipole_order: int = Param.static(default=3, kw_only=True)
-    box_size: Param[Any] = Param(default=None, kw_only=True)
-    threads: int = Param.static(default=0, kw_only=True)
     allow_overlap: bool = Param.static(default=False, kw_only=True)
     check: int = Param.static(default=0, kw_only=True)
 
+
+class _TorqueBase(_GravityBase[_T], _TorqueOptions):
+    """Only separate torque columns may explicitly allow duplicate sources."""
+
     def __post_init__(self) -> None:
-        if self.method not in ("direct", "tree"):
-            raise ValueError("method must be direct or tree.")
-        check_kernel(self.kernel)
-        if scalar_in_units(self.theta, None, "theta") < 0:
-            raise ValueError("theta must be nonnegative.")
-        check_integer(self.threads, "threads", 0)
-        check_integer(self.leaf_capacity, "leaf_capacity")
-        check_integer(self.multipole_order, "multipole_order", 0)
-        if self.multipole_order > 5:
-            raise ValueError("multipole_order must be between 0 and 5.")
-        check_integer(self.check, "check", 0)
+        super().__post_init__()
         if not isinstance(self.allow_overlap, bool):
             raise ValueError("allow_overlap must be Boolean.")
-        for key in ("sources", "targets"):
-            if not hasattr(self, key):
-                continue
-            groups = named_groups(getattr(self, key))
-            for _, value in groups or ():
-                if isinstance(value, CalculatorBase) and value.scope.transforms:
-                    raise ValueError("Apply transforms to the torque measurement so all groups share one frame.")
-            setattr(self, key, groups)
-            record_init_value(self, key, groups)
-
-    def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
-        """Resolve each named selector in the same DAG and active view."""
-        values = super().resolve_params(runtime)
-        for key in ("sources", "targets"):
-            if values.get(key) is not None:
-                resolver = RuntimeValueResolver(runtime.ctx, runtime.input, ("init", key))
-                values[key] = tuple((label, resolve_value_for(resolver, value)) for label, value in values[key])
-        return values
 
 
 @PropertyBase.dataclass

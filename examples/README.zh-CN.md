@@ -59,6 +59,11 @@ uv run --no-sync python examples/compare_galaxies.py
 
 对具有已知稳态分布的三轴示踪体，运行 `uv run --no-sync python examples/schwarzschild_rotating.py --output .cache/rotating`。[旋转势示例](schwarzschild_rotating.py)用独立视角比较密度、速度矩与速度直方图拟合。
 
+## 区分形变与气体输运
+
+构建原生引力扩展后，运行 `uv run --no-sync python examples/tensor_virial.py --output .cache/virial`。
+[示例](tensor_virial.py)在新目录中写入一张图和一份 NPZ。用旋转棒检查时间采样，给恒星和暗晕共用引力求解，再用穿过固定体积的气流检验表面应力和通量导数。[张量维里分析](../docs/tensor_virial.zh-CN.md)说明参考系、误差和缺测标记。
+
 ## 测量引力矩并检查时间采样
 
 构建原生引力扩展后运行 `uv run --no-sync python examples/torque_budget.py --output .cache/torque-demo`。
