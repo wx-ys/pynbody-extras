@@ -103,9 +103,10 @@ def _isolated_kernel(n: int, dx: float, component: int) -> np.ndarray:
     return tensor
 
 
-def mesh_bytes(n: int, charts: int, tidal: bool) -> int:
+def mesh_bytes(n: int, charts: int, tidal: bool, *, potential_only: bool = False) -> int:
     """Estimate retained fields plus real and complex FFT scratch arrays."""
-    return int(8 * n**3 * ((10 if tidal else 4) * charts + 8))
+    channels = 1 if potential_only else (10 if tidal else 4)
+    return int(8 * n**3 * (channels * charts + 8))
 
 
 class Mesh:
@@ -152,13 +153,22 @@ class Mesh:
             gradient = "analytic" if isolated else "spectral"
         if compensate is None:
             compensate = split_scale is not None
+        self.potential_only = gradient == "potential"
+        if self.potential_only and assignment != "pcs":
+            raise ValueError("Differentiating the sampled potential requires assignment='pcs' for continuous tides.")
         if isolated:
-            if compensate or interlace or poisson != "spectral" or gradient != "analytic" or split_scale is not None:
+            if (
+                compensate
+                or interlace
+                or poisson != "spectral"
+                or gradient not in ("analytic", "potential")
+                or split_scale is not None
+            ):
                 raise ValueError("Isolated PM uses a padded analytic Green function without periodic options.")
-        elif poisson not in ("spectral", "discrete") or gradient not in ("spectral", "centered"):
-            raise ValueError("Periodic PM requires spectral/discrete poisson and spectral/centered gradient.")
-        if split_scale is not None and (poisson != "spectral" or gradient != "spectral"):
-            raise ValueError("A matched Gaussian split requires spectral poisson and gradient.")
+        elif poisson not in ("spectral", "discrete") or gradient not in ("spectral", "centered", "potential"):
+            raise ValueError("Periodic PM requires spectral/discrete poisson and spectral/centered/potential gradient.")
+        if split_scale is not None and (poisson != "spectral" or gradient not in ("spectral", "potential")):
+            raise ValueError("A matched Gaussian split requires spectral poisson and a spectral or potential gradient.")
         if gravity.softening is not None and np.any(gravity.softening) and split_scale is None:
             raise ValueError("PM spatial resolution is set by assignment. Use a split solver for particle softening.")
         self.split_scale = split_scale
@@ -179,6 +189,8 @@ class Mesh:
             "assignment": assignment,
             "poisson": "free_space" if isolated else poisson,
             "gradient": gradient,
+            "mesh_force_antisymmetric": not self.potential_only,
+            "mesh_channels_used": 1 if self.potential_only else 4,
             "compensate": compensate,
             "interlace": interlace,
             "fft_workers": self.workers,
@@ -187,7 +199,7 @@ class Mesh:
         }
 
     def _bytes(self, tidal: bool) -> int:
-        return mesh_bytes(self.n, len(self.shifts), tidal)
+        return mesh_bytes(self.n, len(self.shifts), tidal, potential_only=self.potential_only)
 
     def _check_size(self, tidal: bool) -> None:
         if self.limit is not None and self._bytes(tidal) > self.limit:
@@ -214,7 +226,7 @@ class Mesh:
 
     def _build(self, tidal: bool) -> tuple[list[np.ndarray], np.ndarray]:
         self._check_size(tidal)
-        channels = 6 if tidal else 4
+        channels = 1 if self.potential_only else (6 if tidal else 4)
         response = np.empty((3 if tidal else 1, 4, 4, 4))
         fields: list[np.ndarray] = []
         if not self.isolated:
@@ -227,7 +239,8 @@ class Mesh:
             kernel = _periodic_kernel(
                 self.n, self.dx, self.order, self.poisson, self.compensate, self.split_scale, plummer_h
             )
-            odd, second = _symbols(self.n, self.dx, self.gradient)
+            if not self.potential_only:
+                odd, second = _symbols(self.n, self.dx, self.gradient)
             if not tidal:
                 response[0] = self._inverse(kernel.astype(complex))[:4, :4, :4]
         for shift in self.shifts:
@@ -255,18 +268,30 @@ class Mesh:
                         response[a] = self._inverse((kernel * multiplier).astype(complex))[:4, :4, :4]
             else:
                 modes *= kernel
-                for j, q in enumerate(odd):
-                    grid[j + 1] = self._inverse(modes * (-1j * q))
+                if not self.potential_only:
+                    for j, q in enumerate(odd):
+                        grid[j + 1] = self._inverse(modes * (-1j * q))
                 grid[0] = self._inverse(modes)
             del modes
             fields.append(grid)
         return fields, response
 
+    def _read(self, xyz: np.ndarray, grid: np.ndarray, diagonal: bool, tidal: bool) -> np.ndarray:
+        if not self.potential_only:
+            return _native.gravity_sample(xyz, grid, self.order, diagonal, self.threads)
+        field = _native.gravity_sample(xyz, grid, self.order, diagonal, self.threads, 2 if tidal else 1)
+        # Native derivatives are with respect to cell coordinates.
+        field[:, 1:4] /= -self.dx
+        if tidal:
+            field[:, 4:] /= -(self.dx**2)
+        return field
+
     def _sample(self, data: list[np.ndarray], response: np.ndarray, target: Targets, tidal: bool) -> np.ndarray:
-        values = np.zeros((len(target.points), data[0].shape[0]))
+        channels = (10 if tidal else 4) if self.potential_only else data[0].shape[0]
+        values = np.zeros((len(target.points), channels))
         for shift, grid in zip(self.shifts, data, strict=True):
             xyz = self._points(target.points, shift)
-            batch = _native.gravity_sample(xyz, grid, self.order, False, self.threads)
+            batch = self._read(xyz, grid, False, tidal)
             if target.rows is not None:
                 # A mesh particle has a phase-dependent self potential. Use
                 # the actual discrete diagonal, including both assignment
@@ -274,8 +299,16 @@ class Mesh:
                 match = target.rows >= 0
                 if match.any():
                     m = self.gravity.mass[target.rows[match]]
-                    own = _native.gravity_sample(xyz[match], response, self.order, True, self.threads)
-                    if tidal:
+                    own = self._read(xyz[match], response, True, tidal)
+                    if self.potential_only:
+                        # A derivative of the gather weights does not have
+                        # odd pair symmetry. Subtract all components of the
+                        # diagonal including its subcell force and shear.
+                        own[:, 0] -= self.self_phi
+                        if tidal:
+                            own[:, (4, 7, 9)] -= self.self_tidal
+                        batch[match] -= m[:, None] * own
+                    elif tidal:
                         for j, k in enumerate((0, 3, 5)):
                             batch[match, k] += m * (self.self_tidal - own[:, j])
                     else:
@@ -291,14 +324,18 @@ class Mesh:
             raise ValueError("Pure PM cannot apply target_softening. Use a split solver.")
         if tidal:
             diagnostics["mesh_peak_estimate"] = self._bytes(True)
-        data = self._sample(self.fields, self.response, targets, False)
+        data = self._sample(self.fields, self.response, targets, tidal and self.potential_only)
         tensor = np.empty((len(targets.points) if tidal else 0, 3, 3))
         if tidal:
-            with self._lock:
-                if self._tides is None:
-                    self._tides = self._build(True)
-                tides = self._tides
-            components = self._sample(*tides, targets, True)
+            if self.potential_only:
+                components = data[:, 4:]
+            else:
+                diagnostics["mesh_channels_used"] = 10
+                with self._lock:
+                    if self._tides is None:
+                        self._tides = self._build(True)
+                    tides = self._tides
+                components = self._sample(*tides, targets, True)
             for j, (a, b) in enumerate(_PAIRS):
                 tensor[:, a, b] = tensor[:, b, a] = components[:, j]
-        return data[:, 0], data[:, 1:], tensor
+        return data[:, 0], data[:, 1:4], tensor

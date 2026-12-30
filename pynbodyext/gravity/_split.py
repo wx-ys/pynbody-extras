@@ -102,6 +102,10 @@ class Hybrid:
         refinement: MeshRefinement | None = None,
         **options: Any,
     ):
+        if refinement is not None and options.get("gradient") == "potential":
+            raise ValueError(
+                "A weighted refinement holds patch weights fixed and cannot differentiate the total potential."
+            )
         self.gravity, self.threads, self.box = gravity, threads, box
         mesh = integer(mesh, "mesh", 4, 4096)
         dx = box / mesh

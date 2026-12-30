@@ -64,6 +64,48 @@ recover the full simulation potential.
   cancellation points. Only a symmetric self evaluation can make a momentum
   claim. Measure drift independently of agreement with a reference.
 
+## Reuse and error control
+
+Prepare the copy of the particles, epoch and units together for snapshot
+queries. A one-shot call may borrow the inputs. A cached tree or mesh never
+observes subsequent edits to a snapshot. Convert user lengths to that epoch
+and leave numerical diagnostics in the original solver units. Physical
+orbit callbacks instead fix positions in kpc, masses in solar masses and
+accelerations in (km/s)²/kpc.
+
+Use compensated pair sums for small cancellation tests. A compensated
+reciprocal reference phases individual displacements before summing
+masses. This costs one evaluation per pair and mode. The standard path
+stores structure factors and uses conjugate symmetry and trigonometric
+recurrences for consecutive modes. Retain the independent direct real
+image sum and vary both truncation radii when checking convergence.
+
+For isolated FMM let $r$ be the distance between expansion centres, $R$
+the sum of the two enclosing radii and $q=R/r<1$. For a total degree $p$
+the force remainder bound from [Dehnen (2014), equation 10](https://arxiv.org/abs/1405.2255)
+is $M_s(p+1)q^p/(r-R)^2$ in solver units. Apply it only outside spline
+support or at constant pairwise Plummer length. In the latter case the
+extended separation is at least $r$. A bounded pass assigns a fraction
+$M_s/M$ of the absolute plus relative budget to each accepted source.
+The sources are disjoint for each receiver. The accumulated bound $E$
+gives the lower force scale $\max(0,|a_{\rm approx}|-E)$. If that scale
+fails the requested test, repeat with the certified scale. Make both
+directions pass for a symmetric self walk. Floating-point error, potential
+and tidal truncation require separate checks. The cheaper local indicator
+does not bound the accumulated error.
+
+## Differentiating a fixed grid potential
+
+The default samples grid forces with the mass assignment weights. Odd
+force kernels give pair antisymmetry with a residual relative to the
+gradient of the sampled potential. For a fixed orbit field, store just
+the potential and differentiate the cubic gather weights once or twice.
+Keep source weights fixed, even on the diagonal. Subtract the resulting
+self force and shear. This retains continuity through second derivatives
+across grid knots and gives up pair antisymmetry. Reject this choice with
+weighted patches whose position-dependent weights would need their own
+derivatives. Check [angular, gradient and energy tests](../../tests/test_gravity_derivatives.py).
+
 ## Local resolution
 
 Keep the parent mesh on the entire supplied distribution. An optional

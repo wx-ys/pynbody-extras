@@ -17,7 +17,10 @@ void deposit(MeshLayout grid, Vec3View points, ScalarView mass, double* density)
 
 // Sample channels from (channels,n,n,n) into (points,channels). For an even
 // unit-particle response, autocorrelation samples the diagonal W^T K W.
+// With derivatives = 1 or 2, sample one cubic scalar field and output
+// (value, x, y, z[, xx, xy, xz, yy, yz, zz]) in cell units. The caller
+// supplies four or ten columns, and applies the physical sign and scale.
 void sample(MeshLayout grid, Vec3View points, const double* data,
-            size_t channels, bool autocorrelation, double* values);
+            size_t channels, bool autocorrelation, double* values, int derivatives = 0);
 
 } // namespace gravity

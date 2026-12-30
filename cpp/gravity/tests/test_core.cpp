@@ -14,6 +14,7 @@
 #include "gravity/common.hpp"
 #include "gravity/kernel.hpp"
 #include "gravity/periodic.hpp"
+#include "gravity/mesh.hpp"
 #include "gravity/fmm.hpp"
 #include "gravity/direct.hpp"
 #include "gravity/octree.hpp"
@@ -639,7 +640,25 @@ static void test_dual_tree() {
     CHECK(std::sqrt(norm2(net)) < 1e-14*total);
 }
 
+static void test_mesh_curve() {
+    using namespace gravity;
+    // Cubic B-splines reproduce a quadratic plus a constant offset.
+    constexpr int n = 12;
+    std::vector<double> potential(n*n*n);
+    for (int x = 0; x < n; ++x)
+        for (int y = 0; y < n; ++y)
+            for (int z = 0; z < n; ++z)
+                potential[(x*n+y)*n+z] = x*x + 3*y*z;
+    const std::vector<Vec3> points{{3.25,5.375,8.0}};
+    double values[10];
+    sample({n,4},points,potential.data(),1,false,values,2);
+    const Vec3 p = points[0];
+    double ref[] = {p.x*p.x+1.0/3+3*p.y*p.z,2*p.x,3*p.z,3*p.y,2,0,0,0,3,0};
+    for (int i = 0; i < 10; ++i) CHECK(std::abs(values[i]-ref[i]) < 1e-12);
+}
+
 int main() {
+    test_mesh_curve();
     test_dual_tree();
     test_cartesian_translations();
     test_screened_kernel();

@@ -391,7 +391,10 @@ def particle_field(
     source rows. Use positive softening for possible coincidences. The field
     is static in physical coordinates, even for cosmological input.
     Periodic methods repeat exactly the supplied distribution. A cutout
-    cannot recover a missing external field.
+    cannot recover a missing external field. With assignment="pcs",
+    gradient="potential" differentiates the interpolated mesh potential.
+    This is useful for static orbits. Check spatial convergence as well
+    as the time step. The default mesh gradient retains pair antisymmetry.
 
     Examples
     --------

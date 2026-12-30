@@ -430,3 +430,32 @@
 - Files: benchmarks/bench_gravity_solvers.py and tests/test_gravity_benchmarks.py.
 - Env: configured ASV environment on the starting revision and local
   Python 3.11 with the locked dependencies.
+
+## 2026-12-30 — Codex, derivatives of a fixed cubic potential
+
+- State: in-progress
+- Done: add an optional gradient of the sampled scalar potential for
+  PM and split meshes. Retain one grid channel per shift. Differentiate
+  only target weights. Correct potential, self force and all six tidal
+  components. Keep the default odd mesh force and its antisymmetry.
+- Next: check performance when many sources occupy translated periodic
+  charts. Verify the complete installation and the example.
+- Commands: 456 solver and caller tests passed after rebuilding the
+  previous increment. Standalone native checks passed. The staged
+  extension passed 51 derivative, mesh and split tests then 91 derivative,
+  hierarchy, patch, snapshot and analysis tests including the orbit check.
+  For 32,768 probes on a 64³ grid the native values and nine derivatives
+  agreed with an independent tensor product within 2.2e-14. A single-thread
+  median over five calls was 23 ms for the native implementation and
+  917 ms for the NumPy calculation.
+- Failing test: the original stencil could only gather precomputed
+  fields. At 737 fixed probes the interlaced PCS spectral force had a
+  p99 difference of 1.36e-4 from the numerical potential gradient.
+  Differentiating the potential reduced this to 8.93e-10 while increasing
+  the relative force error against Ewald from 1.75e-5 to 1.29e-4.
+- Blockers: native review pending. The derivative mode requires PCS
+  and excludes weighted refinement. Converge force and energy separately.
+- Files: gravity mesh binding and kernel, _mesh.py, _split.py, physical
+  field docstring, derivative tests, ADR-085 and both specifications.
+- Env: Windows, Python 3.11, MSVC C++17. Synthetic complementary force
+  and energy tests. Timings are indicative on a shared machine.

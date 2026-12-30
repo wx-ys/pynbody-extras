@@ -30,6 +30,12 @@ accumulation order. Treat explicit worker counts as upper limits.
 Convert local patch geometry at both the snapshot and orbit boundaries.
 Support the existing unit-string convention for scalar lengths.
 
+For fixed-source orbit probes offer an opt-in cubic mesh potential with
+analytic first and second target derivatives. Compare force errors and
+gradient consistency separately. Retain the default antisymmetric mesh
+force. Remove the mesh diagonal with the source weights held fixed and
+state the different momentum properties of these two gradient choices.
+
 ## Non-goals
 
 Cosmological time integration, inference of exterior mass, GPU dependencies,
@@ -47,6 +53,9 @@ and a change to the default boundary or physical definition of binding.
 - [ ] Test conservative NGP, CIC and TSC, window and alias control, spectral
   and discrete operators, Nyquist modes, linear superposition, streaming
   and mesh memory. Separate isolated convolution from periodic Poisson.
+  Scan angular and interpolation errors through the force transition.
+  Test the scalar-grid derivatives against independent neighbours, finite
+  differences, phase-dependent self removal and a fixed orbit field.
 - [ ] Match Gaussian long range to a common short potential and its
   derivatives. Compare local direct neighbours, tree and multipole walks
   against Ewald. Use a fixed, guarded P³M refinement on clustered samples.
