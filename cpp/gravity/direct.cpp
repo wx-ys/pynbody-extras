@@ -160,8 +160,7 @@ static void sum_targets(const Positions& positions, Masses masses, ScalarView so
         if (box > 0.0) {
             for (std::size_t j = 0; j < n_src; ++j) {
                 if (j == skip) continue;
-                Vec3 d = positions[j] - tgt;
-                for (int k = 0; k < 3; ++k) d[k] -= box * std::round(d[k] / box);
+                const Vec3 d = minimum_image(positions[j], tgt, box);
                 const double h = has_softening ? std::max(softenings[j], ht) : ht;
                 add_displacement(acc, d, masses[j], h, kernel_kind);
             }

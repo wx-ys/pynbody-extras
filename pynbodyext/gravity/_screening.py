@@ -121,11 +121,26 @@ class Neighbours:
     """Fixed screened sources shared by the parent and the finer patch."""
 
     def __init__(
-        self, gravity: Gravity, box: float, alpha: float, cutoff: float, threads: int, weights: np.ndarray | None = None
+        self,
+        gravity: Gravity,
+        box: float,
+        alpha: float,
+        cutoff: float,
+        threads: int,
+        weights: np.ndarray | None = None,
+        *,
+        positions: np.ndarray | None = None,
     ):
         self.threads = threads
         self._cells = _native.GravityCells(
-            gravity.pos, gravity.mass, gravity.softening, gravity.tree_options.kernel.value, box, alpha, cutoff, weights
+            gravity.pos if positions is None else positions,
+            gravity.mass,
+            gravity.softening,
+            gravity.tree_options.kernel.value,
+            box,
+            alpha,
+            cutoff,
+            weights,
         )
         self.cells_per_axis = self._cells.cells_per_axis
 

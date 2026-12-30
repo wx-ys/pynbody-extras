@@ -736,3 +736,31 @@
 - Files: native tree scheduling, walk validation and tests. The direct
   nearest-image path explicitly retains its displacement reduction.
 - Env: Windows, MSVC 14.44, synthetic tests on a shared CPU.
+
+## 2026-12-30 — Codex, machine precision at opposite faces
+
+- State: in-progress
+- Done: recover the low part of coordinate differences at image
+  boundaries. Use signed Fourier representatives. Preserve exact
+  input positions for refined short pairs. A left probe that would
+  round onto a positive source remains signed. Cover its possibly
+  larger negative image range in the mesh-free walks.
+- Next: rebuild the locked extension and run broad verification.
+- Commands: 293 reference, screening and periodic tests plus 255
+  isolated, unit, analysis, mesh, import, fixture and other integration
+  cases passed. Serial and OpenMP C++17 suites passed. Compared moving
+  roundoff recovery to each translated target in a local timing pilot.
+  It showed no consistent speedup. Keep the common displacement rule.
+- Failing tests: at unit period, opposite coordinates of 2e-17 and 1
+  previously looked coincident to direct and linked pairs. At the
+  representable value just below one, the force could be high by 39%.
+  Also found an artificial singularity after mapping a ten-period
+  probe onto a 0.1-period local grid. Reproductions now agree with
+  the analytic singular part. Checked the first derivative of weak
+  softened forces, nearest-image half-box ties and the second negative
+  image within an extended spline. Interpolated forces can still have
+  appreciable relative errors near a zero.
+- Blockers: native review pending.
+- Files: native displacements, periodic coordinates, screening,
+  refinement, reference tests and paired guides.
+- Env: Windows, MSVC 14.44, Python 3.11, synthetic double precision.

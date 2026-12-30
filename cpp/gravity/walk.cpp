@@ -19,10 +19,15 @@ void WalkOptions::check() const {
 
 std::vector<Image> image_offsets(const WalkOptions& options) {
     const int n = options.extent();
+    // If the source tree uses its original positive coordinates, a
+    // negative probe can be up to 1.5 periods to the left of a source.
+    // For mesh splits (cut <= L/2) the usual 27 images always suffice.
+    const int first = options.periodic()
+        ? -static_cast<int>(std::ceil(options.outer()/options.split.box+0.5)) : 0;
     std::vector<Image> images;
-    for (int i = -n; i <= n; ++i)
-        for (int j = -n; j <= n; ++j)
-            for (int k = -n; k <= n; ++k)
+    for (int i = first; i <= n; ++i)
+        for (int j = first; j <= n; ++j)
+            for (int k = first; k <= n; ++k)
                 images.push_back({{i*options.split.box,j*options.split.box,k*options.split.box},
                                   i == 0 && j == 0 && k == 0});
     return images;
@@ -64,7 +69,8 @@ WalkCounts point_walk(const Octree& tree, Vec3View points, ParticleTargets targe
                 while (idx != NO_INDEX) {
                     const auto& cell = tree.nodes[idx];
                     const auto next = tree.next_branch[idx];
-                    const Vec3 d = p - bh[idx].com;
+                    const Vec3 d = image.central ? p - bh[idx].com
+                        : image_displacement(points[i],bh[idx].com,image.offset);
                     const double r2 = norm2(d);
                     const double limit = opt.outer() + cell.radius;
                     if (bh[idx].mass == 0 || (opt.periodic() && r2 > limit*limit)) {
@@ -73,7 +79,8 @@ WalkCounts point_walk(const Octree& tree, Vec3View points, ParticleTargets targe
                     }
                     if (!cell.children) {
                         for (size_t j : cell.indices) {
-                            const Vec3 x = p-tree.positions[j];
+                            const Vec3 x = image.central ? p-tree.positions[j]
+                                : image_displacement(points[i],tree.positions[j],image.offset);
                             const double length = h ? std::max(h[j],ht) : ht;
                             counts.pairs += opt.pair(value,x,m ? m[j] : 1.0,length,tree.kernel,
                                                      image.central && j == skip,tidal);

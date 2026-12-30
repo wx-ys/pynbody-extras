@@ -111,6 +111,9 @@ available. See [array ownership](../../docs/adr/0038-native-array-ownership.md).
   A distinct, unsoftened, coincident massive point gives divergent
   potential and undefined force. Zero-mass sources contribute nothing.
   Preserve enough coordinate precision to resolve the closest pair.
+  The periodic particle kernels retain subtraction roundoff across faces.
+  This cannot recover coordinates that were already rounded together on
+  input. Keep original coordinates when checking a near neighbour.
 
 ## Choose accuracy controls
 
@@ -124,6 +127,9 @@ or mixed Plummer lengths within the selected law. The real and reciprocal radii
 depend on `tolerance` (default $10^{-12}$) and `split_scale` (default $L/12$).
 Vary both independently. The tolerance sets tail cutoffs, with no guarantee
 on relative error at a force zero. Inspect absolute errors there.
+For a spline, the real sum also covers the largest pair support.
+`result.diagnostics["real_cutoff"]` includes any extension across
+target blocks. A later query can use a smaller radius.
 
 ### Trees and multipoles
 

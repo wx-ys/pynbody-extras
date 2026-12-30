@@ -2754,6 +2754,7 @@ pynbodyext.gravity.GRAVITY_NATIVE_AVAILABLE,export,value,pynbodyext.gravity.GRAV
 pynbodyext.gravity._contract,private,module,,pynbodyext/gravity/_contract.py,,,,,one-line,Data exchanged by prepared gravity solvers and snapshot adapters.
 pynbodyext.gravity._contract.GravityResult,export,result,pynbodyext.gravity.GravityResult,pynbodyext/gravity/_contract.py,,potential acceleration tidal diagnostics,potential acceleration tidal diagnostics,Examples,multi-line,"Gravity observables in target order, with the numerical configuration."
 pynbodyext.gravity._contract.MeshRefinement,export,record,pynbodyext.gravity.MeshRefinement,pynbodyext/gravity/_contract.py,,centre width mesh,centre width mesh,Parameters|Notes|Examples,multi-line,"One optional, smoothly weighted cubic refinement for periodic P³M."
+pynbodyext.gravity._coordinates,private,module,,pynbodyext/gravity/_coordinates.py,,,,,one-line,Signed periodic representatives for tree walks and Fourier phases.
 pynbodyext.gravity._ewald,private,module,,pynbodyext/gravity/_ewald.py,,,,,one-line,"Periodic Green function for a cubic box, with independent Ewald sums."
 pynbodyext.gravity._hierarchy,private,module,,pynbodyext/gravity/_hierarchy.py,,,,,one-line,Shared source hierarchy for isolated and periodic walks.
 pynbodyext.gravity._mesh,private,module,,pynbodyext/gravity/_mesh.py,,,,,one-line,Uniform particle–mesh fields with adjoint assignment and explicit boundaries.

@@ -92,7 +92,8 @@ print(np.linalg.norm(value.acceleration - ref.acceleration) / np.linalg.norm(ref
 - 成对长度为 $h=\max(h_s,h_t)$。`KernelKind.Spline` 用完整支撑半径，
   `KernelKind.Plummer` 用 $1/\sqrt{r^2+h^2}$。提供长度时要明确核类型。
   两个不同的未软化粒子重合时，有质量的源产生发散的势和未定义的力。零质量源
-  不贡献场。输入坐标本身要有足够的精度分辨最近的粒子对。
+  不贡献场。周期粒子核保留跨盒面相减的舍入余量。如果输入时坐标已经舍入到同一点，
+  就无法还原它们的间距。检查近邻时请保留原始坐标。
 
 ## 选择精度参数
 
@@ -103,7 +104,9 @@ print(np.linalg.norm(value.acceleration - ref.acceleration) / np.linalg.norm(ref
 $O(N M K)$。标准 Ewald 复用结构因子。两种方式都支持所选核内不同的样条或
 Plummer 长度。`tolerance`（默认 $10^{-12}$）与 `split_scale`（默认 $L/12$）
 共同控制实空间和倒空间截断。请独立改变二者检查收敛。尾项容差无法保证净力
-接近零处的相对误差，那里应查绝对误差。
+接近零处的相对误差，那里应查绝对误差。采用样条核时，实空间求和还要覆盖成对支撑
+范围。`result.diagnostics["real_cutoff"]` 返回本次所有分块实际采用的最大半径，
+后续查询仍可缩小。
 
 ### 树与多极展开
 

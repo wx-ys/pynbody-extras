@@ -19,7 +19,8 @@ struct WalkCounts {
 
 struct WalkOptions {
     // alpha = 0 selects the isolated kernel. For periodic sums all points
-    // must already be reduced into the same fundamental cube.
+    // are reduced before walking. A source chart can contain [0,L)
+    // and a probe can extend to -L/2 to avoid a lossy translation.
     Split split{};
     bool taper = false;
     double theta = 0.7;

@@ -190,3 +190,16 @@ def test_sub_ulp_separations_at_zero_survive_periodic_chart_reduction(method, so
     d = source - q[:, 0]
     np.testing.assert_allclose(a.acceleration[:, 0], d / np.abs(d) ** 3, rtol=3.0e-14)
     np.testing.assert_allclose(a.potential, -1.0 / np.abs(d), rtol=3.0e-14)
+
+
+@pytest.mark.parametrize("x,q,box,centre", [(0.0, 1.0, 0.1, 0.0), (0.55, -0.45, 1.0, 0.55)])
+def test_fine_pairs_keep_parent_separations_when_the_local_mesh_rounds_them(x, q, box, centre):
+    from math import remainder
+
+    dx = remainder(q, box) - remainder(x, box)
+    assert dx != 0.0
+    g = Gravity([[x, 0, 0]], [1.0])
+    patch = MeshRefinement([centre, 0, 0], 0.25 * box, mesh=32)
+    result = g.solve([[q, 0, 0]], method="p3m", mesh=32, box_size=box, refinement=patch)
+    np.testing.assert_allclose(result.acceleration[0, 0], -dx / abs(dx) ** 3, rtol=3e-14)
+    np.testing.assert_allclose(result.potential[0], -1.0 / abs(dx), rtol=3e-14)

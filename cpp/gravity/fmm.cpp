@@ -106,7 +106,9 @@ class DualTree {
         if (monopole.mass == 0.0) return;
         const auto& target = sink.nodes[a];
         const auto& origin = source.nodes[b];
-        const auto d = (expansion_centre(sink,a)-monopole.com) - images[item.image].offset;
+        const auto& image = images[item.image];
+        const auto centre = expansion_centre(sink,a);
+        const auto d = image.central ? centre-monopole.com : image_displacement(centre,monopole.com,image.offset);
         const double r = std::sqrt(norm2(d));
         const double radius = target.radius + origin.radius;
         if (opt.periodic() && r-radius > opt.outer()) return;
@@ -154,7 +156,8 @@ class DualTree {
             for (auto item : neighbours) {
                 const auto& image = images[item.image];
                 for (size_t j : source.nodes[item.node].indices) {
-                    const Vec3 d = (p-source.positions[j])-image.offset;
+                    const Vec3 d = image.central ? p-source.positions[j]
+                        : image_displacement(p,source.positions[j],image.offset);
                     const double h = source.softenings ? std::max(ht,(*source.softenings)[j]) : ht;
                     const double mass = source.masses ? (*source.masses)[j] : 1.0;
                     counts.pairs += opt.pair(value,d,mass,h,source.kernel,image.central && j == skip,tidal);

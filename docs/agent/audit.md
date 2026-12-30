@@ -45,7 +45,7 @@ a re-export can contribute to a different area's count.
 
 <!-- api-audit -->
 
-617 modules · 1464 export paths · 867 export records · 506 candidates · 50 unlisted · 1963 members
+618 modules · 1464 export paths · 867 export records · 506 candidates · 50 unlisted · 1963 members
 
 | Scope | Total | Exported | Missing | One line | Parameters | Returns | Attributes | Notes | Examples |
 |---|---|---|---|---|---|---|---|---|---|

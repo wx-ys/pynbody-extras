@@ -9,6 +9,7 @@ import numpy as np
 
 from pynbodyext import _native
 
+from ._coordinates import fundamental, relative_phase
 from ._screening import Background, radial_integral
 from ._validation import scalar
 
@@ -81,7 +82,7 @@ class Spectrum(ModeLattice):
 
     def __init__(self, g: Gravity, box: float, alpha: float, tail: float, threads: int):
         super().__init__(g, box, alpha, tail, threads)
-        self.points = np.remainder(np.asarray(g.pos, dtype=float), box)
+        self.points = fundamental(np.asarray(g.pos, dtype=float), box)
         self.blocks: list[tuple[slice, tuple[np.ndarray, np.ndarray] | None]] = []
         self.modes: dict[int, Any] = {}
         for start in range(0, len(self.wave), self.width):
@@ -122,7 +123,7 @@ class Spectrum(ModeLattice):
         return result
 
     def add(self, target: Targets, phi: np.ndarray, acc: np.ndarray, tidal: np.ndarray) -> None:
-        points = np.remainder(np.asarray(target.points, dtype=float), self.box)
+        points = fundamental(np.asarray(target.points, dtype=float), self.box)
         common = bool(self.modes) and (
             not self.plummer or target.lengths is None or np.max(target.lengths, initial=0.0) <= self.h[0]
         )
@@ -160,7 +161,7 @@ class PairSpectrum(ModeLattice):
 
     def __init__(self, g: Gravity, box: float, alpha: float, tail: float, threads: int):
         super().__init__(g, box, alpha, tail, threads)
-        self.points = np.asarray(g.pos, dtype=float)
+        self.points = fundamental(np.asarray(g.pos, dtype=float), box)
         self.blocks = []
         for start in range(0, len(self.wave), self.width):
             tile = slice(start, start + self.width)
@@ -204,11 +205,10 @@ class PairSpectrum(ModeLattice):
         return sums
 
     def add(self, target: Targets, phi: np.ndarray, acc: np.ndarray, tidal: np.ndarray) -> None:
-        for i, p in enumerate(target.points):
+        for i, p in enumerate(fundamental(np.asarray(target.points, dtype=float), self.box)):
             # Signed reduction preserves the exact odd symmetry of
             # representable opposite displacements at cancellation.
-            delta = np.subtract(p, self.points, dtype=float)
-            delta -= self.box * np.rint(delta / self.box)
+            delta = relative_phase(p, self.points, self.box)
             h = 0.0 if not self.plummer or target.lengths is None else target.lengths[i]
             terms = self._terms(delta, h, bool(len(tidal)))
             v = np.array([fsum(column) for column in terms.T])

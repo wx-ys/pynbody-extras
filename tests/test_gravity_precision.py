@@ -76,3 +76,61 @@ def test_reference_keeps_singular_pair_and_zero_mass_distinct():
             g.prepare(method, box_size=None if method in ("tree", "fmm") else 3.0, summation="compensated")
     with pytest.raises(ValueError, match="summation"):
         g.prepare("direct", summation=True)
+
+
+@pytest.mark.parametrize("method", ["direct", "ewald", "tree_ewald", "fmm_ewald", "p3m", "treepm", "fmmpm"])
+def test_opposite_faces_preserve_separations_smaller_than_one_box_ulp(method):
+    from math import fsum
+
+    eps, hi = 2e-17, np.nextafter(1.0, 0.0)
+    s = np.array([[eps, 0.1, 0.1], [hi, 0.4, 0.4], [np.nextafter(0.5, 0.0), 0.8, 0.8]])
+    q = np.array([[1.0, 0.1, 0.1], [hi, 0.1, 0.1], [eps, 0.4, 0.4], [-1.2e-16, 0.4, 0.4], [-0.5, 0.8, 0.8]])
+    # Subtracting both positions first would round the displacement to
+    # exactly +/- one box for some of these distinct, finite pairs.
+    dx = np.array(
+        [fsum((row[0], -s[i, 0], turn)) for row, i, turn in zip(q, [0, 0, 1, 1, 2], [-1, -1, 1, 1, 1], strict=True)]
+    )
+    assert np.all(dx != 0.0)
+    opts = {"mesh": 32} if method in ("p3m", "treepm", "fmmpm") else {}
+    out = Gravity(s, np.ones(len(s))).solve(
+        q, method=method, box_size=1.0, theta=0, threads=1, quantities=("potential", "acceleration", "tidal"), **opts
+    )
+    # All regular image fields and other sources are negligible on this scale.
+    np.testing.assert_allclose(out.potential, -1.0 / np.abs(dx), rtol=4e-14)
+    np.testing.assert_allclose(out.acceleration[:, 0], -dx / np.abs(dx) ** 3, rtol=4e-14)
+    np.testing.assert_allclose(out.tidal[:, 0, 0], 2.0 / np.abs(dx) ** 3, rtol=4e-14)
+
+
+@pytest.mark.parametrize("method", ["tree_ewald", "fmm_ewald"])
+def test_left_probe_includes_the_second_negative_image_inside_spline_support(method):
+    # Moving -0.45 into the positive source chart would round the input.
+    # Keep the probe signed. The source at 0.99 - 2 is then 0.56 away.
+    g = Gravity([[0.99, 0.0, 0.0]], [1.0], 0.85, KernelKind.Spline)
+    x = [[-0.45, 0.0, 0.0]]
+    opts = {"box_size": 1.0, "split_scale": 0.05, "theta": 0, "quantities": ("potential", "acceleration", "tidal")}
+    actual = g.solve(x, method=method, **opts)
+    ref = g.solve(x, method="ewald", **opts)
+    for name in opts["quantities"]:
+        np.testing.assert_allclose(getattr(actual, name), getattr(ref, name), atol=5e-13)
+
+
+def test_nearest_image_keeps_half_box_ties_and_distinct_multi_period_probes():
+    g = Gravity([[0.0, 0.0, 0.0]], [1.0])
+    p = np.zeros((4, 3))
+    p[:, 0] = [-1.5, -0.5, 0.5, 1.5]
+    np.testing.assert_array_equal(g.direct_accelerations(p, box_size=1.0)[:, 0], [-4.0, -4.0, 4.0, 4.0])
+    g = Gravity([[2.0e-17, 0.0, 0.0]], [1.0])
+    p[:, 0] = [-5.0, -2.0, 2.0, 5.0]
+    np.testing.assert_allclose(g.direct_potentials(p, box_size=1.0), -5e16, rtol=2e-15)
+
+
+@pytest.mark.parametrize("x, q, box", [(2.0e-17, 1.0, 1.0), (np.nextafter(1.0, 0.0), -1.2e-16, 1.0), (0.0, 1.0, 0.1)])
+def test_compensated_phase_resolves_weak_softened_force_across_a_seam(x, q, box):
+    from math import remainder
+
+    dx = remainder(q, box) - remainder(x, box)
+    g = Gravity([[x, 0, 0]], [1], 0.04 * box, KernelKind.Plummer)
+    out = g.solve([[q, 0, 0]], method="ewald", box_size=box, summation="compensated", quantities=ALL)
+    # The force vanishes at coincidence. The finite first-order change
+    # must include the reciprocal field as well as the screened pairs.
+    np.testing.assert_allclose(out.acceleration[0, 0], dx * out.tidal[0, 0, 0], rtol=3e-10, atol=0.0)

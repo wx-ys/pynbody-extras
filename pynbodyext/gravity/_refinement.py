@@ -16,6 +16,7 @@ from scipy.special import expn
 from pynbodyext.kernels.grids import _BATCH
 
 from ._contract import MeshRefinement, Targets
+from ._coordinates import fundamental
 from ._mesh import Mesh, mesh_bytes
 from ._screening import Neighbours, long_self, tail_mean
 from ._validation import integer, scalar
@@ -42,7 +43,7 @@ class Patch:
         self.width = scalar(config.width, "refinement width", positive=True)
         self.n = integer(config.mesh, "refinement mesh", 4, 4096)
         self.period = parent.box
-        self.anchor = self.centre - self.period * np.rint(self.centre / self.period)
+        self.anchor = fundamental(self.centre, self.period)
         # Disjoint periodic copies of the correction are farther than
         # the coarse cutoff from every point of nonzero weight.
         self.box = self.width + parent.cutoff
@@ -73,7 +74,10 @@ class Patch:
         if self.cutoff > self.box / 2:
             raise ValueError("refinement is too small to cover the compact softening support.")
 
-        self.cells = Neighbours(self.gravity, self.box, self.alpha, self.cutoff, self.threads)
+        # Only the mesh needs patch coordinates. Translating two close
+        # particles into that chart can round their separation to zero.
+        # Preserve the original parent coordinates and the same rank map.
+        self.cells = Neighbours(self.gravity, self.period, self.alpha, self.cutoff, self.threads, positions=g.pos[keep])
         self.mesh = Mesh(
             self.gravity,
             self.box,
@@ -126,10 +130,9 @@ class Patch:
         weights = np.empty(len(x), dtype=float)
         for i in range(0, len(x), _BATCH):
             rows = slice(i, i + _BATCH)
-            # Shift by whole parent periods only. Putting sub-ulp
-            # pairs at the middle of the padded grid loses their separation.
-            delta = np.subtract(x[rows], self.anchor, dtype=float)
-            out[rows] = x[rows] - self.period * np.rint(delta / self.period)
+            signed = fundamental(np.asarray(x[rows], dtype=float), self.period)
+            delta = signed - self.anchor
+            out[rows] = signed - self.period * np.rint(delta / self.period)
             delta = out[rows] - self.anchor
             t = np.clip(5.0 - 10.0 * np.abs(delta) / self.width, 0.0, 1.0)
             v = t**4 * (35.0 - 84.0 * t + 70.0 * t * t - 20.0 * t**3)
@@ -155,7 +158,7 @@ class Patch:
             raise ValueError("target_softening exceeds refined short-range support.")
         q = Targets(points[selected], rows, h, False)
         smooth = self.mesh.evaluate(q, tidal, {})
-        short = self.cells.evaluate(q, tidal)
+        short = self.cells.evaluate(Targets(targets.points[selected], rows, h, False), tidal)
         weight = w[selected]
         out[0][selected] += weight * (smooth[0] + short[0] + self.constant)
         out[1][selected] += weight[:, None] * (smooth[1] + short[1])

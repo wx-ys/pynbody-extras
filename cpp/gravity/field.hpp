@@ -128,9 +128,43 @@ struct Sources {
     bool is_self(Vec3View points, ParticleTargets targets) const;
 };
 
-inline Vec3 minimum_image(Vec3 x, double box) {
-    for (int d = 0; d < 3; ++d) x[d] -= box * std::round(x[d] / box);
-    return x;
+// Error-free TwoDiff tail for hi = a - b. For example, 1 - 1e-18
+// rounds to 1. Removing a one-box shift before adding the tail keeps
+// the finite separation and the direction of the force.
+inline double difference_tail(double a, double b, double hi) {
+    const double v = a-hi;
+    return (a-(hi+v))+(v-b);
+}
+
+inline Vec3 image_displacement(Vec3 a, Vec3 b, Vec3 shift) {
+    Vec3 d = a-b;
+    for (int k = 0; k < 3; ++k)
+        if (shift[k] != 0.0)
+            d[k] = (d[k]-shift[k]) + difference_tail(a[k],b[k],d[k]);
+    return d;
+}
+
+inline double closest_delta(double a, double b, double box) {
+    double d = a-b;
+    if (std::abs(d) < box/2) return d;
+    double turns = std::round(d/box);
+    if (std::abs(turns) >= 0x1p52) {
+        // A quotient this large has no fractional bits. Reduce the two
+        // endpoints separately, also covering overflow of a-b.
+        a = std::remainder(a,box);
+        b = std::remainder(b,box);
+        d = a-b;
+        turns = std::round(d/box);
+    }
+    const double tail = difference_tail(a,b,d);
+    const double main = std::abs(turns) <= 1 ? d-turns*box : std::fma(-turns,box,d);
+    const double r = main+tail;
+    // Rounding d/box can select the adjacent image near a half turn.
+    return std::abs(r) > box/2 ? r-std::copysign(box,r) : r;
+}
+
+inline Vec3 minimum_image(Vec3 a, Vec3 b, double box) {
+    return {closest_delta(a.x,b.x,box),closest_delta(a.y,b.y,box),closest_delta(a.z,b.z,box)};
 }
 
 void direct_field(Sources sources, Vec3View points, ParticleTargets targets, FieldOutput out,

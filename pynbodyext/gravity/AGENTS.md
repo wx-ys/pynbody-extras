@@ -10,7 +10,8 @@
   additive. Exclude only the matched central row. Carry finite image terms
   through self queries. Never infer a periodic boundary from a catalogue.
 - Work in the smallest numerical owner. [Hierarchy](_hierarchy.py) wraps
-  the existing octree and chart. [Ewald](_ewald.py) owns reference modes.
+  the existing octree. [Coordinates](_coordinates.py) shares periodic
+  charts with [Ewald](_ewald.py) and local patches.
   [Screening](_screening.py) shares radial coefficients, means and short
   pairs between levels. [Mesh](_mesh.py) owns transfer
   functions and diagonal removal. [Splitting](_split.py) coordinates one

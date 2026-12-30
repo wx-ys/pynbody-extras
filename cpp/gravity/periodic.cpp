@@ -84,7 +84,7 @@ static void accumulate_images(Sources sources, Vec3View points, ParticleTargets 
         for (size_t j = 0; j < sources.positions.size(); ++j) {
             const double mass = sources.masses[j];
             if (mass == 0) continue;
-            const Vec3 dx = minimum_image(p - sources.positions[j], box);
+            const Vec3 dx = minimum_image(p, sources.positions[j], box);
             const double h = std::max(ht, sources.length(j));
             for (int a = -extent; a <= extent; ++a) {
                 const double x = dx.x + a*box;

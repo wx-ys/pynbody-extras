@@ -41,6 +41,9 @@ the within-target sum and raw separations across the periodic seam.
 Share target scheduling across isolated and screened point walks.
 A native tree self query must check all row identities, locations and
 softening lengths before reusing the source geometry as a receiver.
+Resolve distinct positions separated by less than the spacing of a box
+length, even across opposing faces. Preserve singularities at true
+coincidences and the established nearest-image half-box convention.
 
 For fixed-source orbit probes offer an opt-in cubic mesh potential with
 analytic first and second target derivatives. Compare force errors and

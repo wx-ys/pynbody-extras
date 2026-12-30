@@ -227,6 +227,7 @@ void CellList::evaluate(Vec3View points, ParticleTargets targets, FieldOutput ou
                     if (d2+w.gap2 >= cut2) continue;
                     const auto id = flat(u.index,v.index,w.index);
                     const Vec3 shift{u.shift,v.shift,w.shift};
+                    const bool central = u.shift == 0 && v.shift == 0 && w.shift == 0;
                     const size_t end = weight == 1.0 ? coarse_end[id] : offsets[id+1];
                     for (size_t k = offsets[id]; k < end; ++k) {
                         Vec3 x = (representative-positions[k])-shift;
@@ -235,15 +236,12 @@ void CellList::evaluate(Vec3View points, ParticleTargets targets, FieldOutput ou
                         double m = masses[k];
                         if (weight > 0.0) m *= 1.0 - weight*weights[k];
                         if (m == 0.0) continue;
-                        // Preserve sub-ulp separations across a coordinate
-                        // origin when reducing one coordinate rounded up to L.
-                        if (shifted) {
-                            x = p-(reduced ? originals[j] : positions[k]);
-                            // The support is at most half the period. Raw
-                            // displacements inside it are already the unique
-                            // closest image, including in a translated patch.
-                            if (norm2(x) >= cut2) x = minimum_image(x,box);
-                        }
+                        // Recover the raw separation after the cell test.
+                        // A shift can cancel almost all bits of p - source.
+                        if (shifted)
+                            x = minimum_image(p,reduced ? originals[j] : positions[k],box);
+                        else if (!central)
+                            x = image_displacement(p,positions[k],shift);
                         const double h = std::max(ht, lengths.empty() ? common_h : lengths[k]);
                         value.add(x,m,range.pair(x,h,law,j==skip,tidal),tidal);
                     }

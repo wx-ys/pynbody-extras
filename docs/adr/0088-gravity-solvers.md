@@ -35,6 +35,17 @@ O(N) source validation pass on each orbit probe. The cell index accepts
 only targets after construction, so its geometry and its source columns
 cannot diverge.
 
+For periodic displacements, recover the roundoff of the first subtraction
+with TwoDiff before removing an image shift. Otherwise, distinct coordinates
+near opposite faces can give a zero separation. A positive source tree can
+be reused even when a negative probe would lose precision on wrapping.
+Keep such a probe as far left as half a period below zero. Include the extra
+negative image layer when the screening radius requires it. Retain the
+nearest-image convention for exact half-period ties. Use signed
+representatives for reciprocal phases. For a refinement, the fine grid
+has its own padded coordinates, while short pairs retain the parent period
+and original positions.
+
 ## Boundary and gauge
 
 An isolated potential tends to zero at infinity. A box passed to the original

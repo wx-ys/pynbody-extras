@@ -4,33 +4,15 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-import numpy as np
-
 from pynbodyext import _native
 
+from ._coordinates import fundamental
+
 if TYPE_CHECKING:
+    import numpy as np
+
     from ._contract import Targets
     from .base import Gravity
-
-
-def _fundamental(points: np.ndarray, box: float, upper: float) -> np.ndarray:
-    """Use the same open-left chart for sources and targets.
-
-    A negative coordinate very close to zero rounds to L when reduced
-    to [0, L). Keep zero strictly inside the chart, so that a distinct
-    external neighbour cannot be mistaken for a singular coincidence.
-    """
-    if not box or not points.size:
-        return points
-    lower = upper - box
-    if float(points.min()) > lower and float(points.max()) <= upper:
-        return points
-    reduced = np.fmod(points, box, dtype=float)
-    below = reduced <= lower
-    above = reduced > upper
-    reduced[below] += box
-    reduced[above] -= box
-    return reduced
 
 
 class Hierarchy:
@@ -68,7 +50,7 @@ class Hierarchy:
             lo, hi = float(gravity.pos.min()), float(gravity.pos.max())
             if lo >= 0.0 and hi < box:
                 self.upper = max(self.upper, hi)
-        points = _fundamental(gravity.pos, box, self.upper)
+        points = fundamental(gravity.pos, box, self.upper)
         self.tree = gravity._source_tree(points, capacity, order) if len(points) else None
         self.diagnostics: dict[str, Any] = {"theta": self.theta, "multipole_order": order, "leaf_capacity": capacity}
 
@@ -117,7 +99,7 @@ class Hierarchy:
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         fields, far, pairs, shifts, evaluated, bound, refined = _native.walk_field(
             self.tree,
-            _fundamental(targets.points, self.box, self.upper),
+            fundamental(targets.points, self.box, self.upper),
             targets.rows,
             targets.lengths,
             self.threads,
