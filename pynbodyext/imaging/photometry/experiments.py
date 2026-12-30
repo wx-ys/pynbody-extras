@@ -104,9 +104,10 @@ class Experiment:
                 _registered(image, reference)
                 if (
                     unit_label_for_storage(image.units) != unit_label_for_storage(reference.units)
+                    or unit_label_for_storage(image.x_units) != unit_label_for_storage(reference.x_units)
                     or image.conversion_context != reference.conversion_context
                 ):
-                    raise ValueError("Use the same pixel units and conversion context for every draw.")
+                    raise ValueError("Use the same pixel and geometry units and conversion context for every draw.")
                 if not np.all(np.isfinite(image.data[self.valid[key]])):
                     raise ValueError("Every draw must cover the original valid pixels.")
         return images

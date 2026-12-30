@@ -24,6 +24,7 @@ DISTURBANCES = (
     "sky",
     "inclined",
     "correlated",
+    "empirical",
     "ignored",
     "noise_scale",
 )
@@ -89,14 +90,14 @@ def setup(name, stage, host, feature, starts, budget, backend):
                     initial[role][field] = 0.9 * value
                     bounds[parameter] = (0.55 * value, 1.6 * value)
         models[label] = initial
-        options[label] = dict(
-            fixed=fixed,
-            bounds=bounds,
-            shared_center=stage == "tied",
-            starts=starts if free else 1,
-            max_nfev=budget,
-            backend=backend,
-        )
+        options[label] = {
+            "fixed": fixed,
+            "bounds": bounds,
+            "shared_center": stage == "tied",
+            "starts": starts if free else 1,
+            "max_nfev": budget,
+            "backend": backend,
+        }
     return models, options
 
 
@@ -109,10 +110,9 @@ def detector(name, host, feature):
     from pynbodyext.imaging.photometry import render
 
     size = 13 if name == "footprint" else 23
-    fwhm, sky = 2.0, 3.0
+    fwhm, sky, sigma = 2.0, 3.0, 0.85
     template = ImageData(np.zeros((size, size)), extent=(-size / 2, size / 2) * 2)
     psf = gaussian_psf(fwhm=fwhm)
-    sigma = 0.85
     assumed = {"variance": sigma**2}
 
     def predict(component, condition):
@@ -131,9 +131,9 @@ def detector(name, host, feature):
             values = values * (1 + 0.38 * np.cos(2 * phase) * np.minimum(1, radius / 3))
         if condition in ("unmodelled_ring", "envelope", "neighbour"):
             other = {
-                "unmodelled_ring": dict(profile="ring", r0=4, sigma=0.8, q=0.65, pa=22.0, flux=210),
-                "envelope": dict(profile="sersic", re=7, n=2.2, q=0.95, flux=520),
-                "neighbour": dict(profile="gaussian", sigma=0.8, x0=1.5, y0=3.8, flux=70),
+                "unmodelled_ring": {"profile": "ring", "r0": 4, "sigma": 0.8, "q": 0.65, "pa": 22.0, "flux": 210},
+                "envelope": {"profile": "sersic", "re": 7, "n": 2.2, "q": 0.95, "flux": 520},
+                "neighbour": {"profile": "gaussian", "sigma": 0.8, "x0": 1.5, "y0": 3.8, "flux": 70},
             }[condition]
             values = values + render(pad, {"extra": other}, order=8).data
         if component:
@@ -153,7 +153,7 @@ def detector(name, host, feature):
     null = predict({}, condition)
     injection = predict(feature, condition)
     power = None
-    if name in ("correlated", "ignored"):
+    if name in ("correlated", "ignored", "empirical"):
         fy, fx = np.meshgrid(np.fft.fftfreq(size), np.fft.fftfreq(size), indexing="ij")
         power = 1 / (1 + 13 * (np.sin(np.pi * fx) ** 2 + np.sin(np.pi * fy) ** 2)) ** 2
         power *= sigma**2 / power.mean()
@@ -168,6 +168,7 @@ def detector(name, host, feature):
 
 def run(name, args):
     import numpy as np
+
     from pynbodyext.imaging.photometry import Injection, calibrate
 
     start = perf_counter()
@@ -176,11 +177,11 @@ def run(name, args):
     models, options = setup(name, stage, host, feature, args.starts, args.max_nfev, args.backend)
     training, null, alternative, settings, power = detector(name, host, feature)
     if args.controls != "baseline":
-        if name not in ("profile","spiral","unmodelled_ring","envelope","neighbour"):
+        if name not in ("profile", "spiral", "unmodelled_ring", "envelope", "neighbour"):
             raise ValueError("Use matched or corrected controls only for additive host mismatches.")
         if args.controls == "corrected":
             # Oracle experiment: subtract only the known convolved mismatch.
-            settings["background"] += null.data-training.data
+            settings["background"] += null.data - training.data
         training = null
     key, pars = next(iter(feature.items()))
     truth = {key + "." + k: v for k, v in pars.items() if k not in ("profile", "alpha")}
@@ -202,8 +203,9 @@ def run(name, args):
     observed = realize(alternative, np.random.default_rng(args.seed + 1))
     validation_null = null
     alternative_source = Injection(alternative, truth)
-    if name in ("ignored", "noise_scale"):
-        # Test distribution shift without leaking validation draws into training.
+    if power is not None:
+        # Give the three correlation experiments identical validation
+        # observations. Only training and the working metric can differ.
         streams = np.random.SeedSequence(args.seed, spawn_key=(44,)).spawn(2)
         a, b = map(np.random.default_rng, streams)
         validation_null = [realize(null, a) for _ in range(args.draws)]
@@ -217,6 +219,9 @@ def run(name, args):
         null=training,
         validation_null=validation_null,
         alternative=alternative_source,
+        # With a diagonal working metric, generate correlated training
+        # images only in the matched empirical calibration.
+        noise=realize if name == "empirical" else None,
         workers=args.workers,
         seed=args.seed,
         fit_seed=34,
@@ -230,26 +235,30 @@ def run(name, args):
         assert rate.total == rate.detected + rate.not_detected + rate.inconclusive == args.draws
     label = "bar68" if "bar68" in models else key
     recovered = result.alternative.parameters.get(label, {})
-    row = dict(
-        case=name,
-        controls=args.controls,
-        train=args.train,
-        draws=args.draws,
-        seed=args.seed,
-        alpha=args.alpha,
-        level=args.level,
-        backend=args.backend,
-        stage=stage,
-        training_failures=sum(s.statistic is None for s in result.training),
-        threshold=result.threshold,
-        bounds=result.threshold_bounds,
-        threshold_ci=result.threshold_ci,
-        fpr=asdict(fpr),
-        completeness=asdict(completeness),
-        detected=result.decision,
-        parameters={k: asdict(value) for k, value in recovered.items()},
-        seconds=perf_counter() - start,
-    )
+    row = {
+        "case": name,
+        "controls": args.controls,
+        "train": args.train,
+        "draws": args.draws,
+        "seed": args.seed,
+        "alpha": args.alpha,
+        "level": args.level,
+        "backend": args.backend,
+        "stage": stage,
+        "training_failures": sum(s.statistic is None for s in result.training),
+        "threshold": result.threshold,
+        "bounds": result.threshold_bounds,
+        "threshold_ci": result.threshold_ci,
+        "fpr": asdict(fpr),
+        "completeness": asdict(completeness),
+        "detected": result.decision,
+        "parameters": {k: asdict(value) for k, value in recovered.items()},
+        "detections_by_model": {
+            k: sum(d.status == "detected" and d.winner == k for d in result.alternative.draws)
+            for k in sorted(models.keys() - {"null"})
+        },
+        "seconds": perf_counter() - start,
+    }
     print(
         name,
         stage,
@@ -283,8 +292,12 @@ def main():
     parser.add_argument("--source", type=Path, default=Path.cwd())
     parser.add_argument("--cases", choices=CASES, nargs="+", default=CASES)
     parser.add_argument("--disturbance-stage", choices=GEOMETRY, default="fixed")
-    parser.add_argument("--controls", choices=("baseline","matched","corrected"),default="baseline",
-                        help="Smooth training host, matched training host, or matched plus known host correction.")
+    parser.add_argument(
+        "--controls",
+        choices=("baseline", "matched", "corrected"),
+        default="baseline",
+        help="Smooth training host, matched training host, or matched plus known host correction.",
+    )
     parser.add_argument("--train", type=int, default=39)
     parser.add_argument("--draws", type=int, default=32)
     parser.add_argument("--alpha", type=float, default=0.1)

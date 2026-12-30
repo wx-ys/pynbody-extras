@@ -59,7 +59,7 @@ class PhotometricDecomposition(PhotometrySettings, ImagePost[PhotometricFit], na
     starts, seed, max_nfev : int, optional
         Trial count, random seed and nonlinear evaluation budget per trial.
     backend : str, optional
-        Auto, projected or joint least squares.
+        Auto, joint, projected or projected_jacobian least squares.
 
     Returns
     -------

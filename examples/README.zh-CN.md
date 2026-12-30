@@ -296,3 +296,8 @@ uv run --no-sync python examples/render_stellar_dust.py testdata/arepo/agora_100
 运行 `uv run --no-sync python examples/photometric_decomposition.py`。
 [示例](photometric_decomposition.py)预测两种探测器响应，在相同噪声实现上比较纯盘
 和核球加盘，核对孔径内的光度占比。见[指南](../docs/photometric_decomposition.zh-CN.md)。
+
+运行 `uv run --no-sync python examples/photometric_calibration.py`，
+在带掩膜的相关高斯场中[搜索两个棒角度](photometric_calibration.py)，
+用独立对照验收并估计条件 bootstrap 区间。加 `--figure calibration.png`
+绘制残差和检出阈值。见[检出校准](../docs/photometric_calibration.zh-CN.md)。

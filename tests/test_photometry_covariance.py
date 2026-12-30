@@ -42,7 +42,7 @@ def test_valid_gaussian_marginal_matches_direct_gls(shape, missing):
     residual = image.data[valid] - design @ estimate
     score = residual @ precision @ residual
     logdet = np.linalg.slogdet(selected)[1]
-    opts = dict(fixed={"point.x0": 2.1, "point.y0": 3.4}, mask=mask, sky=True, psf=psf)
+    opts = {"fixed": {"point.x0": 2.1, "point.y0": 3.4}, "mask": mask, "sky": True, "psf": psf}
     for noise in ({"covariance": cov}, {"noise_power": power}):
         result = fit(image, "point", **noise, **opts)
         assert result.objective == "gaussian" and result.success
@@ -171,11 +171,11 @@ def test_large_periodic_case_bounds_storage_and_reports_error(monkeypatch):
 
 def test_bands_share_shape_with_distinct_correlated_responses():
     image = ImageData(np.zeros((8, 7)))
-    expected = render(image, {"disk": dict(profile="exponential", h=1.25, q=0.55, pa=27, flux=120)})
+    expected = render(image, {"disk": {"profile": "exponential", "h": 1.25, "q": 0.55, "pa": 27, "flux": 120}})
     mask = np.ones(image.shape, dtype=bool)
     mask[0, :2] = False
     power = periodic(mask.shape)
-    settings = dict(noise_power={"g": power, "r": 2 * power}, mask={"g": mask, "r": None})
+    settings = {"noise_power": {"g": power, "r": 2 * power}, "mask": {"g": mask, "r": None}}
     bands = {"g": expected, "r": expected.with_data(expected.data * 4)}
     best = fit(bands, "disk", **settings)
     assert best.success and best.n_pixels == 2 * mask.size - 2

@@ -90,3 +90,42 @@ redshifting study of [Lyu et al. (2026)](https://arxiv.org/abs/2609.23501).
 A planted projected component supplies a defined truth. A stellar snapshot
 alone cannot establish the absence of a bar or identify orbit membership.
 Keep public evidence reproducible from synthetic inputs.
+
+
+### Optional projected derivative
+
+Use the same bounded linear solve and nonlinear least-squares optimizer.
+For a fixed active set the derivative of the normal equations for
+`r = A c − b` and the fixed-amplitude derivative `G` gives
+
+```text
+dr = (I − U Uᵀ) G − U S⁻¹ Vᵀ (dAᵀ r),    A = U S Vᵀ.
+```
+
+Here the columns of the free design have been scaled to unit norm at the
+evaluation point. Apply those scales to the cross term as well. Retain
+the term involving the current residual even for a high-quality fit.
+At active linear bounds or rank loss, difference the projected residual
+with a fresh bounded solve at each perturbed point. For measurement
+covariance restore the independent amplitude and sky columns and use
+the full Jacobian. Propagate aperture derivatives in physical units.
+
+The `projected_jacobian` backend integrates derivatives of well sampled
+exponential and Sérsic ellipses on the forward quadrature nodes. It uses
+the original detector integral on the union of both central patches and
+for less regular profiles. Only the scalar derivative of the Sérsic
+half-light constant needs an additional one-dimensional difference.
+The analytic path requires at least two free geometry coordinates, 8,192
+source cells and a shared sampling factor. Signed tangents use linear
+convolution. The model keeps its support and positive-wing correction.
+Reuse one padded PSF transform per distinct response within a fit. The
+two-entry geometry cache remains local. Independent draws share the
+fixed noise factor and use ordered, bounded submission.
+
+Keep `auto` and the existing numerical precision unchanged. The alternate
+solver name enters the recipe identity. A new native implementation is
+unwarranted given the measured costs and the gains from sharing response
+and differentiation work. The [acceptance experiment](../../benchmarks/photometric_validation.md)
+checks maps, parameters, scores, covariance, rank and recovery separately
+from the statistical validation. The exact pixel-corner symmetry case
+has a separate inversion check. Off-centre comparisons use raw outputs.

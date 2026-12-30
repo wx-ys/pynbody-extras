@@ -476,7 +476,7 @@ class ImagePlan(BoundPost["ImageData"]):
             Quadrature order outside refined pixels.
         starts, seed, max_nfev : int, optional
             Trial count, random seed and nonlinear evaluation limit per trial.
-        backend : {"auto", "joint", "projected"}, optional
+        backend : {"auto", "joint", "projected", "projected_jacobian"}, optional
             Joint fitting or elimination of linear coefficients.
 
         Returns

@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from decimal import Decimal
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
 from pynbodyext.util._integers import as_integer
 
-from ._model import by_band
+from ._model import by_band, number
 from ._statistics import ordered, probability
 from .experiments import Experiment, accepted, prediction, repeated
 
@@ -33,6 +34,7 @@ class Interval:
     -----
     The interval brackets central empirical ranks. The envelope also
     places every missing draw in the lower or upper tail in turn.
+    The core is the intersection of all such intervals, or None if empty.
 
     Examples
     --------
@@ -58,6 +60,20 @@ class Interval:
     stderr: float | None
     interval: tuple[float, float] | None
     envelope: tuple[float, float]
+    core: tuple[float, float] | None
+
+    def contains(self, truth: float) -> bool | None:
+        """Return coverage under every assignment of missing draws, or None if ambiguous.
+
+        Supply truth in the fitted units. For position angles, first unwrap it
+        around the original estimate with the period of the fitted model.
+        """
+        truth = number(truth, "truth")
+        if self.core is not None and self.core[0] <= truth <= self.core[1]:
+            return True
+        if truth < self.envelope[0] or truth > self.envelope[1]:
+            return False
+        return None
 
 
 @dataclass(frozen=True)
@@ -90,6 +106,7 @@ class Bootstrap:
     failed: tuple[int, ...]
     level: float
     seed: int
+    fit_seed: int
 
 
 def _period(result: PhotometricFit, key: str) -> int:
@@ -113,23 +130,35 @@ def displacement(result: PhotometricFit, key: str, estimate: float, target: floa
 def estimates(result: PhotometricFit) -> dict[str, float]:
     values = result.params.copy()
     for band, fit in result.bands.items():
-        values.update({by_band(k, band): v for k, v in fit.ratios.items()})
-        values.update({by_band("aperture." + k, band): v for k, v in fit.aperture_ratios.items()})
+        # An arbitrary split of coincident columns can give exactly the
+        # same fraction on every refit. Withhold affected ratios even if
+        # that split is finite. Aperture fluxes also depend on geometry.
+        missing_flux = any(by_band(k + ".flux", band) in result.unidentified for k in fit.flux)
+        missing_shape = any("unidentified" in flags for flags in fit.component_flags.values())
+        values.update({by_band(k, band): np.nan if missing_flux else v for k, v in fit.ratios.items()})
+        values.update(
+            {by_band("aperture." + k, band): np.nan if missing_shape else v for k, v in fit.aperture_ratios.items()}
+        )
     return values
 
 
 def _interval(values: list[float], estimate: float, total: int, level: float) -> Interval:
     ordered_values = np.sort(values)
     n = len(values)
-    tail = (1 - level) / 2
+    tail = (1 - Decimal(str(level))) / 2
     # Nearest ranks bracketing both tails of the empirical CDF. Missing
     # values can occupy either end of the full ordered sample.
-    trim = int(np.floor(total * tail + 1e-12))
+    trim = int(total * tail)
     low = ordered(ordered_values, 1 + trim - (total - n))
     high = ordered(ordered_values, total - trim)
+    # Even crossed ranks can bracket a common point when estimates tie,
+    # e.g. many bounded refits return exactly zero flux.
+    latest_low = ordered(ordered_values, 1 + trim)
+    earliest_high = ordered(ordered_values, n - trim)
+    core = (latest_low, earliest_high) if latest_low <= earliest_high else None
     pair = None
     if n:
-        trim = int(np.floor(n * tail + 1e-12))
+        trim = int(n * tail)
         pair = (float(ordered_values[trim]), float(ordered_values[n - trim - 1]))
     return Interval(
         estimate,
@@ -139,6 +168,7 @@ def _interval(values: list[float], estimate: float, total: int, level: float) ->
         float(np.std(ordered_values, ddof=1)) if n > 1 else None,
         pair,
         (low, high),
+        core,
     )
 
 
@@ -180,7 +210,7 @@ def _refit(
         for key, value in row.items():
             samples[key].append(value)
     intervals = {k: _interval(values, origin[k], draws, level) for k, values in samples.items()}
-    return Bootstrap(measured, intervals, tuple(failed), level, seed)
+    return Bootstrap(measured, intervals, tuple(failed), level, seed, experiment.settings["seed"])
 
 
 def bootstrap(

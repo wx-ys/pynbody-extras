@@ -82,6 +82,10 @@ def _apertures(problem: Problem, x: np.ndarray) -> dict[str, np.ndarray]:
 
 def _jacobian(problem: Problem, x: np.ndarray) -> tuple[np.ndarray, dict[str, np.ndarray]]:
     """Differentiate the full problem, restoring all projected flux columns."""
+    if problem.accelerated:
+        from ._projection import full
+
+        return full(problem, x)
     p = problem.params
     poisson = problem.bands[0].objective == "poisson"
     j = np.empty((problem.rows, len(x)))
@@ -111,8 +115,17 @@ def _uncertainty(problem: Problem, result: Solution, flags: list[str]) -> tuple[
     active = (x - p.low < 1e-5) | (p.high - x < 1e-5)
     if np.any(active):
         flags.append("at_bound")
-    j, aperture = _jacobian(problem, x)
-    _, singular, vt = np.linalg.svd(j, full_matrices=False)
+    try:
+        j, aperture = _jacobian(problem, x)
+        _, singular, vt = np.linalg.svd(j, full_matrices=False)
+        if not np.all(np.isfinite(singular)):
+            raise FloatingPointError("Nonfinite curvature.")
+    except (np.linalg.LinAlgError, FloatingPointError):
+        # The objective has already been evaluated. Keep that measurement,
+        # but certify no free directions or aperture errors on this draw.
+        flags.append("uncertainty_unavailable")
+        singular, vt = np.empty(0), np.empty((0, n))
+        aperture = {b.name: np.full((len(problem.parts), n), np.nan) for b in problem.bands}
     rank = int(np.count_nonzero(singular > singular.max(initial=0) * 1e-8))
     condition = 1.0 if not n else np.inf
     cov = np.full((n, n), np.nan)
@@ -121,9 +134,9 @@ def _uncertainty(problem: Problem, result: Solution, flags: list[str]) -> tuple[
     # singular vectors when there are fewer pixels than free parameters.
     lost = 1 - np.sum(vt[:rank] ** 2, axis=0)
     unresolved = {k for k, v in zip(p.names, lost, strict=True) if v > 1e-10}
-    if rank < n:
+    if rank < n and "uncertainty_unavailable" not in flags:
         flags.append("rank_deficient")
-    elif n:
+    elif rank:
         condition = float(singular[0] / singular[-1])
         if condition > 1e5:
             flags.append("ill_conditioned")

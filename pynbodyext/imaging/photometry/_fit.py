@@ -109,7 +109,8 @@ def fit(
         Trial count, random seed and nonlinear evaluation limit per trial.
     backend : str or callable, optional
         Auto uses projected least squares for linear or Gaussian residuals
-        and joint optimization otherwise. A direct solver accepts a residual
+        and joint optimization otherwise. ``projected_jacobian`` adds a
+        semi-analytic derivative for projected fits. A direct solver accepts a residual
         function, scaled initial vector, bounds and max_nfev.
     profiles : mapping, optional
         Additional radial Profile definitions for direct use.
@@ -157,6 +158,6 @@ def fit(
     parts, limits = components(model, bands[0].grid, convert, profiles, guess)
     shared = isinstance(model, str) if shared_center is None else shared_center
     parameters = Parameters.create(parts, limits | sky_specs, bands, guess, shared, ties, fixed, bounds, convert)
-    problem = Problem(bands, parts, parameters)
+    problem = Problem(bands, parts, parameters, accelerated=backend == "projected_jacobian")
     solution = solve(problem, starts, seed, max_nfev, backend, model == "bulge+disk+bar")
     return measure(problem, solution, kind)

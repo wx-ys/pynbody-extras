@@ -64,7 +64,7 @@ class JointPhotometry(
     starts, seed, max_nfev : int, optional
         Trial count, random seed and nonlinear evaluation budget per trial.
     backend : str, optional
-        Auto, projected or joint least squares.
+        Auto, joint, projected or projected_jacobian least squares.
 
     Returns
     -------
@@ -171,6 +171,9 @@ class PhotometricCalibration(Post[Mapping[str, Any], dict[str, Any]], name="phot
     def __post_init__(self) -> None:
         if not isinstance(self.statistic, str):
             raise TypeError("Use a named statistic in a replayable calibration.")
+        for options in (self.options or {}).values():
+            if "profiles" in options or not isinstance(options.get("backend", "auto"), str):
+                raise TypeError("Use named profiles and backends in a replayable calibration.")
         for key in ("models", "options", "truth"):
             object.__setattr__(self, key, deepcopy(getattr(self, key)))
         if {"model", "seed"}.intersection(self.settings):

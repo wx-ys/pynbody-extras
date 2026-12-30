@@ -106,6 +106,59 @@ def check_intervals(experiments, draws, seed, workers):
     assert abs(hits / experiments - expected) < 5 * np.sqrt(expected * (1 - expected) / experiments) + 1 / experiments
 
 
+def check_conditional(experiments, train, seed, workers):
+    """Compare true and fitted nulls at the boundary of a nuisance parameter."""
+    import numpy as np
+    from scipy.stats import binomtest
+
+    from pynbodyext.imaging.image import ImageData
+    from pynbodyext.imaging.photometry import calibrate
+
+    # Columns (1,0) and (3/4,1/4) overlap. Both amplitudes are nonnegative.
+    base = {"host": {"profile": "point"}}
+    candidates = {"null": base, "pair": base | {"extra": {"profile": "point"}}}
+    fixed = {"host.x0": 0.5, "host.y0": 0.5}
+    options = {"pair": {"fixed": {**fixed, "extra.x0": 0.75, "extra.y0": 0.5}}}
+    alpha = 0.1
+    for amplitude in (0.0, 8.0):
+        truth = ImageData(np.array([[amplitude, 0.0, 0.0, 0.0]]))
+        decisions = []
+        for i, parent in enumerate(np.random.SeedSequence(seed).spawn(experiments)):
+            observation, inner = parent.spawn(2)
+            data = truth.data + np.random.default_rng(observation).standard_normal(truth.shape)
+            # Direct projection onto the cone between the two rays.
+            x, y = data[0, :2]
+            baseline = min(0, x) ** 2 + y**2
+            ray = x**2 + y**2 - max(0, 3 * x + y) ** 2 / 10
+            expected = baseline - (0 if x >= 3 * y >= 0 else min(ray, baseline))
+            row = []
+            for null in (truth, None):
+                result = calibrate(
+                    truth.with_data(data),
+                    candidates,
+                    options=options,
+                    fixed=fixed,
+                    null=null,
+                    seed=int(inner.generate_state(1)[0]),
+                    alpha=alpha,
+                    variance=1.0,
+                    train=train,
+                    draws=1,
+                    workers=workers,
+                )
+                assert result.decision != "inconclusive" and result.training_failures == 0
+                np.testing.assert_allclose(result.observed.statistic, expected, rtol=1.0e-9, atol=1.0e-11)
+                row.append(result.decision == "detected")
+            decisions.append(row)
+            if (i + 1) % 128 == 0:
+                print("null flux", amplitude, "observations", i + 1, flush=True)
+        known, fitted = np.array(decisions).T
+        for label, column in (("true", known), ("conditional", fitted)):
+            hits = int(column.sum())
+            print(amplitude, label, hits, experiments, tuple(binomtest(hits, experiments).proportion_ci()))
+        print("true only / conditional only", sum(known & ~fitted), sum(~known & fitted), flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, default=Path.cwd())
@@ -113,15 +166,18 @@ def main():
     parser.add_argument("--draws", type=int, default=2000)
     parser.add_argument("--experiments", type=int, default=128)
     parser.add_argument("--inner", type=int, default=199)
+    parser.add_argument("--conditional", type=int, default=0, help="Repeat paired true and fitted null searches.")
     parser.add_argument("--workers", type=int, default=1)
     parser.add_argument("--seed", type=int, default=71053)
     args = parser.parse_args()
-    if min(args.train, args.inner) < 19 or args.draws < 1 or args.experiments < 0:
+    if min(args.train, args.inner) < 19 or args.draws < 1 or min(args.experiments, args.conditional) < 0:
         parser.error("Use at least 19 training and inner draws, positive test draws and nonnegative experiments.")
     load_source(args.source, (), threads=1)
     check_search(args.train, args.draws, args.seed, args.workers)
     if args.experiments:
         check_intervals(args.experiments, args.inner, args.seed + 1, args.workers)
+    if args.conditional:
+        check_conditional(args.conditional, args.train, args.seed + 2, args.workers)
 
 
 if __name__ == "__main__":

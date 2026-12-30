@@ -124,6 +124,8 @@ class PhotometricFit:
         Declared mass or light interpretation, objective and optimization path.
     rank, condition : numbers
         Numerical rank and condition number of the scaled full Jacobian.
+        With uncertainty_unavailable, rank zero means no free direction
+        could be certified and the fitted score remains available.
 
     Notes
     -----

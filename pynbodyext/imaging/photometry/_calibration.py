@@ -218,6 +218,14 @@ class Calibration:
     level: float
     seed: int
     fit_seed: int
+    reference: str
+    statistic: str
+    alternative_source: str | None
+
+    @property
+    def training_failures(self) -> int:
+        """Count training comparisons with no valid statistic."""
+        return sum(draw.statistic is None for draw in self.training)
 
     @property
     def decision(self) -> str:
@@ -243,18 +251,36 @@ class Calibration:
 
     def to_dict(self) -> dict[str, Any]:
         """Return portable summaries and retain measured fits as typed values."""
-        return {**asdict(replace(self, fits={})), "decision": self.decision, "fits": self.fits.copy()}
+        misses = self.false_negative_rate
+        return {
+            **asdict(replace(self, fits={})),
+            "decision": self.decision,
+            "fits": self.fits.copy(),
+            "training_failures": self.training_failures,
+            "fpr": asdict(self.fpr),
+            "completeness": None if self.completeness is None else asdict(self.completeness),
+            "false_negative_rate": None if misses is None else asdict(misses),
+        }
 
 
 def _gain(reference: PhotometricFit, candidate: PhotometricFit, statistic: Statistic) -> float | None:
-    differences = compare(reference, candidate)
     if callable(statistic):
+        # Unlike two independently stored custom fits, all candidates in
+        # one Experiment share the very same objective object.
+        if reference.fingerprint != candidate.fingerprint:
+            raise ValueError("Custom statistics require the same measurement and objective.")
         gain = float(statistic(reference, candidate))
     else:
+        differences = compare(reference, candidate)
         delta = differences["delta_" + statistic]
         if delta is None:
             return None
         gain = -float(delta)
+        # A zero-amplitude component can change the reduction order of the
+        # same residual. Preserve penalties but tie such numerical scores.
+        raw = differences["delta_score"]
+        if abs(raw) <= 32 * np.finfo(float).eps * max(reference.score, candidate.score):
+            gain += raw
     return gain if np.isfinite(gain) else None
 
 
@@ -431,8 +457,11 @@ def calibrate(
     options : mapping, optional
         Candidate-specific settings as for recover.
     statistic : str or callable, optional
-        Improvement in score, aic, aicc or bic. A callable takes two matching
+        Improvement in score, aic, aicc or bic. The built-ins treat scores
+        within 32 double-precision epsilons of the larger score as equal
+        before applying the penalty. A callable takes two matching
         fits (reference, candidate) and returns a larger-is-better scalar.
+        A custom residual shared by the entire search requires a callable statistic.
     accept : callable, optional
         Additional quality rule on every converged fit. A single failed or
         rejected candidate makes that search inconclusive.
@@ -484,6 +513,8 @@ def calibrate(
     level = probability(level, "level")
     if not callable(statistic) and statistic not in ("score", "aic", "aicc", "bic"):
         raise ValueError("Choose score, aic, aicc, bic or a callable statistic.")
+    if callable(settings.get("objective")) and not callable(statistic):
+        raise ValueError("A custom objective requires an explicit callable statistic.")
     experiment = Experiment(image, models, options, settings, fit_seed, noise)
     if len(models) < 2 or reference not in models:
         raise ValueError("Include a named reference and at least one alternative.")
@@ -509,20 +540,23 @@ def calibrate(
         controls = Evaluation((), {}, rate(0, 0, 0, confidence))
     injections = None if alternative is None else trials.evaluate(alternative, 2, draws, threshold)
     return Calibration(
-        fits,
-        replace(observed, status=threshold.decide(observed.statistic)),
-        training,
-        controls,
-        injections,
-        source,
-        source if validation_null is None else _source(validation_null),
-        threshold.value,
-        threshold.bounds,
-        threshold.ci,
-        threshold.tail(observed.statistic),
-        alpha,
-        confidence,
-        level,
-        seed,
-        fit_seed,
+        fits=fits,
+        observed=replace(observed, status=threshold.decide(observed.statistic)),
+        training=training,
+        null=controls,
+        alternative=injections,
+        null_source=source,
+        validation_source=source if validation_null is None else _source(validation_null),
+        threshold=threshold.value,
+        threshold_bounds=threshold.bounds,
+        threshold_ci=threshold.ci,
+        p_bounds=threshold.tail(observed.statistic),
+        alpha=alpha,
+        confidence=confidence,
+        level=level,
+        seed=seed,
+        fit_seed=fit_seed,
+        reference=reference,
+        statistic="custom" if callable(statistic) else statistic,
+        alternative_source=None if alternative is None else _source(alternative),
     )

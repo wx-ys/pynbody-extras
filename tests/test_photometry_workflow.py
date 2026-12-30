@@ -300,15 +300,15 @@ def test_calibration_on_named_inputs_freezes_recipes_and_preserves_fits(tmp_path
     fixed = {"disk.x0": 0, "disk.y0": 0, "disk.q": 0.62, "disk.pa": 17, "disk.h": 3.0}
     power = np.ones((15, 19))
     options = {"with_sky": {"sky": True}}
-    common = dict(
-        settings={"noise_power": power, "fixed": fixed},
-        options=options,
-        truth={"disk.flux": 640.0},
-        seed=3,
-        alpha=0.2,
-        train=9,
-        draws=5,
-    )
+    common = {
+        "settings": {"noise_power": power, "fixed": fixed},
+        "options": options,
+        "truth": {"disk.flux": 640.0},
+        "seed": 3,
+        "alpha": 0.2,
+        "train": 9,
+        "draws": 5,
+    }
     post = PhotometricCalibration(models, **common)
     bound = post(batch)
     assert PhotometricCalibration(models, **{**common, "seed": 4})(batch).signature_key != bound.signature_key
@@ -336,6 +336,8 @@ def test_calibration_on_named_inputs_freezes_recipes_and_preserves_fits(tmp_path
         post.apply({"image": source(snap)})
     with pytest.raises(TypeError, match="named statistic"):
         PhotometricCalibration(models, statistic=lambda a, b: 0)
+    with pytest.raises(TypeError, match="named"):
+        PhotometricCalibration(models, options={"null": {"backend": lambda f, x: x}})
 
 
 def test_calibration_study_offline_control_reuse(tmp_path, monkeypatch):

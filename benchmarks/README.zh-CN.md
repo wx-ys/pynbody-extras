@@ -5,6 +5,7 @@
 | 想比较什么 | 入口 |
 | --- | --- |
 | 多个版本的引力计算耗时 | [ASV 引力测试](bench_gravity.py)和[配置](../asv.conf.json) |
+| 能检出哪些光度成分 | [复现实验，检查独立对照、区间覆盖、掩膜噪声以及单独的性能验收](photometric_validation.zh-CN.md)。 |
 | 二维拟合的时间、内存和可辨识性 | 运行 [photometric_decomposition.py](compare/photometric_decomposition.py) 并传入 `--size 64 --repeats 3 --draws 16`，比较变量投影、联合求解和固定几何，检验纯盘与注入核球。另加 `--sampling` 可测量 25 个亚像素位置的点源误差。 |
 | 恒星特征的精度和矩缓存的性能收益 | 运行 [stellar_decomposition.py](compare/stellar_decomposition.py) 并传入 `--particles 20000 --repeats 3 --auto`，对比后验概率差、耗时中位数和追踪到的峰值内存。 |
 | 绘制已有恒星分解结果的开销 | 运行 [stellar_maps.py](compare/stellar_maps.py) 并传入 `--particles 100000 --repeats 3`，检查质量收支，分别测硬分类与软权重投影、速度矩、轨道坐标平面和整张总览图的渲染。耗时和追踪峰值不含初始测量、拟合及文件写入。 |
