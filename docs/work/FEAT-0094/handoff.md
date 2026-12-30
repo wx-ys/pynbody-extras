@@ -78,3 +78,15 @@
 - Blockers: no known implementation blocker. The automated reviewer skipped the large diff. Discrete observations cannot establish irreversibility or the unique cause of a change.
 - Files: paired migration guides, `tests/test_radial_migration.py`, paired work records and generated indices. The numerical inputs, detailed results and evidence manifests remain local.
 - Env: managed Python 3.11.15 on Windows x64. The independent distribution used a fresh native build and explicit UTF-8.
+
+## 2026-12-30 — Gravity sampling and migration bins
+
+- State: [PR #184](https://github.com/wx-ys/pynbody-extras/pull/184) is open for review. Integrated 3fa9305d at 0b74fc25 and tested 08d10238.
+- Done: checked both parent trees and the merged native core. Guarded action integrals against receiver-dependent potentials. Added `nphi` to both midplane measurements while preserving the cardinal default and recipe identity. Documented the effect of moving radial bin edges.
+- Evidence: a three-orbit Kepler control agreed after switching to independent probes. Signed forces, rotated fourfold symmetry and zero-softening coincidences have explicit regressions. Nine earlier keys replayed exactly. Synthetic matrices agreed with weighted analytic averages when the bin edges shifted.
+- Commands: managed equivalents of `make docs-index`, `make check` and `make test-all`, standalone native tests, 314 focused checks, 758 related checks and 272 integration checks. Both examples and 20 guide blocks per language passed. The fast run passed 10,451 with 11 skips and 76 deselections. The full run passed 10,527 with 11 skips. With optional tables all 10,538 passed. The two full runs each reported four warnings.
+- Failing test: the original particle-field probe changed with grouping. The new sampler cases initially failed because neither measurement accepted `nphi`. Fixed both owners and repeated the regressions. A worktree-local temporary directory enabled the native rebuild. The earlier interrupted optional run remains documented above.
+- Next: independent scientific review of ADR-090, particularly singular limits, assumptions on fields, reference changes and sample selection.
+- Blockers: no known implementation blocker. Automated review skipped the large diff. Numerical consistency cannot establish a unique physical cause for an individual trajectory.
+- Files: paired guides for actions, fields and migration, `tests/test_action_workflow.py`, `tests/test_disc_dynamics.py`, `tests/test_radial_migration.py`, the work records and generated indices. Detailed measurements and data remain local.
+- Env: managed Python 3.11.15 on Windows x64. The isolated build used a fresh native binary and explicit UTF-8.

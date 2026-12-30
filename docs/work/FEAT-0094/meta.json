@@ -28,7 +28,10 @@
     "tests/test_guiding_centre.py",
     "tests/test_radial_migration.py",
     "tests/test_action_workflow.py",
-    "tests/test_measurement_benchmarks.py"
+    "tests/test_measurement_benchmarks.py",
+    "docs/fields_and_dynamics.md",
+    "docs/fields_and_dynamics.zh-CN.md",
+    "tests/test_disc_dynamics.py"
   ],
   "resolution": null,
   "pr": 184,
