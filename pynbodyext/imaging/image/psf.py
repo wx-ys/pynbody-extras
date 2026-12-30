@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
-from scipy import signal
+from scipy import fft, signal
 
 from pynbodyext.kernels.grids import _normalize_psf
 
@@ -293,14 +293,36 @@ def _convolve(values: np.ndarray, kernel: np.ndarray, *, mode: str, method: str)
     return signal.convolve(values, kernel, mode=mode, method="direct")
 
 
-def _positive_valid(values: np.ndarray, kernel: np.ndarray) -> np.ndarray:
+class _ValidFFT:
+    """Reusable zero-padded valid convolution on a fixed source grid."""
+
+    @staticmethod
+    def enabled(shape: tuple[int, int], kernel: np.ndarray) -> bool:
+        """Share the direct versus FFT choice with the uncached detector."""
+        return kernel.size > 1 and shape[0] * shape[1] * kernel.size > 8192
+
+    def __init__(self, kernel: np.ndarray, shape: tuple[int, int]) -> None:
+        self.shape = shape
+        self.size = tuple(fft.next_fast_len(n + k - 1, real=True) for n, k in zip(shape, kernel.shape, strict=True))
+        self.transfer = fft.rfft2(kernel, s=self.size)
+        self.crop = (slice(kernel.shape[0] - 1, shape[0]), slice(kernel.shape[1] - 1, shape[1]))
+
+    def __call__(self, values: np.ndarray) -> np.ndarray:
+        if values.shape != self.shape:
+            raise ValueError("The PSF transform requires its original source shape.")
+        spectrum = fft.rfft2(values, s=self.size)
+        spectrum *= self.transfer
+        return fft.irfft2(spectrum, s=self.size, overwrite_x=True)[self.crop].copy()
+
+
+def _positive_valid(values: np.ndarray, kernel: np.ndarray, prepared: _ValidFFT | None = None) -> np.ndarray:
     """Apply a nonnegative unit-sum response where all kernel pixels are available.
 
     FFT roundoff depends on the bright core. In faint wings it can produce
     either false support or false zeros, both consequential for raw counts.
     Retain the fast convolution and reaccumulate only the affected samples.
     """
-    if kernel.size == 1 or values.size * kernel.size <= 8192:
+    if not _ValidFFT.enabled(values.shape, kernel):
         return convolve_psf(values, kernel, mode="valid", normalize=False, method="direct")
     occupied = np.count_nonzero(values)
     if occupied <= 4:
@@ -315,7 +337,11 @@ def _positive_valid(values: np.ndarray, kernel: np.ndarray) -> np.ndarray:
             x0, x1 = max(left, 0), min(j + 1, cols)
             result[y0:y1, x0:x1] += values[i, j] * kernel[y0 - top : y1 - top, x0 - left : x1 - left]
         return result
-    predicted = convolve_psf(values, kernel, mode="valid", normalize=False, method="fft")
+    predicted = (
+        prepared(values)
+        if prepared is not None
+        else convolve_psf(values, kernel, mode="valid", normalize=False, method="fft")
+    )
     peak = min(values.max(), kernel.max() * values.sum())
     faint = predicted <= np.sqrt(np.finfo(float).eps) * peak
     if not np.any(faint):

@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from pynbodyext.imaging.image.psf import _positive_valid, normalize_psf
+from pynbodyext.imaging.image.psf import _positive_valid, _ValidFFT, convolve_psf, normalize_psf
 from pynbodyext.imaging.registration import factor
 from pynbodyext.util._integers import as_integer
 
@@ -102,6 +102,14 @@ class Grid:
     psf_oversample: int
     centres: tuple[np.ndarray, np.ndarray]
     widths: tuple[np.ndarray, np.ndarray]
+    response: _ValidFFT | None = None
+
+    def prepared(self) -> Grid:
+        """Retain a kernel transform only when using the FFT convolution path."""
+        shape = (len(self.y), len(self.x))
+        if self.kernel is None or not _ValidFFT.enabled(shape, self.kernel):
+            return self
+        return replace(self, response=_ValidFFT(self.kernel, shape))
 
     @classmethod
     def prepare(cls, image: ImageData, psf: Any, order: int, surface_brightness: bool, psf_oversample: int = 1) -> Grid:
@@ -142,7 +150,7 @@ class Grid:
         """Take enough exterior pixels for every registered response."""
         widest = max(grids, key=lambda g: len(g.x))
         tallest = max(grids, key=lambda g: len(g.y))
-        return replace(widest, y=tallest.y, dy=tallest.dy, kernel=None)
+        return replace(widest, y=tallest.y, dy=tallest.dy, kernel=None, response=None)
 
     def gaussian(self, x0: float, y0: float, sigma: float, q: float, pa: float) -> np.ndarray:
         def edges(axis: np.ndarray, widths: np.ndarray, offset: float) -> np.ndarray:
@@ -168,7 +176,7 @@ class Grid:
             values = self._integrate(density, self.x - x0, self.y - y0, profile, pars, modes, source)
         return values
 
-    def observe(self, source: np.ndarray) -> np.ndarray:
+    def observe(self, source: np.ndarray, *, derivative: bool = False) -> np.ndarray:
         """Select the source support for this band before detector convolution."""
         ny, nx = len(self.y), len(self.x)
         i, j = (source.shape[0] - ny) // 2, (source.shape[1] - nx) // 2
@@ -177,7 +185,15 @@ class Grid:
             raise ValueError("The rendered component contains nonfinite pixels.")
         if self.kernel is not None:
             # The selection belongs to the likelihood, never to this response.
-            values = _positive_valid(values, self.kernel)
+            if derivative:
+                # A tangent may change sign. There is no positivity correction.
+                values = (
+                    self.response(values)
+                    if self.response is not None
+                    else convolve_psf(values, self.kernel, mode="valid", normalize=False, method="direct")
+                )
+            else:
+                values = _positive_valid(values, self.kernel, self.response)
         if self.psf_oversample > 1:
             # Templates are integrated fluxes. Average per physical area only
             # after the fine response has been collected in detector pixels.

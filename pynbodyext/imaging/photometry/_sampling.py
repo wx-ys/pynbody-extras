@@ -174,6 +174,16 @@ def central_pixels(
     return _ellipse_pixels(law, x, y, dx, dy, np.cos(pa), np.sin(pa), pars["q"], order, pars.get("boxiness"), modes)
 
 
+def inner_cells(offset: np.ndarray, width: np.ndarray) -> np.ndarray:
+    """Select the central quadrature patch on one detector axis."""
+    return abs(offset) < 2.5 * width
+
+
+def resolved_ellipse(span: float, scale: float, q: float, n: float) -> bool:
+    """Return whether only the central region needs finer quadrature."""
+    return span < 0.7 * scale and q > 0.35 and n >= 0.5
+
+
 def refine(
     flux: np.ndarray,
     density: Callable[..., np.ndarray],
@@ -188,7 +198,7 @@ def refine(
     law: Law,
 ) -> bool:
     """Cover unresolved rings, truncations and thin minor axes away from the origin."""
-    inner = (abs(y[:, None]) < 2.5 * dy[:, None]) & (abs(x) < 2.5 * dx)
+    inner = inner_cells(y, dy)[:, None] & inner_cells(x, dx)
     pa, q = np.deg2rad(pars["pa"]), pars["q"]
     c, s = np.cos(pa), np.sin(pa)
     # Bounds on the elliptical distance traversed along each pixel dimension.
@@ -220,7 +230,7 @@ def refine(
         scale = pars["h"] if profile == "exponential" else pars["re"]
         width = 5 * span
         polar = span > 3 * scale or q < 0.2 or pars.get("n", 1) < 0.5
-        if span < 0.7 * scale and not polar and q > 0.35 and not modes:
+        if resolved_ellipse(span, scale, q, pars.get("n", 1.0)) and not modes:
             _resample(flux, density, x, y, dx, dy, inner, base, base)
             return False
     else:
