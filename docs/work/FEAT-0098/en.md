@@ -80,24 +80,24 @@ and a change to the default boundary or physical definition of binding.
 
 ## Acceptance criteria
 
-- [ ] Share targets, units, field preparation, validation, chunking, threads,
+- [x] Share targets, units, field preparation, validation, chunking, threads,
   diagnostics and fixed-source reuse across direct, tree and new solvers.
-- [ ] Converge independent real and reciprocal Ewald sums, including the
+- [x] Converge independent real and reciprocal Ewald sums, including the
   background, finite self term, nearby softening and periodic images.
   Investigate periodic tree corrections and force consistency. Offer
   compensated reference sums for small high-contrast samples and test
   weak residual forces under source permutations.
-- [ ] Test conservative NGP, CIC and TSC, window and alias control, spectral
+- [x] Test conservative NGP, CIC and TSC, window and alias control, spectral
   and discrete operators, Nyquist modes, linear superposition, streaming
   and mesh memory. Separate isolated convolution from periodic Poisson.
   Scan angular and interpolation errors through the force transition.
   Test the scalar-grid derivatives against independent neighbours, finite
   differences, phase-dependent self removal and a fixed orbit field.
-- [ ] Match Gaussian long range to a common short potential and its
+- [x] Match Gaussian long range to a common short potential and its
   derivatives. Compare local direct neighbours, tree and multipole walks
   against Ewald. Use a fixed, guarded P³M refinement on clustered samples.
   Check the transition, zero mode, memory budget and paired force symmetry.
-- [ ] Implement isolated dual-tree FMM including genuine local expansions.
+- [x] Implement isolated dual-tree FMM including genuine local expansions.
   Check mutual forces, adaptive acceptance and accuracy vs cost. Explore
   FMM with a mesh and with periodic sums without a mesh. Test periodic
   translations at fixed receiver geometry. Assess changes of target
@@ -105,12 +105,12 @@ and a change to the default boundary or physical definition of binding.
   Allow an independent target leaf capacity for sparse external probes.
   Preserve the source tree and unblocked self results. Verify reduced
   translations against full local expansions at a singleton receiver.
-- [ ] Integrate torque, binding, rotation curves, fixed fields and orbits.
+- [x] Integrate torque, binding, rotation curves, fixed fields and orbits.
   Test recipe identity, optional extension loading, examples and both
   language guides. Recheck the rotating orbit example on Linux and macOS
   at its existing physical targets and first-order stopping test. Record
   a native decision for human review.
-- [ ] Measure build, warm and all-particle costs, peak memory and scaling
+- [x] Measure build, warm and all-particle costs, peak memory and scaling
   at 10³–10⁶ sources where feasible. Compare only matched physics and
   report tails, cancellation, gradients, momentum and error–cost curves.
   Freeze selected settings and retest on independent realizations to
@@ -129,3 +129,24 @@ Use analytic pairs, uniform and Plummer spheres, cubic lattices and Fourier
 modes, seams, random and clustered samples, unequal masses, mixed lengths,
 and repeated targets. Run focused tests, native tests, check and test-all.
 Record failures, measurement scope and outstanding review in the handoff.
+
+## Outcome and next step
+
+[PR #186](https://github.com/wx-ys/pynbody-extras/pull/186) keeps isolated
+tree gravity as the default. The [solver guide](../../../pynbodyext/gravity/README.md)
+documents the cubic periodic model, central exclusion, physical conversion
+and fixed fields. The [example](../../../examples/gravity_solvers.py) compares
+each particle method against its own boundary reference and checks the mesh
+with a density wave. [Measurements](../../../benchmarks/gravity.md) include
+the limits of sampled accuracy and the cost of sparse and full queries.
+
+On revision `27fb7f98`, all five PR jobs and nine compatibility jobs
+passed. The full Windows run with pandas passed 10,298 tests. The full
+Linux run with pandas passed 10,290 with eight optional WebGPU skips.
+See the [handoff](handoff.md) for commands, initial failures and limits.
+
+Review the physical conventions and native implementation in ADR-088.
+Check the bounds on acceleration, the effect of receiver grouping on FMM
+and the persisted measurement identities. Human review is pending.
+GPU backends, evolving sources and automatic nested refinements remain
+outside this implementation.

@@ -1028,3 +1028,41 @@
 - Files: examples/gravity_solvers.py, paired example guides,
   tests/test_gravity_analysis.py.
 - Env: Python 3.11 with the rebuilt native extension.
+
+## 2026-12-30 — Codex, review and verification of PR #186
+
+- State: review
+- Done: implemented the isolated, nearest-image and periodic contracts,
+  the references, field solvers, analysis adapters, numerical studies and
+  paired guides. PR #186 targets main. The solver and example revision
+  is 27fb7f98. All five jobs in run 52712187483 and all nine jobs in
+  run 52712095672 passed. P2 non-data passed 10,210 on Linux, 10,217 on
+  macOS and 10,218 on Windows. The full Linux suite with snapshots and
+  pandas passed 10,290 with eight adapter skips. Both distribution formats,
+  three core installations and 43 PostgreSQL tests passed. The PR records
+  the hardware and optional-dependency coverage.
+- Next: review ADR-088 and PR #186. Confirm the boundary and self terms,
+  the derivative conventions, the isolated FMM bound, orbit field
+  identity, version changes and the documented modelling limits.
+- Commands: Windows equivalents of make check (10,211 passed,
+  11 skipped and 76 deselected), make test-all
+  (10,287 passed with 11 pandas skips) and the additional pandas
+  3.1.2 full run (10,298 passed without skips).
+  Both ASV discovery modes, both introductory guides and the private
+  import check against origin/main passed. Replayed t-pm, t-meshlarge
+  and t-large. Earlier error statistics matched for all 12 probe
+  configurations and seven samples of particle results. With units scaled
+  by powers of two, 25 solver and kernel cases preserved all three
+  quantities and repeated queries. Regenerate docs-index and check
+  retention after integration.
+- Failing tests: none on 27fb7f98. Four full-suite warnings concerned
+  empty data, a deprecated unit helper and inference of HDF units.
+  See the earlier entries for the compiler contraction, example
+  tolerance and distant-coordinate failures and their regressions.
+- Blockers: independent native and scientific review. The automated
+  reviewer skipped the change because of its size. Do not treat passing
+  workflows as approval.
+- Files: work item, paired specifications, acceptance history and index.
+- Env: Windows Python 3.11 with MSVC and GCC standalone checks, hosted
+  Linux 3.11, macOS 3.13 and Windows 3.14. The macOS job used the serial
+  runtime. Simulation-specific measurements stay local.
