@@ -1,0 +1,23 @@
+{
+  "t-front": "--sizes 10000 --queries 256 --threads 4 --methods direct tree fmm p3m treepm fmmpm --theta 0.35 0.5 0.7 --orders 3 5 --mesh 48 80 --assignment pcs --repeats 5",
+  "t-interlace": "--sizes 10000 --queries 256 --threads 4 --methods p3m treepm fmmpm --theta 0.5 --orders 5 --mesh 48 80 --assignment pcs --interlace --repeats 5",
+  "t-span": "--sizes 10000 --queries 256 --threads 4 --methods p3m treepm fmmpm --theta 0.35 0.5 --orders 5 --mesh 80 --assignment pcs --scales 0.026041666666666668 --repeats 5",
+  "t-local": "--sizes 10000 --queries 256 --threads 4 --methods fmm --theta 0.7 --orders 5 --rtol 0.0003 --error-policy local --repeats 5",
+  "t-bounded": "--sizes 10000 --queries 256 --threads 4 --methods fmm --theta 0.7 --orders 5 --rtol 0.0003 --error-policy bounded --repeats 5",
+  "t-small": "--sizes 1000 --queries 128 --threads 1 4 --methods direct tree fmm ewald tree_ewald fmm_ewald p3m treepm fmmpm --theta 0.5 --orders 5 --mesh 64 --assignment pcs --repeats 5",
+  "t-scale": "--sizes 100000 --queries 128 --threads 1 4 --methods direct tree fmm ewald p3m treepm fmmpm --theta 0.5 --orders 5 --mesh 96 --assignment pcs --repeats 4",
+  "t-large": "--sizes 1000000 --queries 128 --threads 4 --methods direct tree fmm ewald p3m treepm fmmpm --theta 0.5 --orders 5 --mesh 160 --assignment pcs --repeats 3 --full-limit 1000000",
+  "t-pm": "--sizes 100000 1000000 --queries 128 --threads 4 --methods pm --kernel No --mesh 128 --assignment pcs --repeats 4 --full-limit 1000000",
+  "t-soft": "--sizes 1000 --queries 64 --kernel Plummer --softening 0.008 --mixed --methods direct tree fmm ewald tree_ewald fmm_ewald --orders 5 --theta 0.4 --tidal --threads 4 --repeats 3",
+  "t-plummer": "--sizes 10000 --queries 128 --kernel Plummer --softening 0.008 --methods ewald p3m treepm fmmpm --orders 5 --theta 0.45 --mesh 64 --assignment pcs --threads 4 --tidal --repeats 4",
+  "t-cluster": "--sizes 4096 32768 --queries 256 --threads 4 --methods p3m treepm fmmpm --theta 0.45 --orders 5 --mesh 64 --assignment pcs --repeats 4 --distribution clustered --refinement 0.78 0.43 0.57 0.24 96",
+  "t-zoom": "--sizes 8192 --queries 256 --threads 4 --methods direct tree fmm ewald tree_ewald fmm_ewald p3m treepm fmmpm --theta 0.4 --orders 5 --mesh 64 --assignment pcs --repeats 3 --distribution zoom --mixed --tidal",
+  "t-grid": "--sizes 1000 --queries 128 --threads 1 --methods ewald pm p3m treepm fmmpm --theta 0.5 --orders 5 --mesh 40 64 --assignment pcs --repeats 3 --distribution lattice --kernel No --tidal",
+  "t-layout": "--sizes 16384 --queries 128 --threads 1 --methods direct tree fmm --layouts input columns morton --orders 5 --theta 0.55 --mixed --full-limit 16384 --repeats 5",
+  "t-uneven": "--sizes 32768 --distribution clustered --queries 256 --threads 4 --methods tree_ewald fmm_ewald --theta 0.4 0.55 --orders 5 --repeats 3 --scales 0.06",
+  "t-ilarge": "--sizes 1000000 --queries 128 --threads 4 --methods tree fmm --theta 0.35 0.5 --orders 5 --target-capacity 1 8 --repeats 5 --full-limit 0",
+  "t-receivers": "--sizes 65536 --distribution uniform clustered --methods fmm fmm_ewald fmmpm --target-capacity 1 2 4 8 --queries 128 --orders 5 --theta 0.35 0.5 --threads 4 --repeats 5 --full-limit 0 --mesh 80 --assignment pcs",
+  "t-meshlarge": "--sizes 1000000 --queries 128 --threads 4 --methods p3m treepm fmmpm --theta 0.5 --orders 5 --mesh 160 --assignment pcs --interlace --repeats 5 --full-limit 0",
+  "t-tiny": "--sizes 1000000 --queries 1 --mixed --methods p3m treepm fmmpm --orders 5 --theta 0.5 --mesh 160 --assignment pcs --threads 4 --full-limit 0 --repeats 15",
+  "t-tiny-i": "--sizes 1000000 --queries 1 --mixed --methods direct tree fmm --theta 0.5 --orders 5 --threads 4 --full-limit 0 --repeats 15"
+}

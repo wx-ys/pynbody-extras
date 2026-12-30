@@ -483,6 +483,7 @@ PROPERTIES = {
     "orbit_environment": "pynbodyext.analysis.catalogues.environment",
     "orbit_starts": "pynbodyext.analysis.schwarzschild.starts",
     "orbital_actions": "pynbodyext.analysis.actions",
+    "particle_field": "pynbodyext.analysis.potential",
     "particle_membership": "pynbodyext.analysis.catalogues.membership",
     "particle_trajectories": "pynbodyext.analysis.histories.trajectories",
     "periodic_correlation": "pynbodyext.analysis.catalogues.clustering",

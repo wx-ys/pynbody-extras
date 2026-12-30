@@ -21,16 +21,73 @@ _Pairs = Iterator[tuple[np.ndarray, np.ndarray, np.ndarray]]
 _BATCH = 131072
 
 
+def grid_slices(size: int, *, batch: int = _BATCH) -> Iterator[slice]:
+    """Yield consecutive particle rows for grid assignment or interpolation.
+
+    The stop of the last slice is the input length, so arrays of
+    original row numbers and the sliced data always have equal length.
+
+    Examples
+    --------
+    >>> from pynbodyext.kernels.grids import grid_slices
+    >>> assert list(grid_slices(5, batch=3)) == [slice(0, 3), slice(3, 5)]
+    """
+    if size < 0 or batch < 1:
+        raise ValueError("Grid size must be nonnegative and batch size must be positive.")
+    for start in range(0, size, batch):
+        yield slice(start, min(start + batch, size))
+
+
+def real_fft_wavenumbers(
+    shape: tuple[int, ...], steps: np.ndarray, axes: tuple[str, ...]
+) -> tuple[tuple[np.ndarray, ...], tuple[np.ndarray, ...]]:
+    """Return sparse angular wavevectors and odd-derivative symbols in xyz order.
+
+    Shape, cell widths and axis names follow the array dimensions. The
+    final dimension uses the real FFT half spectrum. Keep k² at Nyquist
+    for diagonal curvature and set the corresponding odd factor to zero.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from pynbodyext.kernels.grids import real_fft_wavenumbers
+    >>> k, odd = real_fft_wavenumbers((8, 6, 4), np.ones(3), ("z", "y", "x"))
+    >>> assert k[0].shape == (1, 1, 3)
+    >>> assert k[0][0, 0, 2] == np.pi and odd[0][0, 0, 2] == 0
+    """
+    if len(shape) != 3 or len(axes) != 3 or set(axes) != {"x", "y", "z"} or min(shape) < 1:
+        raise ValueError("Require three positive grid dimensions and a permutation of x, y, z.")
+    steps = np.asanyarray(steps)
+    if (
+        steps.shape != (3,)
+        or steps.dtype.kind not in "iuf"
+        or np.ma.is_masked(steps)
+        or not np.all(np.isfinite(steps) & (steps > 0))
+    ):
+        raise ValueError("Require three finite positive grid spacings.")
+    freq = [2 * np.pi * np.fft.fftfreq(n, d=dx) for n, dx in zip(shape, steps, strict=True)]
+    freq[-1] = 2 * np.pi * np.fft.rfftfreq(shape[-1], d=steps[-1])
+    wave = np.ix_(*(k.copy() for k in freq))
+    # The +/- Nyquist samples coincide. Average the two signs independently
+    # for each axis. An odd power vanishes, but the diagonal k_i² survives.
+    for k, n in zip(freq, shape, strict=True):
+        if n % 2 == 0:
+            k[n // 2] = 0
+    odd = np.ix_(*freq)
+    order = [axes.index(name) for name in "xyz"]
+    return tuple(wave[i] for i in order), tuple(odd[i] for i in order)
+
+
 def _corners(
     points: np.ndarray, edges: tuple[np.ndarray, ...], method: str, periodic: bool, *, batch: int = _BATCH
 ) -> Iterator[tuple[np.ndarray, tuple[np.ndarray, ...], np.ndarray]]:
     """Adjoint weights for deposition and sampling, coordinates already in bounds."""
     if method not in ("ngp", "cic"):
         raise ValueError("Grid method must be 'ngp' or 'cic'.")
-    for start in range(0, len(points), batch):
-        rows = np.arange(start, min(start + batch, len(points)))
+    for block in grid_slices(len(points), batch=batch):
+        rows = np.arange(block.start, block.stop)
         choices: list[tuple[tuple[np.ndarray, np.ndarray], ...]] = []
-        for coord, edge in zip(points[start : start + batch].T, edges, strict=True):
+        for coord, edge in zip(points[block].T, edges, strict=True):
             size = len(edge) - 1
             if method == "ngp" or size == 1:
                 index = np.clip(np.searchsorted(edge, coord, side="right") - 1, 0, size - 1)
@@ -203,7 +260,10 @@ def sample_grid(result: Mapping[str, Any], points: Any, field: str = "values", *
     The values field is 1 K everywhere.
 
     >>> import numpy as np
+    >>> from pynbody.array import SimArray
     >>> from pynbodyext.properties import sample_grid
+    >>> axis = SimArray([0.0, 1.0, 2.0], "kpc")
+    >>> grid = {"edges": (axis,) * 3, "values": SimArray(np.ones((2, 2, 2)), "K")}
     >>> out = sample_grid(grid, [[1, 1, 1]])
     >>> np.testing.assert_allclose(out.in_units("K"), [1])
     """

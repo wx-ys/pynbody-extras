@@ -60,23 +60,34 @@ class GravitationalTorque(_TorqueBase[TorqueResult]):
         Zero is Newtonian. For a spline supply the full support radius.
     kernel : {"plummer", "spline"}, default "plummer"
         Softening law for particle sources.
-    method : {"tree", "direct"}, default "tree"
-        Native solver for particle sources. Fitted fields keep their own law.
+    method : str, default "tree"
+        Particle solver. Use direct, tree or fmm in a local chart. Ewald,
+        tree_ewald, fmm_ewald, pm, p3m, treepm and fmmpm require an
+        explicit periodic box. Fitted models retain their own law.
     theta : float, default 0.5
         Finite nonnegative opening angle, capped at one. Zero opens all cells.
     leaf_capacity : int, default 8
         Requested number of particles per tree leaf.
     multipole_order : int, default 3
-        Far-field order from 0 to 5. Zero uses the monopole.
+        Far-field order from 0 to 5. FMM and screened walks require at least 2.
     box_size : length or calculator, optional
-        Cubic period in kpc. Direct summation uses nearest images. Tree
-        evaluation requires a compact chart. Omit for isolated coordinates.
+        Cubic period in kpc. Use the nearest image for the lever arm.
+        Direct uses minimum images. Tree and fmm require a compact chart.
+        Periodic solvers repeat the supplied sources and remove their mean.
+    mesh : int, default 64
+        Cells per side for mesh methods.
+    assignment : str, default "tsc"
+        Matched deposition and sampling with ngp, cic, tsc or pcs.
+    interlace : bool, default False
+        Average the mesh solution over two half-cell offsets.
+    split_scale : length or calculator, optional
+        Gaussian split length in kpc. Omit to use the solver default.
     threads : int, default 0
         Worker count for particle gravity. Zero uses available workers.
     allow_overlap : bool, default False
         Allow shared rows between source groups and report their count.
     check : int, default 0
-        Compare at most this many targets against direct sums, sampled without
+        Check direct or periodic Ewald references on a sample without
         replacement with seed zero. Smooth sources require a separate reference.
 
     Returns
@@ -111,6 +122,7 @@ class GravitationalTorque(_TorqueBase[TorqueResult]):
     """
 
     signature_name = "pynbodyext.properties.GravitationalTorque"
+    signature_version = 2
 
     target: Param[Any] = Param(default="all", kw_only=True)
     id_field: str | None = Param.static(default=None, kw_only=True)
@@ -176,23 +188,34 @@ class TorqueMatrix(_TorqueBase[Measurement]):
         the maximum. Zero is Newtonian. Use full spline support radii.
     kernel : {"plummer", "spline"}, default "plummer"
         Pair force law for particles.
-    method : {"tree", "direct"}, default "tree"
-        Use native particle gravity. Fitted models retain their own law.
+    method : str, default "tree"
+        Particle solver. Use direct, tree or fmm in a local chart. Ewald,
+        tree_ewald, fmm_ewald, pm, p3m, treepm and fmmpm require an
+        explicit periodic box. Fitted models retain their own law.
     theta : float, default 0.5
         Finite nonnegative opening angle, capped at one. Zero opens all cells.
     leaf_capacity : int, default 8
         Requested number of particles per tree leaf.
     multipole_order : int, default 3
-        Far-field order from 0 to 5. Zero uses the monopole.
+        Far-field order from 0 to 5. FMM and screened walks require at least 2.
     box_size : length or calculator, optional
-        Cubic period in kpc. Direct allows nearest images across a seam.
-        Omit for isolated positions.
+        Cubic period in kpc. Use the nearest image for the lever arm.
+        Direct uses minimum images. Tree and fmm require a compact chart.
+        Periodic solvers repeat the supplied sources and remove their mean.
+    mesh : int, default 64
+        Cells per side for mesh methods.
+    assignment : str, default "tsc"
+        Matched deposition and sampling with ngp, cic, tsc or pcs.
+    interlace : bool, default False
+        Average the mesh solution over two half-cell offsets.
+    split_scale : length or calculator, optional
+        Gaussian split length in kpc. Omit to use the solver default.
     threads : int, default 0
         Native worker count. Zero uses available workers.
     allow_overlap : bool, default False
         Permit and report overlap within either catalogue.
     check : int, default 0
-        Directly check up to this many targets, selected with seed zero from
+        Check up to this many targets against direct or Ewald sums with seed zero from
         the union. Results include vector force and torque errors.
 
     Returns
@@ -226,6 +249,7 @@ class TorqueMatrix(_TorqueBase[Measurement]):
     """
 
     signature_name = "pynbodyext.properties.TorqueMatrix"
+    signature_version = 2
     targets: Param[Any] = Param(default=None, kw_only=True)
 
     def calculate(self, sim: SimSnap, params: Any = None) -> Measurement:
@@ -254,7 +278,7 @@ class TorqueMatrix(_TorqueBase[Measurement]):
             defect = SimArray(residual, TORQUE)
             denom = scale + scale[reciprocal]
             relative = np.divide(np.linalg.norm(residual, axis=-1), denom, out=np.full(shape, np.nan), where=denom > 0)
-        exact = self.method == "direct" or self.theta == 0
+        exact = self.method == "direct" or (self.method in ("tree", "fmm") and self.theta == 0)
         return Measurement(
             **data.info,
             targets=tuple(data.targets),
@@ -270,5 +294,5 @@ class TorqueMatrix(_TorqueBase[Measurement]):
             complete=data.complete,
             reciprocal_rows=rows,
             force_defect=force_defect,
-            conservation_expected=bool(rows is not None and data.complete and exact and data.period is None),
+            conservation_expected=bool(rows is not None and data.complete and exact and data.info["compact"]),
         )

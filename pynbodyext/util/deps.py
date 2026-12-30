@@ -15,6 +15,7 @@ __all__ = [
     "module_available",
     "native_import_error",
     "native_unavailable_reason",
+    "require_native_symbol",
 ]
 
 
@@ -128,6 +129,54 @@ def _native_symbol(name: str, default: Any = None) -> Any:
     except ImportError:
         return default
     return getattr(_native, name, default)
+
+
+def require_native_symbol(name: str) -> Any:
+    """Resolve a required compiled kernel or report why it is unavailable.
+
+    Parameters
+    ----------
+    name : str
+        Symbol or class method expected in this build of the compiled extension.
+
+    Returns
+    -------
+    object
+        The named binding, without calling it.
+
+    Raises
+    ------
+    ImportError
+        The extension could not be loaded or this build lacks the symbol.
+
+    See Also
+    --------
+    native_import_error : Inspect the original load failure.
+
+    Notes
+    -----
+    Look up the binding when selecting an algorithm. A previously installed
+    build can support older calls while lacking a newer kernel. Exceptions
+    raised inside the selected kernel reach its caller unchanged.
+
+    Examples
+    --------
+    >>> from pynbodyext.util.deps import GRAVITY_NATIVE_AVAILABLE, require_native_symbol
+    >>> if GRAVITY_NATIVE_AVAILABLE:
+    ...     assert callable(require_native_symbol("Octree"))
+    """
+    root, _, member = name.partition(".")
+    symbol = _native_symbol(root)
+    if member:
+        symbol = getattr(symbol, member, None)
+    if symbol is not None:
+        return symbol
+    failure = native_import_error()
+    if failure is not None:
+        raise ImportError(native_unavailable_reason(), name=NATIVE_MODULE) from failure
+    raise ImportError(
+        f"{NATIVE_MODULE} lacks {name!r}. Rebuild the extension or reinstall the matching package.", name=NATIVE_MODULE
+    )
 
 
 def native_unavailable_reason() -> str:

@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 from pynbodyext.calculate.bins._measurements import _bars, _dynamics, _radial
 from pynbodyext.calculate.bins._measurements._dynamics import (
     circular as circular,
+    rotation_settings as rotation_settings,
     softening_kpc as softening_kpc,
     stability as stability,
     tracer as tracer,

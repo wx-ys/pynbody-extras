@@ -182,7 +182,15 @@ def fourier(*, m: int = 2, min_particles: int = 1) -> FourierQueries:
 
 
 @query_factory
-def rotation_curve(*, method: str = "spherical", softening: float | str | SimArray = 0.0) -> RotationQueries:
+def rotation_curve(
+    *,
+    method: str = "spherical",
+    softening: float | str | SimArray = 0.0,
+    solver: str = "direct",
+    theta: float = 0.5,
+    multipole_order: int = 3,
+    threads: int = 0,
+) -> RotationQueries:
     """Select r or rxy centre samples of spherical or signed midplane gravity.
 
     Parameters
@@ -191,6 +199,14 @@ def rotation_curve(*, method: str = "spherical", softening: float | str | SimArr
         Choose spherical enclosed mass by default or signed midplane gravity.
     softening : float, str or SimArray, optional
         Plummer softening length for midplane gravity, in kpc for bare values. Defaults to zero.
+    solver : {"direct", "tree", "fmm"}, default "direct"
+        Isolated particle solver for the midplane model.
+    theta : float, default 0.5
+        Tree or FMM opening angle. Zero resolves individual particles.
+    multipole_order : int, default 3
+        Derivative order for tree (0–5) or FMM (2–5).
+    threads : int, default 0
+        Particle gravity workers. Zero inherits the native setting.
 
     Returns
     -------
@@ -222,7 +238,18 @@ def rotation_curve(*, method: str = "spherical", softening: float | str | SimArr
     >>> assert grid.queries.describe(key)["available"] and callable(plan)
     """
     length = dynamics.softening_kpc(method, softening)
-    return RotationQueries(**{key: _query(_rotation_name(key), method=method, softening=length) for key in _ROTATION})
+    solver, theta, multipole_order, threads = dynamics.rotation_settings(
+        method, solver, theta, multipole_order, threads
+    )
+    options = {
+        "method": method,
+        "softening": length,
+        "solver": solver,
+        "theta": theta,
+        "multipole_order": multipole_order,
+        "threads": threads,
+    }
+    return RotationQueries(**{key: _query(_rotation_name(key), **options) for key in _ROTATION})
 
 
 def _register_harmonic(prefix: str, column: str, default_mode: int) -> None:
@@ -277,7 +304,7 @@ _ROTATION_EXAMPLE = ColumnGroup(
 def _register_rotation(key: str) -> None:
     @derived(
         name=_rotation_name(key),
-        version=1,
+        version=2,
         ndim=1,
         axis=("r", "rxy"),
         particles=("pos", "mass"),
@@ -286,8 +313,17 @@ def _register_rotation(key: str) -> None:
     )
     @_ROTATION_EXAMPLE.document(key)
     @particle_kernel
-    def circular(bins: ParticleInputs, *, method: str = "spherical", softening: float = 0.0) -> np.ndarray:
-        curve = dynamics.circular(bins.sim, bins, method, softening)
+    def circular(
+        bins: ParticleInputs,
+        *,
+        method: str = "spherical",
+        softening: float = 0.0,
+        solver: str = "direct",
+        theta: float = 0.5,
+        multipole_order: int = 3,
+        threads: int = 0,
+    ) -> np.ndarray:
+        curve = dynamics.circular(bins.sim, bins, method, softening, solver, theta, multipole_order, threads)
         return curve[key]
 
 

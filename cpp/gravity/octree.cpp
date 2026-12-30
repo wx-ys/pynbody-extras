@@ -307,6 +307,7 @@ void Octree::build_opening_sizes() {
         Node& node = nodes[i];
         const Vec3 centre = payload[i].com;
         const double h = node.half_size;
+        node.population = node.indices.size();
         if (!node.children) {
             double r2 = 0.0;
             for (size_t j : node.indices)
@@ -315,7 +316,9 @@ void Octree::build_opening_sizes() {
         } else {
             double enclosing = 0.0;
             for (size_t c : *node.children) {
-                if (c == NO_INDEX || payload[c].mass == 0.0) continue;
+                if (c == NO_INDEX) continue;
+                node.population += nodes[c].population;
+                if (payload[c].mass == 0.0) continue;
                 enclosing = std::max(enclosing, radius[c] + std::sqrt(norm2(payload[c].com - centre)));
             }
             const Vec3 d = centre - node.center;
@@ -324,6 +327,19 @@ void Octree::build_opening_sizes() {
         }
         const double size = std::max(2.0 * h, radius[i]);
         node.opening_size2 = size * size;
+        // The symmetric walk can also receive massless tracers. Include
+        // their extent without altering the legacy one-sided opening size.
+        node.radius = radius[i];
+        if (payload[i].mass == 0.0) {
+            node.radius = std::sqrt(3.0)*h;
+        } else if (node.children && masses) {
+            for (size_t c : *node.children) {
+                if (c == NO_INDEX) continue;
+                if (payload[c].mass > 0.0 && nodes[c].radius <= radius[c]) continue;
+                const Vec3 com = payload[c].mass > 0.0 ? payload[c].com : nodes[c].center;
+                node.radius = std::max(node.radius, nodes[c].radius + std::sqrt(norm2(com-centre)));
+            }
+        }
     }
 }
 

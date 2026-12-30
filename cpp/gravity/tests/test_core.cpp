@@ -13,12 +13,17 @@
 #include "gravity/vec3.hpp"
 #include "gravity/common.hpp"
 #include "gravity/kernel.hpp"
+#include "gravity/field.hpp"
+#include "gravity/periodic.hpp"
+#include "gravity/mesh.hpp"
+#include "gravity/fmm.hpp"
 #include "gravity/direct.hpp"
 #include "gravity/octree.hpp"
 #include "gravity/traversal.hpp"
 #include "gravity/multipole/moment.hpp"
 #include "gravity/multipole/derivatives.hpp"
 #include "gravity/multipole/eval.hpp"
+#include "gravity/multipole/local.hpp"
 
 static int failures = 0;
 #define CHECK(cond) \
@@ -558,7 +563,191 @@ static void test_softened_node_queries() {
     }
 }
 
+static void test_screened_kernel() {
+    using namespace gravity;
+    constexpr double alpha = 2.25, h = 0.73;
+    // Smooth self subtraction, including transverse tidal eigenvalues.
+    const auto central = short_green({}, h, KernelKind::CubicSplineW2, alpha, true, true);
+    const auto softened = short_green({}, h, KernelKind::CubicSplineW2, alpha, false, true);
+    CHECK_NEAR(central.g, -2*alpha/std::sqrt(std::acos(-1.0)), 1e-14);
+    CHECK_NEAR(softened.g - central.g, 2.8/h, 1e-14);
+    CHECK_NEAR(softened.d1 - central.d1, -32/(3*h*h*h), 1e-13);
+    for (double r : {0.13, 0.5*h, h, 1.2}) {
+        for (auto law : {KernelKind::Plummer, KernelKind::CubicSplineW2}) {
+            const auto sample = [&](double x) {
+                return short_green({x,0,0}, h, law, alpha, false, true);
+            };
+            const double dx = 1e-6;
+            const auto left = sample(r-dx), mid = sample(r), right = sample(r+dx);
+            CHECK_NEAR((right.g-left.g)/(2*dx), r*mid.d1, 2e-8);
+            CHECK_NEAR((right.d1-left.d1)/(2*dx), r*mid.d2, 2e-7);
+        }
+    }
+}
+
+static void test_cartesian_translations() {
+    using namespace gravity;
+    using namespace gravity::cartesian;
+    const Vec3 x{-0.98,1.74,0.52};
+    const double h2 = 0.1;
+    const double q2 = norm2(x)+h2+R2_TINY;
+    double radial[6] = {1.0/std::sqrt(q2)};
+    for (int i = 1; i <= 5; ++i) radial[i] = -(2*i-1)*radial[i-1]/q2;
+    for (int p = 2; p <= 5; ++p) {
+        const auto ref = pack(PotentialDerivatives::new_derivatives(x.x,x.y,x.z,h2,p));
+        const auto d = pack(PotentialDerivatives::from_radial(x.x,x.y,x.z,radial,p));
+        for (int i = 0; i < count(p); ++i) {
+            CHECK_NEAR(d[i],ref[i],5e-14);
+            const auto a = powers[i];
+            CHECK(basis.index[a.x][a.y][a.z] == i);
+        }
+        // Shifting a polynomial never changes its value or derivatives
+        // evaluated at the same physical point.
+        const Vec3 u{-0.1,0.04,0.05}, v{0.03,0.09,-0.01};
+        Local shifted{};
+        descend(shifted,d,u,p);
+        Field left, right;
+        evaluate(left,d,u+v,p,true);
+        evaluate(right,shifted,v,p,true);
+        CHECK_NEAR(left.phi,right.phi,1e-14);
+        for (int i = 0; i < 3; ++i) CHECK_NEAR(left.acc[i],right.acc[i],1e-14);
+        for (int i = 0; i < 6; ++i) CHECK_NEAR(left.tensor[i],right.tensor[i],1e-14);
+    }
+}
+
+static void test_dual_tree() {
+    using namespace gravity;
+    std::vector<Vec3> x;
+    std::vector<double> masses;
+    std::vector<std::int64_t> rows;
+    for (int i = 0; i < 64; ++i) {
+        x.emplace_back((i < 32 ? -1 : 1) + 0.001*(i%8), 0.003*(i%5), -0.001*(i%11));
+        masses.push_back(1+0.01*i);
+        rows.push_back(i);
+    }
+    auto tree = Octree::build(x,masses.data(),4,5);
+    std::vector<double> phi(x.size()), acc(3*x.size());
+    std::vector<double> joint_phi(x.size()), joint_acc(3*x.size());
+    compute_potentials_into(tree,0.55,phi.data());
+    compute_accelerations_into(tree,0.55,acc.data());
+    tree_field(tree,std::nullopt,0.55,joint_phi.data(),joint_acc.data());
+    CHECK(phi == joint_phi && acc == joint_acc);
+    tree_field(tree,x,0.55,joint_phi.data(),joint_acc.data(),{rows.data()});
+    CHECK(phi == joint_phi && acc == joint_acc);
+    const auto counts = multipole_walk(tree,x,{rows.data()},WalkOptions{}, {phi.data(),acc.data(),nullptr},true);
+    CHECK(counts.far > 0 && counts.pairs > 0);
+    CHECK(counts.shifts > 0 && counts.evaluated == x.size());
+    Vec3 net;
+    double total = 0;
+    for (size_t i = 0; i < x.size(); ++i) {
+        CHECK(std::isfinite(phi[i]) && phi[i] < 0);
+        const Vec3 f = Vec3{acc[3*i],acc[3*i+1],acc[3*i+2]}*masses[i];
+        net += f;
+        total += std::sqrt(norm2(f));
+    }
+    CHECK(std::sqrt(norm2(net)) < 1e-14*total);
+    // Verify every retained derivative against full M2L. The singleton
+    // receiver can drop unused rows but never degree-p source moments.
+    using namespace cartesian;
+    for (int order = 2; order <= 5; ++order) {
+        const auto src = Octree::build(x,masses.data(),4,order);
+        for (double alpha : {0.0, 0.19}) {
+            for (bool tidal : {false, true}) {
+                Local cell{}, singleton{};
+                const Vec3 offset{4.5,2.7,-1.25};
+                interact(cell,src,0,offset,0.03,alpha,order,Receiver::Cell,tidal);
+                interact(singleton,src,0,offset,0.03,alpha,order,Receiver::Centre,tidal);
+                for (int i = 0; i < count(tidal ? 2 : 1); ++i)
+                    CHECK_NEAR(singleton[i],cell[i],1e-15);
+                for (int i = count(tidal ? 2 : 1); i < count(order); ++i)
+                    CHECK(singleton[i] == 0.0);
+            }
+        }
+    }
+}
+
+static void test_mesh_curve() {
+    using namespace gravity;
+    // Cubic B-splines reproduce a quadratic plus a constant offset.
+    constexpr int n = 12;
+    std::vector<double> potential(n*n*n);
+    for (int x = 0; x < n; ++x)
+        for (int y = 0; y < n; ++y)
+            for (int z = 0; z < n; ++z)
+                potential[(x*n+y)*n+z] = x*x + 3*y*z;
+    const std::vector<Vec3> points{{3.25,5.375,8.0}};
+    double values[10];
+    sample({n,4},points,potential.data(),1,false,values,2);
+    const Vec3 p = points[0];
+    double ref[] = {p.x*p.x+1.0/3+3*p.y*p.z,2*p.x,3*p.z,3*p.y,2,0,0,0,3,0};
+    for (int i = 0; i < 10; ++i) CHECK(std::abs(values[i]-ref[i]) < 1e-12);
+}
+
+static void test_boundary_roundoff() {
+    using gravity::closest_delta;
+    for (const double p : {-1.5,-0.5,0.5,1.5}) {
+        CHECK(closest_delta(p,0.0,1.0) == std::copysign(0.5,-p));
+        // All four differences round to exactly the same value as p.
+        CHECK(closest_delta(p,1.0e-17,1.0) == 0.5);
+        CHECK(closest_delta(p,-1.0e-17,1.0) == -0.5);
+        CHECK(closest_delta(1.0e-17,p,1.0) == -0.5);
+        CHECK(closest_delta(-1.0e-17,p,1.0) == 0.5);
+    }
+    CHECK(closest_delta(2.0e-17,1.0,1.0) == 2.0e-17);
+}
+
+// The packed, odd-length and symmetric walks must round the same products
+// whether or not another observable keeps an extra accumulator live.
+static void test_joint_rounding() {
+    using namespace gravity;
+    constexpr size_t n = 578;
+    std::vector<double> x(3*n), w(n), h(n), p(n), a(3*n), phi(n), acc(3*n), tidal(9*n);
+    std::vector<std::int64_t> rows(n);
+    std::vector<Vec3> points(n);
+    for (size_t i = 0; i < n; ++i) {
+        rows[i] = static_cast<std::int64_t>(i);
+        w[i] = 0.7 + std::sin(0.09*i)*0.4;
+        h[i] = 0.03 + 0.002*(i%13);
+        for (int j = 0; j < 3; ++j)
+            points[i][j] = x[3*i+j] = std::sin(0.132*(i+1)*(j+2))+0.002*i;
+    }
+    const Vec3View xyz(x.data(),n);
+    for (const auto law : {KernelKind::Plummer,KernelKind::CubicSplineW2}) {
+        const Sources sources{xyz,w.data(),h.data(),law};
+        const ParticleTargets targets{rows.data(),h.data()};
+        direct_potentials_into(xyz,w.data(),h.data(),std::nullopt,law,p.data());
+        direct_accelerations_into(xyz,w.data(),h.data(),std::nullopt,law,a.data());
+        for (bool tensor : {false,true}) {
+            direct_field(sources,xyz,targets,{phi.data(),acc.data(),tensor ? tidal.data() : nullptr});
+            CHECK(p == phi);
+            CHECK(a == acc);
+        }
+        const Vec3View probes(x.data()+2,n-1);
+        direct_potentials_into(xyz,w.data(),h.data(),probes,law,p.data());
+        direct_accelerations_into(xyz,w.data(),h.data(),probes,law,a.data());
+        direct_field(sources,probes,{},{phi.data(),acc.data(),nullptr});
+        CHECK(std::equal(p.begin(),p.end()-1,phi.begin()));
+        CHECK(std::equal(a.begin(),a.end()-3,acc.begin()));
+        for (int order : {0,3,5}) {
+            auto tree = Octree::build(points,w.data(),6,order);
+            tree.set_kernel(law);
+            tree.set_softenings(h);
+            compute_potentials_into(tree,0.61,p.data());
+            compute_accelerations_into(tree,0.61,a.data());
+            tree_field(tree,std::nullopt,0.61,phi.data(),acc.data());
+            CHECK(p == phi);
+            CHECK(a == acc);
+        }
+    }
+}
+
 int main() {
+    test_joint_rounding();
+    test_boundary_roundoff();
+    test_mesh_curve();
+    test_dual_tree();
+    test_cartesian_translations();
+    test_screened_kernel();
     test_opening_and_length_updates();
     test_softened_node_queries();
     test_vec3();

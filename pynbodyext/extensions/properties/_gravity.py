@@ -47,10 +47,9 @@ def _specific_potential(sim: SimSnap, softening: float, params: Any) -> np.ndarr
         ) from deps.native_import_error()
 
     from pynbodyext.gravity import KernelKind, calculate_potential
-    from pynbodyext.gravity.base import TreeOptions
 
-    capacity = TreeOptions.leaf_capacity
-    if not softening or params.method == "tree":
+    capacity = params.leaf_capacity
+    if not softening or params.method in ("tree", "fmm"):
         # Coincident particles cannot be separated by subdividing a tree node.
         multiplicity = int(np.unique(xyz, axis=0, return_counts=True)[1].max())
         if not softening and multiplicity > 1:
@@ -66,5 +65,6 @@ def _specific_potential(sim: SimSnap, softening: float, params: Any) -> np.ndarr
         theta=params.theta,
         threads=params.threads,
         leaf_capacity=capacity,
+        multipole_order=params.multipole_order,
     )
     return np.asarray(phi)

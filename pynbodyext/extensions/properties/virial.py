@@ -71,20 +71,33 @@ class TensorVirial(_GravityBase[VirialResult]):
         Use the maximum of the pair and full support lengths for splines.
     kernel : {"plummer", "spline"}, default "plummer"
         Particle force law. Zero softening requests Newtonian interactions.
-    method : {"tree", "direct"}, default "tree"
-        Particle solver. Smooth models retain their fitted force law.
+    method : str, default "tree"
+        Particle solver. Use direct, tree or fmm in a local chart. Ewald,
+        tree_ewald, fmm_ewald, pm, p3m, treepm and fmmpm require an
+        explicit periodic box. Fitted models retain their own law.
     theta : float, default 0.5
-        Tree opening angle. Zero opens every cell.
+        Finite nonnegative opening angle, capped at one. Zero opens all cells.
     leaf_capacity : int, default 8
-        Requested maximum occupancy of a tree leaf.
+        Requested number of particles per tree leaf.
     multipole_order : int, default 3
-        Far-field order from zero through five.
+        Far-field order from 0 to 5. FMM and screened walks require at least 2.
     box_size : length or calculator, optional
-        Physical cubic period in kpc. Requires a compact common chart.
+        Cubic period in kpc. Use the nearest image for the lever arm.
+        Direct, tree and fmm require a compact common chart. A periodic
+        solver can use sources across the box if the receivers are compact.
+    mesh : int, default 64
+        Cells per side for mesh methods.
+    assignment : str, default "tsc"
+        Matched deposition and sampling with ngp, cic, tsc or pcs.
+    interlace : bool, default False
+        Average the mesh solution over two half-cell offsets.
+    split_scale : length or calculator, optional
+        Gaussian split length in kpc. Omit to use the solver default.
     threads : int, default 0
         Gravity worker count. Zero uses available workers.
     check : int, default 0
-        Compare at most this many targets against direct particle sums.
+        Check at most this many targets against direct particle sums
+        or a converged Ewald sum for periodic gravity.
 
     Returns
     -------
@@ -116,6 +129,7 @@ class TensorVirial(_GravityBase[VirialResult]):
     """
 
     signature_name = "pynbodyext.properties.TensorVirial"
+    signature_version = 2
 
     target: Param[Any] = Param(default="all", kw_only=True)
     id_field: str | None = Param.static(default=None, kw_only=True)
@@ -226,7 +240,10 @@ class GasVirial(_GravityBase[Measurement]):
     independent_sources : bool, default False
         Confirm disjoint matter for smooth models mixed with other sources.
     softening, kernel, method, theta, leaf_capacity, multipole_order, threads, check : optional
-        Same physical force law, solver and accuracy settings as TensorVirial.
+        Same force law and accuracy settings as TensorVirial. Use
+        direct, tree or fmm on the unwrapped particle coordinates.
+    mesh, assignment, interlace, split_scale : optional
+        Leave at their defaults. A fixed volume does not use periodic gravity.
     box_size : None
         Periodic images must be resolved before selecting the fixed region.
 
@@ -260,6 +277,7 @@ class GasVirial(_GravityBase[Measurement]):
     """
 
     signature_name = "pynbodyext.properties.GasVirial"
+    signature_version = 2
 
     target: Param[Any] = Param(default="gas", kw_only=True)
     boundary: Param[Any] = Param(default=None, kw_only=True)

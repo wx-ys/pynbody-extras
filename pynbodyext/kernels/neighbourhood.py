@@ -39,3 +39,50 @@ def minimum_image(delta: np.ndarray, box_size: float | np.ndarray | None) -> np.
         ):
             raise ValueError("box_size must have one finite positive length per coordinate.")
     return delta - length * np.rint(delta / length)
+
+
+def in_compact_chart(levers: np.ndarray, box_size: float) -> bool:
+    """Check that a set of physical levers spans less than half a period along every axis."""
+    length = box_length(box_size)
+    return not len(levers) or bool(np.all(np.ptp(levers, axis=0) < length / 2))
+
+
+def periodic_offset(points: np.ndarray, origin: np.ndarray, box_size: float) -> np.ndarray:
+    """Form precise minimum-image displacements between two sets of coordinates.
+
+    For a cubic box this is minimum_image(points - origin, box_size)
+    with the low bits of the subtraction retained at seams and ties.
+    Inputs are real positions in the same chart. Broadcasting applies.
+    """
+    length = box_length(box_size)
+
+    def reduced(values: np.ndarray) -> np.ndarray:
+        # Reducing by an even number of periods preserves half-box ties.
+        # The final image shift is then 0, ±L or ±2L, all exact.
+        if np.ma.is_masked(values) or np.asarray(values).dtype.kind not in "iuf":
+            raise ValueError("Expected unmasked real positions.")
+        x = np.asarray(values, dtype=float)
+        lo, hi = x.min(initial=0.0), x.max(initial=0.0)
+        if not np.isfinite(lo) or not np.isfinite(hi):
+            raise ValueError("Expected finite positions.")
+        if lo >= -length and hi <= length:
+            return x
+        x = np.fmod(x, 2 * length)
+        return np.where(np.abs(x) > length, x - np.copysign(2 * length, x), x)
+
+    a, b = reduced(points), reduced(origin)
+    high = a - b
+    v = a - high
+    low = (a - (high + v)) + (v - b)
+    main = minimum_image(high, length)
+    result = np.asarray(main + low)
+    # Distinguish an exact tie from a value rounded onto it. Either
+    # side of this surface selects a different nearest image.
+    half = length / 2
+    boundary = np.abs(result) >= half
+    if boundary.any():
+        r = result[boundary]
+        remainder = (main[boundary] - r) + low[boundary]
+        change = (np.abs(r) > half) | (np.sign(r) * remainder > 0)
+        result[boundary] = np.where(change, r - np.copysign(length, r), r)
+    return result

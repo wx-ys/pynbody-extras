@@ -10,6 +10,7 @@ from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.extensions.properties._gravity import _ENERGY, _self_potential, _specific_potential, _thermal_energy
 from pynbodyext.filters.filt import ValueLike
+from pynbodyext.kernels.gravity_options import check_order
 from pynbodyext.util._integers import is_integer
 from pynbodyext.util._particle_fields import _physical, _real_scalar, gas_scalar
 
@@ -22,10 +23,10 @@ class SelfBinding(PropertyBase[dict[str, SimArray | bool]]):
 
     Parameters
     ----------
-    method : {"tree", "direct"}
-        Tree approximation or direct summation over particle pairs.
+    method : {"tree", "direct", "fmm"}
+        Isolated tree, pair summation or symmetric fast multipoles.
     theta : float, default 0.5
-        Tree opening angle. Zero gives direct interactions. The maximum
+        Tree or FMM opening angle. Zero gives direct interactions. The maximum
         1/sqrt(3) ensures nodes containing the target are opened.
     softening : float, unit-like or calculator, default 0
         Uniform nonnegative softening length. Numbers use position units.
@@ -35,6 +36,10 @@ class SelfBinding(PropertyBase[dict[str, SimArray | bool]]):
     thermal_field : str or None
         Optional stored gas specific internal energy, e.g. "u". Omit to
         exclude thermal energy. A selection without gas contributes zero.
+    multipole_order : int, default 3
+        Derivative order for the tree (0–5) or FMM (2–5).
+    leaf_capacity : int, default 8
+        Requested number of particles per leaf.
     threads : int, default 0
         Gravity threads. Zero lets the solver choose.
 
@@ -67,17 +72,21 @@ class SelfBinding(PropertyBase[dict[str, SimArray | bool]]):
     """
 
     signature_name = "pynbodyext.properties.SelfBinding"
+    signature_version = 1
 
-    method: Literal["tree", "direct"] = "tree"
+    method: Literal["tree", "direct", "fmm"] = "tree"
     theta: float = 0.5
     softening: Param[ValueLike] = Param(default=0.0, field_name="pos")
     kernel: Literal["plummer", "spline"] = "plummer"
     thermal_field: str | None = None
     threads: int = 0
+    multipole_order: int = Param.static(default=3, kw_only=True)
+    leaf_capacity: int = Param.static(default=8, kw_only=True)
 
     def __post_init__(self) -> None:
-        if self.method not in ("tree", "direct"):
-            raise ValueError("method must be 'tree' or 'direct'.")
+        check_order(self.method, self.multipole_order, isolated=True)
+        if not is_integer(self.leaf_capacity, 1):
+            raise ValueError("leaf_capacity must be a positive integer.")
         if self.kernel not in ("plummer", "spline"):
             raise ValueError("kernel must be 'plummer' or 'spline'.")
         if not _real_scalar(self.theta) or not 0 <= self.theta <= 1 / np.sqrt(3):
@@ -127,8 +136,8 @@ class IterativeUnbinding(PropertyBase[dict[str, Any]]):
 
     Parameters
     ----------
-    method : {"tree", "direct"}, default tree
-        Approximate gravity by a tree or sum all pairs.
+    method : {"tree", "direct", "fmm"}, default tree
+        Rebuild isolated tree, direct or fast multipole gravity on the surviving particles.
     theta : float, default 0.5
         Tree opening parameter, at most 1/sqrt(3).
     softening : length or calculator, default 0.0
@@ -137,6 +146,10 @@ class IterativeUnbinding(PropertyBase[dict[str, Any]]):
         Gravity kernel for positive softening.
     thermal_field : str, optional
         Stored gas specific internal energy field.
+    multipole_order : int, default 3
+        Derivative order for the tree (0–5) or FMM (2–5).
+    leaf_capacity : int, default 8
+        Requested number of particles per leaf.
     threads : int, default 0
         Gravity worker count. Zero allows automatic selection.
     max_iterations : int, keyword-only, default 100
@@ -179,13 +192,16 @@ class IterativeUnbinding(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.IterativeUnbinding"
+    signature_version = 1
 
-    method: Literal["tree", "direct"] = "tree"
+    method: Literal["tree", "direct", "fmm"] = "tree"
     theta: float = 0.5
     softening: Param[ValueLike] = Param(default=0.0, field_name="pos")
     kernel: Literal["plummer", "spline"] = "plummer"
     thermal_field: str | None = None
     threads: int = 0
+    multipole_order: int = Param.static(default=3, kw_only=True)
+    leaf_capacity: int = Param.static(default=8, kw_only=True)
     max_iterations: int = Param.static(default=100, kw_only=True)
 
     def __post_init__(self) -> None:
@@ -195,6 +211,8 @@ class IterativeUnbinding(PropertyBase[dict[str, Any]]):
             kernel=self.kernel,
             thermal_field=self.thermal_field,
             threads=self.threads,
+            multipole_order=self.multipole_order,
+            leaf_capacity=self.leaf_capacity,
         )
         if not is_integer(self.max_iterations, 1):
             raise ValueError("max_iterations must be a positive integer.")

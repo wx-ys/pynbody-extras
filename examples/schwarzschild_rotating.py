@@ -107,9 +107,9 @@ def run(output: Path):
     validation = other.constraint("losvd", actual["losvd"], error=5e-5 * LIGHT)
     solutions = []
     for mode, data in (("density", ()), ("moments", rows), ("losvd", (hist,))):
-        solution = lib.fit(
-            density, *data, total_mass=MASS, regularization=32 * lib.n_columns / MASS**2, tolerance=1.0e-7
-        )
+        # The coupled moment rows need the default precision to pass the
+        # first-order check reliably across different reduction orders.
+        solution = lib.fit(density, *data, total_mass=MASS, regularization=32 * lib.n_columns / MASS**2)
         solution.save(output / f"fit-{mode}.h5")
         solutions.append(solution)
         model = other.predict(solution)

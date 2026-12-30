@@ -69,6 +69,8 @@ class VirialFromTorque(PostprocessorBase[VirialResult]):
     -----
     Reuse physical accelerations and levers. Overlapping particle sources
     and absent velocities are errors. A torque vector cannot determine W.
+    For a periodic solver the selected receivers must fit one compact
+    chart. Solver diagnostics describe the complete parent measurement.
 
     Examples
     --------
@@ -80,6 +82,7 @@ class VirialFromTorque(PostprocessorBase[VirialResult]):
     """
 
     signature_name = "pynbodyext.properties.VirialFromTorque"
+    signature_version = 2
 
     ids: Any = Param.static(default=None, kw_only=True)
     frame: str = Param.static(default="com", kw_only=True)

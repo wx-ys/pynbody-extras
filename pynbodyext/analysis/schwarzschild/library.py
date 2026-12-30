@@ -275,8 +275,9 @@ def build_library(
         Select the existing potential evaluator.
     field_id : str, optional
         Version and parameters of a callback, matching any start_space
-        label. By default a qualified name and the realized measurements
-        enter the identity. Opaque callback state cannot be inferred.
+        label. A prepared particle field also includes the source and
+        solver identity. For other callbacks only a name or label and
+        the realized measurements are known.
     path : path-like, optional
         Stream phase samples to a new HDF5 product instead of retaining them.
     **integration

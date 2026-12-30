@@ -1,12 +1,16 @@
+#include "gravity/rounding.hpp"
 #include "gravity/traversal.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <type_traits>
 #include <variant>
+#ifdef _OPENMP
+#include <omp.h>
+#endif
 
 #include "gravity/common.hpp"
-#include "gravity/direct.hpp"
+#include "gravity/field.hpp"
 
 namespace gravity {
 namespace detail {
@@ -68,23 +72,31 @@ static inline std::optional<Expansion> expansion(
     return Expansion{s, slope};
 }
 
+// The same two sums serve single and combined calls. The result type
+// selects one scalar, one vector or both at compile time.
 template<class Result>
-static inline void correct_plummer(Result& out, double weight, Vec3 first,
+static auto& accumulator(PotentialAndForce& out) {
+    if constexpr (std::is_same_v<Result, Vec3>) return out.acceleration;
+    else if constexpr (std::is_same_v<Result, double>) return out.potential;
+    else return out;
+}
+
+template<class Result>
+static inline void correct_plummer(PotentialAndForce& out, double weight, Vec3 first,
                                    Vec3 d, double inv, double slope) {
     const double inv2 = inv * inv;
     const double inv3 = inv2 * inv;
     const double projected = dot3(d, first) * inv2;
-    if constexpr (std::is_same_v<Result, Vec3>)
-        out += (d * (weight - 5.0 * projected) + first) * (-1.5 * slope * inv3 * inv2);
-    else
-        out += 0.5 * slope * inv3 * (weight - 3.0 * projected);
+    if constexpr (!std::is_same_v<Result, double>)
+        out.acceleration.value += (d * (weight - 5.0 * projected) + first) * (-1.5 * slope * inv3 * inv2);
+    if constexpr (!std::is_same_v<Result, Vec3>)
+        out.potential.value += 0.5 * slope * inv3 * (weight - 3.0 * projected);
 }
 
 // Sum from the running value to preserve the source order across leaves.
-template<bool Softened, KernelKind Law, class Result>
+template<bool Softened, KernelKind Law, class Accumulator>
 static inline void leaf_sum(const Octree& tree, const Node& node, const TargetArgs& target,
-                            const TraversalCtx& ctx, Result& out) {
-    PairAccumulator<Result> acc{out};
+                            const TraversalCtx& ctx, Accumulator& acc) {
     for (size_t j : node.indices) {
         if (j == target.skip) continue;
         const double m = ctx.masses ? ctx.masses[j] : 1.0;
@@ -93,14 +105,14 @@ static inline void leaf_sum(const Octree& tree, const Node& node, const TargetAr
         const Vec3 d = tree.positions[j] - target.point;
         acc.add(d, m, acc.factor(d, h, Law));
     }
-    out = acc.finish();
 }
 
 // A single walk for potentials and accelerations. Select the kernel and
 // payload once per target, keeping law and order dispatch out of the walk.
 template<class Result, bool Softened, KernelKind Law = KernelKind::Plummer, class Moments>
 static Result traverse(const Octree& tree, const TargetArgs& target, const TraversalCtx& ctx, Moments moments) {
-    Result out{};
+    PotentialAndForce out;
+    auto& sum = accumulator<Result>(out);
     const Vec3& point = target.point;
     // Follow the subdivision tie-breaking to exclude just the matched row.
     size_t target_branch = target.skip != NO_INDEX ? 0 : NO_INDEX;
@@ -113,7 +125,7 @@ static Result traverse(const Octree& tree, const TargetArgs& target, const Trave
         }
         const Node& node = tree.nodes[idx];
         if (!node.children) {
-            leaf_sum<Softened, Law>(tree, node, target, ctx, out);
+            leaf_sum<Softened, Law>(tree, node, target, ctx, sum);
             idx = tree.next_branch[idx];
             continue;
         }
@@ -132,19 +144,19 @@ static Result traverse(const Octree& tree, const TargetArgs& target, const Trave
         double inv;
         if constexpr (std::is_same_v<Moments, std::nullptr_t>) {
             inv = inv_r_from_r2(distance2 + cell->length2);
-            if constexpr (std::is_same_v<Result, Vec3>)
-                out += d * (source.mass * inv * inv * inv);
-            else
-                out -= source.mass * inv;
+            if constexpr (!std::is_same_v<Result, double>)
+                out.acceleration.value += d * (source.mass * inv * inv * inv);
+            if constexpr (!std::is_same_v<Result, Vec3>)
+                out.potential.value -= source.mass * inv;
         } else {
             using Moment = typename std::remove_pointer_t<Moments>::value_type;
             using Eval = MultipoleEval<Moment::max_order>;
             const auto derivatives = Eval::derivatives(d.x, d.y, d.z, cell->length2);
             inv = derivatives.d000;
-            if constexpr (std::is_same_v<Result, Vec3>)
-                out += Eval::acceleration((*moments)[idx], derivatives);
-            else
-                out += Eval::potential((*moments)[idx], derivatives);
+            if constexpr (!std::is_same_v<Result, double>)
+                out.acceleration.value += Eval::acceleration((*moments)[idx], derivatives);
+            if constexpr (!std::is_same_v<Result, Vec3>)
+                out.potential.value += Eval::potential((*moments)[idx], derivatives);
         }
         if constexpr (Softened && Law == KernelKind::Plummer) {
             if (cell->slope != 0.0) {
@@ -158,12 +170,12 @@ static Result traverse(const Octree& tree, const TargetArgs& target, const Trave
                         first = weighted.first - Vec3{m.m100, m.m010, m.m001} * cell->length2;
                     }
                 }
-                correct_plummer(out, weight, first, d, inv, cell->slope);
+                correct_plummer<Result>(out, weight, first, d, inv, cell->slope);
             }
         }
         idx = tree.next_branch[idx];
     }
-    return out;
+    return sum.finish();
 }
 
 } // namespace detail
@@ -219,19 +231,26 @@ void evaluate_tree(const Octree& tree, std::optional<Vec3View> points, double th
         const Result result = tree.multipoles
             ? std::visit([&](const auto& moments) { return walk(&moments); }, *tree.multipoles)
             : walk(nullptr);
-        store_result(out, i, result);
+        if constexpr (std::is_same_v<Result, PotentialAndForce>) result.store(*out, i);
+        else store_result(out, i, result);
     };
-    if (n < 1024) {
-        for (size_t i = 0; i < n; ++i) evaluate(i);
-    } else {
-#pragma omp parallel for schedule(static)
-        for (std::ptrdiff_t i = 0; i < static_cast<std::ptrdiff_t>(n); ++i) {
-            evaluate(static_cast<size_t>(i));
-        }
+    int workers = 1;
+#ifdef _OPENMP
+    workers = detail::direct_target_threads(tree.positions.size(),n,omp_get_max_threads());
+#endif
+#pragma omp parallel if(workers > 1) num_threads(workers)
+    {
+        detail::tree_targets(tree,n,!points,workers,evaluate);
     }
 }
 
 } // namespace
+
+void tree_field(const Octree& tree, std::optional<Vec3View> points, double theta,
+                double* phi, double* acceleration, ParticleTargets particles) {
+    FieldOutput out{phi, acceleration, nullptr};
+    evaluate_tree<PotentialAndForce>(tree, points, theta, &out, particles);
+}
 
 void compute_accelerations_into(const Octree& tree, double theta, double* out) {
     evaluate_tree<Vec3>(tree, std::nullopt, theta, out);
@@ -246,8 +265,9 @@ void accelerations_at_points_into(const Octree& tree, Vec3View points, double th
     evaluate_tree<Vec3>(tree, points, theta, out, particles);
 }
 
-void potentials_at_points_into(const Octree& tree, Vec3View points, double theta, double* out) {
-    evaluate_tree<double>(tree, points, theta, out);
+void potentials_at_points_into(const Octree& tree, Vec3View points, double theta, double* out,
+                               ParticleTargets particles) {
+    evaluate_tree<double>(tree, points, theta, out, particles);
 }
 
 void Octree::compute_accelerations(double theta, std::vector<Vec3>& out) const {

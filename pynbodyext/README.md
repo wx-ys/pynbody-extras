@@ -11,7 +11,7 @@
 | Measure a galaxy, compare catalogues or analyse gas | `pynbodyext.properties` | [Measurements by topic](properties/README.md) |
 | Build a radial profile or a map | `Bin1D`, `BinND` | [Bins and queries](calculate/bins/README.md) and [migration by measurement](calculate/bins/MIGRATION.md) |
 | Define a new quantity or combine outputs | `PropertyBase`, `PostprocessorBase`, `Pipeline` | [Calculation graph](calculate/README.md) and [execution](calculate/runtime/README.md) |
-| Calculate gravitational potentials or accelerations | `pynbodyext.gravity` | [Gravity](gravity/README.md) and [native implementation](../cpp/README.md) |
+| Evaluate isolated or periodic gravity, including tides | `pynbodyext.gravity` | [Gravity](gravity/README.md) and [native implementation](../cpp/README.md) |
 | Follow progenitors and draw a tree | `SubLinkTree` and `plot_merger_tree` | [Tree topology](sublink.py), [HDF5 input](_sublink_io.py) and [plots](plot/README.md) |
 | Measure or process maps and volumes | `ImageData`, `RenderResult` | [Numerical imaging](imaging/README.md) |
 | Draw images, group colour bars and zoom | `plot.panels.draw`, `viz.panels` | [Drawing](plot/README.md), [image operations](plot/image/README.md) |

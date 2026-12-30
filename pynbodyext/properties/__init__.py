@@ -156,6 +156,7 @@ if TYPE_CHECKING:
         fit_cylindrical_potential as fit_cylindrical_potential,
         fit_potential as fit_potential,
         isochrone_potential as isochrone_potential,
+        particle_field as particle_field,
     )
     from pynbodyext.analysis.potential_quality import (
         potential_quality as potential_quality,

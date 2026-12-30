@@ -49,8 +49,27 @@ points = fm.plot()
 | `fit_potential` | 实球谐全局展开，支持非轴对称结构。默认 `basis="hernquist"` 有中心尖点。中心密度有限时可尝试 `basis="plummer"`。 |
 | `fit_cylindrical_potential` | 在柱面环上采样软化势，保留方位谐波并用双三次样条插值。适合薄盘，也可用于有界区域内的全部质量。 |
 | `direct_field` | 对少量独立测点或短时积分直接求和。软化长度可以共用，也可以逐源指定。计算开销与源和测点数量的乘积成正比。 |
+| `particle_field` | 复用固定粒子场。孤立场可选 `method="fmm"`，完整的周期质量模型可选周期求解器并明确盒长。 |
 
-`field.evaluate(q)` 接受形状为 (..., 3) 的坐标，返回比势能 (km/s)² 和
+两个粒子场接口都返回可调用对象。例如先用
+`field = p.particle_field(sim, method="fmm", softening="100 pc", multipole_order=5)`
+准备场，再用 `phi, acc = field(q)` 求值，或传给 `integrate_orbit`。裸长度按物理 kpc
+解释，无单位的力容差按 (km/s)²/kpc 解释。独立测点不排除任何源，可能重合时应取正的
+软化长度。周期求解器会重复给定源模型，无法补全局部样本的外部环境。坐标系固定在
+物理坐标中。请分别检查场精度与积分步长。势零点和网格插值的限制见
+[粒子引力](../pynbodyext/gravity/README.zh-CN.md)。
+
+构建[轨道库](schwarzschild.zh-CN.md)时，将同一个场传给 `start_space` 和
+`build_library`。`particle_field` 与 `direct_field` 都按内容标识引力场。
+使用 FMM 时，示踪粒子分批可能改变共用的局部展开。若希望改变分批后发射点的势
+保持不变，可设 `block_size=1`。
+
+静态网格场可用 `assignment="pcs", gradient="potential"` 对同一个三次插值势
+求导。缩短时间步长，检查同一段轨道上的能量变化范围。还要用参考解检查瞬时力。
+即使近似势内能量保持不变，插值误差仍可能改变轨道。自引力的默认网格梯度保持
+成对反对称性。
+
+对已拟合的模型，`field.evaluate(q)` 接受形状为 (..., 3) 的坐标，返回比势能 (km/s)² 和
 加速度 (km/s)²/kpc。单独求值可用 `field.potential(q)` 或 `field.acceleration(q)`。
 反复求值时可先调用一次 `evaluate = field.compile()`。后续修改源数组不会
 影响已准备好的权重。每次积分只准备一次势。球谐拟合及已存模型的求值都可
@@ -94,6 +113,12 @@ combined = halo + disc
 均匀采样，满足 `nphi > 2*mmax`。网格外不做外推。
 显式网格支持最高 128 阶。使用高阶时也应增加下游圆轨道曲线的方位采样，
 并用新的验证环检查力。参见[方位分辨率诊断](adaptive_potential.zh-CN.md)。
+
+柱坐标势采样的 `fit_cylindrical_potential` 和 `CylindricalExpansion` 可以显式指定
+`method="direct"`、`"tree"` 或 `"fmm"`。不指定方法时保留原有规则，省略 `theta`
+或取零时直接求和，取正值时用树。显式选择树或 FMM 时默认开角为 0.5。
+沿用隐式选择和默认三阶展开时，配方键和归档组件的布局保持原样。
+显式选择求解器或使用非默认阶数时，配方与归档会记录这些设置。
 
 ### 匹配软化核
 

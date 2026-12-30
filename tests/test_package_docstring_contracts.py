@@ -99,6 +99,8 @@ EXAMPLES = {
     "calculate.bins.sph_render": "SphRender",
     "calculate.bins._adapters.sph": "BinSphRenderMixin",
     "gravity": "Gravity",
+    "kernels.grids": "grid_slices real_fft_wavenumbers sample_grid",
+    "util.deps": "require_native_symbol",
     "_disclosure": "disclose",
     "util.arrays": "match_ids",
     "calculate.display": "compact_repr html_escape format_time format_mem repr_styles hidden_summary set_repr_style",

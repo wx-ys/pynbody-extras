@@ -39,7 +39,8 @@ void direct_accelerations_into(Vec3View positions, ScalarView masses, ScalarView
                                std::optional<Vec3View> targets, std::optional<KernelKind> kernel, double* out,
                                ParticleTargets particles = {});
 void direct_potentials_into(Vec3View positions, ScalarView masses, ScalarView softenings,
-                            std::optional<Vec3View> targets, std::optional<KernelKind> kernel, double* out);
+                            std::optional<Vec3View> targets, std::optional<KernelKind> kernel, double* out,
+                            ParticleTargets particles = {});
 
 namespace detail {
 
@@ -63,11 +64,12 @@ constexpr int direct_target_threads(std::size_t sources, std::size_t targets, in
 // The shared radial factor is independent of mass and pair orientation.
 // A symmetric pair evaluates it once. Leaves and point queries use the
 // same function, including inside the spline support.
-template<class Result>
-struct PairAccumulator {
-    using output_type = Result;
-    Result value{};
+struct PairFactors {
+    double potential, acceleration;
+};
 
+template<class Result>
+struct PairLaw {
     static double add_square(double sum, double x) {
 #if defined(FP_FAST_FMA) || defined(__FMA__) || defined(__ARM_FEATURE_FMA)
         return std::fma(x, x, sum);
@@ -76,7 +78,7 @@ struct PairAccumulator {
 #endif
     }
 
-    static double factor(const Vec3& d, double h, KernelKind kernel) {
+    static auto factor(const Vec3& d, double h, KernelKind kernel) {
         // Keep the rounding order identical for paired targets, scalar tails
         // and strided inputs, including the softening term in the distance.
         double r2 = add_square(add_square(d.x * d.x, d.y), d.z);
@@ -86,16 +88,26 @@ struct PairAccumulator {
             } else if (r2 < h * h) {
                 const double r = std::sqrt(r2 + R2_TINY);
                 if constexpr (std::is_same_v<Result, Vec3>) return kernel_accel_factor(kernel, r, h);
-                else return kernel_potential_per_unit_mass(kernel, r, h);
+                else if constexpr (std::is_same_v<Result, double>) return kernel_potential_per_unit_mass(kernel, r, h);
+                else return PairFactors{kernel_potential_per_unit_mass(kernel, r, h), kernel_accel_factor(kernel, r, h)};
             }
         } else if (r2 == 0.0) {
             if constexpr (std::is_same_v<Result, Vec3>) return std::numeric_limits<double>::quiet_NaN();
-            else return -std::numeric_limits<double>::infinity();
+            else if constexpr (std::is_same_v<Result, double>) return -std::numeric_limits<double>::infinity();
+            else return PairFactors{-std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN()};
         }
         const double inv = inv_r_from_r2(r2);
         if constexpr (std::is_same_v<Result, Vec3>) return inv * inv * inv;
-        else return -inv;
+        else if constexpr (std::is_same_v<Result, double>) return -inv;
+        else return PairFactors{-inv, inv*inv*inv};
     }
+};
+
+template<class Result>
+struct PairAccumulator : PairLaw<Result> {
+    using output_type = Result;
+    Result value;
+    explicit PairAccumulator(Result initial = {}) : value(initial) {}
 
     void add(const Vec3& d, double mass, double radial) {
         // A coincident tracer has no field, even for a singular kernel.

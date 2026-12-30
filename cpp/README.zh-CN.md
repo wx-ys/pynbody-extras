@@ -15,6 +15,10 @@ Python 负责粒子选择、单位换算和配方定义，C++ 处理数值数组
 | 拟合奇数阶速度谐波 | [Kinemetry](image/kinemetry.cpp)、[共用探测器与谐波方程组](image/ellipse.hpp) | [速度单位与剖面](../pynbodyext/imaging/image/_kinemetry.py) | [速度场](../tests/test_kinemetry.py)、[回放](../tests/test_kinemetry_post.py) |
 | 投影粒子速度并累积孔径统计量 | [运动学内核](measurements/kinematics.cpp) | [速度矩](../pynbodyext/calculate/bins/_measurements/_kinematics.py)、[孔径](../pynbodyext/kernels/kinematics.py) | [NumPy 对照](../tests/test_projected_kinematics_native.py) |
 | 对探测器矢量场做纹理滤波 | [经典、增强和有向 LIC](image/lic.cpp)、[Fast LIC](image/lic_fast.cpp)、[UFLIC](image/lic_unsteady.cpp) | [静态](../pynbodyext/imaging/image/lic.py)、[时序](../pynbodyext/imaging/image/uflic.py) | [直接与有向积分](../tests/test_lic_native.py)、[滑动窗口](../tests/test_lic_fast_native.py)、[有序散射](../tests/test_uflic_native.py) |
+| 联合求值与潮汐张量 | [粒子对导数](gravity/field.cpp)、[打包与直接循环](gravity/direct.cpp) | [固定场](../pynbodyext/gravity/_solver.py) | [联合与单量对照](../tests/test_gravity_joint.py)、[强抵消](../tests/test_gravity_precision.py) |
+| 周期镜像与倒空间求和 | [屏蔽核](gravity/periodic.cpp)、[傅里叶求和](gravity/reciprocal.cpp) | [Ewald](../pynbodyext/gravity/_ewald.py) | [参考解及势零点](../tests/test_gravity_ewald.py)、[结构因子](../tests/test_gravity_modes.py) |
+| 网格沉积、插值与短程直接求和 | [网格权重](gravity/mesh.cpp)、[邻域链表](gravity/short_range.cpp) | [FFT 与自项](../pynbodyext/gravity/_mesh.py)、[长短程分裂](../pynbodyext/gravity/_split.py) | [模式检验](../tests/test_gravity_mesh.py)、[局部细化](../tests/test_gravity_refinement.py) |
+| 平移多极矩与局部展开 | [逐点遍历](gravity/walk.cpp)、[双树遍历](gravity/fmm.cpp)、[平移算子](gravity/multipole/local.cpp) | [共享层级结构](../pynbodyext/gravity/_hierarchy.py) | [逐点遍历](../tests/test_gravity_walk.py)、[FMM 与误差控制](../tests/test_gravity_fmm.py) |
 | 求引力势或加速度 | [直接求和](gravity/direct.cpp)、[软化核](gravity/kernel.cpp)、[八叉树](gravity/octree.cpp)、[树遍历](gravity/traversal.cpp)、[多极展开](gravity/multipole/) | [快照换算](../pynbodyext/gravity/pyn_gravity.py)、[求解器](../pynbodyext/gravity/base.py) | [求解器](../tests/test_gravity.py)、[数组视图](../tests/test_gravity_views.py)、[匹配粒子与软化](../tests/test_gravity_particle_targets.py) |
 | 用展开系数求平滑势和梯度 | [球谐和柱谐势场](measurements/orbit_fields.cpp) | [势模型](../pynbodyext/analysis/potential.py) | [数值一致性、坐标轴和定义域检查](../tests/test_orbit_native.py) |
 | 按局部度量搜索六维椭球 | [共享搜索树](measurements/phase_space.cpp) | [熵划分与核估计](../pynbodyext/kernels/_phase_space.py) | [穷举和变换坐标搜索对照](../tests/test_phase_space_native.py) |
@@ -94,3 +98,11 @@ uv run --no-sync python -m pytest tests/test_native_build_flags.py tests/test_na
 
 确认导入成功后，按表中对应任务运行测试。具备 Make 和 g++ 时，`make cpp-test` 可运行独立的
 [引力测试](gravity/tests/test_core.cpp)。用 `make test-all` 运行完整 Python 测试集。
+
+[直接求和](gravity/direct.cpp)和[树遍历](gravity/traversal.cpp)先引入
+[rounding.hpp](gravity/rounding.hpp)，让 GCC 和 Clang 分开执行普通乘加。
+联合求值时，即使同时需要保存更多变量，每个输出的累加次序和舍入也与单独求值一致。
+距离和周期位移中显式调用的 `std::fma` 仍然有效。独立测试要求同一构建中，连续存储、
+奇数个目标及自身求值的结果均**逐值相等**。支持 x86-64-v3 的机器可用 GCC 运行
+`make cpp-test OMP_FLAGS="-fopenmp -march=x86-64-v3 -ffp-contract=fast"`
+复核融合乘加的影响。不同 CPU 之间不要求逐位一致。

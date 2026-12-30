@@ -11,6 +11,7 @@
 | 公开导入与安装 | [包分层](test_package_layers_contract.py)、[独立导入](test_flat_packages.py)、[发行包归属](test_installation_contract.py) |
 | 计算节点或配方 | [计算图契约](test_calculate_contract.py)、[签名回放](test_signature_roundtrip.py)、[变换作用域](test_pipeline_branch_scopes.py) |
 | 剖面或网格测量 | [测量组合](test_composable_measurements.py)、[单位](test_bin_scientific_units.py)、[归档值](test_saved_bins.py) |
+| 引力 | [快照单位](test_gravity_snapshot_field.py)、[孤立模型](test_gravity_continuum.py)、[周期参考](test_gravity_ewald.py)、[网格模式](test_gravity_mesh.py)、[分裂核](test_gravity_split.py)、[FMM](test_gravity_fmm.py)、[分析接口](test_gravity_analysis.py) |
 | 物理量 | [惯量](test_inertia.py)、[径向流率](test_radial_mass_flux.py)、[星系样本](test_galaxy_populations.py) |
 | 检出和不确定性 | [校准和重拟合](test_photometry_calibration.py)、[协方差](test_photometry_covariance.py)、[投影导数](test_photometry_derivatives.py)、[存储与重放](test_photometry_workflow.py) |
 | 二维光度分解 | [轮廓](test_photometry_profiles.py)、[像素](test_photometry_render.py)、[拟合](test_photometry_fit.py)、[边界](test_photometry_contracts.py)、[恢复](test_photometry_recovery.py)、[重放](test_photometry_workflow.py) |
