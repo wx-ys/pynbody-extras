@@ -10,7 +10,7 @@ from pynbody.snapshot import SimSnap
 from pynbodyext.analysis.frequencies import FrequencyMap, frequency_map
 from pynbodyext.calculate.store.measurements import Measurement
 from pynbodyext.kernels import _orbits
-from pynbodyext.kernels._orbit_units import ENERGY, FREQUENCY, KPC_PER_MYR, MOMENTUM, SPEED, TIME, physical, vectors
+from pynbodyext.kernels.orbit_units import ENERGY, FREQUENCY, KPC_PER_MYR, MOMENTUM, SPEED, TIME, physical, vectors
 from pynbodyext.util.arrays import scalar_in_units
 
 if TYPE_CHECKING:

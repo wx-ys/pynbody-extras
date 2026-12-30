@@ -30,3 +30,14 @@
 - Blockers: human review remains open. A feasible fixed-field fit alone cannot establish uniqueness, gravitational self-consistency or live stability.
 - Files: the paired Schwarzschild guides and ADR-085, orbit analysis, kernels, product blocks, postprocessor, existing figure adapters, benchmark, examples and eight test files.
 - Env: Windows x64, CPython 3.11.15 with native kernels, headless plotting, CPython 3.14 portable checks. CPU load varied during timing. Use a fresh output directory for each example.
+
+## 2026-12-30 — Codex
+
+- State: review
+- Done: switched the analysis layer to the shared public orbit units. The former private path re-exported the same constants and converters. Frame conventions and numerical results are unchanged.
+- Next: verify the refreshed PR checks and review ADR-085 before merging.
+- Commands: reproduced the P1 import check with `uv run --no-sync python tests/import_graph.py --private-base dcd09fde0cb9e42852acbbd5f68b38b95e3eb714`. The same check, Ruff, formatting and all 148 orbit and superposition tests passed after the change.
+- Failing test: P1 flagged a new cross-package private import of `KPC_PER_MYR` at 8641739a. The local Makefile checks alone did not exercise that diff.
+- Blockers: scientific and API review remains open. The automated reviewer skipped this diff due to its size.
+- Files: `pynbodyext/analysis/orbits.py` and this handoff.
+- Env: Windows x64, managed CPython 3.11.15, native kernels, headless plotting.
