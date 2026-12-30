@@ -66,3 +66,15 @@
 - Blockers: no known implementation blocker. The automated reviewer skipped the large change. Numerical agreement does not establish resonance capture, irreversible heating or a unique attribution to the reference field.
 - Files: paired action, migration and stellar guides, `examples/action_sections.py`, `examples/actions_and_migration.py`, `benchmarks/compare/actions.py`, orbit and history analyses, kernels and regression tests. Simulation data and detailed measurements remain local.
 - Env: managed Python 3.11.15 on Windows x64 with native modules and headless plots.
+
+## 2026-12-30 — Endpoint matching over a longer timeline
+
+- State: [PR #184](https://github.com/wx-ys/pynbody-extras/pull/184) is open for review. Main 8cc2bca7 is integrated at 4711ea30. Guide and regression checks use af506505.
+- Done: preserved both sets of exports, regenerated shared catalogues and documented the limitation of multiplying adjacent conditional tables. Added a three-epoch regression with reordered IDs for both radii. Repeated the raw reduction, all aperture inversions, independent orbital sections, reference-order and rotating controls. Extended time sampling with no thinning for fixed-field guiding radii and a matched smaller set for all action estimates.
+- Evidence: the isolated build reproduced both serialized histories. Direct ID matching preserved initial bins in the synthetic return experiment. The adjacent product lost this information while passing the final mass check. More frequent measurements revealed temporary losses, returns and changes in the sign of angular momentum. The integrated mass and angular momentum changes closed on each schedule.
+- Commands: managed equivalents of `make docs-index`, `make check` and `make test-all`, two examples, paired guide blocks and the wider orbit and history suites. The fast run passed 10,072 with 11 optional skips and 76 deselections. The default full run passed 10,148 with 11 skips. With optional tables all 10,159 passed. The full runs each reported four warnings.
+- Failing test: the independent grid audit initially assumed every missing root lay below its first node. Some tracers had nonnegative energy in the adopted field. Recomputed energy and escape speed independently and verified that extending the grid preserved their exclusion. The earlier interrupted optional run remains documented above.
+- Next: obtain independent scientific review of ADR-090, including singular and resonant orbits, field support and the effect of changing the reference or the selected cohort.
+- Blockers: no known implementation blocker. The automated reviewer skipped the large diff. Discrete observations cannot establish irreversibility or the unique cause of a change.
+- Files: paired migration guides, `tests/test_radial_migration.py`, paired work records and generated indices. The numerical inputs, detailed results and evidence manifests remain local.
+- Env: managed Python 3.11.15 on Windows x64. The independent distribution used a fresh native build and explicit UTF-8.
