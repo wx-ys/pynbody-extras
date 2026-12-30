@@ -401,3 +401,40 @@ A separate fixed-frame comparison partitioned both epochs into five
 disjoint source selections. Matched coefficients could be compared,
 but neither field met the trajectory budget. These checks establish
 workflow feasibility only. The input data and numerical results stay local.
+
+### Checking a frozen particle field
+
+For an orbital check, sort the reserved starts by initial cylindrical
+radius and sample the inner, middle and outer parts. Integrate the same
+starts twice with a direct softened acceleration in an independent ODE
+solver, tightening the tolerance. Keep every source fixed, including the
+source at a tracer's original position. Integrate the fitted fields with
+that solver at the tighter tolerance. Next halve the step of the fourth-order
+symplectic integrator, keeping the output times fixed. Compare unwrapped
+azimuths, positions and spectral lines against the direct tracks. A small
+set of nearly circular starts does not test eccentric halo orbits.
+
+For an independent circularity check in a Plummer field, use the direct
+potential at the stars and integrate the mid-plane field over azimuth
+analytically. For a source of mass M at cylindrical radius s and height z,
+let h² = z² + ε², A = (R+s)² + h², B = (R−s)² + h² and μ = 4Rs/A.
+Its contributions at radius R are
+
+- ⟨Φ⟩ = −2GM K(μ)/(π√A)
+- v_c² = R d⟨Φ⟩/dR = GM [K(μ) + (R² − s² − h²) E₂(μ)/B]/(π√A)
+
+Here K and E₂ are complete elliptic integrals evaluated using the
+[parameter μ](https://docs.scipy.org/doc/scipy/reference/generated/scipy.special.ellipk.html).
+The [definitions](https://dlmf.nist.gov/19.2) and
+[derivatives](https://dlmf.nist.gov/19.4) in terms of the modulus use √μ.
+Check the summed expressions by increasing the number of direct azimuthal
+samples. Verify that circular energy and angular momentum increase along
+the matched branch. Compare Jz/Jc(E) using a second, finer table without
+extrapolating. This tests the circularity convention under the chosen
+softening. It gives no physical membership labels.
+
+In the local check, radial refinement had the largest effect on the sampled
+tidal tensors. Extra vertical knots mattered more for the largest circularity
+residuals. Neither change resolved the tangential error from truncating the
+angular series. Check these choices separately and reserve new validation
+positions after changing a selection rule.

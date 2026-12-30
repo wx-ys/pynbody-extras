@@ -9,24 +9,24 @@ requires additional evidence independent of that realization.
 
 ## Expected behavior and acceptance criteria
 
-- [ ] Add explicit adaptive fitting to the array and calculator workflows. Keep
+- [x] Add explicit adaptive fitting to the array and calculator workflows. Keep
   the fixed recipes and v1 archives. Expose named target regions, component and
   candidate limits, repeatable cost and error comparisons, the Pareto set,
   unachieved budgets, domain restrictions and held-out diagnostics.
-- [ ] Vary cusp/core, physical scale, radial and angular orders and symmetry.
+- [x] Vary cusp/core, physical scale, radial and angular orders and symmetry.
   Vary R and z grids, retained modes, angular sampling and direct or tree
   sampling. Share projections, solver and samples only where independent
   calculations agree. Reject overlapping mass selections and report component
   weights, frame, aperture, sampling law and exclusions.
-- [ ] Estimate paired coefficient covariance, noise and effective counts.
+- [x] Estimate paired coefficient covariance, noise and effective counts.
   Preserve raw and filtered weights, protected modes, significance, seed and
   rule. Check bootstrap and independent draws, weak m=1 and m=2 amplitudes
   and phases, triaxiality, thin disks, cusp, core and compound potentials.
-- [ ] Quantify reference error, vector and component residuals, directions,
+- [x] Quantify reference error, vector and component residuals, directions,
   zeros, torque, spatial coverage, mass and derivative consistency. Keep
   finite-N, softening and smooth-field interpretations distinct. Support
   tidal tensors from the fitted field and downstream quality screening.
-- [ ] Compare trajectory phase, orbital lines and resonance stability across
+- [x] Compare trajectory phase, orbital lines and resonance stability across
   potentials, integration steps and durations, including the 1 versus 1.01
   oscillator. Exercise stellar circularity, decomposition and pinned
   Pipeline and Study replay. Preserve fixed-basis comparisons across snapshots.
@@ -99,3 +99,21 @@ of affordable combinations is within the search budget, evaluate them
 all without enumerating a potentially huge Cartesian product. Preserve
 the original schedule for searches without a coefficient cap. Verify a
 five-component example where only one component carries a weak torque.
+
+## Review evidence
+
+The [guide](../../adaptive_potential.md) gives the entry points and sampling
+rules. The [validation report](../../adaptive_validation.md) includes the
+failures, measured costs, replication commands and limits of the analytic
+controls. Independent checks also covered composite v1 archives in both
+directions against dcd09fde, selection and validation replay, and installed
+core operation. The stored field, fit settings and the sampled accuracy
+decision can be inspected separately.
+
+Private feasibility checks included direct integration in a frozen field,
+comparison of stellar circularities with independently averaged circular
+orbits, and separate changes in radial, vertical and angular resolution.
+A failed validation remains a failure. A later experiment with stricter
+selection criteria used fresh validation positions. Numerical results and
+source data stay local. The checks support the bounded static workflow.
+Review [ADR-089](../../adr/0089-adaptive-expansion.md) before merge.

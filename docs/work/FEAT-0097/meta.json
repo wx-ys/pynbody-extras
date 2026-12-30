@@ -1,7 +1,7 @@
 {
   "id": "FEAT-0097",
   "type": "feature",
-  "status": "in-progress",
+  "status": "review",
   "title_en": "Adaptive gravitational potential expansions and accuracy diagnostics",
   "title_zh": "自适应引力势展开与精度诊断",
   "owner": "Codex",
@@ -9,10 +9,36 @@
   "created": "2026-12-30",
   "updated": "2026-12-30",
   "completed": null,
-  "promoted": null,
+  "promoted": [
+    "docs/adr/0089-adaptive-expansion.md",
+    "docs/adr/0089-adaptive-expansion.zh-CN.md",
+    "docs/adaptive_potential.md",
+    "docs/adaptive_potential.zh-CN.md",
+    "docs/adaptive_validation.md",
+    "docs/adaptive_validation.zh-CN.md",
+    "examples/adaptive_potential.py",
+    "benchmarks/compare/adaptive_accuracy.py",
+    "benchmarks/compare/adaptive_dynamics.py",
+    "benchmarks/compare/adaptive_angular.py",
+    "benchmarks/compare/adaptive_scaling.py",
+    "benchmarks/compare/potential_controls.py",
+    "tests/test_adaptive_archive.py",
+    "tests/test_adaptive_boundaries.py",
+    "tests/test_adaptive_potential.py",
+    "tests/test_adaptive_science.py",
+    "tests/test_adaptive_workflow.py",
+    "tests/test_cylindrical_statistics.py",
+    "tests/test_expansion_statistics.py",
+    "tests/test_orbit_fidelity.py",
+    "tests/test_orbit_native.py",
+    "tests/test_potential_quality.py"
+  ],
   "resolution": null,
   "pr": null,
-  "related": ["FEAT-0083", "FEAT-0090"],
+  "related": [
+    "FEAT-0083",
+    "FEAT-0090"
+  ],
   "locales": [
     "en",
     "zh-CN"
