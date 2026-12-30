@@ -120,29 +120,7 @@ def scenario(size, joint, backend, repeats, centred):
     return costs, outputs
 
 
-def centred_covariance(outputs, baseline):
-    """Identify the 180 degree inversion of a strictly symmetric test scene.
-
-    Two minima at opposite sub-pixel phases can differ in the sign of the
-    centre cross terms. Require the raw maps and parameters to pass as well.
-    Never rotate a noisy realization, a general fit or the paired benchmark.
-    """
-    import numpy as np
-
-    old, new = baseline["parameters"][:2], outputs["parameters"][:2]
-    cov = outputs["covariance"]
-    if old @ new >= 0:
-        return cov
-    print("centred inversion, offsets", old, new)
-    assert np.max(np.abs([old, new])) < 1.0e-4 * 32 / outputs["model"].shape[-1]
-    for key in ("response", "model"):
-        np.testing.assert_allclose(outputs[key][:, ::-1, ::-1], baseline[key], rtol=0.0002, atol=2.0e-6)
-    signs = np.ones(len(cov))
-    signs[:2] = -1
-    return cov * np.outer(signs, signs)
-
-
-def compare_reference(path, costs, outputs, *, centred=False):
+def compare_reference(path, costs, outputs):
     import numpy as np
 
     with np.load(path, allow_pickle=False) as baseline:
@@ -154,8 +132,7 @@ def compare_reference(path, costs, outputs, *, centred=False):
                 np.testing.assert_array_equal(array, old)
             else:
                 tolerance = 0.002 if field == "covariance" else 0.0002
-                checked = centred_covariance(outputs, baseline) if centred and field == "covariance" else array
-                np.testing.assert_allclose(checked, old, rtol=tolerance, atol=2.0e-6)
+                np.testing.assert_allclose(array, old, rtol=tolerance, atol=2.0e-6)
         for key, value in costs.items():
             if key.startswith("ms_"):
                 ratio = np.median(baseline[key]) / np.median(value)
@@ -283,7 +260,7 @@ def main():
                 stats = {k: float(np.median(v)) for k, v in costs.items()}
                 (args.save / f"{label}.json").write_text(json.dumps(stats, indent=2), encoding="utf8")
             if args.compare:
-                compare_reference(args.compare / f"{label}.npz", costs, outputs, centred=args.centred)
+                compare_reference(args.compare / f"{label}.npz", costs, outputs)
 
 
 if __name__ == "__main__":

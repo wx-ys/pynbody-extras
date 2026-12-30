@@ -63,6 +63,32 @@ def test_projection_tangent_includes_changing_amplitudes_and_nonzero_residual(ki
     assert max(errors) < 3.0e-5
 
 
+@pytest.mark.parametrize(
+    "value, low, high, backward",
+    [
+        (-0.4, -1.0, 1.0, True),
+        (0.4, -1.0, 1.0, False),
+        (0.0, -1.0, 1.0, False),
+        (-0.4, -0.4 - 1.0e-10, 1.0, False),
+        (0.4, -1.0, 0.4 + 1.0e-10, True),
+        (0.4, 0.4 - 5.0e-10, 0.4 + 1.0e-10, True),
+    ],
+)
+def test_one_sided_steps_follow_solver_direction_within_bounds(value, low, high, backward):
+    from types import SimpleNamespace
+
+    from pynbodyext.imaging.photometry._projection import _pair
+
+    p = SimpleNamespace(origin=[0.0], scale=[1.0], low=[low], high=[high])
+    x = np.array([value])
+    a, b = _pair(p, x, 0, central=False)
+    assert low <= a < b <= high
+    assert (a < value == b) if backward else (a == value < b)
+    assert b - a == pytest.approx(min(np.sqrt(np.finfo(float).eps), max(high - value, value - low)), abs=1.0e-16)
+    a, b = _pair(p, x, 0, central=True)
+    assert low <= a < value < b <= high
+
+
 def test_fast_fit_preserves_measurement_and_full_covariance():
     image, _, psf = setup()
     settings = {"variance": 0.08**2, "psf": psf, "sky": True, "aperture": np.indices(image.shape)[0] < 13}

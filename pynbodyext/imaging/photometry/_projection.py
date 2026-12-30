@@ -24,9 +24,15 @@ def _pair(p: Parameters, x: np.ndarray, i: int, central: bool) -> tuple[float, f
     if central or np.spacing(abs(p.origin[i])) > 0.01 * step * p.scale[i]:
         wide = np.cbrt(eps) * max(1.0, min(10.0, abs(value)))
         return max(p.low[i], value - wide), min(p.high[i], value + wide)
-    if value + step <= p.high[i] or p.high[i] - value >= value - p.low[i]:
-        return value, min(p.high[i], value + step)
-    return max(p.low[i], value - step), value
+    # Follow the optimizer's signed two-point stencil. Near a quadrature
+    # boundary the opposite direction can lead to a different local fit.
+    left, right = value - p.low[i], p.high[i] - value
+    backward = value < 0
+    if (left if backward else right) < step:
+        backward = left > right
+    if backward:
+        return max(p.low[i], value - step), value
+    return value, min(p.high[i], value + step)
 
 
 def _stencils(problem: Problem, x: np.ndarray, central: bool) -> Iterator[tuple[int, int, dict[str, np.ndarray]]]:

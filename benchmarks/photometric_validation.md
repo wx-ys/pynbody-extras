@@ -61,8 +61,11 @@ fitted host. Count the decisions on the **outer** observations.
 At zero host flux the true null gave 51/512 detections (7.51–12.89%)
 and the plug-in calibration gave 27/512 (3.50–7.58%). All 24 discordant
 pairs were detections only with the true null. Conditioning on a fitted
-positive flux can be conservative at this boundary. The direction and
-size of the effect need their own checks in another model.
+positive flux can be conservative at this boundary. With host flux 8,
+both methods gave the same 54/512 detections (8.02–13.54%) with no
+discordant pair. All comparisons completed. The two flux settings reuse
+the same noise. Check the direction and size of this effect for each
+population.
 
 ## Disk, ring and bar
 
@@ -271,16 +274,14 @@ pair. The range shows how much times vary under load.
 | 512² | 29994 | 11899 | 2.48 | 2.07–2.93 |
 | g+r 128² | 2408 | 1368 | 1.70 | 1.62–1.90 |
 
-A separate `--centred` stress test placed the symmetric source exactly
-at a pixel corner. At 256² two solutions landed on opposite sides within
-2 × 10⁻⁶ pixel. Twelve of 121 raw covariance entries failed the tolerance
-and the largest correlation difference was 0.022. The adaptive central
-quadrature can change its pixel set near this position. The centred test
-checks raw parameters and images, then also requires agreement of rotated
-responses and maps before transforming the two centre signs in covariance
-under 180° inversion. This symmetry check is confined to the noiseless
-centred case. No such transformation is allowed for ordinary fits, paired
-checks or noisy recoveries.
+A separate `--centred` stress test placed the symmetric source exactly at
+a pixel corner. With a forward-only difference, the two 256² solutions
+landed on opposite sides within 2 × 10⁻⁶ pixel. Twelve of 121 covariance
+entries failed the tolerance, with a maximum correlation difference of
+0.022. The adaptive central quadrature can change its pixel set here.
+Matching the optimizer's signed difference brought that maximum below
+7 × 10⁻¹¹ at 256². All comparisons use the raw coordinates and covariance.
+Check quadrature convergence separately for centres near a transition.
 
 For a fixed-geometry calibration with 19 training controls and 12 draws per
 arm, 1/2/4 workers returned identical ordered results. Median wall times

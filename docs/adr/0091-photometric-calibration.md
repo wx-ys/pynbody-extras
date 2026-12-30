@@ -127,5 +127,8 @@ solver name enters the recipe identity. A new native implementation is
 unwarranted given the measured costs and the gains from sharing response
 and differentiation work. The [acceptance experiment](../../benchmarks/photometric_validation.md)
 checks maps, parameters, scores, covariance, rank and recovery separately
-from the statistical validation. The exact pixel-corner symmetry case
-has a separate inversion check. Off-centre comparisons use raw outputs.
+from the statistical validation. Both the pixel-corner stress test and
+the shifted cases compare the raw outputs. Use the optimizer's signed
+two-point difference for local one-sided derivatives, reversing or shortening
+the step when a bound requires it. Always stepping forward can select
+another side of the adaptive quadrature boundary at a symmetric centre.
