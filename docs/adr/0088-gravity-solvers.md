@@ -36,9 +36,12 @@ cosmic web calculations share the frequency convention.
 The P³M neighbour index owns a cell-ordered copy of the positions, masses,
 variable softenings and optional patch weights. Store a common softening once.
 Keep both directions of the row map to validate matched targets and schedule
-a complete self query in cell order. When sources span more than one period,
-keep the original coordinates in input order instead of the inverse map.
-This preserves close separations across a seam. The extra storage avoids an
+a complete self query in cell order. When sources span more than one period
+or require a chart origin farther than one period from zero, index wrapped
+points and keep original coordinates in input order in place of the inverse
+map. Recover probe offsets relative to the cell origin before culling.
+An inaccurate cell choice can discard a close pair before evaluating
+the precise pair displacement. The extra storage avoids an
 O(N) source validation pass on each orbit probe. The cell index accepts
 only targets after construction, so its geometry and its source columns
 cannot diverge.

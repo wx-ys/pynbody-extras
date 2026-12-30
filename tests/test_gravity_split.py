@@ -209,3 +209,20 @@ def test_fixed_cells_own_source_columns_and_restore_original_particle_order(peri
         cells.evaluate(q, rows, -ht, 1, False)
     with pytest.raises(ValueError, match="soften"):
         _native.GravityCells(q, None, length, 1, 1.0, 36.0, 0.3)
+
+
+@pytest.mark.parametrize("sources, probe", [([2.0**51 + 0.5], 0.34375), ([-0.0625, 0.125], 2.0**53)])
+def test_cell_culling_preserves_pairs_across_distant_charts(sources, probe):
+    # All input phases are exactly representable. The raw separation
+    # may lose a fraction of a period before the cell test.
+    x = np.zeros((len(sources), 3))
+    x[:, 0] = sources
+    m = np.ones(len(x))
+    q = np.array([[probe, 0.0, 0.0]])
+    args = (None, None, 1.0, 1, True, 12.5, 0.35)
+    # The reference uses the central, untapered complement.
+    ref = _native.particle_field(x % 1, m, None, None, q % 1, *args)
+    actual = _screened(x, m, None, None, q, *args)
+    assert np.linalg.norm(ref[1]) > 1.0
+    for a, b in zip(actual, ref, strict=True):
+        np.testing.assert_allclose(a, b, atol=2e-14, rtol=5e-14)

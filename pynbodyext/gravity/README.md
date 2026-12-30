@@ -184,6 +184,11 @@ length unit. A snapshot also accepts a scalar acceleration SimArray.
   (default) or `pcs`. Deposit and sample with the same weights. On matched
   rows remove the actual phase-dependent mesh diagonal. Pure PM has a
   mesh resolution instead of a particle softening length.
+- On a periodic mesh, `origin` fixes the grid phase. Moving the origin
+  by whole periods leaves the same grid. Moving it by a fraction of a
+  cell probes sensitivity to assignment. Keep the same origin when
+  comparing short-range methods. The mesh reduces positions and a
+  distant origin separately to retain the supplied phases.
 - Periodic PM accepts `poisson="spectral"` or `"discrete"` and
   `gradient="spectral"` or `"centered"` for separate force grids.
   Odd derivative symbols vanish

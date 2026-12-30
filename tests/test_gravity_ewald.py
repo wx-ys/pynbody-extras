@@ -128,3 +128,36 @@ def test_target_spline_support_extends_the_reported_sum_without_mutating_the_fie
     assert field.diagnostics["real_cutoff"] == field.evaluate(q).diagnostics["real_cutoff"] == original
     for component in ALL:
         np.testing.assert_allclose(getattr(out, component), getattr(ref, component), rtol=5e-12, atol=4e-12)
+
+
+@pytest.mark.parametrize("method", ["ewald", "tree_ewald", "fmm_ewald"])
+def test_spline_tidal_trace_recovers_density_across_images_and_matched_rows(method):
+    # The divergence of acceleration is -4 pi (rho - mean). Sum the
+    # compact density directly, without using the gravitational kernel.
+    x = np.array([[0.99, 0.25, 0.25], [0.32, 0.15, 0.48], [0.45, 0.55, 0.45]])
+    m = np.array([1.0, 0.2, 0.6])
+    h = np.array([0.19, 0.65, 1.18])
+    q = np.vstack([x, [0.02, 0.25, 0.25], x[1]])
+    rows = np.array([0, 1, 2, -1, -1])
+    floor = np.array([0.19, 0.65, 1.18, 0.33, 1.32])
+    lengths = np.maximum(floor[:, None], h)
+    images = np.indices((5, 5, 5)).reshape(3, -1).T - 2
+    delta = q[:, None, None, :] - x[None, :, None, :] - images
+    u = np.linalg.norm(delta, axis=-1) / lengths[..., None]
+    density = np.where(u < 0.5, 1 - 6 * u**2 + 6 * u**3, 2 * np.maximum(1 - u, 0) ** 3)
+    # A matched probe omits only the central density of its own row.
+    matched = np.flatnonzero(rows >= 0)
+    density[matched, rows[matched], len(images) // 2] = 0
+    rho = np.sum((8 / np.pi * m / lengths**3) * density.sum(axis=2), axis=1)
+    result = Gravity(x, m, h, KernelKind.Spline).solve(
+        q,
+        source_indices=rows,
+        target_softening=floor,
+        quantities="tidal",
+        method=method,
+        box_size=1.0,
+        theta=0,
+        threads=1,
+    )
+    trace = np.trace(result.tidal, axis1=1, axis2=2)
+    np.testing.assert_allclose(trace, 4 * np.pi * (m.sum() - rho), rtol=5e-13, atol=2e-11)

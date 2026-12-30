@@ -10,6 +10,7 @@ import numpy as np
 from scipy import fft
 
 from pynbodyext.kernels.grids import grid_slices, real_fft_wavenumbers
+from pynbodyext.kernels.neighbourhood import periodic_offset
 from pynbodyext.util.deps import require_native_symbol
 
 from ._validation import integer, real_array, worker_limit
@@ -205,11 +206,16 @@ class Mesh:
             raise MemoryError(f"Estimated mesh requirement {self._bytes(tidal)} exceeds max_mesh_bytes={self.limit}.")
 
     def _points(self, positions: np.ndarray, shift: float) -> np.ndarray:
-        xyz = np.asarray(positions, dtype=float) - self.origin
+        xyz = np.asarray(positions, dtype=float)
         if self.isolated:
+            xyz = xyz - self.origin
             if np.any(xyz < 0.0) or np.any(xyz > self.box):
                 raise ValueError("Isolated PM needs all positions inside [origin, origin + box_size].")
             return xyz / self.dx + 2.0
+        # A distant origin can erase resolved subcell phases if the
+        # raw positions are subtracted before reducing modulo the box.
+        if self.origin.any():
+            xyz = periodic_offset(xyz, self.origin, self.box)
         return np.remainder(xyz, self.box) / self.dx - shift
 
     def _deposit(self, shift: float) -> np.ndarray:

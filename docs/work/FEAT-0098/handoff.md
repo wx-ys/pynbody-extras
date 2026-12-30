@@ -964,3 +964,30 @@
 - Files: schwarzschild_rotating.py, test_schwarzschild_science.py,
   both Schwarzschild performance guides and regenerated catalog.
 - Env: Windows, Python 3.11, native build with OpenMP.
+
+## 2026-12-30 — Codex, cross-platform confirmation and distant coordinates
+
+- State: in-progress
+- Done: hosted run 52706857208 at 1eaf9fe3 passed all nine jobs.
+  Non-data suites passed on Linux (10,197), macOS (10,204) and Windows
+  (10,205). Linux with snapshots and pandas passed 10,277 with eight
+  optional adapter skips. Both distributions and the three core-only
+  installations passed. PostgreSQL passed 43. The previous equality and
+  tracer failures are resolved. Both ASV discovery paths passed.
+  Preserve grid phases when either endpoint is many periods away. Use the
+  existing reduced cell index for distant clouds and recover the offset
+  before selecting cells for a remote probe. Directly check the tidal
+  trace using a sum of compact densities including noncentral copies.
+- Next: bound grid sampling scratch and retain FMM receiver geometry.
+- Commands: seven new precision cases reproduced on the previous build.
+  The candidate passed 36 grid phase cases and 630 cell configurations
+  (24,570 probes) against the independent real sum. The standard and
+  fully opened hierarchical Ewald traces passed the Poisson identity.
+- Failing tests: at x = 2^51 + 0.5, probe 0.34375, L = 1, the original cell
+  test omitted an in-range pair. The reverse chart problem could also
+  affect distant probes. Subtracting an unreduced grid origin could put
+  distinct particles on the same node. Regressions retain these inputs.
+- Blockers: final suites and native scientific review.
+- Files: short_range.cpp, _mesh.py, three gravity test modules, ADR-088,
+  solver guides, both specifications and catalog.
+- Env: MSVC 14.44, Python 3.11, Windows, hosted Linux, Windows and macOS.

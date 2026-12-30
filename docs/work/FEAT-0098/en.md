@@ -60,6 +60,13 @@ in an older build must produce a rebuild diagnostic without disabling
 existing methods. Share FFT axes and grid batches through named kernel
 contracts. Check private imports against the integration revision.
 
+Preserve periodic mesh phases and short-pair membership when a grid
+origin, compact source cloud or probe is represented many periods away.
+Check the representable inputs against independently reduced coordinates.
+Keep the isolated domain test and the common in-box path unchanged.
+Bound grid sampling and diagonal scratch space without splitting the
+receiver tree or changing the symmetric self walk.
+
 For fixed-source orbit probes offer an opt-in cubic mesh potential with
 analytic first and second target derivatives. Compare force errors and
 gradient consistency separately. Retain the default antisymmetric mesh

@@ -136,7 +136,11 @@ CellList::CellList(Sources sources, Split split, const double* refinement)
         if (lo[d] >= 0 && hi[d] < box) continue;
         double start = lo[d]-wrap(lo[d]);
         if (hi[d]-start >= box) start = lo[d]-0.5*(box-(hi[d]-lo[d]));
-        if (!(lo[d] >= start && hi[d]-start < box)) {
+        // A distant chart can span less than one period but translating
+        // a probe back into it would erase the probe's phase. In that
+        // case index wrapped points and retain the raw coordinates for
+        // the final pair test, exactly as for a multi-period cloud.
+        if (std::abs(start) > box || !(lo[d] >= start && hi[d]-start < box)) {
             reduced = true;
             origin = {};
             break;
@@ -155,7 +159,7 @@ CellList::CellList(Sources sources, Split split, const double* refinement)
     positions.resize(n);
     masses.resize(n);
     if (!uniform) lengths.resize(n);
-    // Only a multi-period cloud needs a second, unwrapped chart.
+    // The reduced index keeps the original coordinates in input order.
     if (reduced) originals.resize(n);
     else slots.resize(n);
     if (refinement) {
@@ -208,9 +212,15 @@ void CellList::evaluate(Vec3View points, ParticleTargets targets, FieldOutput ou
         const double ht = targets.softenings ? targets.softenings[i] : 0;
         const Vec3 p = points[i];
         const double weight = target_weights ? target_weights[i] : 0.0;
-        const Vec3 t = p-origin;
-        const Vec3 q{wrap(t.x),wrap(t.y),wrap(t.z)};
-        const bool shifted = reduced || q.x != t.x || q.y != t.y || q.z != t.z;
+        Vec3 q = p-origin;
+        bool shifted = reduced;
+        for (int d = 0; d < 3; ++d) {
+            if (q[d] >= 0 && q[d] < box) continue;
+            // Preserve a fractional chart origin even when the probe
+            // has many integer turns. Use the original endpoints.
+            q[d] = wrap(origin[d] == 0 ? p[d] : closest_delta(p[d],origin[d],box));
+            shifted = true;
+        }
         const Vec3 representative = shifted ? q+origin : p;
         Interval axis[3][5];
         for (int d = 0; d < 3; ++d) intervals(q[d],reach,axis[d]);

@@ -185,3 +185,36 @@ def test_mesh_rejects_unsafe_native_buffers():
         _native.gravity_deposit(data.ravel()[:3].reshape(1, 3), np.ones(1), data, 2)
     with pytest.raises(ValueError, match="finite"):
         _native.gravity_sample(np.full((2, 3), np.nan), data[None], 2, False, 1)
+
+
+@pytest.mark.parametrize("method", ["pm", "p3m", "treepm", "fmmpm"])
+def test_periodic_mesh_preserves_phase_when_only_the_origin_is_far_away(method):
+    # Each shift is an exact integer number of periods. Subtracting it
+    # first would round different particle phases to the same grid node.
+    rng = np.random.default_rng(4274)
+    x = rng.integers(0, 128, (23, 3)) / 128
+    q = rng.integers(0, 128, (7, 3)) / 128
+    g = Gravity(x, rng.lognormal(size=len(x)))
+    options = {"box_size": 1.0, "mesh": 32, "assignment": "pcs", "interlace": True, "threads": 1}
+    ref = g.prepare(method, origin=[0, 0, 0], **options)
+    shifted = g.prepare(method, origin=[2.0**53, -(2.0**52), 2.0**54], **options)
+    for points in (None, q):
+        a = ref.evaluate(points, quantities=ALL)
+        b = shifted.evaluate(points, quantities=ALL)
+        for name in ALL:
+            np.testing.assert_array_equal(getattr(a, name), getattr(b, name))
+
+
+def test_grid_keeps_its_offset_when_only_the_particles_and_probes_are_distant():
+    x = np.array([[0.25, 0.5, 0.75], [0.75, 0.5, 0.0]])
+    q = np.array([[0.5, 0.25, 0.0]])
+    origin = np.array([0.09, 0.071, 0.02])
+
+    def query(offset):
+        field = Gravity(x + offset, [1.0, 2.0]).prepare("pm", mesh=20, box_size=1.0, origin=origin, threads=1)
+        return field.evaluate(q + offset, quantities=ALL)
+
+    ref = query(0.0)
+    shifted = query(2.0**50)
+    for name in ALL:
+        np.testing.assert_array_equal(getattr(ref, name), getattr(shifted, name))
