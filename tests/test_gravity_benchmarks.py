@@ -1,5 +1,6 @@
 """Keep gravity timing and accuracy comparisons tied to identical physical samples."""
 
+import json
 import runpy
 import subprocess
 import sys
@@ -177,3 +178,35 @@ def test_isolated_cell_experiment_uses_the_same_force_degree_in_both_bases():
     delta = x[None] - y[:, None]
     direct = ((m[None, :, None] * delta) / np.linalg.norm(delta, axis=-1, keepdims=True) ** 3).sum(axis=1)
     assert 1e-12 < np.max(abs(a - direct)) < 1e-5
+
+
+def test_published_sweeps_run_on_matching_frontier_samples(reports):
+    solver, _ = reports
+    jobs = json.loads((HERE / "gravity_sweeps.json").read_text(encoding="utf-8"))
+    parser = solver["_arguments"]()
+    settings = {name: parser.parse_args(command.split()) for name, command in jobs.items()}
+    for opts in settings.values():
+        assert opts.output is None and not opts.worker
+        for method in opts.methods:
+            assert list(solver["configurations"](opts, method))
+
+    baseline = settings["t-front"]
+    for name in ("t-front", "t-interlace", "t-span", "t-local", "t-bounded"):
+        opts = settings[name]
+        assert "pm" not in opts.methods
+        for key in (
+            "sizes",
+            "distribution",
+            "queries",
+            "threads",
+            "seed",
+            "kernel",
+            "softening",
+            "mixed",
+            "tidal",
+            "reference_summation",
+            "repeats",
+        ):
+            assert getattr(opts, key) == getattr(baseline, key), (name, key)
+    [scale] = settings["t-span"].scales
+    assert scale == pytest.approx(1.25 / min(baseline.mesh))

@@ -42,6 +42,47 @@ PDF 每组一页。
   跨版本监测可用 [ASV 基准](bench_gravity_solvers.py)，在固定场接口引入前的版本
   跳过该项测量。
 
+## 复现规模测试
+
+[命令参数](compare/gravity_sweeps.json)列出了各组合成样本和求解设置。
+先运行 1,000 粒子的样本。百万粒子全场测试（`t-large`）可能需要数十分钟，
+内存需求高于单个固定场。每轮使用新的输出目录。
+
+```python
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+directory = Path("benchmarks/compare")
+sweeps = json.loads((directory / "gravity_sweeps.json").read_text(encoding="utf-8"))
+out = Path(".cache/my-gravity")
+out.mkdir(parents=True, exist_ok=True)
+
+def run(name):
+    path = out / f"{name}.jsonl"
+    subprocess.run([sys.executable, str(directory / "gravity_solvers.py"),
+                    *sweeps[name].split(), "--output", str(path)], check=True)
+    return str(path)
+
+run("t-small")
+```
+
+在同一脚本中继续生成精度与耗时曲线。五组输入共用测点和源质量。
+默认分裂尺度随网格宽度变化。`t-span` 在更细网格上把它固定为盒长的
+$1.25/48$。两种 FMM 误差策略使用相同的 `rtol`。
+阈值 0.001 表示本样本实测的第 99 百分位误差不超过 0.1%，
+无法据此约束其他样本或其他物理量的误差。
+
+```python
+inputs = [run(name) for name in ("t-front", "t-interlace", "t-span", "t-local", "t-bounded")]
+for phase in ("cold", "warm", "self"):
+    subprocess.run([sys.executable, str(directory / "gravity_frontier.py"), *inputs,
+                    "--phase", phase, "--budget", "0.001",
+                    "--output", str(out / f"gravity-{phase}.csv"),
+                    "--plot", str(out / f"gravity-{phase}.pdf")], check=True)
+```
+
 ## 网格方向与静态场轨道
 
 [Deserno 与 Holm（1998）](https://arxiv.org/abs/cond-mat/9807099) 比较了傅里叶求导和

@@ -850,3 +850,16 @@
 - Blockers: native design review pending.
 - Files: analysis/_potential_sources.py and test_gravity_analysis.py.
 - Env: Python 3.11, MSVC 14.44, Windows.
+
+## 2026-12-30 — Codex, repeatable benchmark settings
+
+- State: in-progress
+- Done: freeze 21 synthetic workloads, the five matched frontier inputs
+  and their physical sample requirements. Record command lines and phases
+  in both benchmark guides.
+- Next: measure the fixed build from small systems to a million particles.
+- Commands: Ruff and 17 benchmark tests passed.
+- Failing tests: none in the scoped checks.
+- Blockers: native design review pending.
+- Files: benchmark guides, gravity_sweeps.json and benchmark tests.
+- Env: Python 3.11, Windows.

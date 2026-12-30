@@ -56,6 +56,49 @@ The PDF draws one page per group.
   For cross-revision monitoring use the [ASV suite](bench_gravity_solvers.py).
   It skips the prepared-field timings on revisions predating the interface.
 
+## Reproduce the scaling study
+
+The [command arguments](compare/gravity_sweeps.json) specify the synthetic
+samples and settings for each run. Start with 1,000 particles. The full
+million-particle run (`t-large`) can take tens of minutes and requires
+more memory than a single field. Run in a fresh output directory.
+
+```python
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+directory = Path("benchmarks/compare")
+sweeps = json.loads((directory / "gravity_sweeps.json").read_text(encoding="utf-8"))
+out = Path(".cache/my-gravity")
+out.mkdir(parents=True, exist_ok=True)
+
+def run(name):
+    path = out / f"{name}.jsonl"
+    subprocess.run([sys.executable, str(directory / "gravity_solvers.py"),
+                    *sweeps[name].split(), "--output", str(path)], check=True)
+    return str(path)
+
+run("t-small")
+```
+
+For the matched error–cost curves, continue in the same script. The five
+inputs have identical probes and masses. The default split length scales
+with the cell width. `t-span` holds that length at $1.25/48$ of the box
+when sampling the finer grid. The two FMM policies share the same `rtol`.
+A threshold of 0.001 selects runs with observed p99 error at most 0.1%
+on the chosen sample. This does not bound other samples or observables.
+
+```python
+inputs = [run(name) for name in ("t-front", "t-interlace", "t-span", "t-local", "t-bounded")]
+for phase in ("cold", "warm", "self"):
+    subprocess.run([sys.executable, str(directory / "gravity_frontier.py"), *inputs,
+                    "--phase", phase, "--budget", "0.001",
+                    "--output", str(out / f"gravity-{phase}.csv"),
+                    "--plot", str(out / f"gravity-{phase}.pdf")], check=True)
+```
+
 ## Grid directions and a static orbit
 
 [Deserno and Holm (1998)](https://arxiv.org/abs/cond-mat/9807099)
