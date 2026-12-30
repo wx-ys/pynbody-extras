@@ -133,7 +133,7 @@ def summary(rows, n):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, default=Path.cwd())
-    cases = ["matched", "correlated", "blur", "bar"]
+    cases = ["matched", "correlated", "ignored", "blur", "known_blur", "bar"]
     parser.add_argument("--cases", nargs="+", choices=cases, default=cases)
     parser.add_argument("--experiments", type=int, default=32)
     parser.add_argument("--inner", type=int, default=39)

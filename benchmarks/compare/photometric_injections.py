@@ -10,6 +10,9 @@ from time import perf_counter
 
 from _comparison import load_source
 
+BROAD_FWHM = 2.8
+BREAK = {"profile": "broken_exponential", "h_outer": 1.6, "rb": 5.0, "width": 0.7}
+MIXTURES = ("mixture", "mixture_search")
 GEOMETRY = ("fixed", "scales", "shapes", "tied", "free")
 DISTURBANCES = (
     "profile",
@@ -21,6 +24,7 @@ DISTURBANCES = (
     "faint",
     "footprint",
     "blur",
+    "known_blur",
     "sky",
     "inclined",
     "correlated",
@@ -110,19 +114,19 @@ def detector(name, host, feature):
     from pynbodyext.imaging.photometry import render
 
     size = 13 if name == "footprint" else 23
-    fwhm, sky, sigma = 2.0, 3.0, 0.85
+    fwhm, sky, sigma = BROAD_FWHM if name == "known_blur" else 2.0, 3.0, 0.85
     template = ImageData(np.zeros((size, size)), extent=(-size / 2, size / 2) * 2)
     psf = gaussian_psf(fwhm=fwhm)
     assumed = {"variance": sigma**2}
 
     def predict(component, condition):
-        true = gaussian_psf(fwhm=2.8 if condition == "blur" else fwhm)
+        true = gaussian_psf(fwhm=BROAD_FWHM if condition == "blur" else fwhm)
         n = size + len(true) - 1
         pad = ImageData(np.zeros((n, n)), extent=(-n / 2, n / 2) * 2)
         x, y = np.meshgrid(pad.x_centers, pad.y_centers)
         source = host.copy()
         if condition == "profile":
-            source["disk"] = dict(source["disk"], profile="broken_exponential", h_outer=1.6, rb=5.0, width=0.7)
+            source["disk"] = dict(source["disk"], **BREAK)
         values = render(pad, source, order=8).data
         if condition == "spiral":
             # Two phase-winding arms with contrast increasing away from the origin.
@@ -166,6 +170,68 @@ def detector(name, host, feature):
     return training, null, injection, dict(psf=psf, background=sky, mask=mask, **assumed), power
 
 
+def mixture(args, host, feature, means, realize, models, options, search):
+    """Pair a misspecified search and one that can re-select the host on both sides."""
+    if args.disturbance_stage != "fixed" or args.controls != "baseline":
+        raise ValueError("Use fixed geometry and baseline controls for the two-law mixture.")
+    reference = "null"
+    if search:
+        other = {"disk": dict(host["disk"], **BREAK)}
+        extra, choices = setup("profile", "fixed", other, feature, args.starts, args.max_nfev, args.backend)
+        models.update({"broken_" + k: v for k, v in extra.items()})
+        options.update({"broken_" + k: v for k, v in choices.items()})
+        reference = ("null", "broken_null")
+
+    import numpy as np
+
+    # Use external realizations so host labels remain paired and auditable.
+    tags, samples = {}, {}
+    streams = np.random.SeedSequence(args.seed, spawn_key=(91,)).spawn(3)
+    for arm, seed in zip(("training", "null", "alternative"), streams, strict=True):
+        rng = np.random.default_rng(seed)
+        count = args.train if arm == "training" else args.draws
+        tags[arm] = rng.choice(["smooth", "broken"], size=count).tolist()
+        samples[arm] = [realize(means[tag][int(arm == "alternative")], rng) for tag in tags[arm]]
+    return reference, tags, samples
+
+
+def strata(tags, result):
+    """Condition test rates on the realized host after a single pooled calibration."""
+    from pynbodyext.imaging.photometry._statistics import rate
+
+    groups = {}
+    for label in ("smooth", "broken"):
+        groups[label] = {}
+        for arm, trials in (("null", result.null.draws), ("alternative", result.alternative.draws)):
+            selected = [d for h, d in zip(tags[arm], trials, strict=True) if h == label]
+            hits = [d for d in selected if d.status == "detected"]
+            misses = sum(d.status == "not_detected" for d in selected)
+            groups[label][arm] = {
+                "detections": asdict(rate(len(hits), misses, len(selected), result.confidence)),
+                "selected_broken_null": sum(d.reference == "broken_null" for d in selected),
+                "hits_at_68": sum(d.winner.endswith("bar68") for d in hits),
+            }
+    return groups
+
+
+def projected_truth(name, host, feature):
+    """Restrict comparisons to projected parameters defined on each host."""
+    key, pars = next(iter(feature.items()))
+    if name == "dust":
+        # An obscured source is no longer in the fitted family.
+        return key, {}
+    if name in MIXTURES:
+        return key, {"bar.flux": pars["flux"]}
+    truth = {key + "." + k: v for k, v in pars.items() if k not in ("profile", "alpha")}
+    if name == "faint":
+        truth[key + ".flux"] *= 0.22
+    if "disk" in host and name not in ("profile", "spiral"):
+        truth["disk.h"] = host["disk"]["h"]
+    if key == "bar" and name not in ("profile", "spiral", "unmodelled_ring", "envelope", "neighbour"):
+        truth["Bar/T"] = pars["flux"] / (pars["flux"] + host["disk"]["flux"])
+    return key, truth
+
+
 def run(name, args):
     import numpy as np
 
@@ -183,17 +249,7 @@ def run(name, args):
             # Oracle experiment: subtract only the known convolved mismatch.
             settings["background"] += null.data - training.data
         training = null
-    key, pars = next(iter(feature.items()))
-    truth = {key + "." + k: v for k, v in pars.items() if k not in ("profile", "alpha")}
-    if name == "faint":
-        truth[key + ".flux"] *= 0.22
-    if name == "dust":
-        # An obscured source is no longer in the fitted family.
-        truth = {}
-    if "disk" in host and name not in ("profile", "spiral", "dust"):
-        truth["disk.h"] = host["disk"]["h"]
-    if key == "bar" and name not in ("profile", "spiral", "unmodelled_ring", "envelope", "dust", "neighbour"):
-        truth["Bar/T"] = pars["flux"] / (pars["flux"] + host["disk"]["flux"])
+    key, truth = projected_truth(name, host, feature)
 
     def realize(mean, rng):
         white = rng.standard_normal(mean.shape)
@@ -203,7 +259,22 @@ def run(name, args):
     observed = realize(alternative, np.random.default_rng(args.seed + 1))
     validation_null = null
     alternative_source = Injection(alternative, truth)
-    if power is not None:
+    reference = "null"
+    if name in MIXTURES:
+        _, plain, added, _, _ = detector("profile", host, feature)
+        reference, hosts, samples = mixture(
+            args,
+            host,
+            feature,
+            {"smooth": (null, alternative), "broken": (plain, added)},
+            realize,
+            models,
+            options,
+            name == "mixture_search",
+        )
+        training, validation_null = samples["training"], samples["null"]
+        alternative_source = [Injection(image, truth) for image in samples["alternative"]]
+    elif power is not None:
         # Give the three correlation experiments identical validation
         # observations. Only training and the working metric can differ.
         streams = np.random.SeedSequence(args.seed, spawn_key=(44,)).spawn(2)
@@ -214,6 +285,7 @@ def run(name, args):
         observed,
         models,
         options=options,
+        reference=reference,
         train=args.train,
         draws=args.draws,
         null=training,
@@ -233,6 +305,7 @@ def run(name, args):
     completeness = result.completeness
     for rate in fpr, completeness:
         assert rate.total == rate.detected + rate.not_detected + rate.inconclusive == args.draws
+    references = {reference} if isinstance(reference, str) else set(reference)
     label = "bar68" if "bar68" in models else key
     recovered = result.alternative.parameters.get(label, {})
     row = {
@@ -255,10 +328,13 @@ def run(name, args):
         "parameters": {k: asdict(value) for k, value in recovered.items()},
         "detections_by_model": {
             k: sum(d.status == "detected" and d.winner == k for d in result.alternative.draws)
-            for k in sorted(models.keys() - {"null"})
+            for k in sorted(models.keys() - references)
         },
         "seconds": perf_counter() - start,
     }
+    if name in MIXTURES:
+        row["hosts"] = hosts
+        row["strata"] = strata(hosts, result)
     print(
         name,
         stage,
@@ -272,25 +348,47 @@ def run(name, args):
         flush=True,
     )
     if args.output:
-        # Encode open interval ends explicitly in the machine-readable report.
-        def finite(value):
-            if isinstance(value, dict):
-                return {k: finite(v) for k, v in value.items()}
-            if isinstance(value, (tuple, list)):
-                return [finite(v) for v in value]
-            if isinstance(value, float) and not np.isfinite(value):
-                return str(value)
-            return value
+        save(args, row, models, options, result)
 
-        args.output.mkdir(exist_ok=True, parents=True)
-        path = args.output / f"{name}.json"
-        path.write_text(json.dumps(finite(row), indent=2, allow_nan=False), encoding="utf8")
+
+def save(args, row, models, options, result):
+    import numpy as np
+
+    # Preserve the order within each stream so solver changes can be
+    # checked on the same draws, including failures and near ties.
+    row["search"] = {
+        "models": models,
+        "options": options,
+        "fit_seed": result.fit_seed,
+        "statistic": result.statistic,
+        "reference": result.reference,
+        "workers": args.workers,
+    }
+    row["records"] = {
+        "training": [asdict(d) for d in result.training],
+        "null": [asdict(d) for d in result.null.draws],
+        "alternative": [asdict(d) for d in result.alternative.draws],
+    }
+
+    # Encode open interval ends explicitly in the machine-readable report.
+    def finite(value):
+        if isinstance(value, dict):
+            return {k: finite(v) for k, v in value.items()}
+        if isinstance(value, (tuple, list)):
+            return [finite(v) for v in value]
+        if isinstance(value, float) and not np.isfinite(value):
+            return str(value)
+        return value
+
+    args.output.mkdir(exist_ok=True, parents=True)
+    path = args.output / f"{row['case']}.json"
+    path.write_text(json.dumps(finite(row), indent=2, allow_nan=False), encoding="utf8")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, default=Path.cwd())
-    parser.add_argument("--cases", choices=CASES, nargs="+", default=CASES)
+    parser.add_argument("--cases", choices=CASES + MIXTURES, nargs="+", default=CASES)
     parser.add_argument("--disturbance-stage", choices=GEOMETRY, default="fixed")
     parser.add_argument(
         "--controls",
