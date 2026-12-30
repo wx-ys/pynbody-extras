@@ -262,7 +262,7 @@ def test_covariance_recipe_replay_and_legacy_payload():
     src = grid["mass.sum"].image
     fixed = {"disk.x0": 0, "disk.y0": 0, "disk.q": 0.62, "disk.pa": 17, "disk.h": 3.0}
     legacy = src.decompose("disk", fixed=fixed)(snap).to_dict()
-    legacy["bands"][""].pop("noise")
+    assert "noise" not in legacy["bands"][""]  # v1 readers share the same independent-fit key.
     restored = PhotometricFit.from_dict(legacy)
     assert restored.band.noise is None
     np.testing.assert_allclose(restored.render().data, restored.model.data)

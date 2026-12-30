@@ -262,7 +262,12 @@ class PhotometricFit:
 
     def to_dict(self) -> dict[str, Any]:
         """Expose the portable payload for the trusted visual-value codec."""
-        return {**vars(self), "bands": {k: vars(v).copy() for k, v in self.bands.items()}}
+        bands = {k: vars(v).copy() for k, v in self.bands.items()}
+        for band in bands.values():
+            # Independent fits share the original v1 key and its exact field set.
+            if band["noise"] is None:
+                del band["noise"]
+        return {**vars(self), "bands": bands}
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> PhotometricFit:

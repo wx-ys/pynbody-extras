@@ -289,7 +289,10 @@ Omit `null` for the fitted approximation. Add `validation_null` for a
 separate test population. Inputs other than `observed` are detector means.
 Use named recipes in stored calculations and direct calls for callbacks.
 Keep the signed inputs for recomputation. Stored fits retain diagnostic
-metadata and their model images. Old fits remain readable.
+metadata and their model images. Fits with independent noise retain the
+original recipe keys and v1 band fields for the same settings. Older
+readers can reuse those records. Results with covariance diagnostics
+require a reader that understands the new band metadata.
 
 `backend="projected_jacobian"` opts into a semi-analytic derivative for
 linear or Gaussian variable projection, with the same constraints and
