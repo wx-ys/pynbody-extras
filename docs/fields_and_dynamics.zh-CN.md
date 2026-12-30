@@ -39,13 +39,17 @@ gas["cs"] = SimArray(np.full(len(gas), 10.), "km s^-1")
 `RotationCurve` 默认用全部输入粒子在球内的质量，按环带中心 R 计算
 $v_c^2=GM(<R)/R$。恰好在 R 上的质量不计入。若盘的自引力很强，可用
 `RotationCurve(rings, method="midplane", softening="50 pc")`
-调用原生引力模块，对盘面四个方位的有符号径向加速度求平均。软化长度应根据模拟选择。
+调用原生引力模块。从 +x 轴开始，在盘面等间隔取 `nphi` 个方位，对有符号径向加速度求平均后计算圆速度。默认沿坐标轴取四个方向。软化长度应根据模拟选择。
 示踪群体的平均流动速度在 `v_phi` 中，与圆周速度分开保存。
 
 盘面法默认使用孤立的 `solver="direct"`。源较多时可选 `solver="tree"` 或
 `solver="fmm"`，改变 `theta` 和 `multipole_order` 并与直接求和对照。
 `rings.queries.rotation_curve(method="midplane", solver="fmm", ...)`
-接受相同设置，这些选项进入配方及缓存键。球对称计算不调用粒子求解器。
+接受相同设置。这些选项和 `nphi` 进入配方及缓存键。球对称计算无需粒子求解器和方位采样。
+
+盘内有团块时，先用直接求和在同一组圆环上比较 `nphi=4, 8, 16, 32`。若谐波阶数为采样数的整数倍，各采样点上的值可能看起来恒定。
+周期求积的原理见 [Trefethen & Weideman（2014）](https://doi.org/10.1137/130932132)。
+另在固定方位采样下检验引力求解精度。使用导数或[导引半径](actions.zh-CN.md)前，宜加密径向网格复算。
 见[引力方法](../pynbodyext/gravity/README.zh-CN.md)。
 
 ```python

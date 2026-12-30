@@ -3101,6 +3101,7 @@
       "defaults": {
         "method": "spherical",
         "multipole_order": 3,
+        "nphi": 4,
         "softening": 0.0,
         "solver": "direct",
         "theta": 0.5,
@@ -3130,6 +3131,7 @@
       "defaults": {
         "method": "spherical",
         "multipole_order": 3,
+        "nphi": 4,
         "softening": 0.0,
         "solver": "direct",
         "theta": 0.5,
@@ -3626,6 +3628,7 @@
       "defaults": {
         "method": "spherical",
         "multipole_order": 3,
+        "nphi": 4,
         "softening": 0.0,
         "solver": "direct",
         "theta": 0.5,
@@ -4121,6 +4124,7 @@
       "defaults": {
         "method": "spherical",
         "multipole_order": 3,
+        "nphi": 4,
         "softening": 0.0,
         "solver": "direct",
         "theta": 0.5,
@@ -5201,6 +5205,7 @@
       "defaults": {
         "method": "spherical",
         "multipole_order": 3,
+        "nphi": 4,
         "softening": 0.0,
         "solver": "direct",
         "theta": 0.5,
@@ -6494,6 +6499,7 @@
       "defaults": {
         "method": "spherical",
         "multipole_order": 3,
+        "nphi": 4,
         "softening": 0.0,
         "solver": "direct",
         "theta": 0.5,
@@ -6505,7 +6511,8 @@
         "solver",
         "theta",
         "multipole_order",
-        "threads"
+        "threads",
+        "nphi"
       ],
       "module": "pynbodyext.extensions.bin_derived.radial",
       "outputs": [

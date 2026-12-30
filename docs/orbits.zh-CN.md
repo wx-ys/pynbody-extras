@@ -86,7 +86,8 @@ points = fm.plot()
 
 默认最高阶 `nmax=8, lmax=4`，包含第零阶，共有 9 × 25 个质量系数。
 ℓ 阶从第 ℓ² 列开始（列号从零起算），依次为带谐项与 m=1 到 ℓ 的余弦和正弦项。
-实球谐函数在球面上的均方值为一。`symmetry="axisymmetric"` 只保留 m=0，
+实球谐函数在球面上的均方值为一。`symmetry="axisymmetric"` 只保留 m=0，包含奇数阶项。
+计算[作用量](actions.zh-CN.md)时，`"axisymmetric_even"` 只保留偶数阶的 m=0，另加中面反射对称。
 `"triaxial"` 对每个坐标平面施加反射对称，默认 `"none"` 保留全部模式。
 高阶可能放大粒子噪声，请比较多组尺度和阶数。
 

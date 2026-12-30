@@ -4,6 +4,7 @@
 
 | 想比较什么 | 入口 |
 | --- | --- |
+| 作用量精度、相位覆盖与迁移收支 | 运行 [actions.py](compare/actions.py)，传入 `--particles 384 --scan`。实测序列见[重放说明](../docs/migration.zh-CN.md)。 |
 | 静态势的信号恢复和速度 | [解析对照](compare/adaptive_accuracy.py)、[局部力矩](compare/adaptive_angular.py)、[下游对照](compare/adaptive_dynamics.py)、[规模测试](compare/adaptive_scaling.py)和[实测结果](../docs/adaptive_validation.zh-CN.md) |
 | 给定精度下各引力方法的开销 | [相同物理问题、内存、误差与 Pareto 前沿](gravity.zh-CN.md) |
 | 多个版本的引力计算耗时 | [ASV 引力测试](bench_gravity.py)、[固定场](bench_gravity_solvers.py)和[配置](../asv.conf.json) |

@@ -344,6 +344,20 @@ def _relations(order: int) -> np.ndarray:
     ).reshape(-1, 3)
 
 
+def meridional_resonance(omega: np.ndarray, order: int = 6) -> tuple[np.ndarray, np.ndarray]:
+    """Return the closest primitive radial and vertical commensurability for each action torus."""
+    relations = _relations(order)
+    pairs = relations[relations[:, 1] == 0][:, (0, 2)]
+    radial = omega[:, :1] * pairs[:, 0]
+    vertical = omega[:, 2:] * pairs[:, 1]
+    scale = np.abs(radial) + np.abs(vertical)
+    residual = np.divide(np.abs(radial + vertical), scale, out=np.full_like(scale, np.inf), where=scale > 0)
+    index = residual.argmin(axis=1)
+    best = residual[np.arange(len(index)), index]
+    valid = np.isfinite(best)
+    return np.where(valid[:, None], pairs[index], 0), np.where(valid, best, np.nan)
+
+
 def _resonances(omega: np.ndarray, max_order: int, tolerance: float) -> tuple[np.ndarray, np.ndarray]:
     indices = _relations(max_order)
     eligible = indices[(indices[:, ~np.isfinite(omega)] == 0).all(axis=1)]
@@ -355,9 +369,26 @@ def _resonances(omega: np.ndarray, max_order: int, tolerance: float) -> tuple[np
     return eligible[rows], error[rows]
 
 
-def _samples(
+def track_quality(track: Mapping[str, Any], count: int) -> dict[str, Any]:
+    """Copy a track's force decision and its full integration coverage together."""
+    if "potential_quality" not in track and "in_sample_bounds" not in track:
+        return {}
+    check = track.get("potential_quality")
+    coverage = np.asarray(track.get("in_sample_bounds"))
+    if (
+        not isinstance(check, Mapping)
+        or not isinstance(check.get("passed"), bool)
+        or coverage.shape != (count,)
+        or coverage.dtype.kind != "b"
+    ):
+        raise ValueError("Expected a potential quality decision and one sample flag per orbit.")
+    return {"potential_quality": dict(check), "in_sample_bounds": coverage.copy()}
+
+
+def orbit_samples(
     track: Mapping[str, Any], frame: str, classify: bool, bar_angle: float
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray | None, str, float, float]:
+    """Read uniformly sampled physical positions and optional velocities in the requested chart."""
     t = physical(track["time"], TIME, "time")
     x = vectors(track["position"], "kpc", "position")
     if x.ndim == 2:
@@ -517,7 +548,7 @@ def frequency_map(
     if max_drift < 0:
         raise ValueError("max_drift must be nonnegative.")
     offset = scalar_in_units(bar_angle, "rad", "bar_angle")
-    t, x, velocity, frame, speed, phase = _samples(track, frame, classify, offset)
+    t, x, velocity, frame, speed, phase = orbit_samples(track, frame, classify, offset)
     if 3 * options[0] >= len(t) // 2:
         raise ValueError("Require more than three samples per line in each half.")
     dt = (t[-1] - t[0]) / (len(t) - 1)
@@ -550,19 +581,11 @@ def frequency_map(
         good = np.isfinite(drift) & (drift <= max_drift)
         result.update(max_relative_error=drift.copy(), conservation_ok=good)
         ambiguous |= ~good
-    if "potential_quality" in track:
-        check = track["potential_quality"]
-        coverage = np.asarray(track["in_sample_bounds"])
-        if (
-            not isinstance(check, Mapping)
-            or not isinstance(check.get("passed"), bool)
-            or coverage.shape != ambiguous.shape
-            or coverage.dtype.kind != "b"
-        ):
-            raise ValueError("Expected a potential quality decision and one sample flag per orbit.")
-        result.update(potential_quality=dict(check), in_sample_bounds=coverage.copy())
-        ambiguous |= ~coverage
-        if not check["passed"]:
+    quality = track_quality(track, x.shape[1])
+    if quality:
+        result.update(quality)
+        ambiguous |= ~quality["in_sample_bounds"]
+        if not quality["potential_quality"]["passed"]:
             ambiguous[:] = True
     if classify:
         result["family"][ambiguous] = "unclassified"

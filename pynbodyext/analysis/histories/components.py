@@ -8,13 +8,14 @@ import numpy as np
 from pynbody.array import SimArray
 
 from pynbodyext.analysis.histories import _stellar_alignment as alignment
-from pynbodyext.analysis.histories.timeline import coordinates, snapshot_axis, timeline_values
+from pynbodyext.analysis.histories.stellar_timeline import formation_dates, stellar_clock, stellar_pairs
+from pynbodyext.analysis.histories.timeline import timeline_values
 from pynbodyext.analysis.stellar import StellarComponents
-from pynbodyext.analysis.stellar_features import check_shared_births, formation_boundary
+from pynbodyext.analysis.stellar_features import formation_boundary
 from pynbodyext.calculate.store.measurements import Measurement
 from pynbodyext.calculate.study.table import SavedResultRef, StudyTable
 from pynbodyext.util._integers import is_integer
-from pynbodyext.util.arrays import match_ids, scalar_in_units
+from pynbodyext.util.arrays import scalar_in_units
 
 __all__ = ["ComponentTransition", "ComponentHistory", "compare_components", "component_history"]
 
@@ -209,29 +210,6 @@ def _evidence(confirmed: Mapping[tuple[int, int], Any] | None) -> dict[tuple[int
     return dict(confirmed)
 
 
-def _formation(result: StellarComponents, time: float, scale: float | None) -> np.ndarray | None:
-    f = result.features
-    if f.formation is None:
-        return None
-    if f.formation_kind not in ("time", "scale_factor") or not hasattr(f.formation, "in_units"):
-        raise ValueError("Supply a formation time or scale factor with units.")
-    physical = f.formation_kind == "time"
-    upper = time if physical else scale
-    if upper is None:
-        raise ValueError("Supply scale_factors for formation scale coordinates.")
-    values = np.asarray(f.formation.in_units("Gyr" if physical else "1"))
-    upper = formation_boundary(result.features, upper)
-    if (
-        values.shape != (len(f.ids),)
-        or np.ma.is_masked(f.formation)
-        or not np.isfinite(values).all()
-        or (values <= 0).any()
-        or (values > upper).any()
-    ):
-        raise ValueError("Invalid formation coordinates or birth after the observed epoch.")
-    return values
-
-
 def _compare(
     left: StellarComponents,
     right: StellarComponents,
@@ -242,7 +220,6 @@ def _compare(
     confirmed: Any = None,
     max_axis_tilt: float = 30.0,
 ) -> ComponentTransition:
-    i, j = match_ids(left.ids, right.ids)
     a, b = (alignment.mapped_labels(r, names) for r in (left, right))
     m, w = (np.asarray(r.features.mass.in_units("Msol"), dtype=float) for r in (left, right))
     size = len(names)
@@ -250,15 +227,7 @@ def _compare(
     def budget(labels: np.ndarray, weights: np.ndarray) -> np.ndarray:
         return np.bincount(labels, weights, minlength=size).astype(float)
 
-    missing = np.ones(len(a), dtype=bool)
-    missing[i] = False
-    entered = np.ones(len(b), dtype=bool)
-    entered[j] = False
-    if born is not None and born[j].any():
-        raise ValueError("A shared ID cannot have formed after its earlier observation.")
-    check_shared_births(left.features, right.features, i, j)
-    newborn = entered & born if born is not None else np.zeros(len(b), dtype=bool)
-    entered &= ~newborn
+    i, j, missing, entered, newborn = stellar_pairs(left.features, right.features, born)
     evidence = alignment.distinguish(
         left, right, i, j, a[i], b[j], names, same_epoch=same_epoch, confirmed=confirmed, max_axis_tilt=max_axis_tilt
     )
@@ -398,21 +367,8 @@ def component_history(
     if not 0 <= tilt <= 90:
         raise ValueError("max_axis_tilt must be between 0 and 90 degrees.")
     frames, gaps, refs = timeline_values(source, label)
-    snapshots = tuple(sorted(frames.keys() | gaps.keys()))
-    axis = snapshot_axis(
-        snapshots,
-        tuple(gaps.get(s) for s in snapshots),
-        tuple(refs.get(s) for s in snapshots),
-        times_gyr,
-        max_snapshot_gap,
-    )
-    scales = None
-    if scale_factors is not None:
-        if not isinstance(scale_factors, Mapping):
-            raise ValueError("scale_factors must be a mapping.")
-        scales = coordinates(snapshots, tuple(gaps.get(s) for s in snapshots), scale_factors, "1", "scale_factors")
-        if (scales <= 0).any() or (np.diff(scales[np.isfinite(scales)]) <= 0).any():
-            raise ValueError("scale_factors must be positive and strictly increasing.")
+    axis, scales = stellar_clock(frames, gaps, refs, times_gyr, scale_factors, max_snapshot_gap)
+    snapshots = axis.snapshots
     measured: dict[int, StellarComponents] = {}
     for s in snapshots:
         if s in frames:
@@ -432,7 +388,7 @@ def component_history(
         for table, soft in ((mass, False), (expected, True)):
             values = result.masses(soft=soft)
             table[idx] = [float(values.get(name, 0.0)) for name in names]
-        dates = _formation(result, axis.times[idx], scales[idx] if scales is not None else None)
+        dates = formation_dates(result.features, axis.times[idx], scales[idx] if scales is not None else None)
         if not idx or axis.reasons[idx] is not None or snapshots[idx - 1] not in measured:
             continue
         earlier = snapshots[idx - 1]

@@ -8,7 +8,14 @@ import numpy as np
 from pynbody import units
 from pynbody.array import SimArray
 
-from pynbodyext.kernels.dynamics import _SPEED, _frequencies, _project, _total
+from pynbodyext.kernels.dynamics import (
+    _SPEED,
+    _project,
+    _total,
+    circular_frequencies,
+    hits_midplane_sample,
+    midplane_directions,
+)
 from pynbodyext.kernels.gravity_options import check_order
 from pynbodyext.kernels.moments import grouped_dispersion, grouped_mean
 from pynbodyext.kernels.radial import _enclosed
@@ -27,8 +34,11 @@ if TYPE_CHECKING:
 _G = units.G.in_units("kpc km^2 s^-2 Msol^-1")
 
 
+_RotationSettings = tuple[str, float, int, int, int]
+
+
 def _midplane(
-    sim: SimSnap, radius: np.ndarray, softening: float, mass: np.ndarray, options: tuple[str, float, int, int]
+    sim: SimSnap, radius: np.ndarray, softening: float, mass: np.ndarray, options: _RotationSettings
 ) -> np.ndarray:
     """Sample the inward radial force at radii in the snapshot's position units."""
     if not np.any(mass > 0):
@@ -43,15 +53,11 @@ def _midplane(
     if np.any(mass == 0):
         sim = sim[mass > 0]
     scale = sim["pos"].units.ratio("kpc", **sim.conversion_context())
-    # Four exact cardinal directions avoid roundoff at the axes.
-    basis = np.array([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [-1.0, 0.0, 0.0], [0.0, -1.0, 0.0]])
+    solver, theta, order, threads, nphi = options
+    basis = midplane_directions(nphi)
+    if not softening and hits_midplane_sample(np.asarray(sim["pos"]), radius, basis):
+        raise ValueError("Positive softening is required for a mass at a midplane sample.")
     points = (radius[:, None, None] * basis).reshape(-1, 3)
-    if not softening:
-        xyz = np.asarray(sim["pos"])
-        on_axis = (xyz[:, 2] == 0) & ((xyz[:, 0] == 0) | (xyz[:, 1] == 0))
-        if np.isin(np.abs(xyz[on_axis, :2]).sum(axis=1), radius).any():
-            raise ValueError("Positive softening is required for a mass at a midplane sample.")
-    solver, theta, order, threads = options
     acceleration = calculate_acceleration(
         sim,
         positions=points,
@@ -62,7 +68,7 @@ def _midplane(
         softening=softening / scale if softening else None,
         kernel=KernelKind.Plummer if softening else KernelKind.No,
     )
-    inward = -np.einsum("ijk,jk->ij", np.asarray(acceleration).reshape(-1, 4, 3), basis).mean(axis=1)
+    inward = -np.einsum("ijk,jk->ij", np.asarray(acceleration).reshape(-1, nphi, 3), basis).mean(axis=1)
     squared = inward * (radius * scale) * units.kpc.in_units("km")
     return np.sqrt(squared, where=squared >= 0, out=np.full_like(squared, np.nan))
 
@@ -73,7 +79,7 @@ def _curve(
     result: dict[str, Any],
     method: str,
     softening: float,
-    options: tuple[str, float, int, int],
+    options: _RotationSettings,
 ) -> None:
     radius = np.asarray(result["radius"])
     # Do not round-trip through physical units. Even a one-ulp shift can
@@ -93,7 +99,9 @@ def _curve(
         speed = np.sqrt(_G * enclosed / radius)
     else:
         speed = _midplane(sim, native, softening, mass, options)
-    result.update(_frequencies(radius, speed, np.asarray(result["r_min"])[1:] != np.asarray(result["r_max"])[:-1]))
+    result.update(
+        circular_frequencies(radius, speed, np.asarray(result["r_min"])[1:] != np.asarray(result["r_max"])[:-1])
+    )
 
 
 def _moments(group: np.ndarray, mass: np.ndarray, values: np.ndarray, size: int) -> tuple[np.ndarray, np.ndarray]:
@@ -119,17 +127,17 @@ def softening_kpc(method: str, softening: Any) -> float:
 
 
 def rotation_settings(
-    method: str, solver: str, theta: float, multipole_order: int, threads: int
-) -> tuple[str, float, int, int]:
+    method: str, solver: str, theta: float, multipole_order: int, threads: int, nphi: int = 4
+) -> _RotationSettings:
     """Normalize the numerical choices used by both radial query surfaces."""
     if method not in ("spherical", "midplane"):
         raise ValueError("method must be spherical or midplane.")
     check_order(solver, multipole_order, isolated=True)
     if not _real_scalar(theta) or not 0 <= theta < np.inf:
         raise ValueError("theta must be finite and nonnegative.")
-    options = solver, float(theta), int(multipole_order), as_integer(threads, "threads", 0)
-    if method == "spherical" and options != ("direct", 0.5, 3, 0):
-        raise ValueError("Only the midplane model takes particle solver settings.")
+    options = solver, float(theta), int(multipole_order), as_integer(threads, "threads", 0), as_integer(nphi, "nphi", 4)
+    if method == "spherical" and options != ("direct", 0.5, 3, 0, 4):
+        raise ValueError("Only the midplane model accepts particle solver settings or a non-default nphi.")
     return options
 
 
@@ -142,14 +150,15 @@ def circular(
     theta: float = 0.5,
     multipole_order: int = 3,
     threads: int = 0,
+    nphi: int = 4,
 ) -> dict[str, Any]:
     """Share a curve only for equivalent physical and numerical settings."""
-    options = rotation_settings(method, solver, theta, multipole_order, threads)
+    options = rotation_settings(method, solver, theta, multipole_order, threads, nphi)
     return grouped(sim, bins, rotation_curve, method, softening_kpc(method, softening), options)
 
 
 def rotation_curve(
-    sim: SimSnap, bins: ParticleInputs, method: str, softening: float, options: tuple[str, float, int, int]
+    sim: SimSnap, bins: ParticleInputs, method: str, softening: float, options: _RotationSettings
 ) -> dict[str, Any]:
     """Evaluate the selected mass distribution at the original radial centres."""
     result = _geometry(sim, bins)

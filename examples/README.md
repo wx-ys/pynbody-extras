@@ -65,6 +65,12 @@ reference and replays the selected model before integrating any tracers.
 Use `--particles` and a fresh directory for a softened finite-particle check.
 The [guide](../docs/adaptive_potential.md) explains failed budgets.
 
+## Separate a velocity change from a change of reference
+
+Run [actions_and_migration.py](actions_and_migration.py) with `uv run --no-sync python examples/actions_and_migration.py`. Compare 31 matched stars after 250 Myr. Four receive an imposed change of azimuthal velocity. Use the [migration guide](../docs/migration.md) to check both endpoint masses and the effect of the changing circular-speed curve.
+
+Run `uv run --no-sync python examples/action_sections.py` to compare [section areas](action_sections.py) with exact actions. The [action guide](../docs/actions.md) explains which closed curves measure the ordinary oscillations.
+
 ## Reconstruct a potential and integrate orbits
 
 [orbits.py](orbits.py) fits a synthetic triaxial galaxy, reloads the field and

@@ -4,6 +4,7 @@
 
 | Question | Entry point |
 | --- | --- |
+| Action accuracy, phase coverage and migration budgets | Run [actions.py](compare/actions.py) with `--particles 384 --scan`. For a measured series see the [replay instructions](../docs/migration.md). |
 | Which static field resolves my signal? | [Analytic controls](compare/adaptive_accuracy.py), [localized torque](compare/adaptive_angular.py), [downstream comparison](compare/adaptive_dynamics.py), [scaling](compare/adaptive_scaling.py) and [measured results](../docs/adaptive_validation.md) |
 | What does each gravity method cost at a given accuracy? | [Matched problems, memory, errors and Pareto fronts](gravity.md) |
 | How does gravity performance change across revisions? | [ASV gravity suite](bench_gravity.py), [prepared fields](bench_gravity_solvers.py) and [configuration](../asv.conf.json) |

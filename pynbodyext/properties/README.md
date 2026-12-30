@@ -78,7 +78,7 @@ small kernel near the far end of a long ray is remeasured on the next run.
 | `spin` | [kernels/vectors.py](../kernels/vectors.py) | Angle between angular momentum vectors | `spin_angle_deg` |
 | `dynamics` | [properties/dynamics.py](../extensions/properties/dynamics.py) | Rotation curves, disc stability, velocity anisotropy and annular Fourier modes | `FourierModes`, `RotationCurve`, `ToomreQ`, `VelocityAnisotropy` |
 | `dynamics` | [kernels/dynamics.py](../kernels/dynamics.py) | Epicyclic frequency from a rotation curve | `epicyclic_frequency` |
-| `potential` | [analysis/potential.py](../analysis/potential.py) | Fit, compare and save [potential models](../../docs/orbits.md) | `PotentialModel`, `direct_field`, `fit_cylindrical_potential`, `fit_potential`, `particle_field` |
+| `potential` | [analysis/potential.py](../analysis/potential.py) | Fit, compare and save [potential models](../../docs/orbits.md) | `PotentialModel`, `direct_field`, `fit_cylindrical_potential`, `fit_potential`, `isochrone_potential`, `particle_field` |
 | `potential` | [analysis/adaptive.py](../analysis/adaptive.py) | Select expansions by regional force and torque errors | `fit_adaptive_potential`, `potential_targets` |
 | `potential` | [analysis/potential_quality.py](../analysis/potential_quality.py) | Assess the field and replay its measured accuracy | `potential_quality`, `replay_quality` |
 | `potential` | [properties/potential.py](../extensions/properties/potential.py) | Spherical and cylindrical expansion calculators | `AdaptiveExpansion`, `CylindricalExpansion`, `PotentialExpansion` |
@@ -90,6 +90,13 @@ small kernel near the far end of a long ray is remeasured on the next run.
 | `virial` | [histories/virial.py](../analysis/histories/virial.py) | Time derivatives for cohorts and fixed volumes | `eulerian_history`, `virial_history` |
 | `virial` | [properties/virial.py](../extensions/properties/virial.py) | Source-resolved particle tensors and gas stresses | `GasVirial`, `TensorVirial` |
 | `virial` | [postprocessors/virial.py](../extensions/postprocessors/virial.py) | Reuse measured forces and integrate boundary terms | `VirialFromTorque`, `VirialSurface`, `virial_surface` |
+| `orbits` | [analysis/actions.py](../analysis/actions.py) | Instantaneous [action and angle estimates](../../docs/actions.md) | `ActionAngles`, `orbital_actions` |
+| `orbits` | [analysis/focal_scan.py](../analysis/focal_scan.py) | Focal length and action stability on a second time window | `FocalScan`, `scan_focal_lengths` |
+| `orbits` | [analysis/action_fit.py](../analysis/action_fit.py) | Generating functions from orbit tracks | `OrbitActionFit`, `fit_orbit_actions` |
+| `orbits` | [analysis/guiding.py](../analysis/guiding.py) | Guiding radii and stable circular branches | `GuidingOrbits`, `guiding_centre` |
+| `orbits` | [postprocessors/actions.py](../extensions/postprocessors/actions.py) | Action and guiding-centre calculators | `FitOrbitActions`, `GuidingCentre`, `OrbitalActions` |
+| `stellar` | [analysis/histories/migration.py](../analysis/histories/migration.py) | [Stellar migration](../../docs/migration.md) across observed epochs | `RadialMigration`, `radial_migration` |
+| `stellar` | [analysis/histories/migration_budget.py](../analysis/histories/migration_budget.py) | Migration matrices and two-sided mass budgets | `MigrationInterval`, `MigrationMatrix` |
 | `orbits` | [analysis/orbits.py](../analysis/orbits.py) | Static and rigidly rotating test-particle orbits | `OrbitTrack`, `integrate_orbit` |
 | `schwarzschild` | [analysis/schwarzschild/starts.py](../analysis/schwarzschild/starts.py) | Observed or systematic orbit launches | `OrbitStarts`, `orbit_starts`, `start_space` |
 | `schwarzschild` | [analysis/schwarzschild/library.py](../analysis/schwarzschild/library.py) | [Fixed-potential orbit libraries](../../docs/schwarzschild.md) | `OrbitLibrary`, `build_library` |

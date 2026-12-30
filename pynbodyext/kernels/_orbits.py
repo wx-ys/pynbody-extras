@@ -57,12 +57,12 @@ def tolerances(method: str, rtol: float | None, atol: float | None) -> tuple[flo
     return relative, absolute
 
 
-def initial(position: Any, velocity: Any) -> tuple[np.ndarray, np.ndarray]:
+def initial(position: Any, velocity: Any, *, allow_empty: bool = False) -> tuple[np.ndarray, np.ndarray]:
     """One input vector and one row give the same ensemble shape."""
     context: dict[str, float] = {}
     q = np.atleast_2d(vectors(position, "kpc", "position", context))
     v = np.atleast_2d(vectors(velocity, SPEED, "velocity", context))
-    if q.ndim != 2 or q.shape != v.shape or not len(q):
+    if q.ndim != 2 or q.shape != v.shape or (not len(q) and not allow_empty):
         raise ValueError("Supply nonempty matching position and velocity of shape (3,) or (N, 3).")
     return q.copy(), v.copy()
 

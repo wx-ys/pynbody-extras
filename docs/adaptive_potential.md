@@ -343,6 +343,14 @@ unfiltered occupation columns remain available. A library integrated
 directly from a static model also reports `circle_in_sample_bounds` for
 the matching circular orbits. A track alone lacks the circular speed curve.
 
+For [actions and guiding centres](actions.md), an explicit SCF candidate
+can specify `symmetry="axisymmetric_even"`. This tests the even zonal
+field during model selection. All-even groups skip unused harmonics in
+the projection. Mixed groups share the full projection. Compare against
+the desired reference, since a symmetric force has no azimuthal torque.
+[Migration comparisons](migration.md) can screen both endpoints with
+`step.field_support()`. Inspect each fit separately before combining them.
+
 `field.quality_summary()` returns the decision without testing new points.
 The numerical `field_id` identifies the coefficients. The additional
 `fit_settings_id` distinguishes fit options, component settings and

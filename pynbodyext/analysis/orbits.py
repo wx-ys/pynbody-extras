@@ -176,6 +176,17 @@ class OrbitTrack(Measurement):
         )
 
 
+def phase_points(position: Any, velocity: Any, *, allow_empty: bool = True) -> tuple[np.ndarray, np.ndarray]:
+    """Read the same detached physical phase points for integration and orbital diagnostics."""
+    if velocity is None:
+        if not isinstance(position, SimSnap):
+            raise ValueError("Supply a tracer snapshot or both position and velocity.")
+        position, velocity = position["pos"], position["vel"]
+        if not units.has_unit(position) or not units.has_unit(velocity):
+            raise ValueError("Tracer pos and vel require physical or convertible units.")
+    return _orbits.initial(position, velocity, allow_empty=allow_empty)
+
+
 def integrate_orbit(
     potential: Any,
     position: Any,
@@ -255,13 +266,7 @@ def integrate_orbit(
     config = _orbits.settings(dt, steps, stride, method, pattern_speed, phase, start)
     accuracy = _orbits.tolerances(method, rtol, atol)
     delta, count, skip, omega, angle, _ = config
-    if velocity is None:
-        if not isinstance(position, SimSnap):
-            raise ValueError("Supply a tracer snapshot or both position and velocity.")
-        position, velocity = position["pos"], position["vel"]
-        if not units.has_unit(position) or not units.has_unit(velocity):
-            raise ValueError("Tracer pos and vel require physical or convertible units.")
-    q, v = _orbits.initial(position, velocity)
+    q, v = phase_points(position, velocity, allow_empty=False)
     field = PreparedOrbitField(potential)
     data = _orbits.advance(field.evaluate, q, v, method, *config, accuracy)
     if field.potential_quality is not None:

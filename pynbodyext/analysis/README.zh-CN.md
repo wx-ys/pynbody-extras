@@ -19,6 +19,7 @@ assert sample.counts.tolist() == [2, 1]
 | 暗晕边界 | [首次轨道转向](histories/splashback.py)、[事件统计](histories/halo_boundary.py)和[密度测量](../../docs/splashback.zh-CN.md) |
 | 按物理区域选势 | [自适应拟合](adaptive.py)、[源预算](_potential_sources.py)、[候选比较](_potential_search.py)和[精度报告](potential_quality.py) |
 | 已定心粒子或已保存的势场 | [引力势拟合](potential.py)、[测试粒子轨道](orbits.py)和[频率图](frequencies.py) |
+| 轨道不变量与迁移 | [作用量](actions.py)、[轨道拟合](action_fit.py)、[焦距扫描](focal_scan.py)、[导引中心](guiding.py)和[恒星演化史](histories/migration.py) |
 | 固定场与示踪星族 | [轨道叠加接口](schwarzschild/__init__.py)、[权重和诊断](../../docs/schwarzschild.zh-CN.md) |
 | 恒星分解 | [测量结果](stellar.py)、[特征输入](stellar_features.py)、[成分演化](histories/components.py) |
 | 相空间样本 | [质量密度和超额质量](phase_space.py)、[追踪的粒子群](histories/phase_space.py) |

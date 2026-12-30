@@ -13,7 +13,7 @@ from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param, record_init_value
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
 from pynbodyext.extensions.properties._axes import _same_frame
-from pynbodyext.kernels.dynamics import _SPEED, _array, _frequencies
+from pynbodyext.kernels.dynamics import _SPEED, _array, circular_frequencies
 from pynbodyext.util._integers import check_integer
 
 __all__ = ["RotationCurve", "ToomreQ", "VelocityAnisotropy", "FourierModes"]
@@ -28,7 +28,7 @@ class RotationCurve(PropertyBase[dict[str, Any]]):
     bins : Bin1D
         Untransformed radial grid on the same selection and frame.
     method : {"spherical", "midplane"}, keyword-only, default spherical
-        Enclosed mass or four in-plane gravity samples.
+        Enclosed mass or the azimuthal mean of sampled in-plane radial forces.
     softening : length or calculator, keyword-only, default 0.0
         Plummer length for midplane gravity. Bare values are in kpc.
     solver : {"direct", "tree", "fmm"}, default "direct"
@@ -39,12 +39,14 @@ class RotationCurve(PropertyBase[dict[str, Any]]):
         Derivative order for tree (0–5) or FMM (2–5).
     threads : int, default 0
         Particle gravity workers. Zero inherits the native setting.
+    nphi : int, default 4
+        Equally spaced midplane azimuths starting at +x. Use at least four.
 
     Returns
     -------
     dict
         ``.run(sim).value`` contains radius in kpc, v_circ in km/s and omega and
-        kappa in km/s/kpc per bin. The spherical model adds enclosed_mass in Msol.
+        kappa in km/s/kpc per bin. Both methods return spherical enclosed_mass in Msol.
 
     See Also
     --------
@@ -54,8 +56,8 @@ class RotationCurve(PropertyBase[dict[str, Any]]):
     -----
     Use r or rxy in the desired frame. The spherical model includes all
     selected mass strictly inside each center in 3D, even below the first
-    bin. The midplane model samples the signed inward radial force at four
-    azimuths in the xy plane using the chosen solver and optional Plummer
+    bin. The midplane model averages the signed inward radial force at
+    ``nphi`` azimuths in the xy plane using the chosen solver and optional Plummer
     softening (bare kpc). Outward forces have no circular speed. In both
     models kappa uses epicyclic_frequency and breaks at gaps in coverage.
     The source is the selected snapshot, without implicit parent particles.
@@ -81,10 +83,11 @@ class RotationCurve(PropertyBase[dict[str, Any]]):
     theta: float = Param.static(default=0.5, kw_only=True)
     multipole_order: int = Param.static(default=3, kw_only=True)
     threads: int = Param.static(default=0, kw_only=True)
+    nphi: int = Param.static(default=4, kw_only=True)
 
     def __post_init__(self) -> None:
         _same_frame(self.bins)
-        dynamics.rotation_settings(self.method, self.solver, self.theta, self.multipole_order, self.threads)
+        dynamics.rotation_settings(self.method, self.solver, self.theta, self.multipole_order, self.threads, self.nphi)
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
         """Evaluate circular speed and epicyclic frequency at the supplied radial bin centres."""
@@ -98,6 +101,7 @@ class RotationCurve(PropertyBase[dict[str, Any]]):
                 params.theta,
                 params.multipole_order,
                 params.threads,
+                params.nphi,
             )
         )
 
@@ -111,7 +115,7 @@ def _use_curve(curve: Any, result: dict[str, Any]) -> None:
         curve = curve["v_circ"]
     speed = _array(curve, _SPEED)
     gaps = np.asarray(result["r_min"])[1:] != np.asarray(result["r_max"])[:-1]
-    result.update(_frequencies(np.asarray(result["radius"]), speed, gaps))
+    result.update(circular_frequencies(np.asarray(result["radius"]), speed, gaps))
 
 
 @PropertyBase.dataclass

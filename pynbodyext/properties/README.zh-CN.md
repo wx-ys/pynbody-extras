@@ -67,7 +67,7 @@ from pynbodyext.extensions.postprocessors.inertia import PrincipalAxes
 | `spin` | [kernels/vectors.py](../kernels/vectors.py) | 角动量矢量之间的夹角 | `spin_angle_deg` |
 | `dynamics` | [properties/dynamics.py](../extensions/properties/dynamics.py) | 旋转曲线、盘稳定性、速度各向异性和环带傅里叶模 | `FourierModes`、`RotationCurve`、`ToomreQ`、`VelocityAnisotropy` |
 | `dynamics` | [kernels/dynamics.py](../kernels/dynamics.py) | 由旋转曲线求本轮频率 | `epicyclic_frequency` |
-| `potential` | [analysis/potential.py](../analysis/potential.py) | 拟合、比较和保存[引力势模型](../../docs/orbits.zh-CN.md) | `PotentialModel`、`direct_field`、`fit_cylindrical_potential`、`fit_potential`、`particle_field` |
+| `potential` | [analysis/potential.py](../analysis/potential.py) | 拟合、比较和保存[引力势模型](../../docs/orbits.zh-CN.md) | `PotentialModel`、`direct_field`、`fit_cylindrical_potential`、`fit_potential`、`isochrone_potential`、`particle_field` |
 | `potential` | [analysis/adaptive.py](../analysis/adaptive.py) | 依据分区受力与力矩误差选择展开 | `fit_adaptive_potential`、`potential_targets` |
 | `potential` | [analysis/potential_quality.py](../analysis/potential_quality.py) | 检验势场与重放精度测量 | `potential_quality`、`replay_quality` |
 | `potential` | [properties/potential.py](../extensions/properties/potential.py) | 球谐与柱谐展开计算器 | `AdaptiveExpansion`、`CylindricalExpansion`、`PotentialExpansion` |
@@ -79,6 +79,13 @@ from pynbodyext.extensions.postprocessors.inertia import PrincipalAxes
 | `virial` | [histories/virial.py](../analysis/histories/virial.py) | 固定粒子群和固定体积的时间导数与力学对照 | `eulerian_history`、`virial_history` |
 | `virial` | [properties/virial.py](../extensions/properties/virial.py) | 分源粒子张量和气体应力 | `GasVirial`、`TensorVirial` |
 | `virial` | [postprocessors/virial.py](../extensions/postprocessors/virial.py) | 复用加速度并测量边界项 | `VirialFromTorque`、`VirialSurface`、`virial_surface` |
+| `orbits` | [analysis/actions.py](../analysis/actions.py) | 瞬时[作用量与角变量](../../docs/actions.zh-CN.md) | `ActionAngles`、`orbital_actions` |
+| `orbits` | [analysis/focal_scan.py](../analysis/focal_scan.py) | 分段检验轨道焦距与作用量稳定性 | `FocalScan`、`scan_focal_lengths` |
+| `orbits` | [analysis/action_fit.py](../analysis/action_fit.py) | 从积分轨道拟合生成函数 | `OrbitActionFit`、`fit_orbit_actions` |
+| `orbits` | [analysis/guiding.py](../analysis/guiding.py) | 导引半径和稳定圆轨道分支 | `GuidingOrbits`、`guiding_centre` |
+| `orbits` | [postprocessors/actions.py](../extensions/postprocessors/actions.py) | 作用量和导引中心计算器 | `FitOrbitActions`、`GuidingCentre`、`OrbitalActions` |
+| `stellar` | [analysis/histories/migration.py](../analysis/histories/migration.py) | 跨时刻[恒星迁移](../../docs/migration.zh-CN.md) | `RadialMigration`、`radial_migration` |
+| `stellar` | [analysis/histories/migration_budget.py](../analysis/histories/migration_budget.py) | 迁移矩阵和两端质量收支 | `MigrationInterval`、`MigrationMatrix` |
 | `orbits` | [analysis/orbits.py](../analysis/orbits.py) | 静态势和刚性旋转势中的测试粒子轨道 | `OrbitTrack`、`integrate_orbit` |
 | `schwarzschild` | [analysis/schwarzschild/starts.py](../analysis/schwarzschild/starts.py) | 观测样本和系统采样的轨道初值 | `OrbitStarts`、`orbit_starts`、`start_space` |
 | `schwarzschild` | [analysis/schwarzschild/library.py](../analysis/schwarzschild/library.py) | [固定势下的轨道库](../../docs/schwarzschild.zh-CN.md) | `OrbitLibrary`、`build_library` |

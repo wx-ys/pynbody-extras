@@ -190,6 +190,7 @@ def rotation_curve(
     theta: float = 0.5,
     multipole_order: int = 3,
     threads: int = 0,
+    nphi: int = 4,
 ) -> RotationQueries:
     """Select r or rxy centre samples of spherical or signed midplane gravity.
 
@@ -207,6 +208,8 @@ def rotation_curve(
         Derivative order for tree (0–5) or FMM (2–5).
     threads : int, default 0
         Particle gravity workers. Zero inherits the native setting.
+    nphi : int, default 4
+        Equally spaced midplane azimuths starting at +x. Use at least four.
 
     Returns
     -------
@@ -222,7 +225,7 @@ def rotation_curve(
     -----
     At r or rxy bin centres the spherical model uses v_c² = G M(<R)/R from all selected
     mass, including the unbinned interior. Midplane gravity instead uses signed radial
-    acceleration at four azimuths with optional Plummer softening. The enclosed_mass column
+    acceleration averaged over ``nphi`` azimuths with optional Plummer softening. The enclosed_mass column
     remains spherical for either model. For example, use
     ``grid.queries.rotation_curve(method="midplane", softening="100 pc").v_circ`` to select
     a softened midplane speed.
@@ -238,8 +241,8 @@ def rotation_curve(
     >>> assert grid.queries.describe(key)["available"] and callable(plan)
     """
     length = dynamics.softening_kpc(method, softening)
-    solver, theta, multipole_order, threads = dynamics.rotation_settings(
-        method, solver, theta, multipole_order, threads
+    solver, theta, multipole_order, threads, nphi = dynamics.rotation_settings(
+        method, solver, theta, multipole_order, threads, nphi
     )
     options = {
         "method": method,
@@ -248,6 +251,7 @@ def rotation_curve(
         "theta": theta,
         "multipole_order": multipole_order,
         "threads": threads,
+        "nphi": nphi,
     }
     return RotationQueries(**{key: _query(_rotation_name(key), **options) for key in _ROTATION})
 
@@ -322,8 +326,9 @@ def _register_rotation(key: str) -> None:
         theta: float = 0.5,
         multipole_order: int = 3,
         threads: int = 0,
+        nphi: int = 4,
     ) -> np.ndarray:
-        curve = dynamics.circular(bins.sim, bins, method, softening, solver, theta, multipole_order, threads)
+        curve = dynamics.circular(bins.sim, bins, method, softening, solver, theta, multipole_order, threads, nphi)
         return curve[key]
 
 

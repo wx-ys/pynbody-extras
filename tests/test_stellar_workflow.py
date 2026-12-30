@@ -225,6 +225,11 @@ def test_branch_study_keeps_integer_ids_membership_and_receipts_after_export(tmp
     step = h.intervals[0]
     assert len(step.ids_for("stable")) == 8
     assert step.shared_ids[0] == 2**63 + 5
+    history = p.radial_migration(offline, "parts", times_gyr={8: 8, 9: 9}, edges=[0, 3, 10], symmetrize=True)
+    replay = codec.decode(json.loads(json.dumps(codec.encode(history))))
+    assert isinstance(replay, p.RadialMigration) and replay.refs == h.refs
+    np.testing.assert_array_equal(replay.intervals[0].shared_ids, step.shared_ids)
+    np.testing.assert_allclose(replay.intervals[0].delta("lz"), 0)
     with pe.Database(path, read_only=True) as db:
         db.bind_loader("stellar", lambda _: pytest.fail("unexpected particle IO"))
         again = db.tree("track", revision="A").study(calculations={"parts": plan}).collect()

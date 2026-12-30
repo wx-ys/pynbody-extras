@@ -101,7 +101,9 @@ derivative for the monopole and retain any regular dipole force.
 The inclusive defaults `nmax=8, lmax=4` give 9 × 25 mass coefficients.
 Column ℓ² starts degree ℓ with the zonal mode, then cosine and sine pairs
 for m=1 through ℓ. The real harmonics have mean square one on a sphere.
-Choose `symmetry="axisymmetric"` for m=0 or `"triaxial"` for reflection
+Choose `symmetry="axisymmetric"` for m=0, including odd degrees. For
+[actions](actions.md), `"axisymmetric_even"` keeps only m=0 of even degree,
+imposing midplane reflection as well. Choose `"triaxial"` for reflection
 symmetry in each coordinate plane. The default `"none"` keeps every mode.
 High orders can amplify particle noise. Check several scales and orders.
 

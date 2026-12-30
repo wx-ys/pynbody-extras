@@ -51,8 +51,9 @@ class StellarKinematics(PropertyBase[StellarFeatures]):
     formation_kind : {"time", "scale_factor"}, default "time"
         Read a cosmic time with units or a dimensionless formation scale factor.
     radii : array-like or calculator, optional
-        Increasing positive circular orbit samples in kpc. Default uses 1024
-        logarithmic points spanning the tracers and clipped to the field.
+        Increasing positive circular orbit samples in kpc. Start with 1024
+        logarithmic points spanning the tracers and clipped to the field by default.
+        Keep all supplied knots and refine resolved radial force reversals.
     nphi : int, default 64
         Azimuth samples per ring, at least four. Resolve all angular modes.
     min_spin : float, default 0.05

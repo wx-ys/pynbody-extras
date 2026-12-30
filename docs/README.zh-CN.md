@@ -15,6 +15,7 @@
 | 自适应引力势 | [选择与筛选势场](adaptive_potential.zh-CN.md) · [精度与性能](adaptive_validation.zh-CN.md) |
 | 张量维里分析 | [分源动力学支撑、旋转棒与固定体积气体输运](tensor_virial.zh-CN.md) |
 | 测试粒子动力学 | [重建引力势、积分轨道与解读频率图](orbits.zh-CN.md) |
+| 恒星轨道 | [作用量、角变量与导引中心](actions.zh-CN.md) · [测量径向迁移](migration.zh-CN.md) |
 | 固定势轨道叠加 | [构建轨道库、反演权重并检验退化](schwarzschild.zh-CN.md) · [科学对照和开销](schwarzschild_performance.zh-CN.md) |
 | 恒星成分 | [测量同能量圆度、分类恒星并追踪粒子身份](stellar_decomposition.zh-CN.md) |
 | 恒星成分制图 | [对比投影、轨道坐标与各成分收支](stellar_maps.zh-CN.md) |

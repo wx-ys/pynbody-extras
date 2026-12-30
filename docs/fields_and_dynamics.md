@@ -40,15 +40,22 @@ gas["cs"] = SimArray(np.full(len(gas), 10.), "km s^-1")
 By default `RotationCurve` uses all input mass strictly inside a sphere at each ring centre R,
 with $v_c^2=GM(<R)/R$. Where disc gravity matters, try
 `RotationCurve(rings, method="midplane", softening="50 pc")` with a softening length appropriate
-to the simulation. The native gravity solver averages the signed radial acceleration at four
-azimuths in the disc plane. The tracer mean streaming speed is reported separately as `v_phi`.
+to the simulation. The native gravity solver averages the signed radial acceleration over
+`nphi` equally spaced azimuths in the disc plane, starting at +x, before computing the speed.
+The default uses the four coordinate directions. The tracer mean streaming speed is reported separately as `v_phi`.
 
 The midplane method defaults to isolated `solver="direct"`. For larger sources,
 try `solver="tree"` or `solver="fmm"`, then vary `theta` and `multipole_order`
 against the direct result. Pass the same choices to
 `rings.queries.rotation_curve(method="midplane", solver="fmm", ...)`.
-They enter the recipe and cache key. The spherical calculation has no
-particle solver. See [gravity methods](../pynbodyext/gravity/README.md).
+These choices and `nphi` enter the recipe and cache key. The spherical calculation has no
+particle solver or azimuthal sampling.
+
+On a clumpy disc compare `nphi=4, 8, 16, 32` on the same rings with direct forces. An angular
+harmonic whose order is a multiple of the sample count can look constant at the probes.
+See [Trefethen & Weideman (2014)](https://doi.org/10.1137/130932132) on periodic quadrature.
+Check force accuracy at fixed angular sampling separately. Repeat with finer radial knots
+before using derivatives or [guiding radii](actions.md). See [gravity methods](../pynbodyext/gravity/README.md).
 
 ```python
 rings = Bin1D("rxy", edges=[0, 1, 2, 3])
