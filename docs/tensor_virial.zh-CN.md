@@ -47,6 +47,8 @@ along_shape = axes.T @ np.asarray(v.W) @ axes
 
 `InertiaTensor` 返回经典转动惯量 $\mathrm{tr}(I)\mathbf{1}-I$。完整、孤立、牛顿自引力的成对求和中，`W` 的迹等于自引力势能。软化会改变力的导数关系。截断孔径、单向示踪受力、周期坐标及外场通常也会破坏这一等式。单独研究能量时使用 `SelfBinding`。
 
+[虚功检验](../tests/test_gravity_virial.py)只改变接收粒子的坐标，它们作为引力源的位置也随之变化。固定质量、软化和盒长。对 $x_{ib}\mapsto x_{ib}+t r_{ia}$，总势能 $U=\frac12\sum_i m_i\Phi_i$ 在零点的负导数给出 $B_{ab}=\sum_{i\in R}m_i r_{ia}a_{ib}$。其对称部分为 $W$，例如 $B_{xy}-B_{yx}$ 给出绕 $z$ 轴的引力矩。由此可用直接求和与 Ewald 的势检验这两种归约。默认网格力保持成对反对称性，导数检验会包含有限插值误差。研究固定场中的测点时，还可用[数组求解器](../pynbodyext/gravity/README.zh-CN.md)直接对三次插值势求导。
+
 使用[自适应势](adaptive_potential.zh-CN.md)时，检查 `v.gravity.potential_quality[name]`。`passed` 对应拟合时的测试点与容差。`in_sample_count` 和 `in_sample_mass` 给出当前受力群中落在粗略径向和高度范围内的数量与质量，使用重新定心前的模型坐标。对新力矩结果按 ID 取子集时会重算这些统计。固定拟合和未记录此信息的旧结果没有该条目。即使拟合未达标或有目标超出采样范围，仍保留原始受力张量。时间序列的 `valid` 只表示可做数值对照，所用势的可靠性须另查 `gravity_samples`。
 
 用另一组受力粒子检验拟合场。在相同粒子、中心和力律下，逐源对照直接求和得到的 $W_s$。分别检查迹和无迹部分 $W_s-\mathrm{tr}(W_s)\mathbf{1}/3$。迹的误差很小时，各向异性的误差仍可能很大。参考范数接近零时应报告绝对差。用软化的参考力检验未软化的展开时，差异还包含力律的变化。

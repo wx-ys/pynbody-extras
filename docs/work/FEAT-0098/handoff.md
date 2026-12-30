@@ -1097,3 +1097,33 @@
   and generated catalogues.
 - Env: Windows, Python 3.11, existing MSVC build. The integration changes
   no native translation unit or dependency.
+
+## 2026-12-30 — Codex, energy derivatives and integration evidence
+
+- State: review
+- Done: On 8d4c7f95 all [five PR jobs](https://github.com/wx-ys/pynbody-extras/actions/runs/52728598408)
+  and [nine compatibility jobs](https://github.com/wx-ys/pynbody-extras/actions/runs/52728611651)
+  passed. Linux full with snapshots and pandas passed 10,367 with
+  eight WebGPU skips. The Windows 3.11 fast suite passed 10,288,
+  full passed 10,364, and full with pandas 3.1.2 passed all 10,375.
+  The first two skipped 11 optional pandas cases. Confirmed ASV
+  discovery in the managed and benchmark environments. Added independent
+  checks using finite differences of the total potential energy with
+  fixed masses, softening and box. All 154 focused gravity, torque
+  and virial tests passed including three new cases.
+- Next: Check the final test-only numerical changes in the PR workflows.
+  Review the symmetric and antisymmetric reductions together. The
+  derivative check on the paired particle law does not assert that
+  spectral mesh forces equal derivatives of a sampled potential.
+- Commands: Ran Makefile equivalents in the managed environment for
+  check, test-all, docs-index and disclosure. Repeated test-all with
+  uv run --no-sync --with pandas==3.1.2 python -m pytest -q -rs.
+  Ran both README examples and both ASV checks. Rechecked Ruff and the
+  focused tests after adding the potential-energy comparison.
+- Failing tests: None. The four standard full-suite warnings concern
+  empty input, a deprecated unit helper and HDF unit inference.
+- Blockers: Independent native and scientific review.
+- Files: test_gravity_virial.py, paired tensor virial guides and work
+  item. No solver or extension changes after 8d4c7f95.
+- Env: Windows 3.11, hosted Ubuntu 3.11, macOS 3.13 and Windows 3.14.
+  Hosted macOS lacked the optional OpenMP runtime.

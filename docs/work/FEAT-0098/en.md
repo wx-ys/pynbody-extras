@@ -117,7 +117,9 @@ and a change to the default boundary or physical definition of binding.
   Allow an independent target leaf capacity for sparse external probes.
   Preserve the source tree and unblocked self results. Verify reduced
   translations against full local expansions at a singleton receiver.
-- [x] Integrate torque, binding, rotation curves, fixed fields and orbits.
+- [x] Integrate torque, tensor virial analysis, binding, rotation curves,
+  fixed fields and orbits. Independently recover the symmetric force
+  moment and torque by straining the receiver rows in the total energy.
   Test recipe identity, optional extension loading, examples and both
   language guides. Recheck the rotating orbit example on Linux and macOS
   at its existing physical targets and first-order stopping test. Record
@@ -152,9 +154,13 @@ each particle method against its own boundary reference and checks the mesh
 with a density wave. [Measurements](../../../benchmarks/gravity.md) include
 the limits of sampled accuracy and the cost of sparse and full queries.
 
-On revision `27fb7f98`, all five PR jobs and nine compatibility jobs
-passed. The full Windows run with pandas passed 10,298 tests. The full
-Linux run with pandas passed 10,290 with eight optional WebGPU skips.
+At `8d4c7f95` the branch incorporates the tensor virial measurements
+from #187. All five PR jobs and nine compatibility jobs passed. The full
+Windows run with pandas passed 10,375 tests. The full Linux run with
+pandas passed 10,367 with eight optional WebGPU skips. A subsequent
+[test](../../../tests/test_gravity_virial.py) uses energy differences under affine
+deformations to verify the force moments for three boundary and kernel
+combinations.
 See the [handoff](handoff.md) for commands, initial failures and limits.
 
 Review the physical conventions and native implementation in ADR-088.

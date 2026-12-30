@@ -29,6 +29,47 @@ def _particles():
     return sim
 
 
+@pytest.mark.parametrize("method, kernel", [("direct", "plummer"), ("ewald", "spline"), ("ewald", "plummer")])
+def test_virial_and_torque_from_affine_energy_differences(method, kernel):
+    """A deformation of the receivers changes both their target and source coordinates."""
+    sim = _particles()
+    rows = sim.star.get_index_list(sim)
+    x = np.asarray(sim["pos"])
+    mass = np.asarray(sim["mass"])
+    levers = np.where(x[rows] > 8, x[rows] - 16, x[rows])
+    center = np.average(levers, weights=mass[rows], axis=0)
+    if method == "direct":
+        x[rows] = levers
+    levers -= center
+    h = np.linspace(0.1, 0.7, len(x))
+    kind = KernelKind.Plummer if kernel == "plummer" else KernelKind.Spline
+    options = {"method": method, "threads": 1, "box_size": 16 if method == "ewald" else None}
+
+    def energy(points):
+        phi = Gravity(points, mass, h, kind).solve(quantities="potential", **options).potential
+        return 0.5 * G * (mass @ phi)
+
+    def difference(step):
+        # d x_b = step * r_a. Keep the physical period, masses and lengths fixed.
+        work = np.empty((3, 3))
+        dx = np.zeros_like(x)
+        for a, b in np.ndindex(3, 3):
+            dx[rows, b] = step * levers[:, a]
+            work[a, b] = (energy(x - dx) - energy(x + dx)) / (2 * step)
+            dx[rows, b] = 0.0
+        return work
+
+    work = (4 * difference(5e-4) - difference(1e-3)) / 3
+    params = dict(sources="all", target="star", center=tuple(center), kernel=kernel, softening=h, **options)
+    virial = TensorVirial(**params)(sim)
+    torque = GravitationalTorque(**params)(sim)
+    # Test absolute discrepancies relative to the full moment, including
+    # cancellations in the antisymmetric part.
+    tol = 2e-8 * np.linalg.norm(work)
+    np.testing.assert_allclose(virial.W_total, (work + work.T) / 2, rtol=0, atol=tol)
+    np.testing.assert_allclose(torque.total[0], (work - work.T)[[1, 2, 0], [2, 0, 1]], rtol=0, atol=tol)
+
+
 @pytest.mark.parametrize("method", ["ewald", "tree_ewald", "fmm_ewald", "pm", "p3m", "treepm", "fmmpm"])
 def test_periodic_virial_uses_full_sources_and_compact_receivers(method):
     sim = _particles()
