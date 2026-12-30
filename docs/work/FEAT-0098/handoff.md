@@ -296,3 +296,27 @@
 - Env: Windows OpenMP. The reciprocal pair check scales as sources times
   targets times modes. It cannot restore lost input precision or ensure
   small relative error at exact cancellation.
+
+## 2026-12-30 — Codex, shorter multipole translations and batch scheduling
+
+- State: in-progress
+- Done: specialize the Cartesian dot products at each supported degree
+  while preserving row summation order. Reuse the direct solver's minimum
+  work and worker limits for small batches of screened and dual-tree walks.
+- Next: verify prepared snapshot queries and rejection of invalid columns.
+- Commands: standalone C++ passed. Compared 39 arrays from the previous
+  binary and this one on 16,384 sources. Potential, acceleration and tides
+  were bitwise equal for isolated and screened multipoles and screened
+  tree evaluations. An alternating, single-thread test of both versions
+  in one process on 6,144 uniform sources gave median all-source times
+  of 941 and 727 ms at order five, over seven measured trials. At order
+  three the 256-point timings were essentially unchanged (43 ms each).
+- Failing test: switching worker counts repeatedly exposed slow small
+  batches. At 1,024 sources, 128 targets and four requested workers, the
+  FMM median changed from 128 to 5.3 ms with the serial threshold. Whole
+  process timings were noisy, so the paired comparison isolates translation
+  costs and the results must be rechecked per machine and workload.
+- Blockers: native review pending.
+- Files: gravity/multipole/local.cpp, fmm.cpp, walk.cpp and short_range.cpp.
+- Env: Windows OpenMP, shared host. The paired comparison uses the same
+  tree and angle 0.55, including the tidal evaluation.

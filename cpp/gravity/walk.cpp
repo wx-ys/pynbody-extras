@@ -1,6 +1,9 @@
 #include "gravity/walk.hpp"
 #include <cmath>
 #include <stdexcept>
+#ifdef _OPENMP
+#include <omp.h>
+#endif
 
 namespace gravity {
 
@@ -34,7 +37,10 @@ WalkCounts point_walk(const Octree& tree, Vec3View points, ParticleTargets targe
     const double* h = tree.softenings ? tree.softenings->data() : nullptr;
     const double* m = tree.masses ? tree.masses->data() : nullptr;
     WalkCounts total;
-#pragma omp parallel if(points.size() >= 64)
+#ifdef _OPENMP
+    const int workers = detail::direct_target_threads(tree.positions.size(),points.size(),omp_get_max_threads());
+#pragma omp parallel if(workers > 1) num_threads(workers)
+#endif
     {
         WalkCounts counts;
 #pragma omp for schedule(dynamic,32)

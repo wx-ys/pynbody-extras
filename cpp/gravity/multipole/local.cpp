@@ -1,6 +1,8 @@
 #include "gravity/multipole/local.hpp"
 #include "gravity/multipole/derivatives.hpp"
 #include "gravity/periodic.hpp"
+#include <stdexcept>
+#include <utility>
 
 namespace gravity::cartesian {
 namespace {
@@ -8,13 +10,44 @@ namespace {
 // (T_u D)_b = sum_a u_a D_(a+b), |a+b| <= p.
 // Truncating the *total* degree identically in both directions gives
 // equal and opposite accepted cell forces for a symmetric interaction.
-inline void contract(Local& out, const Coefficients& u, const Local& d,
-                     int order, int input_order, int output_order) {
-    for (int b = 0; b < count(output_order); ++b) {
-        const int n = count(std::min(input_order, order-powers[b].degree()));
-        double sum = 0;
-        for (int a = 0; a < n; ++a) sum += u[a]*d[basis.sum[b][a]];
-        out[b] += sum;
+// Compile the short dot products with constant indices, so the inner
+// loop has no address lookups. A comma fold preserves the original
+// summation order within each row. The largest dot product has 56 terms.
+template<size_t B, size_t... A>
+inline double row(const Coefficients& u, const Local& d, std::index_sequence<A...>) {
+    double value = 0;
+    ((value += u[A]*d[basis.sum[B][A]]), ...);
+    return value;
+}
+
+enum class Map { Cell, M2P, L2P };
+
+template<int P, Map Kind, size_t... B>
+inline void contract(Local& out, const Coefficients& u, const Local& d, std::index_sequence<B...>) {
+    // M2P drops degree P sources for the potential so its force uses
+    // exactly the same moments. All derivative rows are unaffected.
+    ((out[B] += row<B>(u,d,std::make_index_sequence<
+        count(P-powers[B].degree()-(Kind == Map::M2P && B == 0 ? 1 : 0))>{})), ...);
+}
+
+template<int P, Map Kind>
+inline void translate(Local& out, const Coefficients& u, const Local& d, bool tidal) {
+    if constexpr (Kind == Map::Cell)
+        contract<P,Kind>(out,u,d,std::make_index_sequence<count(P)>{});
+    else if (tidal)
+        contract<P,Kind>(out,u,d,std::make_index_sequence<count(2)>{});
+    else
+        contract<P,Kind>(out,u,d,std::make_index_sequence<count(1)>{});
+}
+
+template<Map Kind>
+inline void translate(Local& out, const Coefficients& u, const Local& d, int order, bool tidal = false) {
+    switch (order) {
+        case 2: return translate<2,Kind>(out,u,d,tidal);
+        case 3: return translate<3,Kind>(out,u,d,tidal);
+        case 4: return translate<4,Kind>(out,u,d,tidal);
+        case 5: return translate<5,Kind>(out,u,d,tidal);
+        default: throw std::invalid_argument("Local expansion requires degree 2 to 5");
     }
 }
 
@@ -45,15 +78,12 @@ void interact(Local& sink, const Octree& sources, size_t node, Vec3 displacement
               double h2, double alpha, int order, bool point, bool tidal) {
     const auto m = signed_moment(sources,node,order);
     const auto d = derivatives(displacement,h2,alpha,order);
-    // For a moving point centre use the same source moments for potential
-    // and acceleration. For a cell translate the entire degree-p polynomial.
-    const int source_order = point ? order - 1 : order;
-    const int target_order = point ? (tidal ? 2 : 1) : order;
-    contract(sink,m,d,order,source_order,target_order);
+    if (point) translate<Map::M2P>(sink,m,d,order,tidal);
+    else translate<Map::Cell>(sink,m,d,order);
 }
 
 void descend(Local& child, const Local& parent, Vec3 offset, int order) {
-    contract(child,monomials(offset,order),parent,order,order,order);
+    translate<Map::Cell>(child,monomials(offset,order),parent,order);
 }
 
 void add_point(Field& value, const Local& d, bool tidal) {
@@ -67,7 +97,7 @@ void add_point(Field& value, const Local& d, bool tidal) {
 
 void evaluate(Field& value, const Local& local, Vec3 offset, int order, bool tidal) {
     Local point{};
-    contract(point,monomials(offset,order),local,order,order,tidal ? 2 : 1);
+    translate<Map::L2P>(point,monomials(offset,order),local,order,tidal);
     add_point(value,point,tidal);
 }
 

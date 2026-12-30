@@ -3,6 +3,9 @@
 #include <cmath>
 #include <numeric>
 #include <stdexcept>
+#ifdef _OPENMP
+#include <omp.h>
+#endif
 
 namespace gravity {
 // A local Taylor polynomial for erfc(t) and both of its derivatives.
@@ -160,7 +163,10 @@ void CellList::evaluate(Sources sources, Vec3View points, ParticleTargets target
         if (!std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(p.z))
             throw std::invalid_argument("Cell list requires finite targets");
     }
-#pragma omp parallel for if(points.size() >= 32 && n >= 256) schedule(dynamic,8)
+#ifdef _OPENMP
+    const int workers = detail::direct_target_threads(n,points.size(),omp_get_max_threads());
+#pragma omp parallel for if(workers > 1) num_threads(workers) schedule(dynamic,8)
+#endif
     for (std::ptrdiff_t i = 0; i < static_cast<std::ptrdiff_t>(points.size()); ++i) {
         const auto skip = targets.source_indices ? static_cast<size_t>(targets.source_indices[i]) : NO_INDEX;
         const double ht = targets.softenings ? targets.softenings[i] : 0;

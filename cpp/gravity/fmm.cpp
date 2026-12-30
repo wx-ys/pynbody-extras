@@ -222,14 +222,13 @@ private:
         for (size_t k = 0; k < images.size(); ++k) roots.push_back({0,k});
         WalkCounts counts;
         std::vector<Job> jobs;
-        bool parallel = false;
+        int workers = 1;
 #ifdef _OPENMP
-        const size_t n = sink.positions.size();
-        parallel = omp_get_max_threads() > 1 && n >= 32 && source.positions.size() >= 65536/n;
+        workers = detail::direct_target_threads(source.positions.size(),sink.positions.size(),omp_get_max_threads());
 #endif
-        visit(0,{},roots,counts,parallel ? &jobs : nullptr);
+        visit(0,{},roots,counts,workers > 1 ? &jobs : nullptr);
         if (jobs.empty()) return counts;
-#pragma omp parallel
+#pragma omp parallel num_threads(workers)
         {
             WalkCounts partial;
 #pragma omp for schedule(dynamic,1)
