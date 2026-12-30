@@ -496,3 +496,19 @@
 - Files: cpp/gravity/short_range.*, tests/test_gravity_split.py.
 - Env: Windows, Python 3.11 and MSVC. Isolated kernel timings on synthetic
   inputs exclude mesh work and do not predict end-to-end speedup.
+
+## 2026-12-30 — Codex, examples and conventions
+
+- State: in-progress
+- Done: paired method and unit guides, background and self conventions,
+  coverage and memory limits, defaults in callers and an executable
+  synthetic example. Document the benchmark and independent gradient tests.
+- Next: finish scale and repeated timing studies, then repository checks.
+- Commands: the example with two workers tested both boundaries, repeated
+  rows and physical unit conversion. Package guide tests passed after
+  repairing one link.
+- Failing test: the first Chinese ownership link assumed a translation
+  of ADR-038. Both guides now point to the published decision.
+- Blockers: human review pending.
+- Files: paired guides and maps, benchmarks/gravity*, examples/gravity_solvers.py.
+- Env: Windows, Python 3.11, synthetic inputs only.

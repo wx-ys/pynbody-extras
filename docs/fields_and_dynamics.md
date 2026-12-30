@@ -43,6 +43,13 @@ with $v_c^2=GM(<R)/R$. Where disc gravity matters, try
 to the simulation. The native gravity solver averages the signed radial acceleration at four
 azimuths in the disc plane. The tracer mean streaming speed is reported separately as `v_phi`.
 
+The midplane method defaults to isolated `solver="direct"`. For larger sources,
+try `solver="tree"` or `solver="fmm"`, then vary `theta` and `multipole_order`
+against the direct result. Pass the same choices to
+`rings.queries.rotation_curve(method="midplane", solver="fmm", ...)`.
+They enter the recipe and cache key. The spherical calculation has no
+particle solver. See [gravity methods](../pynbodyext/gravity/README.md).
+
 ```python
 rings = Bin1D("rxy", edges=[0, 1, 2, 3])
 shells = Bin1D("r", edges=[0, 1, 2, 3])

@@ -91,6 +91,13 @@ center-of-mass frame and, when requested with `thermal_field="u"`, the gas
 internal energy U = Σm u. The four fields `potential`, `kinetic`, `thermal`
 and `total` are scalar SimArrays in Msol km²/s². The default omits U.
 
+Both `SelfBinding` and `IterativeUnbinding` accept isolated `method="fmm"`
+as well as `"tree"` and `"direct"`. Choose `leaf_capacity` and
+`multipole_order` for the hierarchical solvers. Converge marginal energy
+signs and the final retained membership against direct gravity. A periodic
+zero-mean potential has a different reference and cannot define isolated
+escape. See [particle gravity](../pynbodyext/gravity/README.md).
+
 `is_bound` means W + K + U < 0 for the isolated ensemble. It does not test
 each particle or establish virial equilibrium. The default tree estimate uses
 `theta=0.5`. Check marginal cases with `method="direct"` on tractable selections.

@@ -12,6 +12,7 @@ with the contract for the boundary it crosses.
 | Public imports and installation | [Package layers](test_package_layers_contract.py), [fresh imports](test_flat_packages.py), [distribution ownership](test_installation_contract.py) |
 | Calculator node or recipe | [Graph contracts](test_calculate_contract.py), [signature round trip](test_signature_roundtrip.py), [transform scopes](test_pipeline_branch_scopes.py) |
 | A profile or grid measurement | [Measurement composition](test_composable_measurements.py), [units](test_bin_scientific_units.py), [archived values](test_saved_bins.py) |
+| Gravity | [Snapshot units](test_gravity_snapshot_field.py), [isolated models](test_gravity_continuum.py), [lattice reference](test_gravity_ewald.py), [mesh modes](test_gravity_mesh.py), [split kernels](test_gravity_split.py), [FMM](test_gravity_fmm.py), [analysis](test_gravity_analysis.py) |
 | A physical quantity | [Inertia](test_inertia.py), [radial flux](test_radial_mass_flux.py), [galaxy populations](test_galaxy_populations.py) |
 | Photometric decomposition | [Laws](test_photometry_profiles.py), [pixels](test_photometry_render.py), [fits](test_photometry_fit.py), [contracts](test_photometry_contracts.py), [recovery](test_photometry_recovery.py), [replay](test_photometry_workflow.py) |
 | Stellar kinematic decomposition | [Orbital features](test_stellar_features.py), [estimators](test_stellar_estimators.py), [evolution](test_stellar_history.py), [workflow and replay](test_stellar_workflow.py) |

@@ -45,6 +45,16 @@ recovers a known truncated density law and measures first apocentres on a
 separate ensemble of eccentric trajectories. See [halo boundaries](../docs/splashback.md)
 for the sampling checks and a branch study workflow.
 
+## Compare gravity at fixed points
+
+With the native extension built, run
+`uv run --no-sync python examples/gravity_solvers.py --threads 2`.
+The [example](gravity_solvers.py) creates a synthetic unit cube, checks
+the isolated tree and FMM against direct sums, then treats the same cube
+as a complete periodic distribution and compares three split solvers
+with a lattice sum. It also checks image translations, matched targets
+and physical units at a fixed epoch. See the [solver guide](../pynbodyext/gravity/README.md).
+
 ## Reconstruct a potential and integrate orbits
 
 [orbits.py](orbits.py) fits a synthetic triaxial galaxy, reloads the field and

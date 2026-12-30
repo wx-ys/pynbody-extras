@@ -45,8 +45,27 @@ available cosmological factors and leave source arrays unchanged.
 | `fit_potential` | Global spherical expansion with real angular modes, including non-axisymmetric structure. The default `basis="hernquist"` has a central cusp. Try `basis="plummer"` for a finite-density core. |
 | `fit_cylindrical_potential` | Sample a softened potential on rings, retain azimuthal modes and interpolate them with bicubic splines. Useful for a thin disc or for the full mass in a bounded region. |
 | `direct_field` | Direct sum for small sets of independent test points or short integrations. Accepts a common or per-source softening length. Cost grows with the product of source and target counts. |
+| `particle_field` | Reuse a fixed particle solver. Choose `method="fmm"` for an isolated field or a periodic method with an explicit box for a complete repeating mass model. |
 
-`field.evaluate(q)` accepts (..., 3) and returns specific potential in (km/s)²
+Both particle helpers return a callable. For example, prepare
+`field = p.particle_field(sim, method="fmm", softening="100 pc", multipole_order=5)`,
+then use `phi, acc = field(q)` or pass it to `integrate_orbit`. Bare
+lengths are physical kpc. A bare force tolerance is in (km/s)²/kpc. No
+particle is removed at a test point. Choose positive softening when a
+coincidence is possible. A periodic solver repeats the specified source
+model and cannot supply the surroundings of a cutout. The frame stays
+fixed in physical coordinates. Check the field and step size separately.
+See [particle gravity](../pynbodyext/gravity/README.md) for gauges and
+the limitations of mesh force interpolation.
+
+For a static mesh field, try `assignment="pcs", gradient="potential"`
+to differentiate one cubic potential interpolant. Converge the time step
+against the energy range along an orbit. Check the instantaneous force
+against a reference as well. Interpolation errors can bias an orbit even
+when its energy in that approximate potential is constant. For self gravity
+the default mesh gradient preserves pair antisymmetry.
+
+For a fitted model, `field.evaluate(q)` accepts (..., 3) and returns specific potential in (km/s)²
 and acceleration in (km/s)²/kpc. Use `field.potential(q)` or `field.acceleration(q)`
 for a single quantity. For repeated calls, run `evaluate = field.compile()` once.
 Its weights are independent of later edits. Integration prepares the field once
@@ -94,6 +113,12 @@ derivative errors. Increase `nphi` at fixed `mmax` to check angular aliasing,
 refine both knot arrays and check the boundaries. The grid includes R=0,
 spans both signs of z and requires at least four increasing knots on each axis.
 Angles are uniform and `nphi > 2*mmax`. No extrapolation is performed.
+
+For cylindrical sampling, `fit_cylindrical_potential` and `CylindricalExpansion`
+support `method="direct"`, `"tree"` or `"fmm"`. Omitting the method preserves
+the original rule, direct sampling at zero or omitted `theta` and tree
+sampling at a positive angle. With an explicit tree or FMM the default
+angle is 0.5. New archives retain the chosen method and multipole order.
 
 ### Match the softening law
 

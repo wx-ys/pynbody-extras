@@ -11,6 +11,7 @@
 | First measurement | [Three stars in memory](../README.md#your-first-two-bins) · [Shell flux, shapes, profiles and SPH maps](particle_recipes.md) |
 | Snapshot input | [Read an AREPO region](arepo.md) · [Select particles](../pynbodyext/filters/README.md) · [Choose a frame](../pynbodyext/transforms/README.md) |
 | Galaxy structure and evolution | [Spin, binding and radial transport](galaxy_diagnostics.md) · [Disc stability, bar modes and fields](fields_and_dynamics.md) |
+| Particle gravity | [Choose a boundary, solver and softening law](../pynbodyext/gravity/README.md) · [Evaluate a fixed field](../examples/gravity_solvers.py) |
 | Test-particle dynamics | [Fit a potential, integrate orbits and read a frequency map](orbits.md) |
 | Stellar components | [Measure equal-energy circularity, classify stars and track their IDs](stellar_decomposition.md) |
 | Stellar maps | [Compare projections, orbital coordinates and population budgets](stellar_maps.md) |

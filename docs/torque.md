@@ -142,12 +142,23 @@ np.testing.assert_allclose(rings.mass.sum(), t.mass.sum())
   figures are sample dependent. For a weak signal, check the torque itself
   against direct sums and repeat at smaller θ. If large terms cancel, also
   compare the signed total for the same selection.
-- With `box_size` in kpc, levers use the nearest image about the origin. The
-  isolated tree requires a span less than half the cubic period in each axis.
-  For wider selections use direct pairwise nearest images. At an exact
-  half-box tie the image is conventional. Pair displacements may differ from
-  the difference of the two levers. The total torque in such a chart need
-  not vanish. No periodic lattice sum is performed.
+- With `box_size` in kpc, levers use the nearest image about the origin.
+  Isolated `tree` and `fmm` need one common chart spanning less than half
+  the cubic period on each axis. `direct` can use pairwise nearest images
+  for wider selections. The half-box tie is conventional and pair
+  displacements can differ from the difference of the two levers.
+- For a periodic lattice select `ewald`, `tree_ewald`, `fmm_ewald`,
+  `pm`, `p3m`, `treepm` or `fmmpm` with an explicit `box_size`.
+  Even a compact source group then includes all its images. A selection
+  represents exactly that repeated component. A cutout lacks the rest of
+  the parent box. Use `mesh`, `assignment` and `interlace` for mesh
+  solutions and `split_scale` for a split kernel. Pure PM needs zero
+  particle softening. Split Plummer meshes need a common source length.
+  See the [gravity contract](../pynbodyext/gravity/README.md).
+- Check `boundary` and each source's `solver_info`. With `check=N`,
+  `check_method` is Ewald for periodic methods and direct otherwise.
+  PM errors then include the difference between the assigned field and
+  point gravity. Larger sampling runs can make this reference expensive.
 
 For a smooth comparison fit in a centred, unwrapped frame. The model sees
 the original coordinates. Its own smoothing and truncation determine the
@@ -204,7 +215,10 @@ directions. A zero denominator yields NaN. Unmatched catalogues return
 `conservation_expected` additionally requires a membership match, one compact
 chart and direct or fully opened central forces. Antisymmetry follows from
 (**r**ᵢ − **r**ⱼ) × **F**ᵢⱼ = 0 for every pair. A one-sided tree may violate it.
-Compare with a direct reference before interpreting a small transfer.
+The periodic field is generally noncentral and sets
+`conservation_expected=False`. Symmetric FMM linear momentum does not
+guarantee angular momentum balance between arbitrary groups. Compare
+with the matched reference before interpreting a small transfer.
 Completeness within a cutout says nothing about tides from outside.
 
 ## Audit an interval
