@@ -80,6 +80,15 @@ Run the [block tests](../tests/test_viz_dtfe_memory.py), [line integrals](../tes
 
 [Sparse sampling](measurements/interpolation.cpp) applies each query row to several physical columns in a single traversal. Non-finite values affect only their column at positive weight. Global support sums use a compensation array per site across successive blocks. Keep the borrowed inputs stable during the call. See [ADR-050](../docs/adr/0050-shared-mesh-grids.md) and [native parity tests](../tests/test_viz_multifield_native.py).
 
+## Orbital fields
+
+The [cylindrical evaluator](measurements/orbit_fields.cpp) takes 1 + 2m
+real amplitudes up to m = 128. Keep the dimension guard aligned with
+`MAX_HARMONIC` in [the NumPy evaluator](../pynbodyext/kernels/_cylindrical.py).
+Its trigonometric recurrence uses constant space per point. Rebuild for
+orders above 32, then run [axis and parity tests](../tests/test_orbit_native.py)
+and the [angular experiment](../benchmarks/compare/adaptive_angular.py).
+
 ## Rebuild and verify
 
 From the repository root, use a C++17 compiler. [setup.py](../setup.py) probes OpenMP and

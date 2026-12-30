@@ -8,9 +8,6 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path.cwd()))
-from pynbodyext import _native
-
 
 class Counters(ctypes.Structure):
     # PROCESS_MEMORY_COUNTERS begins with two DWORDs and eight SIZE_T fields.
@@ -35,14 +32,18 @@ def peak():
     return counters.peak
 
 
-assert Path(_native.__file__).resolve().parent == Path.cwd() / "pynbodyext"
-dtype = {"f4": np.float32, "f8": np.float64}[sys.argv[1]]
-rng = np.random.default_rng(49)
-positions = rng.random((1_000_000, 3), dtype=dtype)
-mass = rng.random(len(positions), dtype=dtype)
-point = np.ones((1, 3))
-_native.direct_accelerations_at_points_py(positions[:8], point, mass[:8], 1)
-before = peak()
-result = _native.direct_accelerations_at_points_py(positions, point, mass, 1)
-increase = peak() - before
-print(sys.argv[1], increase, hashlib.sha256(result.tobytes()).hexdigest())
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path.cwd()))
+    from pynbodyext import _native
+
+    assert Path(_native.__file__).resolve().parent == Path.cwd() / "pynbodyext"
+    dtype = {"f4": np.float32, "f8": np.float64}[sys.argv[1]]
+    rng = np.random.default_rng(49)
+    positions = rng.random((1_000_000, 3), dtype=dtype)
+    mass = rng.random(len(positions), dtype=dtype)
+    point = np.ones((1, 3))
+    _native.direct_accelerations_at_points_py(positions[:8], point, mass[:8], 1)
+    before = peak()
+    result = _native.direct_accelerations_at_points_py(positions, point, mass, 1)
+    increase = peak() - before
+    print(sys.argv[1], increase, hashlib.sha256(result.tobytes()).hexdigest())

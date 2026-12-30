@@ -48,6 +48,11 @@ Resolve the direction when the rounded displacement alone appears tied.
 Changing a torque origin may change the lever and its image. Keep the
 periodic force field, mesh phase and measured force errors fixed. Use a
 common unwrapped chart for isolated trees on compact selections.
+Reuse the cylindrical grid sampler introduced with adaptive fields. Keep
+the signature and component layout of the legacy implicit sampler at
+order 3, including positive opening angles. Record explicit methods and
+nondefault orders in both recipes and models. Retain independent shell
+checks, validation decisions and the adaptive quality archive.
 
 For fixed-source orbit probes offer an opt-in cubic mesh potential with
 analytic first and second target derivatives. Compare force errors and

@@ -4,6 +4,7 @@
 
 | Question | Entry point |
 | --- | --- |
+| Which static field resolves my signal? | [Analytic controls](compare/adaptive_accuracy.py), [localized torque](compare/adaptive_angular.py), [downstream comparison](compare/adaptive_dynamics.py), [scaling](compare/adaptive_scaling.py) and [measured results](../docs/adaptive_validation.md) |
 | What does each gravity method cost at a given accuracy? | [Matched problems, memory, errors and Pareto fronts](gravity.md) |
 | How does gravity performance change across revisions? | [ASV gravity suite](bench_gravity.py), [prepared fields](bench_gravity_solvers.py) and [configuration](../asv.conf.json) |
 | How fast and stable are projected fits? | Run [photometric_decomposition.py](compare/photometric_decomposition.py) with `--size 64 --repeats 3 --draws 16`. Compare variable projection, joint fitting and fixed shapes, then test pure disks and injected bulges. Add `--sampling` to measure point-source errors at 25 subpixel offsets. |

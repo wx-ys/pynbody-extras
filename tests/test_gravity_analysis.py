@@ -324,3 +324,35 @@ def test_torque_origin_cannot_merge_distinct_very_close_particles(method):
     forces = g * np.asarray(s["mass"])[::-1] * np.array([-1, 1]) / h**2
     np.testing.assert_allclose(result.acceleration[0, :, 0], forces, rtol=3e-14)
     np.testing.assert_allclose(result.specific[0, :, 2], 0.3 * forces, rtol=3e-14)
+
+
+@pytest.mark.parametrize("theta, method", [(0.0, "direct"), (0.375, "tree")])
+def test_implicit_disk_sampler_keeps_legacy_recipe_and_output(theta, method):
+    args = [[0, 1, 2, 3], [-2, -1, 1, 2], 1]
+    before = (
+        'pe1:{"@properties.CylindricalExpansion":{"heights":{"items":[-2,-1,1,2],"type":"tuple"},'
+        '"radii":{"items":[0,1,2,3],"type":"tuple"},"softening":1' + (',"theta":0.375' if theta else "") + "}}"
+    )
+    old = CalculatorBase.from_key(before)
+    now = CylindricalExpansion(*args, theta=theta)
+    assert old.signature_key == now.signature_key == before
+    assert old.theta == now.theta == theta
+    explicit = _replay(CylindricalExpansion(*args, theta=theta, method=method))
+    other_order = _replay(CylindricalExpansion(*args, theta=theta, multipole_order=5))
+    assert len({now.signature_key, explicit.signature_key, other_order.signature_key}) == 3
+    s = _snapshot(39)
+    a = old(s).components[0]
+    b = explicit(s).components[0]
+    assert set(b) - set(a) == {"method", "multipole_order"}
+    assert b["method"] == method and b["multipole_order"] == 3
+    assert other_order(s).components[0]["multipole_order"] == 5
+    np.testing.assert_array_equal(a["coefficients"], b["coefficients"])
+
+
+def test_disk_tree_and_fmm_zero_angle_survives_recipe_defaults():
+    for method in ("tree", "fmm"):
+        args = [[0, 1, 2, 3], [-2, -1, 1, 2], 1]
+        default = _replay(CylindricalExpansion(*args, method=method))
+        opened = _replay(CylindricalExpansion(*args, method=method, theta=0))
+        assert default.theta == 0.5 and opened.theta == 0
+        assert default.signature_key != opened.signature_key

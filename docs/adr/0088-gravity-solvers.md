@@ -54,6 +54,14 @@ still needs one common unwrapped chart. Anchor it to a selected row
 independently of the torque origin. Test the low subtraction bits
 before treating a half-period displacement as exactly tied.
 
+Cylindrical grids use one particle sampler, including the compact
+axis templates of [ADR-089](0089-adaptive-expansion.md). The implicit
+order-three rule has unchanged numerics and keeps its recipe identity
+and stored component fields. Explicit methods and other orders add
+metadata. A class-wide version change would prevent replay of the
+unchanged legacy keys. Keep the adaptive reference's independent shell
+sum separate from the joint potential and acceleration walk it audits.
+
 ## Boundary and gauge
 
 An isolated potential tends to zero at infinity. A box passed to the original

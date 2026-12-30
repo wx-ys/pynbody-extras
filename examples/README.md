@@ -55,6 +55,14 @@ as a complete periodic distribution and compares three split solvers
 with a lattice sum. It also checks image translations, matched targets
 and physical units at a fixed epoch. See the [solver guide](../pynbodyext/gravity/README.md).
 
+## Choose and validate a potential
+
+Run `uv run --no-sync python examples/adaptive_potential.py --output .cache/abe-demo`.
+The [example](adaptive_potential.py) compares two spherical bases with an analytic
+reference and replays the selected model before integrating any tracers.
+Use `--particles` and a fresh directory for a softened finite-particle check.
+The [guide](../docs/adaptive_potential.md) explains failed budgets.
+
 ## Reconstruct a potential and integrate orbits
 
 [orbits.py](orbits.py) fits a synthetic triaxial galaxy, reloads the field and

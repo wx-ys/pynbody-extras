@@ -811,3 +811,25 @@
 - Blockers: native design review pending.
 - Files: gravity Python help and field tests.
 - Env: Python 3.11, native Windows build.
+
+## 2026-12-30 — Codex, integrate adaptive field validation
+
+- State: in-progress
+- Done: integrate main at 0622c5f7. Keep compact cylindrical templates,
+  quality metadata and the independent field audit. Route cylindrical
+  sampling through the common gravity interface. Preserve old implicit
+  sampler keys and model layouts at order 3. Record explicit methods,
+  zero openings and nondefault orders. Regenerate shared indexes.
+- Next: assess the joint sampler for the new adaptive reference. Rerun
+  broad checks on a stable build and the synthetic cost sweeps.
+- Commands: locked sync with a fresh native install, 311 scoped tests,
+  Ruff, documentation, disclosure and ASV checks (both environments) pass.
+- Failing tests: 72 imports in a broad run straddled an edit to the shared
+  displacement module. A clean run is pending. The initial merge gave
+  307 passes and a legacy signature failure. Kept the existing pin and
+  added three replay regressions. The first ASV dependency fetch timed
+  out. The isolated build and discovery passed on retry.
+- Blockers: native design review pending.
+- Files: cylindrical kernel, potential analysis and recipe, guides, tests,
+  generated indexes and ADR-088.
+- Env: Python 3.11, MSVC 14.44, Windows.

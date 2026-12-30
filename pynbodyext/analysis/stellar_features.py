@@ -59,7 +59,10 @@ def _source(
     sim: SimSnap, potential: Any, center: np.ndarray, period: float | None
 ) -> tuple[PotentialModel, dict[str, int]]:
     if potential is not None:
-        if not isinstance(potential, dict) or set(potential) != {"components", "gravity"}:
+        if not isinstance(potential, dict) or set(potential) not in (
+            {"components", "gravity"},
+            {"components", "gravity", "quality"},
+        ):
             raise TypeError("Supply a PotentialModel or a calculator returning one.")
         return PotentialModel(deepcopy(dict(potential))), {}
     mass = mass_sources(sim)
@@ -323,6 +326,18 @@ def measure(
         if scale <= 0:
             raise ValueError("energy_scale must be positive.")
     projected = _projection(p, v, m, energy, bound, field_ok, axis, min_spin, radii, nphi, context, limits, evaluate)
+    check = model.quality_summary(p)
+    if check:
+        projected.update(check)
+        if not check["potential_quality"]["passed"]:
+            projected["warnings"] += ("potential_budget_failed",)
+        if not check["in_sample_bounds"].all():
+            projected["warnings"] += ("potential_outside_sample",)
+        rc = np.asarray(projected["circular_radius"])
+        matched = circ.sampled_circles(rc, projected["axis"], check["potential_quality"]["sample_bounds_kpc"])
+        projected["circle_in_sample_bounds"] = matched
+        if (projected["valid"] & ~matched).any():
+            projected["warnings"] += ("potential_circle_outside_sample",)
     if nphi <= 2 * order:
         projected["warnings"] += ("angular_aliasing",)
     return dict(

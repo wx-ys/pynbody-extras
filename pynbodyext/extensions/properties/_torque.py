@@ -61,8 +61,8 @@ def _rows(sim: SimSnap, value: Any) -> np.ndarray:
 def _source(sim: SimSnap, value: Any) -> _Source:
     if isinstance(value, PotentialModel):
         return value
-    # A literal model is represented by its two standard fields on recipe replay.
-    if isinstance(value, dict) and set(value) == {"components", "gravity"}:
+    # A literal field may carry an adaptive decision on recipe replay.
+    if isinstance(value, dict) and set(value) in ({"components", "gravity"}, {"components", "gravity", "quality"}):
         return PotentialModel(value)
     return _rows(sim, value)
 

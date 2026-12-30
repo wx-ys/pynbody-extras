@@ -68,7 +68,9 @@ from pynbodyext.extensions.postprocessors.inertia import PrincipalAxes
 | `dynamics` | [properties/dynamics.py](../extensions/properties/dynamics.py) | 旋转曲线、盘稳定性、速度各向异性和环带傅里叶模 | `FourierModes`、`RotationCurve`、`ToomreQ`、`VelocityAnisotropy` |
 | `dynamics` | [kernels/dynamics.py](../kernels/dynamics.py) | 由旋转曲线求本轮频率 | `epicyclic_frequency` |
 | `potential` | [analysis/potential.py](../analysis/potential.py) | 拟合、比较和保存[引力势模型](../../docs/orbits.zh-CN.md) | `PotentialModel`、`direct_field`、`fit_cylindrical_potential`、`fit_potential`、`particle_field` |
-| `potential` | [properties/potential.py](../extensions/properties/potential.py) | 球谐与柱谐展开计算器 | `CylindricalExpansion`、`PotentialExpansion` |
+| `potential` | [analysis/adaptive.py](../analysis/adaptive.py) | 依据分区受力与力矩误差选择展开 | `fit_adaptive_potential`、`potential_targets` |
+| `potential` | [analysis/potential_quality.py](../analysis/potential_quality.py) | 检验势场与重放精度测量 | `potential_quality`、`replay_quality` |
+| `potential` | [properties/potential.py](../extensions/properties/potential.py) | 球谐与柱谐展开计算器 | `AdaptiveExpansion`、`CylindricalExpansion`、`PotentialExpansion` |
 | `torque` | [properties/torque.py](../extensions/properties/torque.py) | [引力矩测量](../../docs/torque.zh-CN.md)与源和目标之间的交换 | `GravitationalTorque`、`TorqueMatrix` |
 | `torque` | [analysis/torque.py](../analysis/torque.py) | 保存逐粒子受力并做空间汇总 | `TorqueResult` |
 | `torque` | [postprocessors/torque.py](../extensions/postprocessors/torque.py) | 径向剖面与有符号二维图 | `TorqueMap`、`TorqueProfile` |
@@ -79,7 +81,7 @@ from pynbodyext.extensions.postprocessors.inertia import PrincipalAxes
 | `stellar` | [postprocessors/stellar.py](../extensions/postprocessors/stellar.py) | 分解恒星并[绘制各成分](../../docs/stellar_maps.zh-CN.md) | `StellarDecomposition`、`StellarMaps` |
 | `stellar` | [analysis/stellar.py](../analysis/stellar.py) | 检查恒星标签、概率和轨道诊断 | `StellarComponents`、`StellarFeatures` |
 | `stellar` | [analysis/histories/components.py](../analysis/histories/components.py) | 对齐成分质量收支和粒子身份 | `ComponentHistory`、`ComponentTransition`、`compare_components`、`component_history` |
-| `orbits` | [postprocessors/orbits.py](../extensions/postprocessors/orbits.py) | 对上游势模型积分和分析 | `OrbitFrequencies`、`OrbitIntegration` |
+| `orbits` | [postprocessors/orbits.py](../extensions/postprocessors/orbits.py) | 对上游势模型积分和分析 | `OrbitFrequencies`、`OrbitIntegration`、`PotentialQuality`、`PotentialTides` |
 | `schwarzschild` | [postprocessors/schwarzschild.py](../extensions/postprocessors/schwarzschild.py) | 从上游轨迹归约驻留时间 | `OrbitOccupations` |
 | `frequencies` | [analysis/frequencies.py](../analysis/frequencies.py) | 频率图、频率漂移、共振与候选轨道族 | `FrequencyMap`、`frequency_map` |
 | `frequencies` | [kernels/frequencies.py](../kernels/frequencies.py) | 在连续频率上求谱线、振幅和相位 | `naff` |

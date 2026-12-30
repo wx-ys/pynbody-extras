@@ -79,7 +79,9 @@ small kernel near the far end of a long ray is remeasured on the next run.
 | `dynamics` | [properties/dynamics.py](../extensions/properties/dynamics.py) | Rotation curves, disc stability, velocity anisotropy and annular Fourier modes | `FourierModes`, `RotationCurve`, `ToomreQ`, `VelocityAnisotropy` |
 | `dynamics` | [kernels/dynamics.py](../kernels/dynamics.py) | Epicyclic frequency from a rotation curve | `epicyclic_frequency` |
 | `potential` | [analysis/potential.py](../analysis/potential.py) | Fit, compare and save [potential models](../../docs/orbits.md) | `PotentialModel`, `direct_field`, `fit_cylindrical_potential`, `fit_potential`, `particle_field` |
-| `potential` | [properties/potential.py](../extensions/properties/potential.py) | Spherical and cylindrical expansion calculators | `CylindricalExpansion`, `PotentialExpansion` |
+| `potential` | [analysis/adaptive.py](../analysis/adaptive.py) | Select expansions by regional force and torque errors | `fit_adaptive_potential`, `potential_targets` |
+| `potential` | [analysis/potential_quality.py](../analysis/potential_quality.py) | Assess the field and replay its measured accuracy | `potential_quality`, `replay_quality` |
+| `potential` | [properties/potential.py](../extensions/properties/potential.py) | Spherical and cylindrical expansion calculators | `AdaptiveExpansion`, `CylindricalExpansion`, `PotentialExpansion` |
 | `torque` | [properties/torque.py](../extensions/properties/torque.py) | [Torque measurements](../../docs/torque.md) and source–target exchange | `GravitationalTorque`, `TorqueMatrix` |
 | `torque` | [analysis/torque.py](../analysis/torque.py) | Retain particle forces and reduce them in space | `TorqueResult` |
 | `torque` | [postprocessors/torque.py](../extensions/postprocessors/torque.py) | Radial profiles and signed maps | `TorqueMap`, `TorqueProfile` |
@@ -90,7 +92,7 @@ small kernel near the far end of a long ray is remeasured on the next run.
 | `stellar` | [postprocessors/stellar.py](../extensions/postprocessors/stellar.py) | Classify measured stars and [map stellar populations](../../docs/stellar_maps.md) | `StellarDecomposition`, `StellarMaps` |
 | `stellar` | [analysis/stellar.py](../analysis/stellar.py) | Inspect labelled stars, probabilities and orbit diagnostics | `StellarComponents`, `StellarFeatures` |
 | `stellar` | [analysis/histories/components.py](../analysis/histories/components.py) | Align component budgets and particle identities | `ComponentHistory`, `ComponentTransition`, `compare_components`, `component_history` |
-| `orbits` | [postprocessors/orbits.py](../extensions/postprocessors/orbits.py) | Integrate and analyse an upstream field | `OrbitFrequencies`, `OrbitIntegration` |
+| `orbits` | [postprocessors/orbits.py](../extensions/postprocessors/orbits.py) | Integrate and analyse an upstream field | `OrbitFrequencies`, `OrbitIntegration`, `PotentialQuality`, `PotentialTides` |
 | `schwarzschild` | [postprocessors/schwarzschild.py](../extensions/postprocessors/schwarzschild.py) | Reduce an upstream orbit integration | `OrbitOccupations` |
 | `frequencies` | [analysis/frequencies.py](../analysis/frequencies.py) | Frequency maps, drift, resonances and candidate families | `FrequencyMap`, `frequency_map` |
 | `frequencies` | [kernels/frequencies.py](../kernels/frequencies.py) | Continuous line frequencies, amplitudes and phases | `naff` |

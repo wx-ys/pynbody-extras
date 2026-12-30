@@ -71,6 +71,12 @@ class OrbitLibrary(OrbitStorage, Measurement):
         by Jc(E) on a unique stable reference branch when available.
     family, diffusion, omega : ndarray
         Optional frequency evidence. Unclassified rows remain explicit.
+    potential_quality, in_sample_bounds : dict and ndarray, optional
+        Adaptive fit decision and coverage over the entire saved track.
+        A failed budget or uncovered path withholds candidate family labels.
+        The numerical validity of the integration is reported separately.
+    circle_in_sample_bounds : ndarray, optional
+        Coverage of matched circular orbits when the static model is available.
     cycles, effective_cycles : ndarray
         Half-crossing counts per coordinate and their maximum.
     signature : str
@@ -101,6 +107,9 @@ class OrbitLibrary(OrbitStorage, Measurement):
         n_columns: int
         valid: np.ndarray
         reason: np.ndarray
+        potential_quality: dict[str, Any]
+        in_sample_bounds: np.ndarray
+        circle_in_sample_bounds: np.ndarray
         family: np.ndarray
         signature: str
         time: SimArray

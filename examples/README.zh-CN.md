@@ -47,6 +47,13 @@ uv run --no-sync python examples/compare_galaxies.py
 示例还检验跨盒平移、目标与源行匹配，以及固定历元下的物理单位。
 参见[求解器指南](../pynbodyext/gravity/README.zh-CN.md)。
 
+## 选择并验证势模型
+
+运行 `uv run --no-sync python examples/adaptive_potential.py --output .cache/abe-demo`。
+[示例](adaptive_potential.py)用解析真值比较两种球谐基底，重放获选模型后再决定是否积分。
+另选新目录并加 `--particles` 可检验软化的有限粒子场，未达标时参阅
+[指南](../docs/adaptive_potential.zh-CN.md)。
+
 ## 重建引力势并积分轨道
 
 [orbits.py](orbits.py) 拟合一个合成三轴星系，读回势模型并积分 24 条测试粒子轨道。
