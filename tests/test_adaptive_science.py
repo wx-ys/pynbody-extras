@@ -104,6 +104,38 @@ def test_quadrature_recovers_weak_lopsided_and_rotated_bar_signals():
     assert not report["candidates"][1]["passed"]
 
 
+def test_term_cap_reserves_all_six_feasible_sums_for_a_localized_weak_signal():
+    # Each group contributes one fifth of the mass. Only the third carries
+    # both harmonics. Thus the total has the default analytic sectoral field.
+    parts = [sphere(n, "plummer", quadrature=True) for n in (12, 14, 16, 18, 20)]
+    parts[2] = injected(b1=0.04, b2=0.07)
+    pos = np.vstack([x for x, _ in parts])
+    mass = np.concatenate([m for _, m in parts]) / 5
+    labels = np.repeat(np.arange(5), [len(m) for _, m in parts])
+    components = {f"group{i}": {"selection": labels == i} for i in range(5)}
+    fit = fit_adaptive_potential(
+        pos,
+        mass,
+        components=components,
+        goal="smooth",
+        reference=sectoral,
+        targets=rings(),
+        validation=rings(0.34),
+        candidates=[{"basis": "plummer", "scale_radius": 1.0, "nmax": 0, "lmax": l} for l in (0, 2)],
+        max_terms=13,
+        max_candidates=6,
+        limits={"force": 0.05, "tangential": 0.05, "m1": 0.05, "m2": 0.05},
+    )
+    q = fit.quality
+    assert q["passed"], q["selection"]["failed"]
+    assert q["search"]["possible"] == 32 and q["search"]["evaluated"] == 6
+    assert q["search"]["budget_replacements"] == 5
+    assert len({c["choices"] for c in q["candidates"]}) == 6
+    assert all(c["terms"] <= 13 for c in q["candidates"])
+    assert q["candidates"][q["selected"]]["choices"] == (0, 0, 1, 0, 0)
+    assert q["validation"]["regions"]["bar"]["m2"]["max"] < 1e-8
+
+
 def test_noise_and_filter_validation_against_independent_realizations():
     stats = covariance(n=512, draws=64)
     for key in ("influence_over_observed", "bootstrap_over_observed"):

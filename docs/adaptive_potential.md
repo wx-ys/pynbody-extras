@@ -71,6 +71,15 @@ model. If it motivates another search, reserve fresh validation positions.
 Queries beyond the winning cylindrical domain raise a domain error, including
 during integration or validation. Plan support for the entire experiment.
 
+To leave a margin for spatial variation, give the selection and validation
+samples distinct names. For example, use `targets={"fit_disc": train["disk"]}`,
+`validation={"test_disc": check["disk"]}` and
+`limits={"force": 0.04, "tangential": 0.10, "fit_disc": {"tangential": 0.05}}`.
+This asks the search to meet 5% on the selection rings and checks 10% on
+the reserved rings. Set both budgets before measuring the reserved points.
+The margin is an experiment design choice. It gives no statistical coverage
+guarantee. For weak torques, repeat the check at different heights and radii.
+
 ### Choose the reference
 
 | Goal | Reference and interpretation |
@@ -180,6 +189,10 @@ Recheck the combined force with `p.potential_quality`.
 `max_terms` caps retained real coefficients, excluding symmetry-forbidden SCF
 entries. `max_candidates` bounds the number of scheduled combinations. A
 partial search samples the ordered product and can miss a better combination.
+If a combination exceeds the total term cap, the search fills the free slots
+with untried feasible combinations in order of increasing term count.
+When the affordable combinations fit within the candidate budget, all are
+tested. `search.get("budget_replacements", 0)` counts replacements.
 `search` records possible, in-domain, scheduled and evaluated counts, shared
 projections and sampled grid positions. A single-component search streams
 candidate fields. Composite searches reuse component fields and add their

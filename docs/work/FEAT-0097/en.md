@@ -90,3 +90,12 @@ menu. Include the full band in protection and resolution diagnostics.
 Limit temporary allocations in the NumPy evaluator. Require convergence
 on independent angles and off-knot positions, native parity, bounded
 memory and time measurements before recommending high orders.
+
+## Candidate and coefficient budgets
+
+When a total coefficient cap rules out some scheduled combinations, use
+the remaining candidate slots for distinct feasible sums. If the number
+of affordable combinations is within the search budget, evaluate them
+all without enumerating a potentially huge Cartesian product. Preserve
+the original schedule for searches without a coefficient cap. Verify a
+five-component example where only one component carries a weak torque.

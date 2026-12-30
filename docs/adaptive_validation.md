@@ -139,6 +139,14 @@ on each of the first 16 realizations it is 0.987 with range 0.756–1.285.
 These are calibration checks of marginal variances. They do not test
 inter-mode independence or correlations among simulation particles.
 
+The [five-component control](../tests/test_adaptive_science.py) combines
+five equal masses. Four are spherical. Only the third carries both modes,
+at five times their final amplitudes. Each component can use a monopole
+or all orders through l=2 with n=0. With 13 real coefficients the search
+can refine just one component. Of 32 combinations, six are affordable.
+A budget of six tests all six, finds the perturbed component and recovers
+the held-out bar m=2 coefficient to relative error below 10⁻⁸.
+
 ## Compact bulge, thin disc and extended halo
 
 Use disjoint samples for a Hernquist bulge (2.2 × 10⁹ Msol, 0.18 kpc),

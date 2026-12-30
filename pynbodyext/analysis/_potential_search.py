@@ -2,6 +2,7 @@
 
 from collections.abc import Iterator
 from dataclasses import dataclass
+from heapq import heappop, heappush
 from math import gcd, isqrt, prod
 from typing import Any
 
@@ -38,6 +39,26 @@ class SearchPlan:
 
     combinations: list[tuple[int, ...]]
     usage: dict[str, int]
+
+
+def _affordable(menus: list[list[int]], terms: list[dict[int, int]], cap: int) -> Iterator[tuple[int, ...]]:
+    """Visit only affordable combinations, smallest term counts first."""
+    ranked = [sorted(menu, key=t.__getitem__) for menu, t in zip(menus, terms, strict=True)]
+    minimum = sum(t[menu[0]] for menu, t in zip(ranked, terms, strict=True))
+    pending = [(minimum, (0,) * len(menus), 0)]
+    while pending:
+        cost, ranks, start = heappop(pending)
+        chosen = tuple(menu[k] for menu, k in zip(ranked, ranks, strict=True))
+        yield chosen
+        # Increment component ranks in nondecreasing component order. This
+        # gives every tuple one path from the minimum, even when costs tie.
+        for j in range(start, len(ranked)):
+            k = ranks[j] + 1
+            if k == len(ranked[j]):
+                continue
+            price = cost - terms[j][chosen[j]] + terms[j][ranked[j][k]]
+            if price <= cap:
+                heappush(pending, (price, (*ranks[:j], k, *ranks[j + 1 :]), j))
 
 
 def plan_search(
@@ -84,8 +105,16 @@ def plan_search(
         index = tuple(reversed(combination))
         if max_terms is None or sum(t[j] for t, j in zip(terms, index, strict=True)) <= max_terms:
             plans.append(index)
-    if not plans:
-        plans.append(tuple(min(t, key=t.__getitem__) for t in terms))
+    if max_terms is not None and len(plans) < limit < total:
+        # Keep the diverse scheduled choices. Fill rejected slots without
+        # scanning an unbounded product of expensive combinations.
+        scheduled = set(plans)
+        for index in _affordable(menus, terms, max_terms):
+            if index not in scheduled:
+                plans.append(index)
+                if len(plans) == limit:
+                    break
+        usage["budget_replacements"] = len(plans) - len(scheduled)
     usage["evaluated"] = len(plans)
     return SearchPlan(plans, usage)
 
