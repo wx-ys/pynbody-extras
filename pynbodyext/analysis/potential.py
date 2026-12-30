@@ -630,7 +630,7 @@ def fit_cylindrical_potential(
     kernel : {"plummer", "spline"}, default "plummer"
         Softening law for the particles, independent of grid interpolation.
     mmax : int, default 4
-        Highest retained azimuthal order, from 0 through 32.
+        Highest retained azimuthal order, from 0 through 128.
     nphi : int, default 32
         Number of uniform angles per ring, greater than twice mmax.
     theta : float, default 0

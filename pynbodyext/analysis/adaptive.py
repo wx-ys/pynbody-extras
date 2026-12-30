@@ -38,6 +38,11 @@ def potential_targets(scale_radius: Any, *, nphi: int = 16, phase: Any = 0.17) -
     dict
         Cartesian kpc samples grouped by region, aligned with the xy plane.
 
+    See Also
+    --------
+    fit_adaptive_potential : Select a model for these trajectories or rings.
+    potential_quality : Compare a model and reference on named regions.
+
     Notes
     -----
     The names label sampling geometry. They imply no detection of a bar,
@@ -240,6 +245,14 @@ def fit_adaptive_potential(
     PotentialModel
         Detached selected model with a quality record. Inspect quality["passed"]
         before use. If no candidate passes, return the least budget violation.
+
+    See Also
+    --------
+    potential_targets : Generate rings in a common physical chart.
+    AdaptiveExpansion : Run the search as a calculator.
+    fit_potential : Fix a spherical basis and orders.
+    fit_cylindrical_potential : Fit one specified harmonic grid.
+    replay_quality : Recheck a saved comparison.
 
     Notes
     -----

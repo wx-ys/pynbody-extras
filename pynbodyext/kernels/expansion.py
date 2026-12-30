@@ -28,8 +28,8 @@ def protected_modes(protect: Iterable[Any]) -> tuple[int | tuple[int, int, int],
             modes.append((n, l, m))
         else:
             m = as_integer(spec, "protect", 0)
-            if m > 32:
-                raise ValueError("Use harmonic orders through 32 for protect.")
+            if m > _cylindrical.MAX_HARMONIC:
+                raise ValueError(f"Use harmonic orders through {_cylindrical.MAX_HARMONIC} for protect.")
             modes.append(m)
     return tuple(modes)
 

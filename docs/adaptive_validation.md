@@ -17,6 +17,7 @@ worker per source count and sets its own thread limits.
 uv run --no-sync python -m benchmarks.compare.adaptive_accuracy --output .cache/accuracy.json
 uv run --no-sync python -m benchmarks.compare.adaptive_dynamics --output .cache/dynamics.json
 uv run --no-sync python -m benchmarks.compare.adaptive_scaling --threads 1 --repeat 5 --output .cache/scaling.json
+uv run --no-sync python -m benchmarks.compare.adaptive_angular --repeat 5 --output .cache/angular.json
 ```
 
 The [accuracy driver](../benchmarks/compare/adaptive_accuracy.py) saves the
@@ -164,6 +165,52 @@ alongside the angular checks. The coarsest particle quadrature fails even
 on this grid. As quadrature improves, interpolation sets a residual floor.
 Grid evaluation outside R ≤ 6 kpc and |z| ≤ 4 kpc raises a domain error.
 The grid has no measurable far-field monopole.
+
+## A localized companion
+
+The [angular experiment](../benchmarks/compare/adaptive_angular.py) puts
+10¹¹ Msol at the origin and 7 × 10⁷ Msol at R = 8 kpc, azimuth 0.381 rad.
+Both use the same Plummer length. Sample 23 × 9 knots with 0.0625 kpc
+radial spacing around the companion and 384 azimuths. All four candidates
+share 76,041 distinct gravity queries. Select on 513 angles at (R,z) = (8,0).
+Check the analytic sum on 521 shifted angles at (8.033,0.02) kpc, between
+the knots. Set P95 limits of 5% on vector force, 10% on tangential force and
+1% on complex m=2. Check density separately.
+
+| Max m | Vector, ε = 0.25 | Tangential, ε = 0.25 | Tangential, ε = 0.5 | Density, ε = 0.25 |
+| ---: | ---: | ---: | ---: | ---: |
+| 32 | 0.02614 | 0.7674 | 0.5444 | 0.668 |
+| 64 | 0.01291 | 0.4068 | 0.1083 | 0.375 |
+| 96 | 0.00541 | 0.1717 | 0.0169 | 0.221 |
+| 128 | 0.00241 | 0.0709 | 0.00251 | 0.105 |
+
+The cheaper passing orders were 128 and 96 for 0.25 and 0.5 kpc respectively.
+Raising the angular sampling to 512 preserved both selections. Selected
+coefficients matched standalone fits. For ε = 0.25 kpc, m=2 complex error
+was about 0.00010 throughout. Its small error misses the localized force.
+At order 32 the tangential RMS was 0.6631, almost exactly the discrete
+minimum for this band. At order 128 it was 0.0578. Recovering a given
+softened source does not establish a need to reproduce every density
+fluctuation in a smooth galaxy.
+
+Use the same [measurement protocol](#wall-time-accuracy-and-memory) for
+this separate five-repeat run on a shared workstation. Set the OpenMP
+and BLAS worker counts to one. Time 8,192 positions per call in a
+precompiled field. The last column is the peak traced allocation during
+a NumPy call, excluding the persistent spline.
+
+| Max m | Coefficients MiB | Compiled cells MiB | Compile ms | Native ms | NumPy ms | NumPy peak MiB |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 32 | 0.103 | 1.40 | 9.76 | 16.7 | 165 | 22.6 |
+| 64 | 0.204 | 2.77 | 14.0 | 37.8 | 399 | 22.4 |
+| 96 | 0.305 | 4.15 | 28.8 | 52.4 | 493 | 22.4 |
+| 128 | 0.406 | 5.52 | 47.1 | 65.9 | 638 | 22.3 |
+
+The largest absolute acceleration difference between native and NumPy
+was below 1.3 × 10⁻¹¹ (km/s)²/kpc. A single unblocked gather of the
+16 spline coefficients per real mode at order 128 would take 257 MiB.
+The reference now limits each gather to 16 MiB. The native recurrence
+needs only a wider input check for the 257 real amplitudes.
 
 ## Orbital fidelity
 

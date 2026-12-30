@@ -229,6 +229,12 @@ class PotentialQuality(PostprocessorBase[dict[str, Any]]):
         Both calc(sim) and calc.run(sim).value contain regions, thresholds,
         reference status, field identifier and an overall pass flag.
 
+    See Also
+    --------
+    AdaptiveExpansion : Select a field and record the reference samples.
+    replay_quality : Recheck a detached model outside a calculator graph.
+    PotentialTides : Compare tidal tensors at two stencil spacings.
+
     Notes
     -----
     Replay uses the stored acceleration and potential values without accessing
@@ -296,6 +302,11 @@ class PotentialTides(PostprocessorBase[dict[str, Any]]):
         density in Msol/kpc³, relative step change and optional fit quality.
         For adaptive fields, stencil_in_sample_bounds also checks all
         differentiation offsets against the sample envelope.
+
+    See Also
+    --------
+    PotentialModel : Evaluate the field, its Hessian and signed tidal tensor.
+    PotentialQuality : Review the parent field before interpreting derivatives.
 
     Notes
     -----

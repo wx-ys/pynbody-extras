@@ -304,6 +304,12 @@ def potential_quality(
         Regional distributions, tested limits and pass flag, unavailable
         derivatives, Poisson diagnostics, valid domain and asymptotic mass.
 
+    See Also
+    --------
+    direct_field : Evaluate a softened particle reference.
+    potential_targets : Generate independent rings at a specified scale.
+    replay_quality : Reuse a saved comparison sample and reference.
+
     Notes
     -----
     A vector error divides by each nonzero reference norm. Component errors
@@ -347,6 +353,12 @@ def replay_quality(model: PotentialModel, *, validation: bool | None = None, lim
     -------
     dict
         Fresh regional diagnostics in the same units as potential_quality.
+
+    See Also
+    --------
+    fit_adaptive_potential : Record a reference and selection decision.
+    potential_quality : Measure errors at new positions or against a new reference.
+    PotentialQuality : Screen a field within a calculator graph.
 
     Notes
     -----

@@ -107,3 +107,22 @@ component with coefficient M and scale ε. Projecting a delta function
 onto the unsoftened SCF basis uses a different normalization. Label the
 exact option `central_mass` in the decision. Require the specified kernel,
 a common positive length and zero displacement for all positive masses.
+
+## Native angular range
+
+A compact companion with 0.07% of the central mass at 8 kpc exposes
+a limitation of the previous ceiling. With 0.25 kpc Plummer softening,
+384 angular samples and an independent off-knot ring, the existing
+NumPy spline at m=32 gives a vector P95 of 2.61% and a tangential P95
+of 76.74%. At m=128 these fall to 0.24% and 7.09%. Increasing the
+sampling at m=32 alone leaves the bias. This finite-particle experiment
+justifies accepting higher **explicit** orders for the same representation.
+
+Widen the dimension check of the existing native loop to 257 real
+amplitudes. Its scalar recurrence and stencil require no order-sized
+scratch storage. Keep the previous default and automatic candidates.
+Block the NumPy reference by the number of gathered cell coefficients.
+The grid, compiled spline and evaluation work still grow with m.
+Rebuild the native extension for the wider range. A high-order fit can
+follow particle noise and requires independent checks of the angular
+sampling, meridional knots and physical force law.

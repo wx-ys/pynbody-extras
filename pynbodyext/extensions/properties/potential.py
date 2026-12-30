@@ -103,7 +103,7 @@ class CylindricalExpansion(PropertyBase[PotentialModel]):
     kernel : {"plummer", "spline"}, default "plummer"
         Particle softening law for gravity sampling.
     mmax : int, default 4
-        Highest retained azimuthal order, at most 32.
+        Highest retained azimuthal order, at most 128.
     nphi : int, default 32
         Uniform angles per ring, strictly greater than twice mmax.
     theta : float, default 0

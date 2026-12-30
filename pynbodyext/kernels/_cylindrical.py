@@ -9,6 +9,8 @@ from pynbodyext.kernels._orbit_units import GRAVITY, Field, operation, physical
 from pynbodyext.util._integers import as_integer
 from pynbodyext.util.arrays import increasing_edges, scalar_in_units
 
+MAX_HARMONIC = 128
+
 
 def check_kernel(kernel: str) -> None:
     """Require an explicit softened force law before using the particle solver."""
@@ -24,8 +26,8 @@ def check_grid(radii: np.ndarray, heights: np.ndarray, mmax: int, nphi: int, sof
     increasing_edges(heights, "heights")
     if len(radii) < 4 or radii[0] != 0 or len(heights) < 4 or not heights[0] < 0 < heights[-1]:
         raise ValueError("Use at least four knots per axis, radii starting at zero and heights spanning zero.")
-    if as_integer(mmax, "mmax", 0) > 32 or as_integer(nphi, "nphi") <= 2 * mmax:
-        raise ValueError("Require 0 <= mmax <= 32 and nphi > 2*mmax.")
+    if as_integer(mmax, "mmax", 0) > MAX_HARMONIC or as_integer(nphi, "nphi") <= 2 * mmax:
+        raise ValueError(f"Require 0 <= mmax <= {MAX_HARMONIC} and nphi > 2*mmax.")
     if not np.isfinite(softening) or softening <= 0:
         raise ValueError("softening must be a positive length.")
 
@@ -153,7 +155,7 @@ def cylindrical_field(radii: np.ndarray, heights: np.ndarray, table: np.ndarray,
         cells = np.ascontiguousarray(coefficients.transpose(1, 3, 0, 2, 4))
         return lambda points: kernel(points, radii, heights, cells)
 
-    def evaluate(points: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    def evaluate_block(points: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         x, y, z = points.T
         r = np.hypot(x, y)
         if np.any((r > radii[-1]) | (z < heights[0]) | (z > heights[-1])):
@@ -177,6 +179,20 @@ def cylindrical_field(radii: np.ndarray, heights: np.ndarray, table: np.ndarray,
         acc = np.column_stack((ar * cos - at * sin, ar * sin + at * cos, az))
         if mmax:
             acc[r == 0, :2] = -dr[r == 0, 1:3]
+        return phi, acc
+
+    # Advanced indexing gathers 4 x 4 doubles per real mode and point.
+    # Keep this temporary below 16 MiB even for wide harmonic tables.
+    block_size = max(1, (16 << 20) // (16 * coefficients.itemsize * table.shape[-1]))
+
+    def evaluate(points: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        if len(points) <= block_size:
+            return evaluate_block(points)
+        phi = np.empty(len(points))
+        acc = np.empty(points.shape)
+        for start in range(0, len(points), block_size):
+            block = slice(start, start + block_size)
+            phi[block], acc[block] = evaluate_block(points[block])
         return phi, acc
 
     return evaluate

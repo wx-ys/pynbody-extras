@@ -124,6 +124,16 @@ these are direct and θ=0.4, above that θ=0.25 and 0.5. `"auto"` combines the
 applicable choices. A grid requires one common softening length within the
 component. SCF with a smooth reference can omit softening entirely.
 
+For a localized perturber compare explicit grids at the same knots with
+`mmax` of 32, 64, 96 or 128 and, for example, `nphi=384` and 512.
+Use more than twice the largest order for each independent test ring,
+then recheck with denser angular sampling. A narrow feature may need
+many orders even with a small contribution to the total force.
+The automatic menu stays small to avoid fitting individual particles
+by default. Review the [companion experiment](adaptive_validation.md)
+and rebuild the [native evaluator](../cpp/README.md) before using orders
+above 32 in a source checkout. Older releases cannot evaluate such grids.
+
 For a central compact source, `"auto"` uses `{"kind": "central_mass"}` if
 all positive masses are **exactly** at the origin and share one Plummer
 softening ε. A constant per-source array also qualifies. This option
@@ -222,7 +232,7 @@ when supplied, and a passing particle audit can give an overall pass.
   `minimum_rms_by_m[j]` is the smallest tangential RMS error achievable on
   these positions by independent sine and cosine pairs of orders 1 to j on
   each ring. The mean force is excluded because the potential is periodic.
-  The curve stops at 32 or below the smallest ring's Nyquist frequency.
+  The curve stops at 128 or below the smallest ring's Nyquist frequency.
   All values have acceleration units. For a non-vanishing signal divide by
   `reference_rms` for fractions. At the field's `mmax` inspect
   `minimum_rms`, `in_band_rms` (the mismatch among retained frequencies),

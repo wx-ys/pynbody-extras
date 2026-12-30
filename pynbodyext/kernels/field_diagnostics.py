@@ -6,6 +6,7 @@ from typing import Any
 import numpy as np
 from scipy.special import eval_gegenbauer
 
+from pynbodyext.kernels._cylindrical import MAX_HARMONIC
 from pynbodyext.kernels.orbit_units import ACCELERATION, ENERGY, Field
 from pynbodyext.util.arrays import scalar_in_units
 
@@ -213,9 +214,9 @@ def _rings(
     """Extract paired complex residuals and orientations only on resolved, uniform rings."""
     result: dict[str, Any] = {"m1_missing_phase": 0, "m2_missing_phase": 0}
     ring_sizes: list[int] = []
-    # Orders 0 through 32 and one overflow bin. The search needs only the
+    # Supported orders and one overflow bin. The search needs only the
     # scoring statistics, so compute spectra on the final comparison only.
-    power = np.zeros((3, 34)) if mmax is not None else None
+    power = np.zeros((3, MAX_HARMONIC + 2)) if mmax is not None else None
     samples: dict[str, list[float]] = {
         f"m{m}{suffix}": [] for m in (1, 2) for suffix in ("", "_phase", "_reference", "_amplitude", "_absolute")
     }

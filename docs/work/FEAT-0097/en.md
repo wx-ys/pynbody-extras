@@ -79,3 +79,14 @@ On complete uniform rings, distinguish tangential power outside the
 supported azimuthal orders from errors within those orders. Report the
 discrete minimum RMS across possible orders. Verify it by direct least
 squares. It must never act as a bound on P95 or unsampled positions.
+
+## Resolving localized azimuthal structure
+
+An analytic off-centre softened source can yield a vector P95 under 3%
+and a tangential P95 over 75% at the current ceiling of m=32. Support
+explicit orders through 128 when the sampling permits, using the existing
+spline and native recurrence. Keep previous defaults and the automatic
+menu. Include the full band in protection and resolution diagnostics.
+Limit temporary allocations in the NumPy evaluator. Require convergence
+on independent angles and off-knot positions, native parity, bounded
+memory and time measurements before recommending high orders.

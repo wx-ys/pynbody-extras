@@ -194,16 +194,16 @@ def test_angular_resolution_skips_incomplete_rings_and_withholds_unresolved_orde
 def test_angular_floor_keeps_power_above_the_maximum_supported_order():
     from pynbodyext.analysis.potential_quality import potential_quality
 
-    q = ring(size=97, offset=0.43)
+    q = ring(size=385, offset=0.43)
     azimuth = np.arctan2(q[:, 1], q[:, 0])
     # Orthogonal lines straddling the highest supported order. The last
     # one falls outside the table even though these angles resolve it.
-    tangent = 3 * np.cos(32 * azimuth) + 4 * np.sin(43 * azimuth)
+    tangent = 3 * np.cos(128 * azimuth) + 4 * np.sin(173 * azimuth)
     force = tangent[:, None] * np.column_stack((-q[:, 1], q[:, 0], np.zeros(len(q))))
     report = potential_quality(monopole(), q, (np.zeros(len(q)), force))
     band = report["regions"]["targets"]["angular_resolution"]
-    assert len(band["minimum_rms_by_m"]) == 33
-    assert band["minimum_rms_by_m"][31] == pytest.approx(5 / np.sqrt(2))
-    assert band["minimum_rms_by_m"][32] == pytest.approx(4 / np.sqrt(2))
+    assert len(band["minimum_rms_by_m"]) == 129
+    assert band["minimum_rms_by_m"][127] == pytest.approx(5 / np.sqrt(2))
+    assert band["minimum_rms_by_m"][128] == pytest.approx(4 / np.sqrt(2))
     assert band["minimum_rms"] == pytest.approx(band["residual_rms"])
     assert band["in_band_rms"] == 0

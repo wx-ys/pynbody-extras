@@ -99,3 +99,20 @@ def test_grid_template_is_shared_across_openings_and_draws_with_one_query_per_ax
         x, m, softening=0.3, threads=1, **{k: v for k, v in selected.items() if k != "kind"}
     )
     np.testing.assert_allclose(model.components[0]["coefficients"], fixed.components[0]["coefficients"], rtol=1e-12)
+
+
+def test_high_order_protection_includes_the_last_real_pair():
+    from pynbodyext.kernels._mode_statistics import GridMoments
+    from pynbodyext.kernels.expansion import protected_modes
+
+    with pytest.raises(ValueError, match="protect"):
+        protected_modes((129,))
+    r = np.arange(4.0)
+    draws = GridMoments((4, 4, 257))
+    raw = np.ones((4, 4, 257))
+    draws.add(2 * raw)
+    draws.add(0.5 * raw)
+    fitted, stats = draws.filtered(r, r - 1, raw, 1.0, protected_modes((128,)))
+    np.testing.assert_array_equal(fitted[..., -2:], 1)
+    assert np.all(stats["protected"][-2:])
+    assert 0 < stats["gain"][-3] < 1

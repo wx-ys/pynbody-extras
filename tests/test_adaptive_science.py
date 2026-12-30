@@ -5,6 +5,7 @@ import pytest
 from native_helpers import require_native
 
 from benchmarks.compare.adaptive_accuracy import covariance, denoising, galaxy, varying_slope, weak_modes
+from benchmarks.compare.adaptive_angular import companion
 from benchmarks.compare.adaptive_dynamics import circles, circular_reference, fields, stellar_and_tidal, tracers
 from benchmarks.compare.potential_controls import (
     DISK,
@@ -208,3 +209,18 @@ def test_resolution_affects_circularity_labels_and_tides_despite_step_convergenc
     track = circles(models["adaptive"], 768, 0.2)
     assert track["finite_xy"] == 7 and track["frequency_p95"] < 1e-3
     assert track["phase_max"] < 0.1 and track["energy_max"] < 1e-6
+
+
+@pytest.mark.parametrize("eps,expected", [(0.25, 128), (0.5, 96)])
+def test_resolve_a_localized_companion_without_growing_the_default_search(eps, expected):
+    require_native()
+    result = companion(eps, 384)
+    assert result["passed"] and result["selected_m"] == expected
+    assert result["work"]["gravity_samples"] == 23 * 9 * 384
+    assert result["work"]["gravity_queries"] == (22 * 384 + 1) * 9
+    assert result["independent_max"] < 1e-9
+    first, *_, last = result["orders"]
+    assert first["force"] < 0.03 and first["tangential"] > 0.5
+    assert last["force"] < 0.003 and last["tangential"] < 0.08
+    assert 0 < last["minimum"] <= last["rms"] < first["rms"] / 10
+    assert last["m2_phase"] < 0.01
