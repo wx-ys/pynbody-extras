@@ -5,9 +5,10 @@ import pytest
 
 from pynbodyext.analysis.action_fit import fit_orbit_actions
 from pynbodyext.analysis.actions import orbital_actions
-from pynbodyext.analysis.orbits import integrate_orbit
+from pynbodyext.analysis.orbits import OrbitTrack, integrate_orbit
 from pynbodyext.analysis.potential import isochrone_potential
 from pynbodyext.calculate import ValueCodec
+from pynbodyext.kernels.orbit_units import KPC_PER_MYR
 
 
 @pytest.mark.parametrize("dt", [1, -1])
@@ -66,6 +67,40 @@ def test_resonance_and_missing_modes_are_not_proof_of_conservation():
     t["time"][1] += 1
     with pytest.raises(ValueError, match="uniform"):
         fit_orbit_actions(t)
+
+
+@pytest.mark.parametrize("direction", [1, -1])
+def test_harmonic_whole_turn_alias_has_tiny_residuals_and_false_frequencies(direction):
+    # Two analytic orbits with the same output times. Only the first is well sampled.
+    t = direction * 2 * np.pi * np.arange(256, dtype=float)[:, None]
+    omega = np.array([7, 263]) / 256
+    nu = np.array([11, 267]) / 256
+    u, w = omega * t, nu * t
+    p = np.stack((np.cos(u), 0.5 * np.sin(u), np.sin(w)), axis=2)
+    v = np.stack((-omega * np.sin(u), 0.5 * omega * np.cos(u), nu * np.cos(w)), axis=2)
+    energy = np.broadcast_to(0.625 * omega**2 + 0.5 * nu**2, u.shape)
+    track = OrbitTrack(time=t[:, 0] / KPC_PER_MYR, position=p, velocity=v, energy=energy)
+    fit = fit_orbit_actions(track)
+    assert fit.valid.tolist() == [True, False]
+    np.testing.assert_allclose(fit.frequencies[0], [2 * omega[0], omega[0], nu[0]], rtol=1e-10)
+    assert fit.reasons[fit.reason[1]] == "undersampled"
+    assert np.isnan(fit.frequencies[1]).all()
+    assert fit.max_phase_step[1].max() < np.pi < fit.toy_phase_step[1].max()
+
+
+def test_alias_on_a_kepler_ellipse_with_an_exact_supplied_toy():
+    model = isochrone_potential(1e11, 0)
+    p, v = [5, 0, 1], [30, 180, 40]
+    omega = float(orbital_actions(model, p, v).frequencies[0, 0])
+    period = 2 * np.pi / (omega * KPC_PER_MYR)
+    tr = model.integrate(p, v, dt=period / 32, steps=256, method="dop853", rtol=1e-12)
+    assert fit_orbit_actions(tr, toy=model, max_order=2).valid.all()
+    # A Kepler ellipse sampled every 33/32 periods gives exactly these same states.
+    tr["time"] *= 33
+    aliased = fit_orbit_actions(tr, toy=model, max_order=2)
+    assert aliased.reasons[aliased.reason[0]] == "undersampled"
+    assert aliased.max_phase_step.max() < np.pi < aliased.toy_phase_step.min()
+    assert np.isnan(aliased.actions).all()
 
 
 def test_confocal_toy_is_exact_and_mismatched_flattened_fields_are_not_toys():

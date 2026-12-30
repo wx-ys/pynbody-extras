@@ -47,6 +47,9 @@ class GuidingOrbits(Measurement):
         Signed angular momentum and positive equal-energy circular momentum in kpc km/s.
     epsilon, epsilon_local : ndarray
         Lz / Jc(E) and Lz / (R vc). Missing denominators yield NaN.
+    momentum_floor : SimArray
+        Effective lower limit on absolute specific angular momentum for each
+        guiding inversion, in kpc km/s. Includes resolution at force reversals.
     valid, reason, hits : ndarray
         Guiding solution mask, index into reasons and number of intersected branches.
     circularity_valid, local_valid, energy_hits : ndarray
@@ -110,8 +113,6 @@ def _sample(
 ) -> tuple[dict[str, np.ndarray], np.ndarray, np.ndarray]:
     limits = circ.domain(model.components)
     field_ok = circ.covered(p, limits, singular_origin=circ.point_mass(model.components))
-    if nphi <= 2 * circ.angular_order(model.components):
-        raise ValueError("Increase nphi to resolve the retained angular modes.")
     if radii is None:
         r = circ.radial_grid(np.linalg.norm(p[field_ok], axis=1), limits, pole)
     else:
@@ -132,8 +133,7 @@ def _status(
     radius: np.ndarray,
     vr: np.ndarray,
     lz: np.ndarray,
-    v: np.ndarray,
-    floor: float,
+    floor: np.ndarray,
     reference: str,
     allow_average: bool,
     weak: bool,
@@ -146,14 +146,14 @@ def _status(
     reason[hits == 0] = 4
     reason[(hits == 1) & ~(freq > 0)] = 6
     reason[hits > 1] = 5
-    low = np.abs(lz) <= np.maximum(floor, 1e-12 * radius * np.linalg.norm(v, axis=1))
+    low = np.abs(lz) <= floor
     reason[low] = 7
     asymmetric = reference not in ("spherical", "axisymmetric", "measured_curve")
     if asymmetric and not allow_average:
         reason[:] = 8
     if weak:
         reason[:] = 3
-        radius[:] = vr[:] = lz[:] = np.nan
+        radius[:] = vr[:] = lz[:] = floor[:] = np.nan
         low[:] = False
         hits[:] = 0
     reason[energy >= 0] = 2
@@ -189,11 +189,14 @@ def guiding_centre(
         Directed pole. Defaults to the measured stellar axis or positive z.
     radii : array-like, optional
         Increasing positive kpc knots for a model. Default spans tracer scales.
+        Sample extra rings next to resolved sign changes of the mean radial force.
     nphi : int, default 64
         Ring quadrature size. Resolve more than twice the retained angular order.
+        One azimuth suffices for a strictly symmetric, exactly aligned field.
     min_lz : angular momentum, default 0
         Exclude absolute specific momenta at or below this value in kpc km/s.
-        A relative roundoff floor also applies.
+        Relative roundoff and unresolved branches at force reversals can raise
+        the threshold. See momentum_floor.
     allow_average : bool, default False
         Permit reference circles in an asymmetric field's azimuthal average.
 
@@ -231,6 +234,8 @@ def guiding_centre(
     known = isinstance(model, PotentialModel)
     if known:
         reference = symmetry(model, frame[2])
+        if nphi <= 2 * circ.angular_order(model.components):
+            raise ValueError("Increase nphi to resolve the retained angular modes.")
         if (
             isinstance(source, StellarFeatures)
             and axis is None
@@ -238,13 +243,14 @@ def guiding_centre(
             and not weak
             and nphi == source["nphi"]
         ):
-            if nphi <= 2 * circ.angular_order(model.components):
-                raise ValueError("Increase nphi to resolve the retained angular modes.")
             curve = {k: np.asarray(a) for k, a in source["curve"].items()}
             energy = np.asarray(source["energy"].in_units(ENERGY))
             field_ok = np.isfinite(energy)
         else:
-            curve, energy, field_ok = _sample(model, p, v, frame[2], radii, nphi)
+            # Do not apply the symmetry classification's tilt tolerance here.
+            # One sample integrates only an exactly constant ring.
+            aligned = not frame[2, :2].any() and reference in ("spherical", "axisymmetric")
+            curve, energy, field_ok = _sample(model, p, v, frame[2], radii, 1 if aligned else nphi)
     elif isinstance(model, Mapping) and {"radius", "v_circ"} <= model.keys():
         if radii is not None:
             raise ValueError("Use the measured curve's own radii.")
@@ -260,8 +266,10 @@ def guiding_centre(
     energy_hits = np.zeros(n, dtype=int)
     if known:
         jc, rc, energy_hits = circ.circular_energy(curve, energy)
+        floor = max(floor, circ.edge_floor(curve, frame[2], circ.domain(model.components)))
+    threshold = np.maximum(floor, 1e-12 * radius * np.linalg.norm(v, axis=1))
     reason, valid, low, asymmetric, usable = _status(
-        hits, freq, radius, vr, lz, v, floor, reference, allow_average, weak, energy, field_ok, rg
+        hits, freq, radius, vr, lz, threshold, reference, allow_average, weak, energy, field_ok, rg
     )
     jc[~usable] = rc[~usable] = np.nan
     if asymmetric and not allow_average:
@@ -298,4 +306,5 @@ def guiding_centre(
         hits=hits,
         retrograde=lz < 0,
         low_momentum=low,
+        momentum_floor=SimArray(threshold, MOMENTUM),
     )

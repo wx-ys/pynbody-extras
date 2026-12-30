@@ -9,7 +9,7 @@ from stellar_helpers import field, tracers
 
 from pynbodyext.analysis.actions import orbital_actions
 from pynbodyext.analysis.orbits import integrate_orbit
-from pynbodyext.analysis.potential import fit_cylindrical_potential, fit_potential, isochrone_potential
+from pynbodyext.analysis.potential import PotentialModel, fit_cylindrical_potential, fit_potential, isochrone_potential
 from pynbodyext.calculate import ValueCodec
 from pynbodyext.extensions.properties.stellar import StellarKinematics
 from pynbodyext.kernels.orbit_units import KPC_PER_MYR
@@ -108,6 +108,52 @@ def test_separable_external_cylinder_uses_no_escape_zero():
     )
     with pytest.raises(ValueError, match="symmetry"):
         orbital_actions(oscillator, q, v, method="spherical")
+
+
+def test_exact_cylinder_at_vanishing_spin_preserves_both_oscillations():
+    r = np.array([1.0, 2.0, 1.0, 1.0, 1.0])
+    q = np.column_stack((r, 0 * r, 0.5 * r))
+    v = np.column_stack(([3.0, 0.0, -3.0, 3.0, 3.0], [0.0, 0.0, 0.0, -1e-8, 1e-8], 2 * r))
+    a = orbital_actions(oscillator, q, v, method="cylindrical", order=128)
+    assert a.valid.all() and a.low_momentum.all()
+    np.testing.assert_allclose(a.jr, (v[:, 0] ** 2 + (2 * r - np.abs(v[:, 1])) ** 2) / 8, rtol=1e-11)
+    np.testing.assert_allclose(a.jz, (v[:, 2] ** 2 + 9 * q[:, 2] ** 2) / 6, rtol=1e-11)
+    np.testing.assert_allclose(a.radial_bounds[:3, 0], 0)
+    np.testing.assert_allclose(a.frequencies[:, 0], 4.0, rtol=1e-8)
+    np.testing.assert_allclose(a.frequencies[:, 2], 3.0, rtol=1e-8)
+    np.testing.assert_allclose(a.frequencies[3:, 1], [-2.0, 2.0], rtol=1e-8)
+    assert not a.frequency_valid[:3, 1].any() and not a.angle_valid[:3, 1].any()
+    expected = (2 * np.arctan2(2 * r[:3], v[:3, 0])) % (2 * np.pi)
+    np.testing.assert_allclose(a.angles[:3, 0], expected, atol=1e-8)
+    np.testing.assert_allclose(a.angles[:, 2], np.arctan2(3 * q[:, 2], v[:, 2]), atol=1e-8)
+
+
+def test_separable_cylinder_does_not_reflect_at_a_central_separatrix():
+    def barrier(p):
+        x, y, z = p.T
+        u = x**2 + y**2 - 1
+        return 0.5 * (u**2 + z**2), -np.column_stack((2 * x * u, 2 * y * u, z))
+
+    q = np.tile([1.0, 0, 0.2], (3, 1))
+    v = np.array([[1.0, 0, 0.0], [2.0, 0, 0.0], [0.0, 0.1, 0.2]])
+    a = orbital_actions(barrier, q, v, method="cylindrical")
+    assert a.valid.tolist() == [False, True, True]
+    assert np.isnan(a.jr[0]) and not a.frequency_valid[0].any()
+    assert a.radial_bounds[1, 0] == 0
+
+
+def test_undefined_cylinder_axis_does_not_discard_the_regular_tubes():
+    def annulus(p):
+        if (np.hypot(p[:, 0], p[:, 1]) == 0).any():
+            raise ValueError("Outside the measured annulus.")
+        return oscillator(p)
+
+    q = np.tile([1.0, 0.0, 0.5], (3, 1))
+    v = [[1, 0, 2], [1, 1e-15, 2], [1, 1, 2]]
+    a = orbital_actions(annulus, q, v, method="cylindrical")
+    assert a.valid.tolist() == [False, False, True]
+    assert np.isnan(a.jr[:2]).all() and a.jphi[1] > 0
+    np.testing.assert_allclose(a.actions[2], [0.25, 1.0, 6.25 / 6])
 
 
 def test_exact_prolate_focal_recovery_and_incompatible_cylindrical_claim():
@@ -404,3 +450,91 @@ def test_interior_coupling_cannot_hide_between_equal_corner_values():
     assert result.converged[0] and result.separation_error[0] > 0.1
     assert result.reasons[result.reason[0]] == "poor_separation"
     assert np.isnan(result.jr[0]) and np.isnan(result.jz[0]) and result.jphi[0] == 2
+
+
+@pytest.mark.parametrize("scale", [0.0, 2.0])
+@pytest.mark.parametrize("order", [64, 128])
+def test_narrow_spherical_intervals_retain_time_and_phase_at_both_turns(scale, order):
+    m = isochrone_potential(1e11, scale)
+    r = np.tile([0.2, 1.0, 3.0, 10.0], 24)
+    p = np.outer(r, [1, 0, 0])
+    vc = np.sqrt(-np.asarray(m.acceleration(p))[:, 0] * r)
+    kick = np.geomspace(1e-7, 1e-2, len(r))
+    phase = np.random.default_rng(761).uniform(-np.pi, np.pi, len(r))
+    speed = vc * (1 + kick * np.sin(phase))
+    v = np.column_stack((vc * kick * np.cos(phase), 0.8 * speed, 0.6 * speed))
+    # Include an exact apocentre and an eccentric row in the same batch.
+    v[-2:, 0] = 0
+    v[-2:, 1:] = np.outer(vc[-2:] * [1 - 2.82e-5, 0.3], [0.8, 0.6])
+    analytic = orbital_actions(m, p, v)
+    result = orbital_actions(m, p, v, method="spherical", order=order)
+    assert result.valid.all() and result.frequency_valid.all() and result.angle_valid.all()
+    np.testing.assert_allclose(result.frequencies, analytic.frequencies, rtol=2e-7, atol=0)
+    assert phase_error(result.angles, analytic.angles).max() < 4e-6
+
+
+@pytest.mark.parametrize("method", ["cylindrical", "staeckel"])
+def test_cold_axisymmetric_oscillations_recover_the_three_epicyclic_rates(method):
+    # Prescribe the guiding radius and Lz so the finite-amplitude
+    # frequency correction is quadratic in the relative excursion.
+    rg = np.tile([0.2, 1.0, 3.0, 10.0], 24)
+    if method == "cylindrical":
+        model = oscillator
+        kappa, omega, nu = np.broadcast_to([[4.0, 2.0, 3.0]], (len(rg), 3)).T
+    else:
+        model = isochrone_potential(1e11, 4, vertical_scale=1)
+        h = np.hypot(4, rg)
+        omega = np.sqrt(model.gravity * 1e11 / h) / (1 + h)
+        kappa = omega * np.sqrt(4 - (rg / h) ** 2 - 2 * rg**2 / (h * (1 + h)))
+        nu = omega * np.sqrt((h + 16) / (h + 1))
+    phase = np.random.default_rng(942).uniform(0, 2 * np.pi, len(rg))
+    amp = rg * np.geomspace(1e-7, 1e-4, len(rg))
+    r = rg - amp * np.cos(phase)
+    p = np.outer(r, [1, 0, 0])
+    v = np.column_stack((kappa * amp * np.sin(phase), omega * rg**2 / r, np.zeros_like(r)))
+    a = orbital_actions(model, p, v, method=method, order=128)
+    assert a.valid.all() and a.frequency_valid.all() and a.angle_valid[:, :2].all()
+    assert not a.angle_valid[:, 2].any()
+    np.testing.assert_allclose(a.frequencies, np.column_stack((kappa, omega, nu)), rtol=2e-7, atol=0)
+    np.testing.assert_allclose(a.jr, kappa * amp**2 / 2, rtol=3e-4, atol=0)
+    assert phase_error(a.angles[:, 0], phase).max() < 4e-4
+
+
+@pytest.mark.parametrize("sign", [-1, 1])
+def test_resolved_meridional_limits_at_extremely_small_nonzero_lz(sign):
+    # At either side of Lz=0 a box loses |Lz|/2 of radial action,
+    # while a loop loses |Lz| of vertical action to first order.
+    m = isochrone_potential(1e11, 3, vertical_scale=1)
+    p = np.tile([6.0, 0, 0], (2, 1))
+    v = np.array([[30.0, 0, 50], [30.0, 0, 200]])
+    zero = orbital_actions(m, p, v, order=128)
+    assert zero.meridional_family.tolist() == [1, 2]
+    for speed in [2e-10, 5e-9, 1e-7]:
+        v[:, 1] = sign * speed
+        a = orbital_actions(m, p, v, order=128)
+        assert a.valid.all() and a.angle_valid.all() and a.frequency_valid.all()
+        np.testing.assert_allclose(a.frequencies[:, ::2], zero.frequencies[:, ::2], rtol=2e-8)
+        expected = np.array([zero.frequencies[0, 0] / 2, zero.frequencies[1, 2]])
+        np.testing.assert_allclose(a.frequencies[:, 1], sign * expected, rtol=2e-8)
+        loss = np.asarray(zero.actions[:, ::2]) - np.asarray(a.actions[:, ::2])
+        np.testing.assert_allclose(loss, 6 * speed * np.diag([0.5, 1.0]), atol=2e-11, rtol=1e-6)
+
+
+def test_confocal_actions_at_the_meridional_transition_match_factored_quartic():
+    # Fix GM exactly. The double precision value of vz matters here.
+    # With a=3 and b=1, factor
+    # F(q)=2[E(q²-a²)+GM q-I](q²-a²)-(a²-b²)Lz²,
+    # using I from the upward equator crossing. The reference integrates
+    # sqrt(F(q)) q / (|q²-a²| sqrt(q²-b²)) and its derivatives between
+    # the two outer roots and between b and the inner positive root.
+    # Roots were bisected at 74 decimal digits before adaptive quadrature.
+    components = isochrone_potential(1, 3, vertical_scale=1).components
+    m = PotentialModel(gravity=1.0, components=components)
+    a = orbital_actions(m, [6, 0, 0], [0.05, 1e-12, 0.23239630179042212], order=128)
+    assert a.valid[0] and a.near_transition[0] and a.meridional_family[0] == 0
+    np.testing.assert_allclose(a.actions[0], [0.27322949523598244, 6e-12, 0.8372282110914065], rtol=1e-10)
+    np.testing.assert_allclose(
+        a.frequencies[0], [0.09707926918961361, 0.049483243569032276, 0.05042687038808294], rtol=2e-8
+    )
+    expected = [2.613520728557618, 6.0224718162978785, 6.0257943507636025]
+    assert phase_error(a.angles[0], expected).max() < 2e-8

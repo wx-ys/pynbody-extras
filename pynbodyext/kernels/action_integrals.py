@@ -23,7 +23,7 @@ class Motion:
     scale: np.ndarray
     maximum: np.ndarray
     vertical: bool = False
-    pole: bool = False
+    from_turn: Callable[[np.ndarray, np.ndarray, np.ndarray], np.ndarray] | None = None
 
 
 @dataclass(frozen=True)
@@ -53,12 +53,32 @@ def _chord_nodes(order: int) -> tuple[np.ndarray, np.ndarray]:
     return (x + 1) * 0.5, w * 0.5
 
 
-def _work(field: Field, start: np.ndarray, delta: np.ndarray, order: int) -> np.ndarray:
+def chord_work(field: Field, start: np.ndarray, delta: np.ndarray, order: int) -> np.ndarray:
     """Line integral of the conservative force along a batch of chords."""
     nodes, weights = _chord_nodes(order)
-    points = start[None] + nodes[:, None, None] * delta
-    force = field(points.reshape(-1, 3))[1].reshape(order, -1, 3)
-    return np.einsum("i,ijk,jk->j", weights, force, delta)
+    result = np.empty(len(start))
+    batch = 131072 // order
+    for begin in range(0, len(start), batch):
+        rows = slice(begin, begin + batch)
+        points = start[rows][None] + nodes[:, None, None] * delta[rows]
+        force = field(points.reshape(-1, 3))[1].reshape(order, -1, 3)
+        result[rows] = np.einsum("i,ijk,jk->j", weights, force, delta[rows])
+    return result
+
+
+def radial_work(field: Field, start: np.ndarray, dr: np.ndarray, angular: np.ndarray) -> np.ndarray:
+    """Integral of the effective radial acceleration from a nearby turning point."""
+    nodes, weights = _chord_nodes(4)
+    result = np.empty_like(dr)
+    for begin in range(0, len(dr), 32768):
+        rows = slice(begin, begin + 32768)
+        x = start[rows, None] + dr[rows, None] * nodes
+        q = np.zeros((x.size, 3))
+        q[:, 0] = x.ravel()
+        acceleration = field(q)[1][:, 0].reshape(x.shape)
+        net = acceleration + (angular[rows, None] / x) ** 2 / x
+        result[rows] = dr[rows] * (net @ weights)
+    return result
 
 
 def potential_drop(
@@ -84,9 +104,9 @@ def potential_drop(
         zero = np.zeros(mask.sum())
         start = np.column_stack((r[mask], zero, z[mask]))
         delta = np.column_stack((dr[mask], zero, dz[mask]))
-        work = _work(field, start, delta, order)
+        work = chord_work(field, start, delta, order)
         if order == 4:
-            fine = _work(field, start, delta, 8)
+            fine = chord_work(field, start, delta, 8)
             agree = np.abs(fine - work) <= 1e-9 * np.abs(fine)
             work = np.where(agree, fine, difference[mask])
         difference[mask] = work
@@ -99,8 +119,8 @@ def _root(motion: Motion, direction: int, endpoint: np.ndarray, through_origin: 
     root = np.where(endpoint, current, np.nan)
     if direction < 0:
         root[through_origin] = 0.0
-    elif motion.pole:
-        root[through_origin] = np.pi / 2
+    elif motion.vertical:
+        root[through_origin] = motion.maximum[through_origin]
     active = np.flatnonzero(~np.isfinite(root))
     inside = current.copy()
     outside = np.full_like(root, np.nan)
@@ -143,7 +163,7 @@ def _nodes(order: int) -> tuple[np.ndarray, np.ndarray]:
     return np.sin(u) ** 2, np.sin(2 * u) * w * np.pi / 4
 
 
-def _rule(motion: Motion, lo: np.ndarray, hi: np.ndarray, order: int) -> np.ndarray:
+def _rule(motion: Motion, lo: np.ndarray, hi: np.ndarray, order: int, *, upper: np.ndarray | None = None) -> np.ndarray:
     """Integrate p and the three derivatives of p on each allowed interval."""
     rows = np.flatnonzero(hi > lo)
     out = np.full((len(lo), 4), np.nan)
@@ -155,19 +175,31 @@ def _rule(motion: Motion, lo: np.ndarray, hi: np.ndarray, order: int) -> np.ndar
     x = left + length * t
     dx = length * w
     # Resolve the narrow angular-momentum barrier on eccentric trajectories.
-    if motion.pole:
-        d = np.pi / 2
-        use = ((d - right[:, 0]) < 0.05 * (d - left[:, 0])) & (right[:, 0] < d)
-        h = np.log((d - left[use]) / (d - right[use]))
-        tail = (d - left[use]) * np.exp(-t * h)
-        x[use], dx[use] = d - tail, tail * h * w
-    elif not motion.vertical:
+    if not motion.vertical:
         use = (left[:, 0] > 0) & (left[:, 0] < 0.05 * right[:, 0])
         h = np.log(right[use] / left[use])
         x[use] = left[use] * np.exp(t * h)
         dx[use] = x[use] * h * w
     flat, idx = x.ravel(), np.repeat(rows, order)
-    squared = motion.squared(flat, idx)
+    # On a narrow radial interval, x - turning_point can lose its
+    # significant digits. Retain the exact displacement of the node.
+    close = length[:, 0] < 0.01 * left[:, 0]
+    if motion.from_turn is None or not close.any():
+        squared = motion.squared(flat, idx)
+    else:
+        turn = t > 0.5 if upper is None else upper[rows[close], None]
+        anchor = np.where(turn, right[close], left[close])
+        # Mirror the nodes to avoid subtracting t from unity at the upper turn.
+        delta = length[close] * np.where(turn, -t[::-1], t)
+        position = np.broadcast_to(anchor, delta.shape)
+        indices = idx.reshape(x.shape)
+        q = motion.from_turn(position.ravel(), delta.ravel(), indices[close].ravel())
+        values = np.empty_like(x)
+        values[close] = q.reshape(-1, order)
+        if not close.all():
+            other = motion.squared(x[~close].ravel(), indices[~close].ravel())
+            values[~close] = other.reshape(-1, order)
+        squared = values.ravel()
     weights = motion.weights(flat, idx)
     p = np.sqrt(np.where(squared > 0, squared, np.nan))
     scale = weights[:, 0] * dx.ravel()
@@ -244,10 +276,8 @@ def _integral(
     # first endpoint loses phase at apocentre. Use the nearer turning point.
     upper = position - lo > hi - position
     a, b = np.where(upper, position, lo), np.where(upper, hi, position)
-    partial = _rule(motion, a, np.where(limit, a, b), order)[:, 1:]
+    partial = _rule(motion, a, np.where(limit, a, b), order, upper=upper)[:, 1:]
     near = np.minimum(hi - lo, np.where(motion.vertical, motion.scale, position))
-    if motion.pole:
-        near = np.minimum(near, np.pi / 2 - position)
     tiny = np.flatnonzero(((b - a) < 1e-6 * near) & (b > a) & (motion.momentum != 0) & (upper | (not motion.vertical)))
     if len(tiny):
         # The simple-root limit avoids sampling distances below one ulp.

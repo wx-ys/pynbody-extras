@@ -44,6 +44,45 @@ def reference_points(n, measure):
     return q, u
 
 
+def confocal_control(q, u, measure):
+    """Compare exact divided differences with a field-only evaluation on the same oblate orbits."""
+    import numpy as np
+
+    from pynbodyext import properties as p
+
+    focus = np.sqrt(8.0)
+    core = p.isochrone_potential(8e10, 3, vertical_scale=1)
+    outer = p.isochrone_potential(2e10, np.hypot(5, focus), vertical_scale=5)
+    model = core + outer
+    escape = np.sqrt(-2 * np.asarray(model.potential(q)))
+    u = u * (escape * np.geomspace(0.001, 0.99, len(q)) / np.linalg.norm(u, axis=1))[:, None]
+    field = model.compile()
+    exact = measure("confocal", lambda: p.orbital_actions(model, q, u))
+    generic = measure("field cuts", lambda: p.orbital_actions(field, q, u, method="staeckel", focal_length=focus))
+    shared = exact.valid & generic.valid
+    complete = shared & (exact.angle_valid & generic.angle_valid).all(axis=1)
+    print(
+        "Confocal control, points, exact, field, all shared angles",
+        len(q),
+        exact.valid.sum(),
+        generic.valid.sum(),
+        complete.sum(),
+    )
+    if not complete.any():
+        return
+    ref = np.asarray(exact.actions)[complete]
+    norm = np.sum(abs(ref), axis=1)
+    error = np.abs(np.asarray(generic.actions)[complete] - ref) / norm[:, None]
+    frequency = np.abs(np.asarray(generic.frequencies)[complete] / np.asarray(exact.frequencies)[complete] - 1)
+    phase = np.asarray(generic.angles)[complete] - np.asarray(exact.angles)[complete]
+    print(
+        "Max confocal differences in normalized action, frequency and angle",
+        error.max(),
+        frequency.max(),
+        np.abs(np.angle(np.exp(1j * phase))).max(),
+    )
+
+
 def frozen_control(history, frames, opts):
     """Propagate matched initial conditions for the measured interval with zero azimuthal torque."""
     import numpy as np
@@ -166,6 +205,61 @@ def read_series(path, measure, opts):
         if opts.control:
             frozen_control(h, frames, opts)
     return model, np.asarray(f.position) @ rot.T, np.asarray(f.velocity) @ rot.T
+
+
+def compare_circles(model, q, u, baseline):
+    """Check the interpolated roots against the actual midplane force at each estimate."""
+    import numpy as np
+
+    from pynbodyext import properties as p
+    from pynbodyext.kernels import circularity
+
+    field = model.compile()
+    limits = circularity.domain(model.components)
+    covered = circularity.covered(q, limits, singular_origin=circularity.point_mass(model.components))
+    mesh = circularity.radial_grid(np.linalg.norm(q[covered], axis=1), limits, np.array([0.0, 0.0, 1.0]))
+
+    def circular(r):
+        phi, a = field(np.outer(r, [1.0, 0.0, 0.0]))
+        speed2 = -np.asarray(a)[:, 0] * r
+        return speed2 * r**2, np.asarray(phi) + speed2 / 2
+
+    for size in (128, len(mesh), 4096):
+        c = (
+            baseline
+            if size == len(mesh)
+            else p.guiding_centre(model, q, u, radii=np.geomspace(mesh[0], mesh[-1], size))
+        )
+        mask = c.valid
+        equal = c.circularity_valid
+        print(
+            "Ring grid, Rg count, changed, equal energy count, changed",
+            size,
+            mask.sum(),
+            (mask != baseline.valid).sum(),
+            equal.sum(),
+            (equal != baseline.circularity_valid).sum(),
+        )
+        if mask.any():
+            r = np.asarray(c.guiding_radius)[mask]
+            err = np.abs(circular(r)[0] / np.asarray(c.lz)[mask] ** 2 - 1.0)
+            print("Relative angular momentum squared residual, median and maximum", np.median(err), err.max())
+            both = r * (1 + 1e-5) <= limits[0]
+            if both.any():
+                t = r[both]
+                h = t * 1e-5
+                k2 = (circular(t + h)[0] - circular(t - h)[0]) / (2 * h * t**3)
+                err = np.abs(k2 / np.asarray(c.kappa)[mask][both] ** 2 - 1.0)
+                print(
+                    "Epicyclic squared relative residual, count, median and maximum",
+                    len(err),
+                    np.median(err),
+                    err.max(),
+                )
+        if equal.any():
+            rc = np.asarray(c.circular_radius)[equal]
+            err = np.abs(circular(rc)[1] - np.asarray(c.energy)[equal]) / (np.asarray(c.jc)[equal] / rc) ** 2
+            print("Energy residual over circular speed squared, median and maximum", np.median(err), err.max())
 
 
 def select(q, a, n):
@@ -319,6 +413,22 @@ def compare_tracks(model, q, u, groups, opts):
         start = perf_counter()
         s = p.scan_focal_lengths(model, tr, [0.2, 0.45, 0.8, 1.2, 1.65, 2.2, 2.8, 3.5, 4.5, 6.0, 8.0, 11.0])
         print("Scan seconds, status", perf_counter() - start, counts(s))
+        rows = np.flatnonzero(s.valid)
+        for j, coordinate in enumerate(("radial", "azimuthal", "vertical")):
+            coverage = s.frequency_coverage[:, :, 1, j]
+            common = (coverage[rows, 0] == 1) & (coverage[rows, s.choice[rows]] == 1)
+            supported = rows[common]
+            rates = s.frequency_scatter[:, :, 1, j]
+            print("Held-out frequency scatter", coordinate, "common / validated", len(supported), len(rows))
+            if len(supported):
+                local = rates[supported, 0]
+                chosen = rates[supported, s.choice[supported]]
+                print(
+                    "median default, selected, improvements",
+                    np.median(local),
+                    np.median(chosen),
+                    (chosen < local).sum(),
+                )
         for name in np.unique(groups):
             i = np.flatnonzero((groups == name) & s.valid & (s.coverage[:, 0, 1] == 1))
             if len(i):
@@ -355,12 +465,21 @@ def main():
     parser.add_argument("--stride", type=int, default=1, help="Record every Nth step.")
     parser.add_argument("--rtol", type=float, default=2e-10, help="Relative integration tolerance.")
     parser.add_argument("--atol", type=float, default=1e-12, help="Absolute integration tolerance.")
-    parser.add_argument("--confocal", action="store_true", help="Also fit one and two flattened components to forces.")
+    parser.add_argument(
+        "--confocal",
+        action="store_true",
+        help="Check an exact confocal control, then fit one and two flattened components to forces.",
+    )
     parser.add_argument(
         "--control", type=int, default=0, help="Reintegrate up to N matched stars across the final interval."
     )
     parser.add_argument("--measurements", type=Path, help="Optional local portable series as described in the guide.")
     parser.add_argument("--scan", action="store_true", help="Also compare focal lengths on a flattened reference.")
+    parser.add_argument(
+        "--curves",
+        action="store_true",
+        help="Check circular roots and epicyclic frequencies against the force at three grid sizes.",
+    )
     opts = parser.parse_args()
     if opts.control < 0 or (opts.control and not opts.measurements):
         parser.error("Use a nonnegative control size with --measurements.")
@@ -373,11 +492,15 @@ def main():
 
     measure = timer({}, opts.repeats)
     q, u = reference_points(opts.particles, measure)
+    if opts.confocal:
+        confocal_control(q, u, measure)
     if opts.measurements:
         model, q, u = read_series(opts.measurements, measure, opts)
     else:
         model = p.isochrone_potential(1e11, 3, vertical_scale=1)
     g = measure("guiding", lambda: p.guiding_centre(model, q, u))
+    if opts.curves:
+        compare_circles(model, q, u, g)
     a = measure("actions", lambda: p.orbital_actions(model, q, u))
     ad = measure("adiabatic", lambda: p.orbital_actions(model, q, u, method="adiabatic", gamma=1.0))
     print("Guiding, default, adiabatic status", counts(g), counts(a), counts(ad))

@@ -12,7 +12,8 @@ from pynbodyext.analysis.orbits import orbit_field
 from pynbodyext.analysis.potential import PotentialModel
 from pynbodyext.calculate.store.measurements import Measurement
 from pynbodyext.kernels import circularity as circ, spherical_actions as sphere
-from pynbodyext.kernels.axisymmetric_actions import MeridionalField, cylindrical_motion, prolate_motion
+from pynbodyext.kernels.axisymmetric_actions import MeridionalField, crosses_axis, cylindrical_motion, prolate_motion
+from pynbodyext.kernels.confocal_actions import Components
 from pynbodyext.kernels.orbit_units import ENERGY, FREQUENCY, MOMENTUM, Field
 from pynbodyext.util._integers import as_integer
 from pynbodyext.util.arrays import scalar_in_units
@@ -123,6 +124,7 @@ class _Plan:
     focus: float | None
     mu: float
     scale: float
+    components: Components = ()
 
 
 def action_options(
@@ -200,6 +202,9 @@ def _plan(model: Any, method: str, focal: float | None, frame: np.ndarray, avera
         focal,
         model.gravity * sum(c["mass"] for c in parts),
         next(iter(scales)) if analytic else 0.0,
+        tuple((model.gravity * part["mass"], part["scale_radius"], part["vertical_scale"]) for part in parts)
+        if exact and method == "staeckel"
+        else (),
     )
 
 
@@ -271,7 +276,7 @@ def _solve(
     field = MeridionalField(plan.field, plan.limits[0], min(-plan.limits[1], plan.limits[2]))
     args = field, R, p[:, 2], vR, v[:, 2], lz, phi
     if plan.method == "staeckel":
-        sep = prolate_motion(*args, focus, order, exact=plan.exact)
+        sep = prolate_motion(*args, focus, order, components=plan.components)
     else:
         sep = cylindrical_motion(*args, order, gamma)
     azimuth = np.arctan2(p[:, 1], p[:, 0])
@@ -288,13 +293,17 @@ def _selection(
     """Check field support, coordinate singularities, escape and focal length per row."""
     n = len(p)
     reason = np.zeros(n, dtype=np.int8)
-    radius, _, lz = cylindrical(p, v)
+    radius, vr, lz = cylindrical(p, v)
     covered = circ.covered(p, plan.limits)
     distance = np.linalg.norm(p, axis=1)
     polar = plan.method in ("isochrone", "spherical")
     singular = distance == 0 if polar else (radius == 0) | (np.abs(lz) <= 1e-13 * radius * np.linalg.norm(v, axis=1))
     if plan.exact and plan.method == "staeckel":
         singular &= (lz != 0) | (radius == 0)
+    if plan.exact and plan.method == "cylindrical":
+        crossing = covered & (radius > 0) & (lz == 0)
+        if crossing.any():
+            singular[crossing] = ~crosses_axis(plan.field, radius[crossing], vr[crossing])
     if isinstance(model, PotentialModel) and circ.point_mass(model.components):
         singular |= (j == 0).all(axis=1)
     reason[singular] = 4
@@ -407,8 +416,9 @@ def orbital_actions(
 
     Notes
     -----
-    Radial phase starts at pericentre and vertical phase at the ascending
-    equator crossing. The spherical polar action is L minus absolute Lz.
+    The phase reference places pericentre on the ascending node. In
+    coupled coordinates an arbitrary plane crossing need not have zero
+    canonical vertical phase. The spherical polar action is L minus absolute Lz.
     In prolate coordinates the radial bounds refer to focal length times
     sinh(u). At exactly zero Lz an exact oblate model permits the
     reflected radial (box) or latitude (loop) limit away from the

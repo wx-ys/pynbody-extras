@@ -139,7 +139,7 @@ class GuidingCentre(PostprocessorBase[GuidingOrbits]):
     radii : array-like, optional
         Increasing positive model sampling radii in kpc.
     nphi : int, default 64
-        Number of azimuth samples per ring in the field.
+        Azimuth samples per ring. Exactly aligned symmetric fields need only one sample.
     min_lz : angular momentum, default 0
         Exclude |Lz| at or below this value in kpc km/s.
     allow_average : bool, default False

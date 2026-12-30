@@ -104,6 +104,11 @@ def recover(
     derivatives = np.full((n, len(harmonics), 3), np.nan)
     condition, amplitude, residual = np.full((3, n), np.nan)
     cycles, step = np.full((2, n, len(harmonics)), np.nan)
+    # An exact whole turn between outputs is invisible to phase unwrapping.
+    # Compare the nominal toy periods with the output spacing independently.
+    rates = np.abs(toy.frequencies)
+    peak = rates.max(axis=0) if rates.ndim == 3 else rates
+    advance = peak * np.max(np.abs(np.diff(time)))
     reason = np.zeros(n, dtype=np.int8)
     reason[drift > max_drift] = 1
     for i in np.flatnonzero(reason == 0):
@@ -112,6 +117,7 @@ def recover(
         if (
             not np.isfinite(data).all()
             or not np.isfinite(angles).all()
+            or not np.isfinite(advance[i]).all()
             or np.any(np.abs(data) < 1e-12 * np.sum(np.abs(data), axis=1)[:, None])
         ):
             reason[i] = 2
@@ -120,7 +126,7 @@ def recover(
         phase = theta[:, [0, 2]] @ harmonics.T
         cycles[i] = np.ptp(phase, axis=0) / (2 * np.pi)
         step[i] = np.max(np.abs(np.diff(phase, axis=0)), axis=0)
-        if np.max(step[i]) >= np.pi or np.max(np.abs(np.diff(theta, axis=0))) >= np.pi:
+        if max(np.max(step[i]), np.max(advance[i]), np.max(np.abs(np.diff(theta, axis=0)))) >= np.pi:
             reason[i] = 3
             continue
         if np.min(cycles[i]) < min_cycles:
@@ -149,6 +155,7 @@ def recover(
         "angle_rms": residual,
         "cycles": cycles,
         "max_phase_step": step,
+        "toy_phase_step": advance,
         "reason": reason,
         "valid": ~bad,
     }

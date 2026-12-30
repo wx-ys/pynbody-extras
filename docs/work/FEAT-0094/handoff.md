@@ -19,3 +19,14 @@
 - Blockers: no implementation blocker. Numerical convergence does not bound action errors in a general field. Human scientific review remains open.
 - Files: see the paired actions and migration guides, ADR-090 and their linked examples, tests and benchmark.
 - Env: managed Python 3.11, noninteractive figures, built native modules.
+
+## 2026-12-30 — Codex / numerical review
+
+- State: implementation under review on the integrated base dcd09fde.
+- Done: checked the cold radial time integral and both phase branches, the box and loop limits of a separable oblate field, the centred cylinder, the independent whole-turn sampling test and separate held-out frequency coverage. Reproduced a missing inner solution and a spurious unique solution where a fitted force reverses. Resolved these in the shared ring sampler while retaining requested knots and keeping measured gaps. Added a direct check of the circular equations to the benchmark.
+- Next: rerun the focused and repository checks and the end-to-end comparison from original snapshots, then open the PR and record the final results.
+- Commands: ran the paired guide examples, the short orbit and curve benchmark, two disjoint frozen controls, orbit phase and fit comparisons, multi-epoch mass and radius budgets, and the optional table tests. All 101 optional table checks passed. The supplied grids, empirical speeds, changing centres and cohort choices were varied separately.
+- Failing test: before correction the new zero-spin, sampling, zero-drift and force-edge regressions failed. Staged checks passed for 70 action and workflow cases and 52 guiding, stellar and migration cases. After integrating main, the fast suite had 9,698 passes, 11 skips, 74 deselections and one failure. A repository link check treated two adjacent factors of the same equation in the paired guides as a file link. The corrected expression separates those factors.
+- Blockers: none for the implementation. Human scientific review of ADR-090 is pending.
+- Files: paired action, migration and stellar guides, benchmark, guiding and action analyses, their kernels and regression suites.
+- Env: managed Python 3.11 on Windows. Raw inputs, intermediate arrays and figures remain local.

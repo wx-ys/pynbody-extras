@@ -35,6 +35,36 @@ def test_known_focus_beats_mismatched_cuts_and_validation_never_reselects():
     assert different.reason[0] == 1 and different.valid[1]
 
 
+def test_focal_scan_checks_derivatives_separately_and_retains_meridional_motion():
+    m = p.isochrone_potential(1e11, 3, vertical_scale=1)
+    t = m.integrate(
+        [[5, 0, 1], [6, 0, 0]], [[30, -110, 25], [30, 0, 90]], dt=2, steps=1024, method="dop853", rtol=1e-11
+    )
+    scan = p.scan_focal_lengths(m, t, [0.5], max_defect=1.0)
+    assert scan.lz_drift[1] == 0
+    assert scan.valid.all() and np.all(scan.choice == 0)
+    assert scan.frequency_coverage.shape == (2, 2, 2, 3)
+    assert scan.frequency_coverage[0].min() == 1
+    assert scan.frequency_coverage[1, 0, :, ::2].min() == 1
+    assert scan.frequency_coverage[1, 0, :, 1].max() == 0
+    assert np.isnan(scan.mean_frequencies[1, 0, :, 1]).all()
+    assert np.isnan(scan.frequency_scatter[1, 0, :, 1]).all()
+    assert np.isnan(scan.frequency_scatter[1, 1]).all()
+    assert scan.frequency_scatter[0, 0].max() < 1e-7
+    for k, indices in enumerate(np.split(scan.indices, 2)):
+        direct = p.orbital_actions(
+            m, t.position[indices, 0], t.velocity[indices, 0], method="staeckel", focal_length=0.5, max_defect=1.0
+        )
+        rate = np.asarray(direct.frequencies)
+        np.testing.assert_allclose(scan.mean_frequencies[0, 1, k], rate.mean(axis=0))
+        np.testing.assert_allclose(scan.frequency_scatter[0, 1, k], rate.std(axis=0) / np.abs(rate.mean(axis=0)))
+    assert np.all(scan.mean_frequencies[0, :, :, 1] < 0)
+    codec = ValueCodec(portable_only=True)
+    copy = codec.decode(codec.encode(scan))
+    np.testing.assert_array_equal(copy.frequency_scatter, scan.frequency_scatter)
+    assert copy.mean_frequencies.units == scan.mean_frequencies.units
+
+
 def test_no_vertical_excursion_wrong_model_and_invalid_sampling():
     m = p.isochrone_potential(1e11, 3, vertical_scale=1.0)
     t = m.integrate([5, 0, 0], [20, 120, 0], dt=1, steps=512, method="dop853", rtol=1e-10)

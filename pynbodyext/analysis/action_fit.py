@@ -35,6 +35,9 @@ class OrbitActionFit(Measurement):
         in kpc km/s and (N, K, 3) action derivatives.
     cycles, max_phase_step : ndarray
         Per-orbit span in turns and maximum step in radians per mode.
+    toy_phase_step : SimArray
+        Largest absolute natural toy frequency per coordinate times the
+        output spacing, in radians. Shape (N, 3).
     action_rms, angle_rms, condition : array
         Residuals in action units and radians and the larger scaled design
         condition number. Missing when coverage failed before fitting.
@@ -88,7 +91,9 @@ def orbit_drift(track: OrbitTrack, p: np.ndarray, v: np.ndarray) -> tuple[np.nda
     lz = np.cross(p, v)[:, :, 2]
     with np.errstate(divide="ignore", invalid="ignore"):
         change = np.ptp(energy, axis=0) / np.mean(np.sum(v * v, axis=2), axis=0)
-        torque = np.ptp(lz, axis=0) / np.max(np.abs(lz), axis=0)
+        # A meridional orbit can have identically zero Lz without any torque.
+        peak = np.max(np.abs(lz), axis=0)
+        torque = np.divide(np.ptp(lz, axis=0), peak, out=np.zeros_like(peak), where=peak > 0)
     return np.where(np.isfinite(change), change, np.inf), np.where(np.isfinite(torque), torque, np.inf)
 
 
@@ -141,8 +146,10 @@ def fit_orbit_actions(
     Solve for the common cosine amplitudes of both toy actions and for
     linear true phase advances plus sine corrections. Use reflection
     symmetry and constant signed Lz. Reject singular toy phases, unresolved
-    modes and poorly conditioned systems. A time series sampled too slowly
-    can alias before unwrapping. Confirm convergence by reducing the stride.
+    modes and poorly conditioned systems. Reject a nominal fundamental
+    toy advance of at least pi per sample even if the unwrapped phases
+    look smooth. This conservative screen can reject a mismatched toy
+    and can miss aliasing in the true motion. Repeat at a smaller stride.
 
     References
     ----------
@@ -193,6 +200,7 @@ def fit_orbit_actions(
         ("angle_rms", "rad"),
         ("frequencies", FREQUENCY),
         ("max_phase_step", "rad"),
+        ("toy_phase_step", "rad"),
     ):
         data[name] = SimArray(data[name], unit)
     return OrbitActionFit(

@@ -53,7 +53,55 @@ def covered(points: np.ndarray, limits: tuple[float, float, float], *, singular_
     return keep
 
 
+def _force_edges(curve: dict[str, np.ndarray], axis: np.ndarray, limits: tuple[float, float, float]) -> np.ndarray:
+    """Flag only changes of inward force within the domain of a model."""
+    r, lo, hi = limits
+    end = min(r, _height_limit(axis, lo, hi))
+    positive = np.isfinite(curve["vc"])
+    return np.flatnonzero((positive[:-1] != positive[1:]) & (curve["radius"][1:] <= end))
+
+
+def edge_floor(curve: dict[str, np.ndarray], axis: np.ndarray, limits: tuple[float, float, float]) -> float:
+    """Below this level a sampled force reversal can hide a competing root."""
+    edge = _force_edges(curve, axis, limits)
+    return float(np.max(np.fmax(curve["jc"][edge], curve["jc"][edge + 1]), initial=0.0))
+
+
 def sample_curve(
+    evaluate: Callable[..., Any], axis: np.ndarray, radii: np.ndarray, nphi: int, limits: tuple[float, float, float]
+) -> dict[str, np.ndarray]:
+    """Preserve input rings and resolve the inward side of radial force reversals."""
+    curve = _sample_rings(evaluate, axis, radii, nphi, limits)
+    edge = _force_edges(curve, axis, limits)
+    if not len(edge):
+        return curve
+
+    # Near a simple zero R0 the momentum scales as sqrt(abs(R-R0)).
+    # A coarse first positive knot can suppress a stable or competing branch.
+    lo, hi = radii[edge], radii[edge + 1]
+    left = np.isfinite(curve["vc"][edge])
+    for _ in range(46):
+        mid = np.clip(np.sqrt(lo) * np.sqrt(hi), lo, hi)
+        same = np.isfinite(_sample_rings(evaluate, axis, mid, nphi, limits)["vc"]) == left
+        lo, hi = np.where(same, mid, lo), np.where(same, hi, mid)
+    zero = lo + 0.5 * (hi - lo)
+    # A spacing ratio near 1.04 over twelve decades meets the base mesh
+    # about 24 uniform cells from the zero. A short patch biases kappa at the join.
+    far = radii[np.clip(edge + np.where(left, -23, 24), 0, len(radii) - 1)]
+    first = np.maximum(1024 * np.finfo(float).eps * zero, hi - lo)
+    last = np.abs(far - zero)
+    use = last > first
+    if not use.any():
+        return curve
+    spacing = np.geomspace(first[use], last[use], 640, endpoint=False)
+    extra = (zero[use] + np.where(left[use], -spacing, spacing)).ravel()
+    new = np.setdiff1d(extra, radii)
+    more = _sample_rings(evaluate, axis, new, nphi, limits)
+    order = np.argsort(np.r_[radii, new])
+    return {name: np.concatenate((values, more[name]))[order] for name, values in curve.items()}
+
+
+def _sample_rings(
     evaluate: Callable[..., Any], axis: np.ndarray, radii: np.ndarray, nphi: int, limits: tuple[float, float, float]
 ) -> dict[str, np.ndarray]:
     """Average potential and radial force on complete rings, preserving invalid gaps."""

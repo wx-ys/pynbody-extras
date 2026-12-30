@@ -4,7 +4,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from pynbodyext.kernels.action_integrals import Integral, Motion, Oscillation, integrate, potential_drop
+from pynbodyext.kernels.action_integrals import Integral, Motion, Oscillation, integrate, potential_drop, radial_work
 from pynbodyext.kernels.orbit_units import Field
 
 
@@ -103,6 +103,9 @@ def numerical(
     vr = np.sum(p * v, axis=1) / r
     vr[np.abs(vr) <= 1e-13 * np.linalg.norm(v, axis=1)] = 0
 
+    def change(start: np.ndarray, dr: np.ndarray, i: np.ndarray) -> np.ndarray:
+        return 2 * radial_work(field, start, dr, L[i])
+
     def squared(x: np.ndarray, i: np.ndarray) -> np.ndarray:
         q = np.zeros((len(i), 3))
         q[:, 0] = x
@@ -114,7 +117,7 @@ def numerical(
         unit = np.ones_like(x)
         return np.column_stack((unit, unit, np.zeros_like(x), -L[i] / x**2))
 
-    motion = Motion(squared, weights, r, vr, r, np.full(len(r), np.inf))
+    motion = Motion(squared, weights, r, vr, r, np.full(len(r), np.inf), from_turn=change)
     solution = integrate(motion, order, radial=L == 0)
 
     def coordinates(integral: Integral) -> Coordinates:

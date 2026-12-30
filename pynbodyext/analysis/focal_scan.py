@@ -12,7 +12,7 @@ from pynbodyext.analysis.orbital_frame import symmetry
 from pynbodyext.analysis.orbits import OrbitTrack
 from pynbodyext.analysis.potential import PotentialModel
 from pynbodyext.calculate.store.measurements import Measurement
-from pynbodyext.kernels.orbit_units import ENERGY, MOMENTUM, physical
+from pynbodyext.kernels.orbit_units import ENERGY, FREQUENCY, MOMENTUM, physical
 from pynbodyext.util._integers import as_integer
 from pynbodyext.util.arrays import scalar_in_units
 
@@ -34,6 +34,12 @@ class FocalScan(Measurement):
     mean_actions : SimArray
         Same leading axes with a trailing radial, azimuthal and vertical
         component in kpc km/s. Computed over accepted samples only.
+    mean_frequencies : SimArray
+        Signed mean rates in km/s/kpc on each coordinate's own support.
+    frequency_coverage, frequency_scatter : ndarray
+        Orbit by candidate by window by coordinate. Accepted fraction
+        and standard deviation divided by the absolute mean frequency.
+        Scatter requires at least two values and a nonzero mean.
     choice, valid, reason : ndarray
         Training winner (-1 if none), usable comparison and status code
         indexing reasons. Validation can veto a choice but never replace it.
@@ -50,7 +56,8 @@ class FocalScan(Measurement):
 
     Notes
     -----
-    The choice uses only the first window. Compare validation scatter at
+    The choice uses only first-window actions. Frequencies have separate
+    diagnostics and do not affect selection. Compare validation scatter at
     similar coverage. A low variance alone cannot establish an unbiased
     action or distinguish trapped and circulating orbits.
 
@@ -65,6 +72,9 @@ class FocalScan(Measurement):
         candidates: SimArray
         coverage: np.ndarray
         scatter: np.ndarray
+        mean_frequencies: SimArray
+        frequency_coverage: np.ndarray
+        frequency_scatter: np.ndarray
         choice: np.ndarray
         valid: np.ndarray
 
@@ -85,6 +95,16 @@ def _moments(data: np.ndarray, scale: np.ndarray) -> tuple[np.ndarray, np.ndarra
     squared = np.sum((data[..., ::2] - mean[None, :, ::2]) ** 2, axis=-1)
     joint = np.sqrt(np.where(usable, squared, 0.0).sum(axis=0) / denom)
     return count / len(data), joint / scale, mean
+
+
+def _frequency_moments(data: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Measure each derivative on its own support, independently of the action selection."""
+    usable = np.isfinite(data)
+    count = usable.sum(axis=0)
+    mean = np.where(usable, data, 0.0).sum(axis=0) / np.where(count > 0, count, np.nan)
+    residual = np.where(usable, data - mean, 0.0)
+    variance = (residual**2).sum(axis=0) / np.where(count > 1, count, np.nan)
+    return count / len(data), np.sqrt(variance) / np.where(mean != 0, np.abs(mean), np.nan), mean
 
 
 def _training_choice(coverage: np.ndarray, scatter: np.ndarray, minimum: float) -> tuple[np.ndarray, np.ndarray]:
@@ -134,7 +154,7 @@ def scan_focal_lengths(
     Returns
     -------
     FocalScan
-        Mean actions, fractional coverage and scatter for every candidate,
+        Mean actions and frequencies with their own coverage and scatter,
         a training choice and separate validation status for each orbit.
 
     See Also
@@ -196,6 +216,7 @@ def scan_focal_lengths(
     candidates = np.r_[np.nan, lengths]
     shape = (p.shape[1], len(candidates), 2)
     coverage, scatter, mean = np.empty(shape), np.empty(shape), np.empty((*shape, 3))
+    freq_coverage, freq_scatter, freq_mean = (np.empty_like(mean) for _ in range(3))
     for k, length in enumerate(candidates):
         a = orbital_actions(
             model,
@@ -209,6 +230,8 @@ def scan_focal_lengths(
         )
         for j, part in enumerate(np.split(np.asarray(a.actions).reshape(x.shape), 2)):
             coverage[:, k, j], scatter[:, k, j], mean[:, k, j] = _moments(part, scale)
+        for j, rates in enumerate(np.split(np.asarray(a.frequencies).reshape(x.shape), 2)):
+            freq_coverage[:, k, j], freq_scatter[:, k, j], freq_mean[:, k, j] = _frequency_moments(rates)
     choice, test = _training_choice(coverage, scatter, minimum)
     reason = np.select(
         [
@@ -225,6 +248,9 @@ def scan_focal_lengths(
         coverage=coverage,
         scatter=scatter,
         mean_actions=SimArray(mean, MOMENTUM),
+        frequency_coverage=freq_coverage,
+        frequency_scatter=freq_scatter,
+        mean_frequencies=SimArray(freq_mean, FREQUENCY),
         choice=choice,
         valid=reason == 0,
         reason=reason,

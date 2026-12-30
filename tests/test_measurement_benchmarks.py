@@ -140,6 +140,8 @@ def test_orbital_action_comparison_keeps_sampling_and_force_fit_failures_visible
             "--per-group",
             "1",
             "--confocal",
+            "--scan",
+            "--curves",
         ],
         cwd=ROOT,
         text=True,
@@ -148,6 +150,12 @@ def test_orbital_action_comparison_keeps_sampling_and_force_fit_failures_visible
     assert "incomplete_coverage" in report
     assert report.count("RMS log errors in radial and vertical force") == 2
     assert "confocal force fit" in report
+    assert "Confocal control, points" in report
+    assert "Max confocal differences" in report
+    assert report.count("Held-out frequency scatter") == 3
+    assert report.count("Ring grid, Rg count") == 3
+    assert report.count("Epicyclic squared relative residual") == 3
+    assert report.count("Energy residual over circular speed squared") == 3
 
 
 def test_frozen_control_uses_elapsed_time_and_common_inertial_axes(monkeypatch, capsys):

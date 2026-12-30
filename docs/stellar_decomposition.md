@@ -51,7 +51,7 @@ At each radius, average the potential and radial acceleration over a complete ri
 | `epsilon_local` | `jz / (R vc(R))` at the current cylindrical radius. Eccentric orbits can have a very different local value. This diagnostic can exist for an escaping star. |
 | `reason` | 0 valid, 1 outside field, 2 unbound, 3 weak automatic spin, 4 no stable matched circle, 5 ambiguous orbit. Check `reasons` and `valid` on the result. |
 
-The automatic `radii` grid uses 1024 logarithmic points clipped to the shared cylindrical coverage. Supply at least two increasing positive radii to check convergence or extend the range near escape. `nphi=64` must exceed the retained angular order. At or below twice the order, `angular_aliasing` warns that the force diagnostics may be biased. A tilted cylindrical field can require even finer sampling. Inspect `curve`, vary both resolutions, and check force convergence separately. Ratios outside ±1 are retained.
+The automatic `radii` grid starts with 1024 logarithmic points clipped to the shared cylindrical coverage. Where the mean radial force changes sign inside the model, `curve` retains all requested knots and includes [additional rings to resolve low circular momenta](actions.md#solve-for-a-guiding-radius). Recompute old measurements to apply this refinement. Supply at least two increasing positive radii to check convergence or extend the range near escape. `nphi=64` must exceed the retained angular order. At or below twice the order, `angular_aliasing` warns that the force diagnostics may be biased. A tilted cylindrical field can require even finer sampling. Inspect `curve`, vary both resolutions, and check force convergence separately. Ratios outside ±1 are retained.
 
 ## Choose an estimator
 
