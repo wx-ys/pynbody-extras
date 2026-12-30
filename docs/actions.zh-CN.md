@@ -65,6 +65,28 @@ $$
 
 $L_z$ 非零时改用 $y=\operatorname{asinh}(\tan w)$，积分时取 $dw=\operatorname{sech}y\,dy$。这能分辨靠近极点的离心势垒，避免纬度被舍入到 $\pi/2$。$L_z$ 恰为零时保留纬度并在穿轴点折回。固定其他初始坐标，避开过渡区，从两侧趋近零角动量时，箱轨道满足 $\Omega_\phi\to\operatorname{sgn}(L_z)\Omega_R/2$，径向作用量的一阶减少量为 $|L_z|/2$。环轨道满足 $\Omega_\phi\to\operatorname{sgn}(L_z)\Omega_z$，垂直作用量的一阶减少量为 $|L_z|$。
 
+### 改变求积节点时保持势场不变
+
+同一位置的势不能随同批查询的其他点改变。快速多极法可为多个目标点共用一个局部展开（[Dehnen 2014](https://arxiv.org/abs/1405.2255)）。增加一颗恒星或加倍求积阶数可能使展开中心移动，进而改变原位置的势。仅收紧受力误差上限无法保证势值相同。
+
+使用已构建的[粒子势场](../pynbodyext/gravity/README.zh-CN.md)时，可设 `block_size=1` 让每个目标点独立求值，或用 `theta=0` 打开各级节点。两种方式都可能增加耗时。作用量求积会拒绝声明 `batch_dependent=True` 的函数。下例需要原生扩展，用一个点质量核对独立球对称求积和开普勒解析解。
+
+```python
+import numpy as np
+from pynbodyext import properties as p
+
+field = p.particle_field(
+    [[0, 0, 0]], [1e11], method="fmm", block_size=1, threads=1,
+)
+x, v = [5, 0, 1.1], [18, 135, 18]
+numerical = p.orbital_actions(field, x, v, method="spherical")
+exact = p.orbital_actions(p.isochrone_potential(1e11, 0), x, v)
+assert numerical.valid[0]
+np.testing.assert_allclose(numerical.actions, exact.actions, rtol=1e-8)
+```
+
+仍需检验整个轨道范围的对称性与光滑性。普通粒子快照和周期镜像都可能破坏这些条件。研究盘时可拟合对称参考势，若只需要导引半径，也可用中面 `RotationCurve`。单条旋转曲线不能提供三维轨道能量。
+
 ### 独立检查精确扁平势
 
 对每个分量取 $U^2=x^2+a^2$、$V^2=b^2+\Delta^2\sin^2w$。各分量的度量因子 $U^2-V^2=W$ 相同，且 $W\Phi=-\sum GM(U-V)$。精确算法用这些单变量函数的差商求解。接近焦轴时，径向与纬向截面使用同一个分离常数，符号相反。若各项几乎完全相消且离心势垒很弱，只将这个常数用给定相点和 50 位十进制精度重算。这样能减少运算中的消减误差，无法恢复实测位置、速度或参考轴已丢失的精度。

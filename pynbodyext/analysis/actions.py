@@ -171,6 +171,11 @@ def _plan(model: Any, method: str, focal: float | None, frame: np.ndarray, avera
     if callable(model):
         if method in ("auto", "isochrone") or average:
             raise ValueError("An external field requires an explicit symmetry method without symmetrize.")
+        if getattr(model, "batch_dependent", False) is True:
+            raise ValueError(
+                "Action quadrature requires a field independent of the query batch. "
+                "For particle_field with FMM use block_size=1 or theta=0."
+            )
         return _Plan(
             method,
             method in ("spherical", "cylindrical"),
@@ -477,7 +482,10 @@ def orbital_actions(
     reflected radial (box) or latitude (loop) limit away from the
     separatrix. The azimuthal phase and derivative remain undefined.
     A finite grid limits both turning points and separation checks.
-    External fields must obey the declared symmetry throughout the orbit.
+    External fields must obey the declared symmetry throughout the orbit
+    and return the same value when other quadrature nodes change. A callable
+    marked batch_dependent=True is rejected. For a prepared FMM field use
+    block_size=1 or theta=0, then check symmetry and spatial accuracy.
     They need no specified potential zero and are tested for bounded motion
     by the turning points. Numerical convergence cannot rule out trapping.
 

@@ -7,6 +7,7 @@ import sys
 import numpy as np
 import pynbody
 import pytest
+from native_helpers import require_native
 from pynbody.array import SimArray
 from stellar_helpers import field, tracers
 
@@ -91,6 +92,52 @@ def test_guide_from_bound_rotation_curve_and_limits():
         p.GuidingCentre(source=curve, radii=[0, 1])
     with pytest.raises(ValueError):
         p.FitOrbitActions(source=curve, toy=2)
+
+
+@pytest.mark.parametrize("options", [{"theta": 0.2}, {"block_size": 8, "atol": 1e-7}])
+def test_action_integral_rejects_shared_receiver_expansions(options):
+    require_native()
+    field = p.particle_field([[0, 0, 0]], [1e11], method="fmm", threads=1, **options)
+    # Changing order or taking just one star changes the other targets of the same field query.
+    with pytest.raises(ValueError, match="block_size=1"):
+        p.orbital_actions(field, [5, 0, 1.1], [18, 135, 18], method="spherical", order=32, rtol=1e-4)
+
+
+@pytest.mark.parametrize(
+    "method,options", [("direct", {}), ("tree", {}), ("fmm", {"theta": 0}), ("fmm", {"block_size": 1})]
+)
+def test_fixed_particle_queries_recover_kepler_phases_in_batches(method, options):
+    require_native()
+    x = np.array([[3, 0, 0.4], [5, 0, 1.1], [7, 0, 0.7]])
+    v = np.array([[12, -220, 32], [18, 135, 18], [12, -19, 2]])
+    field = p.particle_field([[0, 0, 0]], [1e11], method=method, threads=1, **options)
+    expected = p.orbital_actions(p.isochrone_potential(1e11, 0), x, v)
+    many = p.orbital_actions(field, x, v, method="spherical")
+    one = p.orbital_actions(field, x[-1], v[-1], method="spherical")
+    assert many.valid.all() and one.valid.all()
+    for name in ("actions", "angles", "frequencies"):
+        np.testing.assert_allclose(many[name], expected[name], rtol=1e-8, atol=1e-9)
+        np.testing.assert_allclose(one[name], many[name][-1:], rtol=1e-9, atol=1e-9)
+
+
+def test_midplane_solver_survives_guiding_recipe_replay():
+    require_native()
+    sim = pynbody.new(dm=1)
+    sim["pos"] = SimArray(np.zeros((1, 3)), "kpc")
+    sim["mass"] = SimArray([1e11], "Msol")
+    rings = Bin1D("rxy", edges=[0, 2, 4, 6, 8, 10])
+    curve = p.RotationCurve(rings, method="midplane", solver="fmm", theta=0, multipole_order=5, threads=1)
+    x = np.outer([3, 5, 7], [1.0, 0, 0])
+    acc = np.asarray(p.isochrone_potential(1e11, 0).acceleration(x))
+    signs = np.array([-1, 1, -1])
+    v = np.outer(signs * np.sqrt(-x[:, 0] * acc[:, 0]), [0, 1.0, 0])
+    plan = p.GuidingCentre(x, v, source=curve)
+    restored = CalculatorBase.from_key(plan.signature_key)
+    assert restored.signature_key == plan.signature_key
+    guide = restored(sim)
+    assert guide.valid.all() and not guide.circularity_valid.any()
+    np.testing.assert_allclose(guide.guiding_radius, x[:, 0], rtol=1e-12)
+    np.testing.assert_allclose(guide.epsilon_local, signs, rtol=1e-12)
 
 
 def test_example_phase_tracks_the_pattern_once_and_respects_degeneracies():

@@ -20,6 +20,7 @@ from pynbodyext.kernels import _cylindrical, _scf
 from pynbodyext.kernels._orbit_units import ACCELERATION, ENERGY, GRAVITY, Field, physical, vectors
 from pynbodyext.kernels.expansion import matched_scale
 from pynbodyext.kernels.field_diagnostics import DENSITY, TIDAL, derivatives, inside_sample
+from pynbodyext.kernels.gravity_options import FMM
 from pynbodyext.kernels.weighted_quantiles import weighted_percentiles
 from pynbodyext.products._potential import read_model, write_model
 from pynbodyext.util._integers import as_integer
@@ -779,6 +780,8 @@ def particle_field(
     as the time step. The default mesh gradient retains pair antisymmetry.
     Orbit libraries identify the physical sources and solver configuration
     automatically. For batch-independent FMM probes use block_size=1.
+    The returned field flags a possible dependence on the other targets
+    with batch_dependent. Action integrals require independent probes.
 
     Examples
     --------
@@ -802,6 +805,12 @@ class _ParticleField:
 
     def __call__(self, targets: Any) -> tuple[SimArray, SimArray]:
         return PotentialModel._evaluate(self._evaluate, targets)
+
+    @property
+    def batch_dependent(self) -> bool:
+        """Can other probes change the local expansion used at this point?"""
+        field = self._field
+        return bool(field.method in FMM and field.theta > 0 and field.block_size != 1)
 
     @cached_property
     def identity(self) -> tuple[Any, ...]:

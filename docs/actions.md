@@ -65,6 +65,28 @@ For the [Kuzmin & Kutuzov (1962)](https://eprints.iliauni.edu.ge/8712/) family, 
 
 For nonzero $L_z$ integrate in $y=\operatorname{asinh}(\tan w)$, with $dw=\operatorname{sech} y\,dy$. Near the pole, rounding a latitude to $\pi/2$ would erase the centrifugal barrier. The transformed coordinate resolves that barrier directly. At exactly zero $L_z$ keep the latitude and reflect at the crossing. The one-sided limits differ. A box has $\Omega_\phi\to\operatorname{sgn}(L_z)\Omega_R/2$ and loses $|L_z|/2$ of radial action to first order. A loop has $\Omega_\phi\to\operatorname{sgn}(L_z)\Omega_z$ and loses $|L_z|$ of vertical action. These limits apply away from the transition, holding the other initial coordinates fixed.
 
+### Keep the field fixed when changing quadrature nodes
+
+A potential at a given point must be independent of the other points in the query. The fast multipole method can share a local expansion among several targets ([Dehnen 2014](https://arxiv.org/abs/1405.2255)). Adding a star or doubling the quadrature order can move the expansion centre and change the answer at an existing point. A small force tolerance alone gives no guarantee of identical potentials.
+
+For prepared [particle fields](../pynbodyext/gravity/README.md), use `block_size=1` to evaluate each target independently or `theta=0` to open the cells. Both can cost more. Action quadrature rejects a callable that declares `batch_dependent=True`. The native example below uses one point mass to check the independent spherical integral against the Kepler solution.
+
+```python
+import numpy as np
+from pynbodyext import properties as p
+
+field = p.particle_field(
+    [[0, 0, 0]], [1e11], method="fmm", block_size=1, threads=1,
+)
+x, v = [5, 0, 1.1], [18, 135, 18]
+numerical = p.orbital_actions(field, x, v, method="spherical")
+exact = p.orbital_actions(p.isochrone_potential(1e11, 0), x, v)
+assert numerical.valid[0]
+np.testing.assert_allclose(numerical.actions, exact.actions, rtol=1e-8)
+```
+
+Test symmetry and smoothness over the full orbital range. General particle snapshots and periodic images can violate these assumptions. For a disc, fit a symmetric reference or use a midplane `RotationCurve` for guiding radii alone. A curve cannot supply the three-dimensional energy.
+
 ### Check the exact oblate limit
 
 For each component set $U^2=x^2+a^2$ and $V^2=b^2+\Delta^2\sin^2w$. Then $U^2-V^2=W$ is the common metric and $W\Phi=-\sum GM(U-V)$. The exact solver uses divided differences of these single-coordinate terms. Near the focal line the radial and latitude cuts use opposite signs of one separation constant. If its terms nearly cancel and the centrifugal barrier is weak, the solver evaluates this constant alone with 50 decimal digits from the supplied phase point. This protects arithmetic on the given coordinates. It cannot restore lost precision in a measured position, velocity or pole.
