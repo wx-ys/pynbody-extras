@@ -68,14 +68,14 @@ def test_snapshot_joint_results_use_one_cosmological_context():
     s.properties.update(a=0.5, h=0.25)
     s["pos"] = SimArray([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]], "kpc a h^-1")
     s["mass"] = SimArray([2.0, 1.0], "Msol")
-    settings = dict(
-        method="direct",
-        kernel=KernelKind.Plummer,
-        softening=SimArray(0.1, "kpc"),
-        target_softening=SimArray([4.0], "kpc"),
-        source_indices=[1],
-        box_size=SimArray(20.0, "kpc"),
-    )
+    settings = {
+        "method": "direct",
+        "kernel": KernelKind.Plummer,
+        "softening": SimArray(0.1, "kpc"),
+        "target_softening": SimArray([4.0], "kpc"),
+        "source_indices": [1],
+        "box_size": SimArray(20.0, "kpc"),
+    }
     x = SimArray([[2.0, 0.0, 0.0]], "kpc")
     out = calculate_gravity(s, x, quantities=ALL, **settings)
     assert out.diagnostics["box_size"] == 10
@@ -89,12 +89,12 @@ def test_snapshot_joint_results_use_one_cosmological_context():
 @pytest.mark.parametrize(
     "kwargs",
     [
-        dict(block_size=0),
-        dict(threads=True),
-        dict(threads=-1),
-        dict(multipole_order=6),
-        dict(theta=np.nan),
-        dict(leaf_capacity=0),
+        {"block_size": 0},
+        {"threads": True},
+        {"threads": -1},
+        {"multipole_order": 6},
+        {"theta": np.nan},
+        {"leaf_capacity": 0},
     ],
 )
 def test_invalid_solver_configuration(kwargs):

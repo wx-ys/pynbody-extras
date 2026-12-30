@@ -392,3 +392,23 @@
   tests/test_gravity_benchmarks.py.
 - Env: fixed seeds. Worker peak includes the interpreter and input data.
   The cost of building reference samples is outside solver timings.
+
+## 2026-12-30 — Codex, unitful solver options
+
+- State: in-progress
+- Done: route scalar unit strings and units through the shared scalar
+  converter at the snapshot epoch. Convert both the patch centre and
+  width into the physical orbit frame. Apply literal formatting to
+  new tests without changing their arguments.
+- Next: run the whole solver group on the locked build. Verify the
+  example, bilingual guides and cost measurements.
+- Commands: 96 focused tests passed. Ruff passed on the new gravity
+  tests and both adapter modules.
+- Failing test: the orbit callback rejected a width supplied in pc
+  and the snapshot solver treated a scalar unit string as raw data.
+  Added a cross-check at a nontrivial scale factor and Hubble parameter
+  and a comparison of snapshot and orbit fields on the same patch.
+- Blockers: human review pending.
+- Files: gravity/pyn_gravity.py, analysis/potential.py, adapter tests,
+  new numerical tests and both specifications.
+- Env: Windows, Python 3.11, single worker for the two comparisons.

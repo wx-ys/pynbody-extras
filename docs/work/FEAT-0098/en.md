@@ -27,6 +27,8 @@ A prepared snapshot field must retain the original sources, units and
 conversion context. Do not silently drop a mask or an imaginary part.
 Joint direct evaluation must preserve pair laws and the individual sums’
 accumulation order. Treat explicit worker counts as upper limits.
+Convert local patch geometry at both the snapshot and orbit boundaries.
+Support the existing unit-string convention for scalar lengths.
 
 ## Non-goals
 

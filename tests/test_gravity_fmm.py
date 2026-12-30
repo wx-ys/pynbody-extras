@@ -56,7 +56,7 @@ def test_multipole_order_convergence_and_pair_symmetry(law):
 @pytest.mark.parametrize(("method", "reference"), [("fmm", "direct"), ("fmmpm", "p3m"), ("fmm_ewald", "ewald")])
 def test_force_open_reproduces_particle_pairs_and_softening_floors(method, reference):
     g = _cloud(95)
-    options = {} if reference == "direct" else dict(box_size=1.0)
+    options = {} if reference == "direct" else {"box_size": 1.0}
     if reference == "p3m":
         options["mesh"] = 32
     f = g.prepare(method, theta=0.0, threads=2, **options)
@@ -66,7 +66,7 @@ def test_force_open_reproduces_particle_pairs_and_softening_floors(method, refer
     points[-2:] += [[1.0, 0.001, 0], [0.002, 0, 0]]
     for kwargs in (
         {},
-        dict(positions=points, source_indices=rows, target_softening=np.linspace(0, 0.023, len(points))),
+        {"positions": points, "source_indices": rows, "target_softening": np.linspace(0, 0.023, len(points))},
     ):
         r = f.evaluate(quantities=ALL, **kwargs)
         expected = check.evaluate(quantities=ALL, **kwargs)
@@ -78,7 +78,7 @@ def test_force_open_reproduces_particle_pairs_and_softening_floors(method, refer
 
 def test_adaptive_fmm_reduces_error_and_is_thread_reproducible():
     g = _cloud()
-    opts = dict(method="fmm", theta=0.8, multipole_order=5, quantities=ALL)
+    opts = {"method": "fmm", "theta": 0.8, "multipole_order": 5, "quantities": ALL}
     ref = g.solve(method="direct", quantities=ALL)
     geo = g.solve(threads=1, **opts)
     tight = g.solve(threads=1, rtol=0.0001, **opts)
@@ -98,7 +98,7 @@ def test_adaptive_fmm_reduces_error_and_is_thread_reproducible():
 @pytest.mark.parametrize(("method", "reference"), [("fmmpm", "p3m"), ("fmm_ewald", "ewald")])
 def test_periodic_far_interactions_compare_with_same_split(method, reference):
     g = _cloud(721)
-    options = dict(box_size=1, threads=3, quantities=ALL)
+    options = {"box_size": 1, "threads": 3, "quantities": ALL}
     if reference == "p3m":
         options["mesh"] = 32
     result = g.solve(method=method, theta=0.45, multipole_order=5, **options)
@@ -203,7 +203,14 @@ def test_bounded_acceptance_sums_disjoint_source_budgets(law):
     h = None if law == KernelKind.No else 0.007
     g = Gravity(x, m, h, law, leaf_capacity=6)
     for atol, rtol in [(1e-5, 0.0), (1e-8, 0.002)]:
-        opts = dict(method="fmm", theta=0.85, multipole_order=5, error_policy="bounded", atol=atol, rtol=rtol)
+        opts = {
+            "method": "fmm",
+            "theta": 0.85,
+            "multipole_order": 5,
+            "error_policy": "bounded",
+            "atol": atol,
+            "rtol": rtol,
+        }
         for query in (None, np.vstack([np.zeros((1, 3)), x[:112] + [0.1, 0.1, 0.03]])):
             actual = g.solve(query, threads=3, **opts)
             ref = g.solve(query, method="direct", threads=1)

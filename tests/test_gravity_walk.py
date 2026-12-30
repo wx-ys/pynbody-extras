@@ -34,7 +34,10 @@ def test_open_tree_agrees_with_pair_sum_for_wrapped_charts(method, reference, la
     rows = np.array([45, 1, 13, 1, -1])
     points = x[rows].copy()
     points[-1] += [0.009, 0, -2]
-    for query in ({}, dict(positions=points, source_indices=rows, target_softening=None if h is None else h[rows])):
+    for query in (
+        {},
+        {"positions": points, "source_indices": rows, "target_softening": None if h is None else h[rows]},
+    ):
         actual = walk.evaluate(quantities=ALL, **query)
         ref = check.evaluate(quantities=ALL, **query)
         assert actual.diagnostics["m2p"] == 0
@@ -55,7 +58,7 @@ def _cloud(law=KernelKind.No):
 @pytest.mark.parametrize("law", list(KernelKind))
 def test_far_cells_use_screened_derivatives_and_converge(method, reference, law):
     g = _cloud(law)
-    options = dict(box_size=1, threads=2)
+    options = {"box_size": 1, "threads": 2}
     if reference == "p3m":
         options.update(mesh=40, assignment="pcs")
     p = np.array([[0.04, 0.413, 0.55], [0.035, 0.384, 0.517], [0.932, 0.442, 0.499]])
@@ -93,7 +96,7 @@ def test_treepm_reuses_the_source_tree_and_reports_local_counts():
     rng = np.random.default_rng(916)
     x = rng.random((1024, 3))
     g = Gravity(x, np.ones(len(x)), leaf_capacity=4)
-    constructor = dict(box_size=1, mesh=32, theta=0.42)
+    constructor = {"box_size": 1, "mesh": 32, "theta": 0.42}
     field = g.prepare("treepm", threads=2, **constructor)
     assert field.backend.hierarchy.tree is g.tree
     once = field.evaluate()

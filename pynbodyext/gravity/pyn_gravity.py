@@ -8,7 +8,7 @@ from pynbody import units
 from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
-from pynbodyext.util.arrays import array_unit_source, scaled_values
+from pynbodyext.util.arrays import array_unit_source, scalar_in_units, scaled_values
 
 from ._solver import GravityField, GravityResult, MeshRefinement
 from .base import Gravity, KernelKind, TreeOptions
@@ -28,9 +28,11 @@ class _Units:
         if np.ma.is_masked(values):
             raise ValueError("Gravity arguments cannot contain masked values.")
         source = array_unit_source(values)
+        target = self.gm / self.length**2 if acceleration else self.length
+        if isinstance(source, str) or units.is_unit(source):
+            return scalar_in_units(source, target, "atol" if acceleration else "length", **self.context)
         if not isinstance(source, SimArray) and not units.has_unit(source):
             return source
-        target = self.gm / self.length**2 if acceleration else self.length
         context = {**source.conversion_context(), **self.context}
         converted = scaled_values(np.asarray(source), source.units.ratio(target, **context))
         if converted.ndim and acceleration:
@@ -72,7 +74,7 @@ class _Units:
 def _prepare_gravity(
     sim: SimSnap,
     positions: NDArray[np.float64] | SimArray | None,
-    softening: NDArray[np.float64] | SimArray | float | None,
+    softening: NDArray[np.float64] | SimArray | str | float | None,
     kernel: KernelKind,
     options: dict[str, Any],
     *,
@@ -161,7 +163,7 @@ def _snapshot_field(
 
 def prepare_gravity(
     sim: SimSnap,
-    softening: NDArray[np.float64] | SimArray | float | None = None,
+    softening: NDArray[np.float64] | SimArray | str | float | None = None,
     method: str = "tree",
     threads: int = 0,
     *,
@@ -174,8 +176,9 @@ def prepare_gravity(
     ----------
     sim : SimSnap
         Source positions, masses and conversion context.
-    softening : float or array-like, optional
-        Source lengths in snapshot coordinates or a length SimArray.
+    softening : float, unit string or array-like, optional
+        Source lengths in snapshot coordinates, a common length such as
+        "50 pc", or a length SimArray.
     method : str, optional
         Solver for the fixed field, defaulting to the isolated tree.
     threads : int, optional
@@ -215,7 +218,7 @@ def prepare_gravity(
 def calculate_gravity(
     sim: SimSnap,
     positions: NDArray[np.float64] | SimArray | None = None,
-    softening: NDArray[np.float64] | SimArray | float | None = None,
+    softening: NDArray[np.float64] | SimArray | str | float | None = None,
     method: str = "tree",
     threads: int = 0,
     *,
@@ -234,7 +237,7 @@ def calculate_gravity(
         context on this snapshot.
     positions : array-like, optional
         External coordinates (M, 3). Omit to evaluate the source particles.
-    softening : float or array-like, optional
+    softening : float, unit string or array-like, optional
         Common or per-source lengths. Select the matching kernel explicitly.
     method : str, optional
         Numerical solver. The default is the isolated tree.
@@ -283,7 +286,7 @@ def calculate_gravity(
 def calculate_potential(
     sim: SimSnap,
     positions: NDArray[np.float64] | SimArray | None = None,
-    softening: NDArray[np.float64] | SimArray | float | None = None,
+    softening: NDArray[np.float64] | SimArray | str | float | None = None,
     method: str = "tree",
     threads: int = 0,
     *,
@@ -299,7 +302,7 @@ def calculate_potential(
     positions : NDArray[np.float64] | SimArray | None, optional
         Target positions (M, 3). If None, computes at particle positions.
         If a SimArray is provided, it is converted to ``sim["pos"].units``.
-    softening : float | array (N,) | SimArray | None, optional
+    softening : float | str | array (N,) | SimArray | None, optional
         Softening length(s). Scalars apply a uniform softening; arrays are
         per-particle softenings. If a SimArray is provided, it is converted
         to ``sim["pos"].units`` before passing to the backend.
@@ -367,7 +370,7 @@ def calculate_potential(
 def calculate_acceleration(
     sim: SimSnap,
     positions: NDArray[np.float64] | SimArray | None = None,
-    softening: NDArray[np.float64] | SimArray | float | None = None,
+    softening: NDArray[np.float64] | SimArray | str | float | None = None,
     method: str = "tree",
     threads: int = 0,
     *,
@@ -383,7 +386,7 @@ def calculate_acceleration(
     positions : NDArray[np.float64] | SimArray | None, optional
         Target positions (M, 3). If None, computes at particle positions.
         If a SimArray is provided, it is converted to ``sim["pos"].units``.
-    softening : float | array (N,) | SimArray | None, optional
+    softening : float | str | array (N,) | SimArray | None, optional
         Softening length(s). Scalars apply a uniform softening; arrays are
         per-particle softenings. If a SimArray is provided, it is converted
         to ``sim["pos"].units`` before passing to the backend.

@@ -10,7 +10,7 @@ from pynbody.array import SimArray
 require_native()
 
 from pynbodyext.calculate import Bin1D, CalculatorBase, ValueCodec
-from pynbodyext.gravity import Gravity, KernelKind
+from pynbodyext.gravity import Gravity, KernelKind, MeshRefinement, prepare_gravity
 from pynbodyext.properties import (
     CylindricalExpansion,
     GravitationalTorque,
@@ -44,15 +44,15 @@ def _replay(node):
 def test_torque_reports_the_correct_periodic_reference_and_chart(method):
     s = _snapshot(53)
     mesh = method in ("pm", "p3m", "treepm", "fmmpm")
-    options = dict(
-        method=method,
-        threads=2,
-        box_size="10000 pc",
-        check=5,
-        kernel="spline",
-        softening="140 pc" if method != "pm" else 0.0,
-        theta=0.0,
-    )
+    options = {
+        "method": method,
+        "threads": 2,
+        "box_size": "10000 pc",
+        "check": 5,
+        "kernel": "spline",
+        "softening": "140 pc" if method != "pm" else 0.0,
+        "theta": 0.0,
+    }
     if mesh:
         options.update(mesh=36, assignment="pcs", interlace=True)
     node = GravitationalTorque(["dm"], **options)
@@ -97,7 +97,7 @@ def test_compact_selection_still_receives_the_requested_images():
 
 def test_self_torque_and_isolated_energy_replay_the_selected_fmm():
     s = _snapshot(321)
-    options = dict(method="fmm", multipole_order=5, theta=0.3, softening="120 pc", threads=1)
+    options = {"method": "fmm", "multipole_order": 5, "theta": 0.3, "softening": "120 pc", "threads": 1}
     torque = _replay(GravitationalTorque(**options))(s)
     assert torque.solver_info["dm"]["symmetric_walk"]
     codec = ValueCodec(portable_only=True)
@@ -119,7 +119,14 @@ def test_radial_query_and_rotation_recipe_use_identical_particle_options():
     s = _snapshot()
     s["pos"][:] *= 0.05
     rings = Bin1D("rxy", edges=[1, 2, 3, 4])
-    kwargs = dict(method="midplane", softening="100 pc", solver="fmm", theta=0.35, multipole_order=5, threads=1)
+    kwargs = {
+        "method": "midplane",
+        "softening": "100 pc",
+        "solver": "fmm",
+        "theta": 0.35,
+        "multipole_order": 5,
+        "threads": 1,
+    }
     calc = _replay(RotationCurve(rings, **kwargs))
     direct = RotationCurve(rings, method="midplane", softening=0.1)
     assert calc.signature_key != direct.signature_key
@@ -165,7 +172,7 @@ def test_prepared_particle_fields_survive_source_edits_and_integrate_orbits():
 
 def test_cylindrical_sampling_metadata_and_old_archives(tmp_path):
     s = _snapshot(32)
-    kwargs = dict(radii=[0, 1, 2, 3], heights=[-1, 0, 0.5, 1], softening=0.2, mmax=2, nphi=8, threads=1)
+    kwargs = {"radii": [0, 1, 2, 3], "heights": [-1, 0, 0.5, 1], "softening": 0.2, "mmax": 2, "nphi": 8, "threads": 1}
     node = _replay(CylindricalExpansion(**kwargs, method="fmm", theta=0.0, multipole_order=5))
     default = CylindricalExpansion(**kwargs)
     assert node.signature_key != default.signature_key
@@ -183,3 +190,34 @@ def test_cylindrical_sampling_metadata_and_old_archives(tmp_path):
     np.testing.assert_array_equal(PotentialModel.load(legacy).potential(q), saved.potential(q))
     with pytest.raises(ValueError, match="method"):
         CylindricalExpansion(**kwargs, method="pm")
+
+
+def test_refinement_geometry_has_the_same_physical_frame_as_the_orbit_and_snapshot():
+    s = _snapshot(64)
+    s["pos"][:] = 1 + np.asarray(s["pos"]) / 10
+    q = SimArray([[1250.0, 1200.0, 1540.0], [2160.0, 1650.0, 500.0]], "pc")
+    raw = MeshRefinement([1.0, 1.0, 1.0], width=4.0, mesh=40)
+    converted = MeshRefinement(SimArray([1000.0, 1000.0, 1000.0], "pc"), width=SimArray(4000.0, "pc"), mesh=40)
+    opts = {"method": "p3m", "box_size": "10000 pc", "softening": "50 pc", "mesh": 32, "threads": 1}
+    expected = particle_field(s, refinement=raw, **opts)(q)
+    actual = particle_field(s, refinement=converted, **opts)(q)
+    for ref, value in zip(expected, actual, strict=True):
+        np.testing.assert_allclose(ref, value, rtol=2.0e-13)
+    snapshot = prepare_gravity(s, refinement=converted, kernel=KernelKind.Plummer, **opts).evaluate(q)
+    np.testing.assert_allclose(np.asarray(snapshot.potential), np.asarray(expected[0]), rtol=2.0e-12)
+    physical_acceleration = expected[1].in_units(snapshot.acceleration.units)
+    np.testing.assert_allclose(np.asarray(snapshot.acceleration), np.asarray(physical_acceleration), rtol=2.0e-12)
+    assert snapshot.diagnostics["refinement_centre"] == (1.0, 1.0, 1.0)
+    assert snapshot.diagnostics["refinement_width"] == 4.0
+
+
+def test_string_lengths_convert_to_comoving_native_positions():
+    s = _snapshot(10)
+    s["pos"].units = "kpc a h^-1"
+    s.properties.update(a=0.5, h=0.25)
+    opts = {"kernel": KernelKind.Plummer, "method": "ewald", "threads": 1}
+    q = SimArray([[1700.0, 10.0, 0.0]], "pc")
+    r = prepare_gravity(s, softening="500 pc", box_size="20 kpc", split_scale="1.5 kpc", **opts).evaluate(q)
+    ref = prepare_gravity(s, softening=0.25, box_size=10.0, split_scale=0.75, **opts).evaluate(q)
+    np.testing.assert_allclose(r.acceleration, ref.acceleration, rtol=5e-13)
+    np.testing.assert_allclose(r.potential, ref.potential, rtol=5e-13)

@@ -45,7 +45,7 @@ def test_mixed_mass_seams_exclusion_and_split_invariance(kernel):
     m = np.geomspace(1, 1e-4, len(x))
     h = None if kernel == KernelKind.No else rng.uniform(0.01, 0.12, len(m))
     g = Gravity(x, m, h, kernel)
-    settings = dict(method="ewald", box_size=1)
+    settings = {"method": "ewald", "box_size": 1}
     ref = g.solve(**settings, split_scale=0.09, quantities=ALL)
     other = g.prepare(**settings, split_scale=0.15, block_size=4, threads=2)
     rows = np.arange(len(m))[::-1]

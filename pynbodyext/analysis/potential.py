@@ -432,7 +432,19 @@ def _fixed_field(
         options["origin"] = physical(options["origin"], "kpc", "origin", context)
     if options.get("atol") is not None:
         options["atol"] = scalar_in_units(options["atol"], ACCELERATION, "atol", **context) / GRAVITY
-    field = _particle_solver(xyz, mass, eps, kernel).prepare(method, threads=threads, **options)
+    solver = _particle_solver(xyz, mass, eps, kernel)
+    patch = options.get("refinement")
+    if patch is not None:
+        from pynbodyext.gravity import MeshRefinement
+
+        if not isinstance(patch, MeshRefinement):
+            raise TypeError("refinement must be a MeshRefinement.")
+        options["refinement"] = MeshRefinement(
+            physical(patch.centre, "kpc", "refinement centre", context),
+            scalar_in_units(patch.width, "kpc", "refinement width", **context),
+            patch.mesh,
+        )
+    field = solver.prepare(method, threads=threads, **options)
 
     def evaluate(points: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         values = field.evaluate(points)

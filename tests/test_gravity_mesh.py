@@ -89,7 +89,7 @@ def test_periodic_mesh_reuse_linear_components_momentum_and_chunking(monkeypatch
     x = rng.random((240, 3))
     m = rng.uniform(0.2, 1, len(x))
     p = rng.random((33, 3))
-    opts = dict(method="pm", mesh=18, assignment="tsc", interlace=True, box_size=1)
+    opts = {"method": "pm", "mesh": 18, "assignment": "tsc", "interlace": True, "box_size": 1}
     g = Gravity(x, m)
     field = g.prepare(**opts, block_size=9)
     parts = [Gravity(x[c::2], m[c::2]).prepare(**opts) for c in range(2)]
@@ -129,13 +129,13 @@ def test_mesh_configuration_and_memory_checks_precede_allocations():
     with pytest.raises(MemoryError, match="max_mesh_bytes"):
         g.prepare("pm", mesh=1024, box_size=1, max_mesh_bytes=2**25)
     for kwargs in (
-        dict(mesh=True),
-        dict(mesh=1),
-        dict(assignment="sph"),
-        dict(gradient="bad"),
-        dict(poisson="bad"),
-        dict(interlace="yes"),
-        dict(fft_workers=0),
+        {"mesh": True},
+        {"mesh": 1},
+        {"assignment": "sph"},
+        {"gradient": "bad"},
+        {"poisson": "bad"},
+        {"interlace": "yes"},
+        {"fft_workers": 0},
     ):
         with pytest.raises(ValueError):
             g.prepare("pm", box_size=1, **kwargs)
