@@ -126,6 +126,8 @@ Compare `fit.max_phase_step` for the observed harmonics with `fit.toy_phase_step
 
 An alternative is to iterate on invariant tori and interpolate between them. [Binney, Wright & Vasiliev (2026 revision)](https://arxiv.org/abs/2512.06512) discuss improvements for highly eccentric and nearly circular orbits. The fit above estimates frequencies and actions along a sampled orbit. It cannot generate arbitrary phase points given the actions.
 
+Exact action–angle coordinates also preserve Poisson brackets. For $X=(\mathbf q,\mathbf v)$ and $Y=(\boldsymbol\theta,\mathbf J)$ per unit mass, the Jacobian $D=\partial Y/\partial X$ must satisfy $DSD^{\mathsf T}=S$ with $S$ the canonical symplectic matrix. A [finite-difference check](../tests/test_action_angles.py) perturbs all six inputs and wraps angle differences. Use several step sizes away from singular charts. A local approximation can remain nearly constant along one orbit while failing this test across neighbouring trajectories, especially when the focal length varies between evaluations.
+
 ### When the strongest line is a harmonic
 
 In a spherical field let $i$ be the inclination and $\psi$ the in-plane angle from the node. Then $R^2=r^2(1-\sin^2 i\,\sin^2\psi)$. Even a circular tilted orbit has two cylindrical minima per revolution. In this nearly circular example the largest line of $R$ is $2\Omega_z$.
