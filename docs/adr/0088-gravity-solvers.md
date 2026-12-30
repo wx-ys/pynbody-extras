@@ -12,6 +12,12 @@ default tree and each opt-in configuration separate. Never cache by mutable
 array identity. Keep solver state out of recipes and record the physical
 parameters, accuracy choices and method in measurements.
 
+Put the [data contract](../../pynbodyext/gravity/_contract.py) below the
+dispatcher. Keep [radial filters and means](../../pynbodyext/gravity/_screening.py)
+independent of the reciprocal sum, parent grid and optional patch. Let the
+existing source owner construct a weighted subset. A refinement can then
+share the same pair kernels without importing the dispatcher or parent.
+
 Share the native octree, moment translations, direct particle accumulators,
 borrowed input validation and thread scope from [ADR-038](0038-native-array-ownership.md)
 and [ADR-075](0075-angular-momentum.md). The Python layer selects a Green

@@ -385,6 +385,12 @@ def particle_field(
         For targets (..., 3) in kpc return potential in (km/s)² and
         acceleration in (km/s)²/kpc.
 
+    See Also
+    --------
+    direct_field : Check the isolated force on a small reference sample.
+    fit_potential : Fit a smooth representation of the same mass selection.
+    integrate_orbit : Follow a test particle in the prepared field.
+
     Notes
     -----
     The native solver copies the sources once. Target points never exclude

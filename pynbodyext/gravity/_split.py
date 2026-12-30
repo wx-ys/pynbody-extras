@@ -1,88 +1,21 @@
-"""Gaussian force splitting and matching of the regular periodic self field."""
+"""One periodic long field and its matching short-range solver."""
 
 from __future__ import annotations
 
-from math import erfc, pi, sqrt
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
-from scipy import fft
-from scipy.integrate import quad
 
 from pynbodyext import _native
 
-from ._ewald import Background, _integral
 from ._mesh import Mesh
+from ._screening import Background, long_self, neighbours, tail_mean
 from ._validation import integer, scalar
 
 if TYPE_CHECKING:
+    from ._contract import MeshRefinement, Targets
     from ._hierarchy import Hierarchy
-    from ._solver import MeshRefinement, Targets
     from .base import Gravity
-
-
-def _long_self(box: float, alpha: float, h: float) -> tuple[float, float]:
-    """Exact continuous reciprocal sum at zero separation, including curvature.
-
-    The coefficient of x^s in (sum_n x^(n²))³ counts all signed vectors
-    of squared radius s. Compute the multiplicities once with a padded
-    polynomial cube. Cubic symmetry makes each diagonal one third of the trace.
-    """
-    scale = (pi / (alpha * box)) ** 2
-    radius = int(np.ceil(np.sqrt(42 / scale)))
-    axis = np.bincount(np.arange(-radius, radius + 1) ** 2)
-    size = fft.next_fast_len(3 * radius**2 + 1)
-    counts = np.rint(fft.irfft(fft.rfft(axis, size) ** 3, size))[1 : radius**2 + 1]
-    shells = np.arange(1, len(counts) + 1)
-    factor = -pi / (alpha**2 * box**3)
-    coeff = factor * counts * _integral(scale * shells, np.array([(alpha * h) ** 2]))[0]
-    return float(coeff.sum()), float(coeff @ shells * (2 * pi / box) ** 2 / 3)
-
-
-def _tail_mean(box: float, alpha: float, cutoff: float, h: float) -> float:
-    """Mean potential removed by tapering the tiny screened tail to zero."""
-    end = alpha * cutoff
-    start = 0.9 * end
-    z = (alpha * h) ** 2
-
-    def tail(u: float) -> float:
-        q = sqrt(u * u + z)
-        t = min(1.0, (u - start) / (end - start))
-        return u * u * erfc(q) / q * (t**4 * (35 - 84 * t + 70 * t * t - 20 * t**3))
-
-    inner = quad(tail, start, end, epsabs=1.0e-17)[0]
-    outer = quad(tail, end, np.inf, epsabs=1.0e-17)[0]
-    return 4 * pi / (box**3 * alpha**2) * (inner + outer)
-
-
-def neighbours(
-    cells: Any,
-    gravity: Gravity,
-    targets: Targets,
-    *,
-    box: float,
-    alpha: float,
-    cutoff: float,
-    threads: int,
-    tidal: bool,
-    weights: np.ndarray | None = None,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Evaluate a screened particle list, optionally reserving work for a finer level."""
-    return cells.evaluate(
-        gravity.pos,
-        gravity.mass,
-        gravity.softening,
-        gravity.tree_options.kernel.value,
-        targets.points,
-        targets.rows,
-        targets.lengths,
-        box,
-        threads,
-        tidal,
-        alpha,
-        cutoff,
-        weights,
-    )
 
 
 class Hybrid:
@@ -134,9 +67,9 @@ class Hybrid:
         if self.compact and largest > 0.9 * self.cutoff:
             raise ValueError("Spline support must end before the short-range taper.")
         self.background = Background(gravity, box, self.alpha)
-        self.tail = self.background.mass * _tail_mean(box, self.alpha, self.cutoff, self.h)
+        self.tail = self.background.mass * tail_mean(box, self.alpha, self.cutoff, self.h)
         self.mesh = Mesh(gravity, box, threads, isolated=False, mesh=mesh, split_scale=scale, **options)
-        self.mesh.self_phi, self.mesh.self_tidal = _long_self(box, self.alpha, self.h)
+        self.mesh.self_phi, self.mesh.self_tidal = long_self(box, self.alpha, self.h)
         self.hierarchy = hierarchy
         self.patch = None
         weights = None

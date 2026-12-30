@@ -16,7 +16,7 @@ from pynbodyext.kernels.grids import _BATCH
 from ._validation import integer, real_array, worker_limit
 
 if TYPE_CHECKING:
-    from ._solver import Targets
+    from ._contract import Targets
     from .base import Gravity
 
 _ORDERS = {"ngp": 1, "cic": 2, "tsc": 3, "pcs": 4}
@@ -50,7 +50,7 @@ def _periodic_kernel(
     np.reciprocal(kernel, out=kernel)
     kernel *= -4 * np.pi / dx**3
     if split_scale is not None and plummer_h:
-        from ._ewald import _integral
+        from ._screening import radial_integral
 
         # One common Plummer pair length changes the Gaussian filter.
         # Evaluate the radial transform once per squared mode number.
@@ -58,7 +58,7 @@ def _periodic_kernel(
         indices = [np.rint((q / step) ** 2).astype(np.int32) for q in wave]
         u = np.arange(1, 3 * (n // 2) ** 2 + 1) * (step * split_scale) ** 2
         z = np.array([(0.5 * plummer_h / split_scale) ** 2])
-        window = np.r_[0.0, u * _integral(u, z)[0]]
+        window = np.r_[0.0, u * radial_integral(u, z)[0]]
         kernel *= window[indices[0] + indices[1] + indices[2]]
     for q in wave:
         if split_scale is not None and not plummer_h:

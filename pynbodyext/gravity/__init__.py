@@ -22,7 +22,8 @@ from pynbodyext.util.deps import GRAVITY_NATIVE_AVAILABLE
 __all__ = ["GRAVITY_NATIVE_AVAILABLE"]
 
 if GRAVITY_NATIVE_AVAILABLE:
-    from ._solver import GravityField, GravityResult, MeshRefinement
+    from ._contract import GravityResult, MeshRefinement
+    from ._solver import GravityField
     from .base import Gravity, KernelKind
     from .pyn_gravity import (
         SnapshotGravityField,

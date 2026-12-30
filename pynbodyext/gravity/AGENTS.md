@@ -4,13 +4,15 @@
 
 - Start with the [solver contract](README.md) and [ADR-088](../../docs/adr/0088-gravity-solvers.md).
   A new method belongs in the [vocabulary](../kernels/gravity_options.py)
-  and [prepared-field dispatcher](_solver.py). Return potential, force
+  and [prepared-field dispatcher](_solver.py). Keep [shared records](_contract.py)
+  independent of backends and the particle owner. Return potential, force
   and the acceleration Jacobian in that order. Keep batch diagnostics
   additive. Exclude only the matched central row. Carry finite image terms
   through self queries. Never infer a periodic boundary from a catalogue.
 - Work in the smallest numerical owner. [Hierarchy](_hierarchy.py) wraps
-  the existing octree and chart. [Ewald](_ewald.py) owns reference modes
-  and the mean of a screened kernel. [Mesh](_mesh.py) owns transfer
+  the existing octree and chart. [Ewald](_ewald.py) owns reference modes.
+  [Screening](_screening.py) shares radial coefficients, means and short
+  pairs between levels. [Mesh](_mesh.py) owns transfer
   functions and diagonal removal. [Splitting](_split.py) coordinates one
   long and one short contribution, with [local refinement](_refinement.py)
   only for P³M. The reference never samples a mesh.

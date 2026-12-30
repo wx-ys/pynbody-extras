@@ -16,11 +16,10 @@ from scipy.special import expn
 from pynbodyext import _native
 from pynbodyext.kernels.grids import _BATCH
 
+from ._contract import MeshRefinement, Targets
 from ._mesh import Mesh, mesh_bytes
-from ._solver import MeshRefinement, Targets
-from ._split import _long_self, _tail_mean, neighbours
+from ._screening import long_self, neighbours, tail_mean
 from ._validation import integer, scalar
-from .base import Gravity
 
 if TYPE_CHECKING:
     from ._split import Hybrid
@@ -68,13 +67,13 @@ class Patch:
             raise ValueError("refinement region contains no sources.")
         self.rank = np.full(len(keep), -1, dtype=np.int64)
         self.rank[keep] = np.arange(np.count_nonzero(keep))
-        h = None if g.softening is None else g.softening[keep]
+        self.gravity = g._weighted_subset(local, self.weights, keep)
+        h = self.gravity.softening
         if self.compact and h is not None:
             self.cutoff = max(self.cutoff, float(h.max()) / 0.9)
         if self.cutoff > self.box / 2:
             raise ValueError("refinement is too small to cover the compact softening support.")
 
-        self.gravity = Gravity(local[keep], g.mass[keep] * self.weights[keep], h, g.tree_options.kernel, _borrow=True)
         self.cells = _native.GravityCells(self.gravity.pos, self.box, self.cutoff)
         self.mesh = Mesh(
             self.gravity,
@@ -90,8 +89,8 @@ class Patch:
             fft_workers=root.workers,
             max_mesh_bytes=self.limit,
         )
-        a, b = _long_self(self.box, self.alpha, parent.h)
-        c, d = _long_self(self.box, parent.alpha, parent.h)
+        a, b = long_self(self.box, self.alpha, parent.h)
+        c, d = long_self(self.box, parent.alpha, parent.h)
         self.mesh.self_phi, self.mesh.self_tidal = a - c, b - d
         self.constant = self._constant(parent)
         self.diagnostics = {
@@ -112,8 +111,8 @@ class Patch:
             return float(np.pi * expn(2, (a * parent.h) ** 2) / (a**2 * self.box**3))
 
         diff = mean(self.alpha) - mean(parent.alpha)
-        old_tail = _tail_mean(self.period, parent.alpha, parent.cutoff, parent.h)
-        new_tail = _tail_mean(self.period, self.alpha, self.cutoff, parent.h)
+        old_tail = tail_mean(self.period, parent.alpha, parent.cutoff, parent.h)
+        new_tail = tail_mean(self.period, self.alpha, self.cutoff, parent.h)
         return float(self.gravity.mass.sum()) * (diff + old_tail - new_tail)
 
     def check_size(self, tidal: bool) -> int:

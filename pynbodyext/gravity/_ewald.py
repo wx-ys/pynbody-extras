@@ -6,53 +6,19 @@ from math import fsum
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
-from scipy.special import expn
 
 from pynbodyext import _native
 
+from ._screening import Background, radial_integral
 from ._validation import scalar
 
 if TYPE_CHECKING:
+    from ._contract import Targets
     from ._hierarchy import Hierarchy
-    from ._solver import Targets
     from .base import Gravity
 
 # Limit complex scratch to a few blocks of 8 MiB, even for mixed lengths.
 _BLOCK = 524288
-
-
-def _integral(u: np.ndarray, z: np.ndarray) -> np.ndarray:
-    """Return integral from 1 to infinity of exp(-u t - z/t) dt for each (z, u).
-
-    A Plummer pair has q² = r² + h². Splitting the Gaussian integral for
-    1/q introduces z = (alpha h)² and u = k²/(4 alpha²). Expanding exp(-z/t)
-    uses generalized exponential integrals, with a direct positive quadrature
-    for large z to avoid cancellation.
-    """
-    if not z.any():
-        return np.broadcast_to(np.exp(-u) / u, (len(z), len(u)))
-    result = np.empty((len(z), len(u)))
-    small = z <= 1
-    if small.any():
-        zs = z[small, None]
-        series = np.broadcast_to(np.exp(-u) / u, (len(zs), len(u))).copy()
-        factor = np.ones_like(zs)
-        for order in range(1, 21):
-            factor *= -zs / order
-            series += factor * expn(order, u)
-            if np.max(np.abs(factor)) < 1e-17:
-                break
-        result[small] = series
-    if not small.all():
-        from scipy.integrate import quad_vec
-
-        large = z[~small, None]
-
-        def integrand(x: float) -> np.ndarray:
-            return np.exp(-u / x - large * x) / x**2
-
-        result[~small] = quad_vec(integrand, 0, 1, epsabs=1e-16, epsrel=2e-14)[0]
-    return result
 
 
 def _wavenumbers(box: float, alpha: float, tail: float) -> tuple[np.ndarray, np.ndarray]:
@@ -66,37 +32,6 @@ def _wavenumbers(box: float, alpha: float, tail: float) -> tuple[np.ndarray, np.
     index = np.argwhere(half & (i * i + j * j + k * k <= limit**2)) - [0, n, n]
     shell = np.sum(index * index, axis=1)
     return np.ascontiguousarray(index, dtype=np.int32), shell
-
-
-class Background:
-    """Mean of the real-space kernel for max(source length, target length)."""
-
-    def __init__(self, gravity: Gravity, box: float, alpha: float):
-        self.alpha = alpha
-        self.scale = np.pi / (alpha**2 * box**3)
-        self.spline = gravity.tree_options.kernel.name == "Spline"
-        self.mass = float(np.sum(gravity.mass, dtype=float))
-        h = gravity.softening
-        if h is None or not len(h) or h.min() == h.max():
-            self.h = np.array([float(h[0]) if h is not None and len(h) else 0.0])
-            m = np.array([self.mass])
-        else:
-            indices = np.argsort(h)
-            self.h = np.asarray(h[indices], dtype=float)
-            m = np.asarray(gravity.mass[indices], dtype=float)
-        self.prefix = np.r_[0.0, np.cumsum(m)]
-        self.suffix = np.r_[np.cumsum((m * self.mean(self.h))[::-1])[::-1], 0.0]
-
-    def mean(self, h: np.ndarray) -> np.ndarray:
-        """Subtract 3 pi h²/20V for the compact spline's potential deficit."""
-        z = (self.alpha * h) ** 2
-        return self.scale * (1 - 0.15 * z if self.spline else expn(2, z))
-
-    def __call__(self, lengths: np.ndarray | None) -> float | np.ndarray:
-        if lengths is None or self.h[0] >= np.max(lengths, initial=0.0):
-            return float(self.suffix[0])
-        indices = np.searchsorted(self.h, lengths, side="right")
-        return self.suffix[indices] + self.prefix[indices] * self.mean(lengths)
 
 
 def _phase(points: np.ndarray, wave: np.ndarray) -> np.ndarray:
@@ -131,7 +66,7 @@ class ModeLattice:
     def weights(self, tile: slice, h: np.ndarray) -> np.ndarray:
         shell, index = np.unique(self.shell[tile], return_inverse=True)
         lengths, rows = np.unique(h, return_inverse=True)
-        values = _integral(self.u * shell, (self.alpha * lengths) ** 2)
+        values = radial_integral(self.u * shell, (self.alpha * lengths) ** 2)
         return self.scale * values[rows[:, None], index]
 
 

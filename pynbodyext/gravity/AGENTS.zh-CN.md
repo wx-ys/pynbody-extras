@@ -4,10 +4,12 @@
 
 - 先看[求解契约](README.zh-CN.md)与 [ADR-088](../../docs/adr/0088-gravity-solvers.zh-CN.md)。
   新方法在[方法列表](../kernels/gravity_options.py)和[固定场分发器](_solver.py)注册。
+  [共用记录](_contract.py)独立于求解后端及源粒子容器。
   按势、加速度、加速度雅可比矩阵的顺序返回，分块诊断应累积。只排除匹配行的中心项，
   保留有限镜像贡献。不能从目录猜测周期边界。
 - 按职责修改内核。[层级遍历](_hierarchy.py)包装已有八叉树和共同坐标区间。
-  [Ewald](_ewald.py)管理参考模式及屏蔽核均值。[网格](_mesh.py)管理传递函数和
+  [Ewald](_ewald.py)管理参考模式。[屏蔽核](_screening.py)共用径向系数、
+  均值及各层的短程配对。[网格](_mesh.py)管理传递函数和
   对角修正。[分裂](_split.py)只组合一份长程和一份短程场。
   [局部细化](_refinement.py)只用于 P³M。参考解不采样网格。
 - 快照适配共用 [`_prepare_gravity`](pyn_gravity.py)。在 [base.py](base.py) 处理树参数、缓存和原有的原生调用。保留单次调用覆盖选项后的默认树配置。

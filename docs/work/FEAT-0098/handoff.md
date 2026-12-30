@@ -586,3 +586,23 @@
 - Files: FMM, Cartesian translations, native adapter, prepared hierarchy,
   receiver tests, benchmark driver and paired solver guides.
 - Env: Windows, MSVC 14.44, Python 3.11. Only synthetic timings recorded.
+
+## 2026-12-30 — Codex, package boundaries
+
+- State: in-progress
+- Done: the refinement now receives plain target records, a weighted
+  source subset from the particle owner and shared radial functions.
+  Moved the background, screened transform, taper and pair adapter below
+  the solver dispatcher. Added the related reference, field fit and orbit
+  routines to the documentation of particle_field.
+- Next: integrate the updated main branch and verify orbit callers.
+- Commands: an official locked editable core rebuild completed. Ruff
+  and mypy passed. Regenerated the catalogue. All 165 focused package,
+  receiver, patch, orbit derivative and benchmark tests passed.
+- Failing tests: reproduced the deferred cycle and missing related API
+  section before the changes. Both original checks now pass without
+  additions to the package dependency allowances.
+- Blockers: human scientific and native review pending.
+- Files: gravity data contract, screening, dispatcher, adapters, physical
+  field documentation, analysis catalogue, paired decision and owner map.
+- Env: Windows, Python 3.11, native extension loaded from this worktree.

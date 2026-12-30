@@ -10,7 +10,8 @@ from pynbody.snapshot import SimSnap
 
 from pynbodyext.util.arrays import array_unit_source, scalar_in_units, scaled_values
 
-from ._solver import GravityField, GravityResult, MeshRefinement
+from ._contract import GravityResult, MeshRefinement
+from ._solver import GravityField
 from .base import Gravity, KernelKind, TreeOptions
 
 

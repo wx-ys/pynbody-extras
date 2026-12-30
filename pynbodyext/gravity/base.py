@@ -62,11 +62,13 @@ except ImportError as exc:  # pragma: no cover
 
 from pynbodyext.log import logger
 
-from ._solver import GravityField, GravityResult
+from ._solver import GravityField
 from ._validation import real_array
 
 if TYPE_CHECKING:
     from numpy.typing import ArrayLike, NDArray
+
+    from ._contract import GravityResult
 
 __all__ = ["Gravity"]
 
@@ -302,6 +304,11 @@ class Gravity:
         return self.prepare(method, **options).evaluate(
             positions, quantities=quantities, source_indices=source_indices, target_softening=target_softening
         )
+
+    def _weighted_subset(self, points: np.ndarray, weights: np.ndarray, keep: np.ndarray) -> Gravity:
+        """Own a reweighted source subset in a local coordinate chart."""
+        h = None if self.softening is None else self.softening[keep]
+        return Gravity(points[keep], self.mass[keep] * weights[keep], h, self.tree_options.kernel, _borrow=True)
 
     def _source_tree(self, points: np.ndarray, capacity: int, order: int) -> _Octree:
         """Reuse the cached chart when possible, or own its periodic reduction."""

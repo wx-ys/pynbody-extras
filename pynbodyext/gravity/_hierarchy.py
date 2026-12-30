@@ -9,7 +9,7 @@ import numpy as np
 from pynbodyext import _native
 
 if TYPE_CHECKING:
-    from ._solver import Targets
+    from ._contract import Targets
     from .base import Gravity
 
 
