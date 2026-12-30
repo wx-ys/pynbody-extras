@@ -24,6 +24,37 @@ assert step.budget().matched.count == 31
 
 端点的角动量同号也可能漏掉两次快照之间的短暂逆行。有可控轨道时，缩短积分步长并加密输出，重复检验。在图案速度 $\Omega_p$ 不变的刚性旋转场中，可在同一惯性系、统一单位下同时检查 Jacobi 积分 $E-\Omega_p L_z$ 与[力矩积分](torque.zh-CN.md) $\Delta L_z=\int (x a_y-y a_x)\,dt$。除群体均方根外，还要检查近心处的最大偏差。一次分辨不足的近心通过就可能改变后续时刻的作用量有效性。此实验吻合仍无法还原中心、极轴和势场均在演化的模拟中的力矩史。
 
+### 迁移方向会随参考改变吗
+
+固定参考轴和势，在同一条严格递增的圆轨道分支上，单颗恒星的 $R_g$ 增大当且仅当 $|L_z|$ 增大。反函数可能是非线性的，因此向内和向外变化的相对大小及群体平均值仍会随曲线改变。若允许参考圆速度随时间改变，即使对同一颗恒星，两种比较也可能给出相反的迁移方向。
+
+```python
+from pynbodyext.properties import guiding_centre
+
+def radius_at(v_phi, v_c):
+    curve = {"radius": [2., 5., 9.], "v_circ": [v_c] * 3}
+    g = guiding_centre(curve, [5., 0., 0.], [0., v_phi, 0.])
+    assert g.valid[0] and not g.circularity_valid[0]
+    return float(g.guiding_radius[0])
+
+r0 = radius_at(200., 200.)
+fixed_change = radius_at(204., 200.) - r0
+epoch_change = radius_at(204., 210.) - r0
+assert fixed_change > 0 > epoch_change
+assert radius_at(-200., 200.) == r0
+```
+
+沿用初始的平坦旋转曲线，导引半径增加 0.100 kpc。改用新曲线后，导引半径减少约 0.143 kpc。在平滑稳定的分支上，对 $J_c(R_g)=|L_z|$ 做一阶微扰可得
+
+$$
+\frac{\delta R_g}{R_g}\simeq
+\frac{\delta |L_z|/|L_z|-\delta v_c(R_g)/v_c(R_g)}{s},\qquad
+s=\left.\frac{d\ln J_c}{d\ln R}\right|_{R_g}
+=\frac{\kappa^2}{2\Omega^2}.
+$$
+
+圆速度的扰动在**原导引半径**处计算。斜率很小时，测量和势场误差都会放大。先检查[分支与网格分辨率](actions.zh-CN.md)。接近转折点、跨越空缺或角动量分辨不足时，线性估计可能失效，应直接比较有效解，并报告有多少目标失去支持。
+
 ## 提供各时刻的测量
 
 用 `p` 表示 `pynbodyext.properties`。下例接受从快照号到 `StellarKinematics` 或恒星分解结果的映射。也可以传入沿分支记录的 `StudyTable`，用 `label` 指定列名。`h.refs` 保留原始结果凭证。脱离存储前应先读出对应的固定版本。

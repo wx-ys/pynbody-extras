@@ -24,6 +24,37 @@ Use `delta("radius")` for actual displacements, `delta("guiding_radius")` for sh
 
 Equal signs at the two endpoints can hide a temporary reversal between snapshots. When a controlled orbit is available, repeat the integration with smaller steps and save more often. In a rigidly rotating field with constant pattern speed $\Omega_p$, check both the Jacobi integral $E-\Omega_p L_z$ and the [torque integral](torque.md) $\Delta L_z=\int (x a_y-y a_x)\,dt$ in one inertial frame with consistent units. Inspect the largest deviations near pericentre as well as the population RMS. A single unresolved passage can change the action validity mask at later times. Agreement in this experiment cannot establish the torque history in a simulation with an evolving centre, pole and potential.
 
+### Can the direction change with the reference?
+
+On one strictly increasing circular branch in a fixed plane and field, a star moves to larger $R_g$ exactly when $|L_z|$ increases. The implication holds for each star. A nonlinear inverse can still change the relative sizes of inward and outward shifts and hence the population mean. If the reference speed changes, even a single star can move in opposite directions in the two comparisons.
+
+```python
+from pynbodyext.properties import guiding_centre
+
+def radius_at(v_phi, v_c):
+    curve = {"radius": [2., 5., 9.], "v_circ": [v_c] * 3}
+    g = guiding_centre(curve, [5., 0., 0.], [0., v_phi, 0.])
+    assert g.valid[0] and not g.circularity_valid[0]
+    return float(g.guiding_radius[0])
+
+r0 = radius_at(200., 200.)
+fixed_change = radius_at(204., 200.) - r0
+epoch_change = radius_at(204., 210.) - r0
+assert fixed_change > 0 > epoch_change
+assert radius_at(-200., 200.) == r0
+```
+
+With the original flat curve the star gains 0.100 kpc in guiding radius. With the new curve it loses about 0.143 kpc. For small changes on a smooth stable branch, differentiating $J_c(R_g)=|L_z|$ gives
+
+$$
+\frac{\delta R_g}{R_g}\simeq
+\frac{\delta |L_z|/|L_z|-\delta v_c(R_g)/v_c(R_g)}{s},\qquad
+s=\left.\frac{d\ln J_c}{d\ln R}\right|_{R_g}
+=\frac{\kappa^2}{2\Omega^2}.
+$$
+
+The speed perturbation is evaluated at the **original** guiding radius. A shallow slope amplifies both measurement and field errors. Check the [branch and grid resolution](actions.md) first. Near a turn, across a gap or when the spin is unresolved, compare valid solutions directly and report lost support. The linear estimate can fail.
+
 ## Supply measured epochs
 
 Use `pynbodyext.properties` as `p`. The following function accepts a mapping from snapshot number to a `StellarKinematics` result or a measured decomposition. It also accepts a branch `StudyTable` with a column name as `label`. The history records the original receipts in `h.refs`. Load the pinned results before disconnecting from their store.
