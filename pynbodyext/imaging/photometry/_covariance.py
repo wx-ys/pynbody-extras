@@ -112,9 +112,14 @@ class Periodic:
             lags = irfft2(1 / self.spectrum, s=valid.shape)
             self.lower = _chol(_submatrix(lags, ~valid))
             self.logdet += _logdet(self.lower)
+        condition = float(power.max() / power.min())
+        # Reproject when the full precision can lose half the working digits.
+        self.refined = bool(self.lower is not None and condition > np.finfo(float).eps ** -0.5)
         probe = _probe(int(valid.sum()))
-        completed = self._complete(probe)
-        precision = self._filter(completed, 1 / self.spectrum)
+        if self.refined:
+            precision = self._filter(self.whiten(probe).reshape(valid.shape), 1 / self.root)
+        else:
+            precision = self._filter(self._complete(probe), 1 / self.spectrum)
         precision[self.missing] = 0
         recovered = self._filter(precision, self.spectrum)[valid]
         self.info = {
@@ -123,7 +128,8 @@ class Periodic:
             "probe_error": _error(recovered, probe),
             "digest": _digest(power),
             "missing": len(self.missing[0]),
-            "spectral_condition": float(power.max() / power.min()),
+            "spectral_condition": condition,
+            "refined": self.refined,
         }
 
     def _filter(self, field: np.ndarray, multiplier: np.ndarray) -> np.ndarray:
@@ -146,6 +152,13 @@ class Periodic:
     def whiten(self, values: np.ndarray) -> np.ndarray:
         # A rectangular square root with n_valid independent directions.
         white = self._filter(self._complete(values), 1 / self.root)
+        if self.refined:
+            # Remove roundoff in the span of the missing columns B of C^-1/2.
+            # B.T @ B is Q_mm, already factored. No dense pixel design is needed.
+            residual = self._filter(white, 1 / self.root)[self.missing]
+            correction = np.zeros_like(white)
+            correction[self.missing] = cho_solve((self.lower, True), residual, check_finite=False)
+            white -= self._filter(correction, 1 / self.root)
         return white.reshape((self.rows,) + values.shape[1:])
 
     def sample(self, rng: np.random.Generator) -> np.ndarray:

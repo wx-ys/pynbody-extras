@@ -65,16 +65,66 @@ def check(size, missing, repeats, draws):
     )
 
 
+def conditioning():
+    """Compare masked spectra with an explicit Fourier basis on small grids."""
+    import numpy as np
+
+    from pynbodyext.imaging.image import ImageData
+    from pynbodyext.imaging.photometry._covariance import whitening
+
+    rng = np.random.default_rng(88533)
+    for condition in (10, 1e5, 1e9):
+        errors = []
+        for shape in ((1, 1), (1, 14), (13, 1), (4, 4), (6, 7), (7, 6), (7, 9), (10, 12)):
+            image = ImageData(np.zeros(shape))
+            y, x = np.indices(shape)
+            n = x.size
+            phase = np.outer(y, y) / shape[0] + np.outer(x, x) / shape[1]
+            fourier = np.exp(2j * np.pi * phase) / np.sqrt(n)
+            for count in sorted({1, n // 3 + 1, n // 2 + 1, max(1, n - 2), n}):
+                for amplitude in (1e-8, 1.0, 1e8):
+                    z = rng.random(shape)
+                    z = np.maximum(z, z[-y, -x])
+                    if n > 1:
+                        z = (z - z.min()) / np.ptp(z)
+                    spectrum = amplitude * condition**z
+                    valid = rng.permutation(n).reshape(shape) < count
+                    op = whitening(image, valid, None, spectrum)
+                    rows = fourier[valid.ravel()]
+                    direct = ((rows * spectrum.ravel()) @ rows.T.conj()).real
+                    data = rng.normal(size=(count, 6))
+                    gram = data.T @ np.linalg.solve(direct, data)
+                    white = op.whiten(data)
+                    column = op.whiten(data[:, 1])
+                    np.testing.assert_allclose(column, white[:, 1], atol=1e-11, rtol=1e-10)
+                    errors.append(
+                        (
+                            np.linalg.norm(white.T @ white - gram) / np.linalg.norm(gram),
+                            abs(op.logdet - np.linalg.slogdet(direct)[1]),
+                            op.info["probe_error"],
+                            np.linalg.norm(column - white[:, 1]) / np.linalg.norm(column),
+                        )
+                    )
+        worst = np.max(errors, axis=0)
+        print("condition limit, cases, max Gram, logdet, probe, column errors", condition, len(errors), *worst)
+        # The reference solve and the Fourier operator both use double precision.
+        assert np.all(worst[:3] < max(1e-10, 5e-15 * condition))
+        assert worst[3] < 1e-11
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, default=Path.cwd())
     parser.add_argument("--sizes", nargs="+", type=int, default=[17, 64, 128, 256, 512])
     parser.add_argument("--repeats", type=int, default=5)
     parser.add_argument("--draws", type=int, default=32)
+    parser.add_argument("--conditioning", action="store_true", help="Add small high-contrast spectral tests.")
     args = parser.parse_args()
     if min(args.sizes) < 12 or min(args.draws, args.repeats) < 1:
         parser.error("Use at least 12 pixels on each side and positive repeats and draws.")
     load_source(args.source, (), threads=1)
+    if args.conditioning:
+        conditioning()
     for size in args.sizes:
         for missing in (0, 63):
             check(size, missing, args.repeats, args.draws)

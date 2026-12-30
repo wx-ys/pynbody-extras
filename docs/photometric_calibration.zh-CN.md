@@ -216,7 +216,10 @@ print(fraction.core, fraction.envelope, fraction.contains(injected.truth["Bar/T"
   不得超过 2,048，超出时明确报错。[分块恒等式](adr/0091-photometric-calibration.zh-CN.md)
   同时给出有效像素的协方差对数行列式。自由度只计有效像素。
 - 已扣除已知项的数据、所有模板、天光列和残差使用相同的固定白化算子。
-  `band.noise` 记录方法、摘要、对数行列式和确定性探针求解误差。还需另行检查
+  `band.noise` 记录方法、摘要、对数行列式和确定性探针求解误差。FFT 路径还记录
+  `spectral_condition` 和 `refined`。有掩膜且谱条件数超过约 6.7 × 10⁷ 时，
+  会再投影一次以减轻舍入误差。解读病态网格上的微小分数差之前请查看
+  [条件数实验](../benchmarks/photometric_validation.zh-CN.md)。还需另行检查
   残差的相关结构。数值误差小无法验证噪声模型本身。
 
 不同波段的 PSF 和协方差用映射传入。给定共用几何后假定波段相互独立。协方差

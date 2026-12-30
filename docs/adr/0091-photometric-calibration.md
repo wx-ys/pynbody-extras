@@ -77,6 +77,15 @@ vector with the inverse square root spectrum. Block elimination gives
 log det(C_VV) = log det(C) + log det(Q_MM).
 ```
 
+Roundoff in the completion can leave components along the missing
+columns B of the symmetric inverse square root of C. Above a spectral
+condition number of 1/√ε (ε is the float64 machine precision), use one
+additional orthogonal projection on the masked FFT path. For whitened
+columns z, subtract B (Bᵀ B)⁻¹ Bᵀ z. Apply B and Bᵀ by FFT and reuse
+the existing factor of Bᵀ B = Q_MM. This numerical safeguard keeps the
+same likelihood and linear storage in the full pixel grid. It cannot
+recover precision lost in the spectrum or log determinant.
+
 Only V contributes independent directions. Filling M with zero and scoring
 the full image would instead use Q_VV. Obtain entries of the smaller block
 from FFT lags. Bound the Cholesky order at 2,048 and reject larger mixed

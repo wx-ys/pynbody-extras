@@ -270,6 +270,10 @@ Count likelihoods require raw independent counts.
 - The same fixed whitening acts on data after subtracting known terms,
   every template, sky column and residual. `band.noise` records the
   method, digest, log determinant and a deterministic solve probe error.
+  The FFT path also records `spectral_condition` and `refined`. A masked
+  solve with spectral condition above about 6.7 × 10⁷ takes one extra
+  projection to reduce roundoff. Check the [conditioning experiment](../benchmarks/photometric_validation.md)
+  before interpreting small changes in score on an ill-conditioned grid.
   Check the residual correlation structure separately. A small numerical
   probe error cannot validate the noise model.
 

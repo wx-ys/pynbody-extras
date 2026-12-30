@@ -146,6 +146,35 @@ def test_matched_recovery_uses_one_factor_per_band_and_preserves_gaps(monkeypatc
     assert np.mean([empirical[k, k + 3] for k in (3, 7)]) == pytest.approx(0.25, abs=0.22)
 
 
+def test_ill_conditioned_masked_whitening_is_orthogonal_to_missing_columns():
+    from pynbodyext.imaging.photometry._covariance import whitening
+
+    rng = np.random.default_rng(0)
+    shape = (7, 6)
+    image = ImageData(np.zeros(shape))
+    y, x = np.indices(shape)
+    z = rng.random(shape)
+    z = np.maximum(z, z[-y, -x])
+    power = 1e9 ** ((z - z.min()) / np.ptp(z))
+    valid = rng.permutation(power.size).reshape(shape) < 22
+    data = rng.normal(size=(22, 6))
+    op = whitening(image, valid, None, power)
+    white = op.whiten(data)
+    # At the minimizing completion no variation on a missing pixel may
+    # reduce the quadratic. Test the entire subspace, independently by QR.
+    directions = matrix(power**-0.5)[:, ~valid.ravel()]
+    basis, _ = np.linalg.qr(directions)
+    assert np.linalg.norm(basis.T @ white) < 1e-11 * np.linalg.norm(white)
+    np.testing.assert_allclose(op.whiten(data[:, 1]), white[:, 1], atol=1e-14, rtol=1e-10)
+    direct = matrix(power)[np.ix_(valid.ravel(), valid.ravel())]
+    gram = data.T @ np.linalg.solve(direct, data)
+    assert np.linalg.norm(white.T @ white - gram) < 1e-10 * np.linalg.norm(gram)
+    assert abs(op.logdet - np.linalg.slogdet(direct)[1]) < 1e-7
+    assert op.info["refined"] is True
+    for keep, spectrum in ((np.ones(shape, bool), power), (valid, periodic(shape))):
+        assert whitening(image, keep, None, spectrum).info["refined"] is False
+
+
 def test_large_periodic_case_bounds_storage_and_reports_error(monkeypatch):
     import pynbodyext.imaging.photometry._covariance as noise
 
