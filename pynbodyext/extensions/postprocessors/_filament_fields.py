@@ -15,7 +15,7 @@ from pynbodyext.imaging.image import ImageData
 from pynbodyext.kernels._filament_sections import _ownership, _sections
 from pynbodyext.kernels.filaments import _axes, _Graph, _length
 from pynbodyext.kernels.grids import sample_grid
-from pynbodyext.kernels.surfaces import _face_samples
+from pynbodyext.kernels.surfaces import face_samples
 from pynbodyext.kernels.values import _unit
 from pynbodyext.products._layout import _layout
 from pynbodyext.util._integers import as_integer
@@ -172,7 +172,7 @@ def _sample(
             if np.ndim(source) == 0 and not units.has_unit(owner):
                 source = SimArray(np.nan if np.ma.is_masked(source) else source, "1")
             target = physical_unit(_unit(owner))
-        array = _face_samples(source, key, SimArray(points.reshape(-1, len(axes)), "kpc"), tail, target, rows=rows)
+        array = face_samples(source, key, SimArray(points.reshape(-1, len(axes)), "kpc"), tail, target, rows=rows)
         if density and np.any(np.asarray(array) < 0):
             raise ValueError("Density must be nonnegative.")
         return array.reshape(shape + tail)

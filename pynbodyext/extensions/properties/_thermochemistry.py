@@ -45,6 +45,15 @@ def check_composition(params: Any) -> None:
             check_field_names(key)
 
 
+def stored_gas_scalar(gas: SimSnap, field: str, unit: str, *, positive: bool = False) -> np.ndarray | None:
+    """Read a supplied gas column without enabling or accepting cached derivations."""
+    try:
+        values = stored_field(gas, field)
+    except KeyError:
+        return None
+    return gas_scalar(gas, values, unit, role=field, positive=positive)
+
+
 def read_value(
     gas: SimSnap, value: Any, target: str, name: str, *, positive: bool = False, signed: bool = False
 ) -> np.ndarray:

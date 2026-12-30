@@ -12,12 +12,6 @@ from pynbodyext.util.arrays import increasing_edges, scalar_in_units
 MAX_HARMONIC = 128
 
 
-def check_kernel(kernel: str) -> None:
-    """Require an explicit softened force law before using the particle solver."""
-    if not isinstance(kernel, str) or kernel not in ("plummer", "spline"):
-        raise ValueError("kernel must be plummer or spline.")
-
-
 def check_grid(radii: np.ndarray, heights: np.ndarray, mmax: int, nphi: int, softening: float) -> None:
     """Require an axis, a midplane, unaliased retained orders and softened grid samples."""
     if radii.ndim != 1 or heights.ndim != 1:

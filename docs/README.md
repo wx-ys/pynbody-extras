@@ -12,6 +12,7 @@
 | Snapshot input | [Read an AREPO region](arepo.md) · [Select particles](../pynbodyext/filters/README.md) · [Choose a frame](../pynbodyext/transforms/README.md) |
 | Galaxy structure and evolution | [Spin, binding and radial transport](galaxy_diagnostics.md) · [Disc stability, bar modes and fields](fields_and_dynamics.md) |
 | Adaptive potentials | [Select and screen a field](adaptive_potential.md) · [Accuracy and performance](adaptive_validation.md) |
+| Tensor virial analysis | [Support by source, rotating figures and gas transport in a fixed volume](tensor_virial.md) |
 | Test-particle dynamics | [Fit a potential, integrate orbits and read a frequency map](orbits.md) |
 | Stellar orbits | [Actions, angles and guiding centres](actions.md) · [Measure radial migration](migration.md) |
 | Orbit superposition | [Build a library, fit weights and test degeneracy](schwarzschild.md) · [Controls and costs](schwarzschild_performance.md) |

@@ -27,6 +27,12 @@ from pynbodyext.util.camera import alignment_basis
 __all__ = ["PotentialModel", "direct_field", "fit_potential", "fit_cylindrical_potential", "isochrone_potential"]
 
 
+def check_kernel(kernel: str) -> None:
+    """Require an explicit softened force law before using the particle solver."""
+    if not isinstance(kernel, str) or kernel not in ("plummer", "spline"):
+        raise ValueError("kernel must be plummer or spline.")
+
+
 def _sources(positions: Any, masses: Any) -> tuple[np.ndarray, np.ndarray, dict[str, float]]:
     context: dict[str, float] = {}
     if masses is None:
@@ -87,7 +93,7 @@ def _compile(c: dict[str, Any], gravity: float, backend: str) -> Field:
         _cylindrical.check_grid(r, z, a.shape[-1] // 2, c["nphi"], _positive(c["softening"], "softening"))
         if set(c) != grid | {"kernel"}:
             raise ValueError("Expected a cylindrical sampling kernel and no extra component fields.")
-        _cylindrical.check_kernel(c["kernel"])
+        check_kernel(c["kernel"])
         if not 0 <= scalar_in_units(c["theta"], None, "theta") < np.inf or np.any(a[0, :, 1:] != 0):
             raise ValueError("Invalid cylindrical sampling metadata or axial coefficients.")
         return _cylindrical.cylindrical_field(r.copy(), z.copy(), a, backend)
@@ -650,7 +656,7 @@ def fit_potential(
 def _particle_solver(
     xyz: np.ndarray, mass: np.ndarray, softening: float | np.ndarray, kernel: str, *, multipole_order: int = 3
 ) -> Any:
-    _cylindrical.check_kernel(kernel)
+    check_kernel(kernel)
     from pynbodyext.gravity import GRAVITY_NATIVE_AVAILABLE
 
     if not GRAVITY_NATIVE_AVAILABLE:

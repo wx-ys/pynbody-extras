@@ -1,5 +1,7 @@
 """Independent signed torque, membership, units and exchange controls."""
 
+import inspect
+
 import numpy as np
 import pynbody
 import pytest
@@ -16,6 +18,31 @@ from pynbodyext.properties import GravitationalTorque, TorqueMap, TorqueMatrix, 
 
 G = units.G.in_units("kpc km^2 s^-2 Msol^-1")
 TORQUE = "Msol km^2 s^-2"
+
+
+@pytest.mark.parametrize(
+    "cls, receivers", [(GravitationalTorque, ("target", "id_field")), (TorqueMatrix, ("targets",))]
+)
+def test_public_torque_signature_and_recipe_order(cls, receivers):
+    params = inspect.signature(cls).parameters
+    assert tuple(params) == (
+        "sources",
+        *receivers,
+        "center",
+        "axis",
+        "softening",
+        "kernel",
+        "method",
+        "theta",
+        "leaf_capacity",
+        "multipole_order",
+        "box_size",
+        "threads",
+        "allow_overlap",
+        "check",
+    )
+    assert all(p.kind == inspect.Parameter.KEYWORD_ONLY for k, p in params.items() if k != "sources")
+    assert cls().signature_key == f'pe1:{{"@properties.{cls.__name__}":{{}}}}'
 
 
 def pair():
@@ -255,7 +282,7 @@ def test_distinct_unsoftened_coincidence_cannot_hide_inside_an_accepted_tree_nod
     sim = pynbody.new(dm=2, star=1, order="dm,star")
     sim["pos"] = SimArray([[0.0] * 3, [1.0] * 3, [0.0] * 3], "kpc")
     sim["mass"] = SimArray([0.01, 1.0, 1.0], "Msol")
-    options = dict(sources="dm", target="star", theta=0.7, leaf_capacity=1, multipole_order=order)
+    options = {"sources": "dm", "target": "star", "theta": 0.7, "leaf_capacity": 1, "multipole_order": order}
     with pytest.raises(ValueError, match="coincident"):
         GravitationalTorque(**options)(sim)
     softened = GravitationalTorque(**options, softening=0.02)(sim)
@@ -463,7 +490,7 @@ def test_plummer_concentrated_group_preserves_reciprocal_torque_beyond_2_8_lengt
     sim = pynbody.new(dm=2, star=1, order="dm,star")
     sim["pos"] = SimArray([[1.0, 0, 1e-7], [1.0, 0, -1e-7], [1.0, 2.81, 0]], "kpc")
     sim["mass"] = SimArray([1.0, 1.0, 1.0], "Msol")
-    options = dict(softening={"dm": 0.1, "star": 1.0}, leaf_capacity=1, theta=0.5)
+    options = {"softening": {"dm": 0.1, "star": 1.0}, "leaf_capacity": 1, "theta": 0.5}
     measured = TorqueMatrix(["dm", "star"], **options)(sim)
     expected = -2 * G * 2.81 / (2.81**2 + 1 + 1e-14) ** 1.5
     np.testing.assert_allclose(measured.projected[1, 0], expected, rtol=1e-13)

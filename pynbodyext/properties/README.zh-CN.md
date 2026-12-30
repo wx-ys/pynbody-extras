@@ -74,6 +74,11 @@ from pynbodyext.extensions.postprocessors.inertia import PrincipalAxes
 | `torque` | [properties/torque.py](../extensions/properties/torque.py) | [引力矩测量](../../docs/torque.zh-CN.md)与源和目标之间的交换 | `GravitationalTorque`、`TorqueMatrix` |
 | `torque` | [analysis/torque.py](../analysis/torque.py) | 保存逐粒子受力并做空间汇总 | `TorqueResult` |
 | `torque` | [postprocessors/torque.py](../extensions/postprocessors/torque.py) | 径向剖面与有符号二维图 | `TorqueMap`、`TorqueProfile` |
+| `virial` | [analysis/virial.py](../analysis/virial.py) | 物理二阶矩和分源张量收支 | `VirialResult`、`tensor_virial` |
+| `gas_virial` | [analysis/gas_virial.py](../analysis/gas_virial.py) | 固定体积中的气体维里项 | `eulerian_virial` |
+| `virial` | [histories/virial.py](../analysis/histories/virial.py) | 固定粒子群和固定体积的时间导数与力学对照 | `eulerian_history`、`virial_history` |
+| `virial` | [properties/virial.py](../extensions/properties/virial.py) | 分源粒子张量和气体应力 | `GasVirial`、`TensorVirial` |
+| `virial` | [postprocessors/virial.py](../extensions/postprocessors/virial.py) | 复用加速度并测量边界项 | `VirialFromTorque`、`VirialSurface`、`virial_surface` |
 | `orbits` | [analysis/actions.py](../analysis/actions.py) | 瞬时[作用量与角变量](../../docs/actions.zh-CN.md) | `ActionAngles`、`orbital_actions` |
 | `orbits` | [analysis/focal_scan.py](../analysis/focal_scan.py) | 分段检验轨道焦距与作用量稳定性 | `FocalScan`、`scan_focal_lengths` |
 | `orbits` | [analysis/action_fit.py](../analysis/action_fit.py) | 从积分轨道拟合生成函数 | `OrbitActionFit`、`fit_orbit_actions` |
