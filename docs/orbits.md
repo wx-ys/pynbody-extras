@@ -11,6 +11,12 @@ then reloads it and writes `lines.csv` and `map.png`. Choose a fresh directory.
 The table includes a second measurement at half the timestep. With native
 gravity available, add `--direct` to check the initial accelerations.
 
+Use an [adaptive expansion](adaptive_potential.md) to compare resolutions on
+chosen physical targets. A failed decision or a track outside the tested
+envelope withholds a family label. Inspect `lines.relation_stability((1,-1,0), repeat)`
+for the range of detuning across time windows and a repeated measurement.
+The [oscillator control](adaptive_validation.md) separates phase and energy errors.
+
 ## Start with a centred snapshot
 
 Prepare `sim` in one physical frame. Unwrap periodic positions around the galaxy,
@@ -96,6 +102,9 @@ derivative errors. Increase `nphi` at fixed `mmax` to check angular aliasing,
 refine both knot arrays and check the boundaries. The grid includes R=0,
 spans both signs of z and requires at least four increasing knots on each axis.
 Angles are uniform and `nphi > 2*mmax`. No extrapolation is performed.
+Explicit grids support orders up to 128. With a large order, also increase
+the sampling in downstream circular curves and check forces on fresh rings.
+See the [angular resolution checks](adaptive_potential.md).
 
 ### Match the softening law
 

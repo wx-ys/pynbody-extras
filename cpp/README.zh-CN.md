@@ -73,6 +73,14 @@ Python 负责粒子选择、单位换算和配方定义，C++ 处理数值数组
 
 [稀疏采样](measurements/interpolation.cpp) 在一次遍历中将每行查询权重应用于多个物理量。非有限值只影响具有正权重的对应列。跨块累积全域支撑量时，为每个源点保留求和补偿项。调用期间须保持借用的输入不变。见 [ADR-050](../docs/adr/0050-shared-mesh-grids.md) 与[原生一致性测试](../tests/test_viz_multifield_native.py)。
 
+## 轨道势场
+
+[柱坐标求值器](measurements/orbit_fields.cpp)接收 1 + 2m 个实振幅，最高 m = 128。
+维数检查须与 [NumPy 求值器](../pynbodyext/kernels/_cylindrical.py) 的
+`MAX_HARMONIC` 一致。原生三角递推每点使用常量空间。使用超过 32 阶的网格前，
+重新编译并运行[轴线与一致性测试](../tests/test_orbit_native.py)和
+[方位精度实验](../benchmarks/compare/adaptive_angular.py)。
+
 ## 重新编译与验证
 
 准备 C++17 编译器后，在仓库根目录运行以下命令。[setup.py](../setup.py) 会探测 OpenMP。

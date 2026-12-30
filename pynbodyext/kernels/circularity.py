@@ -41,6 +41,22 @@ def covered(points: np.ndarray, limits: tuple[float, float, float]) -> np.ndarra
     return (np.hypot(points[:, 0], points[:, 1]) <= r) & (points[:, 2] >= lo) & (points[:, 2] <= hi)
 
 
+def covered_rings(radii: np.ndarray, normal: np.ndarray, limits: tuple[float, float, float]) -> np.ndarray:
+    """Check complete rings, including tilted extrema between sampled azimuths."""
+    r, lo, hi = limits
+    height = radii * np.hypot(normal[0], normal[1])
+    return (radii <= r) & (height <= min(hi, -lo))
+
+
+def sampled_circles(
+    radii: np.ndarray, normal: np.ndarray, bounds: tuple[float, float, float, float, float]
+) -> np.ndarray:
+    """Check entire matching circles against the radial and height envelope of a fit."""
+    low, high, max_r, zmin, zmax = bounds
+    rings = covered_rings(radii, normal, (max_r, zmin, zmax))
+    return rings & (radii >= low) & (radii <= high)
+
+
 def sample_curve(
     evaluate: Callable[..., Any], axis: np.ndarray, radii: np.ndarray, nphi: int, limits: tuple[float, float, float]
 ) -> dict[str, np.ndarray]:
@@ -48,10 +64,8 @@ def sample_curve(
     normal, x, y = orientation_basis(axis)
     theta = (2 * np.pi / nphi) * np.arange(nphi)
     direction = np.outer(np.cos(theta), x) + np.outer(np.sin(theta), y)
-    # Require coverage of the continuous tilted ring, including between angular nodes.
     r, lo, hi = limits
-    height = radii * np.hypot(normal[0], normal[1])
-    good = (radii <= r) & (height <= min(hi, -lo))
+    good = covered_rings(radii, normal, limits)
     arrays = {k: np.full(len(radii), np.nan) for k in ("energy", "jc", "vc", "force_scatter", "vertical_force")}
     arrays["radius"] = radii
     for rows in np.array_split(np.flatnonzero(good), max(1, (good.sum() * nphi + 65535) // 65536)):

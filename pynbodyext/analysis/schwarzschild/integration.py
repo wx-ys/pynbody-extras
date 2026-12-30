@@ -106,6 +106,8 @@ def _summarize(
     q, v = (figure_vectors(np.asarray(a), t[:, None], omega, phase) for a in (track.position, track.velocity))
     for key, value in coverage(q, v, dwell).items():
         data[key][rows] = value
+    if "potential_quality" in data:
+        data["in_sample_bounds"][rows] = track.in_sample_bounds
     for key in ("energy", "jacobi"):
         data[key][rows] = np.asarray(track[key])[0]
     for key in ("max_absolute_error", "max_relative_error", "force_evaluations"):
@@ -168,8 +170,11 @@ def _finish(record: Measurement, potential: Any, field: PreparedOrbitField | Non
         curve = circularity.sample_curve(
             evaluate, axis, grid, max(64, 2 * circularity.angular_order(potential.components) + 1), limits
         )
-        jc, _, _, _ = circularity.lookup(curve, record["energy"], r)
+        jc, rc, _, _ = circularity.lookup(curve, record["energy"], r)
         record["epsilon"] = record["mean_lz"] / jc
+        if "potential_quality" in record:
+            bounds = record["potential_quality"]["sample_bounds_kpc"]
+            record["circle_in_sample_bounds"] = circularity.sampled_circles(rc, axis, bounds)
     for key, unit in (
         ("energy", ENERGY),
         ("jacobi", ENERGY),
@@ -351,6 +356,12 @@ def _reduce(
     k = min(len(time), controls["max_samples"] or len(time))
     rng = np.random.default_rng(controls["seed"])
     data = _diagnostics(n)
+    decision = field.potential_quality if field is not None else potential.get("potential_quality")
+    if decision is not None:
+        # Keep the fit decision distinct from numerical trajectory validity.
+        # Failed integrations have no covered path. Successful ones carry
+        # coverage over all saved times, before any occupation subsampling.
+        data.update(potential_quality=dict(decision), in_sample_bounds=np.zeros(n, dtype=bool))
     if controls["classify"]:
         data.update(
             circulation_axis=np.full(n, "", dtype="U1"),

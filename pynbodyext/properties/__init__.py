@@ -10,6 +10,10 @@ from pynbodyext._routes import PROPERTIES as _PROPERTIES
 from pynbodyext.util._module_aliases import lazy_export as _lazy_export
 
 if TYPE_CHECKING:
+    from pynbodyext.analysis.adaptive import (
+        fit_adaptive_potential as fit_adaptive_potential,
+        potential_targets as potential_targets,
+    )
     from pynbodyext.analysis.catalogues.alignment import (
         AlignedResults as AlignedResults,
         ResultStack as ResultStack,
@@ -135,6 +139,10 @@ if TYPE_CHECKING:
         fit_cylindrical_potential as fit_cylindrical_potential,
         fit_potential as fit_potential,
     )
+    from pynbodyext.analysis.potential_quality import (
+        potential_quality as potential_quality,
+        replay_quality as replay_quality,
+    )
     from pynbodyext.analysis.schwarzschild.library import OrbitLibrary as OrbitLibrary, build_library as build_library
     from pynbodyext.analysis.schwarzschild.starts import (
         OrbitStarts as OrbitStarts,
@@ -196,6 +204,8 @@ if TYPE_CHECKING:
     from pynbodyext.extensions.postprocessors.orbits import (
         OrbitFrequencies as OrbitFrequencies,
         OrbitIntegration as OrbitIntegration,
+        PotentialQuality as PotentialQuality,
+        PotentialTides as PotentialTides,
     )
     from pynbodyext.extensions.postprocessors.phase_space import PhaseSpaceDistribution as PhaseSpaceDistribution
     from pynbodyext.extensions.postprocessors.products import (
@@ -308,6 +318,7 @@ if TYPE_CHECKING:
     from pynbodyext.extensions.properties.phase_space import PhaseSpaceDensity as PhaseSpaceDensity
     from pynbodyext.extensions.properties.photometry import StellarPhotometry as StellarPhotometry
     from pynbodyext.extensions.properties.potential import (
+        AdaptiveExpansion as AdaptiveExpansion,
         CylindricalExpansion as CylindricalExpansion,
         PotentialExpansion as PotentialExpansion,
     )

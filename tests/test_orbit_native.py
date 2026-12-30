@@ -73,3 +73,37 @@ def test_malformed_private_calls_and_unaligned_inputs():
         _native.scf_evaluate(unaligned, c, 1.0, 1.0), _native.scf_evaluate(x, c, 1.0, 1.0), strict=True
     ):
         np.testing.assert_array_equal(actual, ref)
+
+
+@pytest.mark.parametrize("backend", ["numpy", "native"])
+def test_high_order_spline_on_axis_and_across_evaluation_blocks(backend):
+    if backend == "native":
+        require_native()
+    from pynbodyext.kernels import _cylindrical as cy
+
+    # Phi = R² cos(128 phi) is exactly representable by a radial cubic.
+    r = np.array([0.0, 0.25, 0.5, 1.0, 3.0])
+    z = np.array([-2.0, -0.3, 0.0, 1.0])
+    cy.check_grid(r, z, 128, 257, 0.1)
+    with pytest.raises(ValueError, match="mmax"):
+        cy.check_grid(r, z, 128, 256, 0.1)
+    with pytest.raises(ValueError, match="mmax"):
+        cy.check_grid(r, z, 129, 259, 0.1)
+    table = np.zeros((len(r), len(z), 257))
+    table[..., -2] = r[:, None] ** 2
+    eval_field = cy.cylindrical_field(r, z, table, backend)
+    a = np.linspace(-np.pi, np.pi, 2051)
+    radius = np.linspace(0.0, 2.9, len(a))
+    cs, sn = np.cos(a), np.sin(a)
+    points = np.column_stack((radius * cs, radius * sn, np.cos(3 * a)))
+    azimuthal = 128 * radius * np.sin(128 * a)
+    radial = -2 * radius * np.cos(128 * a)
+    actual, acc = eval_field(points[::-1])
+    expected = np.column_stack((cs * radial - sn * azimuthal, sn * radial + cs * azimuthal, np.zeros(len(a))))
+    np.testing.assert_allclose(actual[::-1], radius**2 * np.cos(128 * a), rtol=2e-12, atol=2e-12)
+    np.testing.assert_allclose(acc[::-1], expected, rtol=2e-12, atol=3e-11)
+    if backend == "native":
+        from pynbodyext import _native
+
+        with pytest.raises(ValueError, match="spline"):
+            _native.cylindrical_evaluate(points, r, z, np.empty((3, 4, 4, 4, 259)))

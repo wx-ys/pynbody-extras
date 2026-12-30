@@ -17,6 +17,7 @@ assert sample.counts.tolist() == [2, 1]
 | Snapshots or study tables | [Time and coverage](histories/timeline.py), [particle tracks](histories/trajectories.py), [assembly](histories/assembly.py) and [event windows](histories/windows.py) |
 | Skeletons at several epochs | [Branch matches and ambiguity](histories/filaments.py), [measurement guide](../../docs/filaments.md) |
 | Halo boundaries | [First passages](histories/splashback.py), [event statistics](histories/halo_boundary.py) and [density measurements](../../docs/splashback.md) |
+| Select a field for a physical region | [Adaptive fitting](adaptive.py), [source budgets](_potential_sources.py), [comparison](_potential_search.py) and [quality](potential_quality.py) |
 | Centred particles or a saved field | [Potential fits](potential.py), [test-particle orbits](orbits.py) and [frequency maps](frequencies.py) |
 | Fixed field and tracers | [Orbit superposition API](schwarzschild/__init__.py), [weights and diagnostics](../../docs/schwarzschild.md) |
 | Stellar decomposition | [Measurements](stellar.py), [feature inputs](stellar_features.py), [component histories](histories/components.py) |
