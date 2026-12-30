@@ -19,3 +19,14 @@
 - Blockers: none for opening the PR. Architectural and scientific review remains pending.
 - Files: FEAT-0096, ADR-091, imaging photometry, PSF operator, existing calculator adapters, generated catalogue, tests, guides, example and benchmarks.
 - Env: independent worktree from dcd09fde on Windows. Locked Python 3.11.15 with native extensions, pandas 3.1.2 for data tests, and a separate Python 3.14.10 environment for portable checks. Built both Windows wheels from a clean archive of 5922be4f and ran isolated core and full probes. Numerical thread pools were limited to one thread.
+
+## 2026-12-30 — Codex
+
+- State: review
+- Done: integrated main at f35bdbae in 4be784f4. Preserved both decisions in the design index, regenerated the shared catalogue and work index and checked the feature diff against main. Opened [PR #185](https://github.com/wx-ys/pynbody-extras/pull/185) and recorded the promoted guides, examples, benchmarks and tests.
+- Next: check the PR jobs on the latest commit. Review the scientific assumptions in ADR-091 and the optional solver separately before merging.
+- Commands: Makefile equivalents with `uv run --no-sync python`, including distribution versions, Ruff, both type checks, documentation, disclosure and tests. Also ran `uv lock --check`, import graph checks against main, retention, the runnable example and paired snippets. The combined photometry and orbit tests passed 354. Fast tests passed 9,777 with 11 optional skips and 75 deselected. The complete suite with data and pandas passed 9,863 with four warnings. Added a paired two-band check to the noise benchmark. On 64 searches the largest gain difference between masked FFT and Cholesky was 3.72 × 10⁻¹¹ on both Python versions. All observed and held-out decisions agreed. The Python 3.14 environment passed 283 focused tests with nine native skips and all 324 covariance stress checks.
+- Failing test: none outstanding. The full suite reported an empty snapshot, a deprecated angular momentum helper and two warnings that HDF5 units could not be inferred. The import cycles match the base and the eager graph is acyclic.
+- Blockers: human review pending. Keep the item in review until integration.
+- Files: FEAT-0096 and the promoted paths in its metadata.
+- Env: Windows, locked CPython 3.11.15 with native code and pandas 3.1.2 for the full suite. Also tested CPython 3.14.10 without the compiled extension. Built both source archives and wheels from a clean export of 4be784f4. The artifact pair check and isolated native probes passed in both core and full environments.

@@ -44,7 +44,7 @@ Check the pure-disk denominator separately from the injected bulge. Inspect
   draw concurrency and thread limits. Verify performance changes separately
   against reference predictions and inference. Give distinct solvers and
   precision distinct recipe identities. Justify any native work with evidence.
-- [ ] Deliver paired guides, decision, reproducible examples, benchmarks,
+- [x] Deliver paired guides, decision, reproducible examples, benchmarks,
   focused and integration checks, catalogue, full suite and a pull request.
 
 ## Design and limits
@@ -64,3 +64,7 @@ rates apply to the stated detector and search. Review the failure bounds,
 the periodic boundary and mask limit, and the optional solver before
 integration. Keep the original solver as the default. See the handoff for
 local checks and remaining review.
+
+[PR #185](https://github.com/wx-ys/pynbody-extras/pull/185) includes main at f35bdbae. The integrated build passed
+354 focused tests, 9,777 fast tests and 9,863 tests with data and pandas.
+The isolated core and full installations both passed.
