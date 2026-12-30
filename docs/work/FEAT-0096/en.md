@@ -68,3 +68,7 @@ local checks and remaining review.
 [PR #185](https://github.com/wx-ys/pynbody-extras/pull/185) includes main at f35bdbae. The integrated build passed
 354 focused tests, 9,777 fast tests and 9,863 tests with data and pandas.
 The isolated core and full installations both passed.
+
+After #183 merged, the branch integrated 0622c5f7. Regenerating the
+shared indexes preserved both features. After rebuilding the extension,
+384 photometry, orbit and potential tests passed.

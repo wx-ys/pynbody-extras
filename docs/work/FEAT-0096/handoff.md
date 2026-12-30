@@ -30,3 +30,14 @@
 - Blockers: human review pending. Keep the item in review until integration.
 - Files: FEAT-0096 and the promoted paths in its metadata.
 - Env: Windows, locked CPython 3.11.15 with native code and pandas 3.1.2 for the full suite. Also tested CPython 3.14.10 without the compiled extension. Built both source archives and wheels from a clean export of 4be784f4. The artifact pair check and isolated native probes passed in both core and full environments.
+
+## 2026-12-30 — Codex
+
+- State: review
+- Done: the initial PR head passed all five checks. Main then advanced to 0622c5f7. Integrated #183 by regenerating both API audits, the work index and the installed catalogue. No photometry implementation or test changed during this integration.
+- Next: verify the complete suite and the checks on the updated PR. Record the final counts in #185. Review ADR-091 and the solver evidence before merging.
+- Commands: rebuilt the locked core extension for the upstream orbit change. Ran the Makefile equivalents for the lock, versions, Ruff, both mypy checks, documentation and disclosure. The import cycles match 0622c5f7. The combined photometry, orbit and potential selection passed 384 tests. The figure example and paired guide snippets passed.
+- Failing test: none. The first build was interrupted and the locked rebuild completed.
+- Blockers: human review pending.
+- Files: generated inventories and FEAT-0096. The diff against main contains no native change.
+- Env: Windows, CPython 3.11.15 with the rebuilt native extension.

@@ -49,6 +49,7 @@ py::tuple evaluate(Array points, const F& field) {
 
 constexpr int max_degree = 16;
 constexpr int max_order = 64;
+constexpr int max_harmonic = 128;
 
 template <bool Core>
 struct Spherical {
@@ -194,7 +195,7 @@ py::tuple cylindrical_evaluate(Array points, Array radii, Array heights, Array c
     check_axis(heights);
     if (radii.data()[0] != 0 || c.ndim() != 5 || c.shape(0) != heights.size()-1 ||
         c.shape(1) != radii.size()-1 || c.shape(2) != 4 || c.shape(3) != 4 ||
-        c.shape(4) < 1 || c.shape(4) > 65 || c.shape(4)%2 == 0)
+        c.shape(4) < 1 || c.shape(4) > 2*max_harmonic+1 || c.shape(4)%2 == 0)
         throw py::value_error("Invalid cylindrical spline dimensions");
     align(c);
     return evaluate(points, Cylindrical{radii.data(), heights.data(), c.data(), radii.size(), heights.size(), c.shape(4)});

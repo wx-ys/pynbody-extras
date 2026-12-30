@@ -4,6 +4,7 @@
 
 | 想比较什么 | 入口 |
 | --- | --- |
+| 静态势的信号恢复和速度 | [解析对照](compare/adaptive_accuracy.py)、[局部力矩](compare/adaptive_angular.py)、[下游对照](compare/adaptive_dynamics.py)、[规模测试](compare/adaptive_scaling.py)和[实测结果](../docs/adaptive_validation.zh-CN.md) |
 | 多个版本的引力计算耗时 | [ASV 引力测试](bench_gravity.py)和[配置](../asv.conf.json) |
 | 能检出哪些光度成分 | [复现实验，检查独立对照、区间覆盖、掩膜噪声以及单独的性能验收](photometric_validation.zh-CN.md)。 |
 | 二维拟合的时间、内存和可辨识性 | 运行 [photometric_decomposition.py](compare/photometric_decomposition.py) 并传入 `--size 64 --repeats 3 --draws 16`，比较变量投影、联合求解和固定几何，检验纯盘与注入核球。另加 `--sampling` 可测量 25 个亚像素位置的点源误差。 |
