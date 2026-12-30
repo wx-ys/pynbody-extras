@@ -17,6 +17,8 @@
     "docs/migration.md",
     "docs/migration.zh-CN.md",
     "examples/actions_and_migration.py",
+    "examples/action_sections.py",
+    "tests/test_action_sections.py",
     "benchmarks/compare/actions.py",
     "tests/test_action_reference.py",
     "tests/test_action_angles.py",

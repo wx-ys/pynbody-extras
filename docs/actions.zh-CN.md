@@ -200,6 +200,27 @@ print("Phase range (rad)", np.ptp(np.asarray(psi), axis=0))
 
 [示例函数](../examples/actions_and_migration.py)在固定的轴对称参考势中测量角变量。使用与积分相同的中心和轴向。对于整数三元组 $(l,m,n)$，它沿时间展开 $l\theta_R + m(\theta_\phi-\phi_p) + n\theta_z$。图案相位 $\phi_p(t)$ 来自轨道记录的初始相位与刚性转速。任一必要相位缺失或保守的相位步长上界达到 $\pi$ 时，整条轨道返回 NaN。系数为零的分量可以简并。近似参考势下，采样点之间仍可能有未分辨的变化。缩短输出间隔并延长时间窗，观察角变量是否多次往返或持续绕转，参见 [Zozulia（2026）](https://doi.org/10.1016/j.ascom.2026.101163)。开普勒椭圆的近心方向也能保持不变。仅凭角度范围小无法判定俘获。近圆轨道上的摆近似还有额外限制，参见 [Binney（2020）](https://doi.org/10.1093/mnras/staa092)。
 
+### 用独立的截面面积交叉检验
+
+在静止、轴对称且关于赤道面反射对称的势中，每次规则管轨道向上穿过 $z=0$ 时取样。若交点在 $(R,v_R)$ 中描出单一的完整径向回路，则所围面积为单位质量的 $2\pi J_R$。参见 [Binney（2012）的长期演化讲义](https://arxiv.org/abs/1202.3403)。[截面示例](../examples/action_sections.py)只使用一条已存轨道及其能量，要求以对称轴为 $z$ 轴。
+
+```python
+from examples.action_sections import section_actions
+
+reference = p.isochrone_potential(1e11, 3, vertical_scale=1)
+start, speed = [5, 0, 1], [30, -115, 40]
+long_track = reference.integrate(start, speed, dt=1.0, steps=32768, method="yoshida4")
+areas = section_actions(long_track)
+target = p.orbital_actions(reference, start, speed).actions[0, ::2]
+np.testing.assert_allclose(areas, target, rtol=0.001)
+```
+
+对于垂直回路，固定方位角后在 $v_R=0$ 的截面上，正则一形式只剩下 $v_z\,dz$。分别在柱半径的两个转向处检查 $(z,v_z)$ 中的回路面积。再独立使用三维半径的转向处，此时剩余的正则坐标为纬度 $b=\arctan(z/R)$ 和 $p_b=R v_z-z v_R$。投影可能引入额外的转向，须核对转向次数和四个面积是否一致。
+
+示例对已存位置和速度做插值，检查守恒量漂移，并比较两个穿越方向和两个时间窗。每个有向回路至少需要 120 个点，四个象限都要有采样。这些门槛只适用于示范。这里的截面估计约为 83.777 和 37.284 kpc km/s，精确值约为 83.790 和 37.291。运行脚本可以分别改变步长和时长。在此冻结势中延长积分是为了检验数值恒等式。
+
+闭合椭圆可以无限次重复经过少数交点。偏离中面的岛状回路在不同截面上也可能面积一致，但对应另一个周期。接近 1∶1 共振时，慢角可能往复振荡，两个振荡作用量也可能发生交换。不能把环绕该岛的面积直接当作普通的垂直作用量。参见 [Binney（2016）](https://arxiv.org/abs/1608.01633)。本例在覆盖不足时返回 NaN。得到有限值后也要查看截面形状，多个岛、漏记的转向和轨道族变化仍可能通过筛选。
+
 ## 求导引半径
 
 在唯一稳定分支上求解 $J_c(R_g)=R_g v_c(R_g)=|L_z|$。顺行与逆行的半径均非负。`omega` 保留方向。`hits` 统计所有分支上的交点，包括不稳定分支。不能用排序跨越反转、平台、零速度、断开的分箱或缺失节点。请检查 `kappa` 和 `reason`。零角动量或低于 `min_lz` 时不给出解。输入速度曲线时要求 `radius` 严格递增且为正，`v_circ` 非负，可选配对的 `r_min`、`r_max` 边界。用 NaN 表示无支持的速度。

@@ -50,6 +50,8 @@ uv run --no-sync python examples/compare_galaxies.py
 
 用 `uv run --no-sync python examples/actions_and_migration.py` 运行[示例](actions_and_migration.py)。比较 250 Myr 后能匹配的 31 颗恒星，其中四颗受到人为施加的方位速度变化。参阅[迁移指南](../docs/migration.zh-CN.md)，检查两端质量和圆速度曲线变化的影响。
 
+运行 `uv run --no-sync python examples/action_sections.py`，用[截面面积](action_sections.py)核对精确作用量。[作用量指南](../docs/actions.zh-CN.md)解释哪些闭合曲线可以衡量通常的轨道振荡。
+
 ## 重建引力势并积分轨道
 
 [orbits.py](orbits.py) 拟合一个合成三轴星系，读回势模型并积分 24 条测试粒子轨道。

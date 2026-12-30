@@ -200,6 +200,27 @@ print("Phase range (rad)", np.ptp(np.asarray(psi), axis=0))
 
 The [example function](../examples/actions_and_migration.py) measures angles in a frozen axisymmetric reference. Use the same centre and axes as the integration. For an integer triple $(l,m,n)$ it unwraps $l\theta_R + m(\theta_\phi-\phi_p) + n\theta_z$ along time. The pattern phase $\phi_p(t)$ uses the recorded initial phase and rigid pattern speed. A missing required angle or a conservative phase-step bound of at least $\pi$ yields NaN for that orbit. Zero-coefficient components can be degenerate. Approximate coordinates can still miss rapid excursions between samples. Shorten the output interval and extend the baseline to look for repeated libration or circulation, as discussed by [Zozulia (2026)](https://doi.org/10.1016/j.ascom.2026.101163). A Kepler ellipse can also maintain a fixed apsidal direction. A small angular range alone cannot establish capture. The pendulum approximation has additional limitations near circularity, see [Binney (2020)](https://doi.org/10.1093/mnras/staa092).
 
+### Compare independent section areas
+
+In a static, even axisymmetric potential, sample a regular tube every time it crosses $z=0$ upwards. If the points trace one simple radial cycle in $(R,v_R)$, the enclosed area is $2\pi J_R$ per unit mass. See [Binney (2012), lectures on secular evolution](https://arxiv.org/abs/1202.3403). The [section example](../examples/action_sections.py) uses only one stored orbit and its energy. Use the symmetry axis as $z$.
+
+```python
+from examples.action_sections import section_actions
+
+reference = p.isochrone_potential(1e11, 3, vertical_scale=1)
+start, speed = [5, 0, 1], [30, -115, 40]
+long_track = reference.integrate(start, speed, dt=1.0, steps=32768, method="yoshida4")
+areas = section_actions(long_track)
+target = p.orbital_actions(reference, start, speed).actions[0, ::2]
+np.testing.assert_allclose(areas, target, rtol=0.001)
+```
+
+For the vertical cycle, $v_R=0$ leaves the one-form $v_z\,dz$ at fixed azimuth. Check the area in $(z,v_z)$ at both cylindrical turns. Independently use spherical turns, where the remaining canonical pair is latitude $b=\arctan(z/R)$ and $p_b=R v_z-z v_R$. A projected oscillation can add turns. Require consistent counts and all four areas to agree.
+
+The example interpolates stored positions and velocities, checks drift and compares opposite crossings and two time windows. It requires at least 120 points per directed loop and samples in all four quadrants. The thresholds are illustrative. The result above is about 83.777 and 37.284 kpc km/s, against 83.790 and 37.291. Run the script to change step and duration separately. A long integration in this frozen field tests a numerical identity.
+
+A closed ellipse can revisit a few points indefinitely. An island displaced from the midplane can agree in area across sections while enclosing a different cycle. Near a 1:1 resonance, the slow angle can librate while the individual oscillation actions exchange. The area about that island cannot be assigned to the ordinary vertical action. See [Binney (2016)](https://arxiv.org/abs/1608.01633). Missing support gives NaN in this example. Inspect the sections before interpreting a finite value. Multiple islands, unobserved turns and changes of orbital family can evade these screens.
+
 ## Solve for a guiding radius
 
 Invert $J_c(R_g)=R_g v_c(R_g)=|L_z|$ on a unique stable branch. The radius is nonnegative for both senses of rotation. `omega` is signed. `hits` counts branch intersections, including unstable runs. Reversals, plateaus, zero speeds, disconnected bins and missing knots cannot be joined by sorting. Inspect `kappa` and `reason`. No solution is assigned at zero momentum or below `min_lz`. For a supplied speed curve, require positive increasing `radius`, nonnegative `v_circ` and optionally matching `r_min` and `r_max` boundaries. Use NaN at unsupported speeds.
