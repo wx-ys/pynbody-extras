@@ -102,3 +102,14 @@ def test_pareto_report_separates_force_models_and_charges_preparation_once(repor
 def test_benchmark_help_does_not_need_a_built_extension(script):
     text = subprocess.check_output([sys.executable, "-S", "-X", "utf8", str(HERE / script), "--help"], encoding="utf-8")
     assert "--output" in text
+
+
+def test_asv_discovery_before_the_prepared_interface(monkeypatch):
+    from types import SimpleNamespace
+
+    legacy = SimpleNamespace(Gravity=object, KernelKind=object)
+    monkeypatch.setitem(sys.modules, "pynbodyext.gravity", legacy)
+    monkeypatch.setitem(sys.modules, "pynbodyext.kernels.gravity_options", None)
+    cls = runpy.run_path(str(HERE.parent / "bench_gravity_solvers.py"))["TimePreparedGravity"]
+    with pytest.raises(NotImplementedError, match="predates"):
+        cls().setup("ewald", 16)

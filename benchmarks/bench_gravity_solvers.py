@@ -3,7 +3,6 @@
 import numpy as np
 
 from pynbodyext.gravity import Gravity, KernelKind
-from pynbodyext.kernels.gravity_options import MESH, PERIODIC
 
 
 class TimePreparedGravity:
@@ -15,6 +14,11 @@ class TimePreparedGravity:
     repeat = 3
 
     def setup(self, method, particles):
+        # ASV discovers the current benchmark suite against older revisions too.
+        if not hasattr(Gravity, "prepare"):
+            raise NotImplementedError("This revision predates prepared gravity fields.")
+        from pynbodyext.kernels.gravity_options import MESH, PERIODIC
+
         rng = np.random.default_rng(58924)
         self.x = rng.random((particles, 3))
         self.m = rng.lognormal(0, 0.8, particles)

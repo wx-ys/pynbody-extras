@@ -412,3 +412,21 @@
 - Files: gravity/pyn_gravity.py, analysis/potential.py, adapter tests,
   new numerical tests and both specifications.
 - Env: Windows, Python 3.11, single worker for the two comparisons.
+
+## 2026-12-30 — Codex, benchmark discovery across revisions
+
+- State: in-progress
+- Done: defer the new method vocabulary until benchmark setup. Signal
+  a skipped measurement when a historical revision has no prepared
+  gravity interface. New revisions still exercise the current methods.
+- Next: time representative synthetic fields and publish matched commands.
+- Commands: nine benchmark tests and the configured ASV check passed.
+  The locked build loaded the extension from this worktree and reproduced
+  the regular point potential in a periodic cube.
+- Failing test: loading the latest benchmark file against the baseline
+  could not import the new options module. Reproduced in ASV's historical
+  environment. A simulated old module now tests setup without that import.
+- Blockers: human review pending.
+- Files: benchmarks/bench_gravity_solvers.py and tests/test_gravity_benchmarks.py.
+- Env: configured ASV environment on the starting revision and local
+  Python 3.11 with the locked dependencies.
