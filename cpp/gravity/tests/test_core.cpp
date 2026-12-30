@@ -696,7 +696,53 @@ static void test_boundary_roundoff() {
     CHECK(closest_delta(2.0e-17,1.0,1.0) == 2.0e-17);
 }
 
+// The packed, odd-length and symmetric walks must round the same products
+// whether or not another observable keeps an extra accumulator live.
+static void test_joint_rounding() {
+    using namespace gravity;
+    constexpr size_t n = 578;
+    std::vector<double> x(3*n), w(n), h(n), p(n), a(3*n), phi(n), acc(3*n), tidal(9*n);
+    std::vector<std::int64_t> rows(n);
+    std::vector<Vec3> points(n);
+    for (size_t i = 0; i < n; ++i) {
+        rows[i] = static_cast<std::int64_t>(i);
+        w[i] = 0.7 + std::sin(0.09*i)*0.4;
+        h[i] = 0.03 + 0.002*(i%13);
+        for (int j = 0; j < 3; ++j)
+            points[i][j] = x[3*i+j] = std::sin(0.132*(i+1)*(j+2))+0.002*i;
+    }
+    const Vec3View xyz(x.data(),n);
+    for (const auto law : {KernelKind::Plummer,KernelKind::CubicSplineW2}) {
+        const Sources sources{xyz,w.data(),h.data(),law};
+        const ParticleTargets targets{rows.data(),h.data()};
+        direct_potentials_into(xyz,w.data(),h.data(),std::nullopt,law,p.data());
+        direct_accelerations_into(xyz,w.data(),h.data(),std::nullopt,law,a.data());
+        for (bool tensor : {false,true}) {
+            direct_field(sources,xyz,targets,{phi.data(),acc.data(),tensor ? tidal.data() : nullptr});
+            CHECK(p == phi);
+            CHECK(a == acc);
+        }
+        const Vec3View probes(x.data()+2,n-1);
+        direct_potentials_into(xyz,w.data(),h.data(),probes,law,p.data());
+        direct_accelerations_into(xyz,w.data(),h.data(),probes,law,a.data());
+        direct_field(sources,probes,{},{phi.data(),acc.data(),nullptr});
+        CHECK(std::equal(p.begin(),p.end()-1,phi.begin()));
+        CHECK(std::equal(a.begin(),a.end()-3,acc.begin()));
+        for (int order : {0,3,5}) {
+            auto tree = Octree::build(points,w.data(),6,order);
+            tree.set_kernel(law);
+            tree.set_softenings(h);
+            compute_potentials_into(tree,0.61,p.data());
+            compute_accelerations_into(tree,0.61,a.data());
+            tree_field(tree,std::nullopt,0.61,phi.data(),acc.data());
+            CHECK(p == phi);
+            CHECK(a == acc);
+        }
+    }
+}
+
 int main() {
+    test_joint_rounding();
     test_boundary_roundoff();
     test_mesh_curve();
     test_dual_tree();

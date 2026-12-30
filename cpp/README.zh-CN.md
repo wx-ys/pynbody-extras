@@ -98,3 +98,11 @@ uv run --no-sync python -m pytest tests/test_native_build_flags.py tests/test_na
 
 确认导入成功后，按表中对应任务运行测试。具备 Make 和 g++ 时，`make cpp-test` 可运行独立的
 [引力测试](gravity/tests/test_core.cpp)。用 `make test-all` 运行完整 Python 测试集。
+
+[直接求和](gravity/direct.cpp)和[树遍历](gravity/traversal.cpp)先引入
+[rounding.hpp](gravity/rounding.hpp)，让 GCC 和 Clang 分开执行普通乘加。
+联合求值时，即使同时需要保存更多变量，每个输出的累加次序和舍入也与单独求值一致。
+距离和周期位移中显式调用的 `std::fma` 仍然有效。独立测试要求同一构建中，连续存储、
+奇数个目标及自身求值的结果均**逐值相等**。支持 x86-64-v3 的机器可用 GCC 运行
+`make cpp-test OMP_FLAGS="-fopenmp -march=x86-64-v3 -ffp-contract=fast"`
+复核融合乘加的影响。不同 CPU 之间不要求逐位一致。

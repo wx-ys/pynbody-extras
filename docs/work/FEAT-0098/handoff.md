@@ -923,3 +923,24 @@
 - Files: gravity_studies.py, test_gravity_benchmarks.py, benchmark guides,
   paired acceptance criteria. Raw data are local only.
 - Env: Windows, Core i7-1360P, MSVC 14.44, Python 3.11.15, GCC 14.1 control.
+
+## 2026-12-30 — Codex, direct and tree accumulation on FMA-capable builds
+
+- State: in-progress
+- Done: integrated main through #185, including the two benchmark indexes.
+  Kept explicit fused displacements. Disabled implicit contraction only in
+  the direct and Barnes–Hut translation units on GCC and Clang. Added native
+  checks of joint and separate sums for both kernels and odd probe counts.
+- Next: verify the coupled orbit fit, rerun compatibility and full checks.
+- Commands: locked all-package native rebuild, private-import check against
+  origin/main, C++17 serial and OpenMP suites with MSVC 14.44 and GCC 14.1,
+  840 Python gravity, native, grid, orbit and analysis checks passed.
+  Repeated isolated sample and single-component periodic comparisons locally.
+- Failing tests: with x86-64-v3 and aggressive contraction the original
+  synthetic probe had 20 exact comparisons fail with one worker and 16
+  with three. Both complete suites passed after the change. No equality
+  test or tolerance was relaxed. Hosted runners still need confirmation.
+- Blockers: native and scientific review pending.
+- Files: cpp/gravity/rounding.hpp, direct.cpp, traversal.cpp, test_core.cpp,
+  paired native guides and regenerated catalog.
+- Env: Windows, Python 3.11.15, MSVC 14.44, GCC 14.1.

@@ -102,3 +102,13 @@ uv run --no-sync python -m pytest tests/test_native_build_flags.py tests/test_na
 
 Run the tests in the relevant row after the import succeeds. With Make and g++, `make cpp-test`
 runs the standalone [gravity tests](gravity/tests/test_core.cpp). Use `make test-all` for the full Python suite.
+
+The [direct](gravity/direct.cpp) and [tree](gravity/traversal.cpp) walks include
+[rounding.hpp](gravity/rounding.hpp) first. This keeps ordinary multiply-adds
+separate under GCC and Clang. It preserves the accumulation order and
+rounding of each single output when the joint loop has more live values.
+Keep explicit `std::fma` calls for distances and periodic displacement.
+The standalone suite checks packed, odd-length and self walks for **exact**
+agreement on one build. On an x86-64-v3 host with GCC, also try
+`make cpp-test OMP_FLAGS="-fopenmp -march=x86-64-v3 -ffp-contract=fast"`
+to exercise contraction. No bitwise match across CPU types is assumed.
