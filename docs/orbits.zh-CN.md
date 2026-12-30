@@ -54,6 +54,11 @@ points = fm.plot()
 物理坐标中。请分别检查场精度与积分步长。势零点和网格插值的限制见
 [粒子引力](../pynbodyext/gravity/README.zh-CN.md)。
 
+构建[轨道库](schwarzschild.zh-CN.md)时，将同一个场传给 `start_space` 和
+`build_library`。`particle_field` 与 `direct_field` 都按内容标识引力场。
+使用 FMM 时，示踪粒子分批可能改变共用的局部展开。若希望改变分批后发射点的势
+保持不变，可设 `block_size=1`。
+
 静态网格场可用 `assignment="pcs", gradient="potential"` 对同一个三次插值势
 求导。缩短时间步长，检查同一段轨道上的能量变化范围。还要用参考解检查瞬时力。
 即使近似势内能量保持不变，插值误差仍可能改变轨道。自引力的默认网格梯度保持

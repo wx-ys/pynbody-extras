@@ -60,6 +60,12 @@ fixed in physical coordinates. Check the field and step size separately.
 See [particle gravity](../pynbodyext/gravity/README.md) for gauges and
 the limitations of mesh force interpolation.
 
+With [orbit libraries](schwarzschild.md), pass this same field to
+`start_space` and `build_library`. Both `particle_field` and `direct_field`
+supply a content identity. For FMM, set `block_size=1` when changing
+tracer batches must leave the launch potential unchanged. A group of
+tracers can otherwise share a different local expansion on each call.
+
 For a static mesh field, try `assignment="pcs", gradient="potential"`
 to differentiate one cubic potential interpolant. Converge the time step
 against the energy range along an orbit. Check the instantaneous force

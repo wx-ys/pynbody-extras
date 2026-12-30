@@ -9,6 +9,7 @@ from pynbody.array import SimArray
 
 require_native()
 
+from pynbodyext.analysis import schwarzschild as sc
 from pynbodyext.calculate import Bin1D, CalculatorBase, ValueCodec
 from pynbodyext.gravity import Gravity, KernelKind, MeshRefinement, prepare_gravity
 from pynbodyext.properties import (
@@ -221,3 +222,72 @@ def test_string_lengths_convert_to_comoving_native_positions():
     ref = prepare_gravity(s, softening=0.25, box_size=10.0, split_scale=0.75, **opts).evaluate(q)
     np.testing.assert_allclose(r.acceleration, ref.acceleration, rtol=5e-13)
     np.testing.assert_allclose(r.potential, ref.potential, rtol=5e-13)
+
+
+def test_orbit_library_checks_the_source_even_at_a_degenerate_launch():
+    x, m = np.zeros((1, 3)), np.array([1e9])
+    # Use the actual conversion. Rounding to decimal 0.2 can differ by an ulp.
+    h = float(units.Unit("200 pc").in_units("kpc"))
+    left = direct_field(x, m, softening=h, threads=1)
+    right = particle_field([[2, 0, 0]], m, method="direct", softening=h)
+    probe = [1, 0, 0]
+    # A check on the launch energy alone cannot distinguish these fields.
+    np.testing.assert_array_equal(left(probe)[0], right(probe)[0])
+    np.testing.assert_array_equal(left(probe)[1], -right(probe)[1])
+    x[:] = np.nan
+    m[:] = 0
+    other = particle_field(SimArray([[0, 0, 0]], "pc"), [1e9], method="direct", softening="200 pc", threads=2)
+    opts = {"dt": 0.1, "steps": 32}
+    for label in (None, "run-A"):
+        s = sc.start_space(left, probe, -2000, direction=[0, 1, 0], field_id=label)
+        ref = sc.build_library(left, s, field_id=label, **opts)
+        assert ref.field_id == s.settings["field"] and ref.valid[0]
+        assert ref.signature == sc.build_library(other, s, field_id=label, **opts).signature
+        with pytest.raises(ValueError, match="same potential"):
+            sc.build_library(right, s, field_id=label, **opts)
+        with pytest.raises(ValueError, match="same potential"):
+            sc.build_library(left, s, field_id="run-B", **opts)
+
+
+def test_orbit_library_keys_include_physical_law_and_numerical_choices():
+    x = [[0.0, 0.0, 0.0], [0.15, 0.1, 0.1]]
+    m = [1e9, 1e8]
+
+    def label(mass=m, softening=0.02, kernel="spline", method="fmm", **opts):
+        field = particle_field(x, mass, method=method, softening=softening, kernel=kernel, **opts)
+        return sc.start_space(field, [1, 0, 0], 5000).settings["field"]
+
+    base = label()
+    assert base == label(softening=[0.02, 0.02])
+    labels = [
+        base,
+        label(mass=m[::-1]),
+        label(kernel="plummer"),
+        label(softening=[0.02, 0.01]),
+        label(softening=np.nextafter(0.02, 1.0)),
+        label(block_size=1),
+        label(multipole_order=5, theta=0.3),
+        label(method="direct"),
+        label(method="ewald", box_size=8),
+        label(method="p3m", box_size=8, mesh=40),
+        label(method="p3m", box_size=8, mesh=48),
+    ]
+    assert len(set(labels)) == len(labels)
+
+
+def test_orbit_library_replays_fixed_receiver_geometry_across_tracer_batches():
+    rng = np.random.default_rng(233)
+    x = rng.normal(size=(333, 3)) * 0.25
+    m = rng.uniform(1e6, 1e7, len(x))
+    q = rng.normal(size=(8, 3))
+    q[:, 0] += 3.0
+    f = particle_field(x, m, method="fmm", softening=0.2, block_size=1, threads=1, multipole_order=5)
+    s = sc.start_space(f, q, 1000, direction=[0, 1, 0])
+    controls = {"dt": 0.05, "steps": 16, "max_drift": None}
+    serial = sc.build_library(f, s, batch_size=1, **controls)
+    multi = sc.build_library(f, s, batch_size=4, workers=2, **controls)
+    assert serial.valid.all() and multi.valid.all()
+    assert serial.field_id == multi.field_id
+    left, right = serial.replay(), multi.replay()
+    for key in ("position", "velocity"):
+        np.testing.assert_allclose(left[key], right[key], rtol=3e-14, atol=2e-14)

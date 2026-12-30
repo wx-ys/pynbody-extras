@@ -1,6 +1,8 @@
 """Fit and reuse detached gravitational potential expansions in a specified physical frame."""
 
+import hashlib
 from collections.abc import Callable
+from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -338,6 +340,7 @@ def direct_field(
     Requires native gravity. Copies the physical source arrays once. Each
     target is an external test particle, including coincident targets.
     Runtime scales with the product of source and target counts.
+    Orbit libraries identify the physical sources and kernel automatically.
 
     Examples
     --------
@@ -401,6 +404,8 @@ def particle_field(
     gradient="potential" differentiates the interpolated mesh potential.
     This is useful for static orbits. Check spatial convergence as well
     as the time step. The default mesh gradient retains pair antisymmetry.
+    Orbit libraries identify the physical sources and solver configuration
+    automatically. For batch-independent FMM probes use block_size=1.
 
     Examples
     --------
@@ -410,6 +415,35 @@ def particle_field(
     >>> assert phi < 0 and acc[0] < 0
     """
     return _fixed_field(positions, masses, softening, kernel, method, threads, options, positive=False)
+
+
+class _ParticleField:
+    """Prepared physical field. Compute its orbit identity only on demand."""
+
+    def __init__(self, field: Any):
+        self._field = field
+
+    def _evaluate(self, points: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        values = self._field.evaluate(points)
+        return GRAVITY * values.potential, GRAVITY * values.acceleration
+
+    def __call__(self, targets: Any) -> tuple[SimArray, SimArray]:
+        return PotentialModel._evaluate(self._evaluate, targets)
+
+    @cached_property
+    def identity(self) -> tuple[Any, ...]:
+        # Hash normalized source buffers once, without expanding a million
+        # coordinates into the orbit library or an intermediate JSON string.
+        gravity = self._field.gravity
+        columns = tuple(
+            None if a is None else (a.shape, a.dtype.str, hashlib.sha256(np.ascontiguousarray(a).data).hexdigest())
+            for a in (gravity.pos, gravity.mass, gravity.softening)
+        )
+        # Keep block_size because it can change local FMM expansions. A
+        # machine's worker ceiling and transient allocations are incidental.
+        runtime = {"threads", "requested_threads", "fft_workers", "mesh_peak_estimate"}
+        settings = {k: v for k, v in self._field.diagnostics.items() if k not in runtime}
+        return GRAVITY, settings, columns
 
 
 def _fixed_field(
@@ -453,13 +487,7 @@ def _fixed_field(
             scalar_in_units(patch.width, "kpc", "refinement width", **context),
             patch.mesh,
         )
-    field = solver.prepare(method, threads=threads, **options)
-
-    def evaluate(points: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        values = field.evaluate(points)
-        return GRAVITY * values.potential, GRAVITY * values.acceleration
-
-    return lambda targets: PotentialModel._evaluate(evaluate, targets)
+    return _ParticleField(solver.prepare(method, threads=threads, **options))
 
 
 def fit_cylindrical_potential(

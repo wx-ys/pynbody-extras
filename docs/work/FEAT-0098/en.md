@@ -30,6 +30,9 @@ individual sums’ accumulation order. Share accepted cells, moments and
 radial factors. Reorder independent targets only. Treat explicit worker
 counts as upper limits. Check the new orbit library on a prepared field,
 including launch identity and the effect of splitting tracer batches.
+The identity must distinguish physical particle sources and numerical
+laws even when a caller repeats the same optional label. Normalize
+units before fingerprinting and keep opaque callbacks compatible.
 Convert local patch geometry at both the snapshot and orbit boundaries.
 Support the existing unit-string convention for scalar lengths.
 Validate fixed P³M sources once. Subsequent queries must visit only target

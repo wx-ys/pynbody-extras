@@ -669,3 +669,28 @@
 - Files: short_range, gravity binding, screening, split, patch and tests.
 - Env: Windows, MSVC 14.44, Python 3.11, shared CPU. No PM or FFT times
   in these isolated kernel measurements.
+
+## 2026-12-30 — Codex, launch identity in orbit libraries
+
+- State: in-progress
+- Done: the orbit library treats the new fixed particle callback and
+  direct_field as prepared physical models. Hash their source columns
+  once on first use. Include G, effective solver settings and the caller's
+  optional label. Keep ordinary callbacks and existing models unchanged.
+  Document replay with a fixed FMM receiver geometry.
+- Next: report realized real-space cutoffs and refresh performance records.
+- Commands: installed the locked core from the independent tree with
+  uv sync --locked --all-packages --all-extras --reinstall-package pynbodyext-core.
+  Verified the cubic regular part. Ran the gravity analysis, orbit launch,
+  science, library, comparison, fitting and property boundary tests (79 passed).
+- Failing tests: before the change, two point masses on opposite sides
+  of a launch produced identical potentials, opposite forces and the same
+  anonymous field identity. Both launches were accepted. The second now
+  fails even when the same manual label is supplied. Initial unit fixture
+  assumed that 200 pc converts to exactly the floating-point literal 0.2
+  in kpc. It differs by one ulp locally. Test against the actual conversion
+  and pin sensitivity to a single-bit change.
+- Blockers: human review pending. Rebuild earlier anonymous particle starts.
+- Files: potential callbacks, Schwarzschild launches, gravity analysis
+  tests, paired orbit guides and disclosure.
+- Env: Windows, locked Python 3.11.15 with MSVC 14.44.
