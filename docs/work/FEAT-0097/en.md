@@ -30,7 +30,7 @@ requires additional evidence independent of that realization.
   potentials, integration steps and durations, including the 1 versus 1.01
   oscillator. Exercise stellar circularity, decomposition and pinned
   Pipeline and Study replay. Preserve fixed-basis comparisons across snapshots.
-- [ ] Profile projection, basis evaluation, grid sampling, splines, compilation,
+- [x] Profile projection, basis evaluation, grid sampling, splines, compilation,
   single and batched fields, and integration at 10^4, 10^5 and 10^6 sources.
   Verify costs, memory and accuracy against independent controls. Exercise
   local simulations without publishing their data. Supply bilingual guides,

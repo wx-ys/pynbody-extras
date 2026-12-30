@@ -34,7 +34,7 @@
     "tests/test_potential_quality.py"
   ],
   "resolution": null,
-  "pr": null,
+  "pr": 183,
   "related": [
     "FEAT-0083",
     "FEAT-0090"

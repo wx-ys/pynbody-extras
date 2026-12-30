@@ -30,3 +30,14 @@
 - Blockers: no technical blockers. Human review pending.
 - Files: docs/adaptive_potential.md, docs/adaptive_validation.md and their Chinese pairs, docs/adr/0089-adaptive-expansion.md and its pair, examples/adaptive_potential.py, benchmarks/compare/adaptive_*.py, the field, downstream, product and provider modules, cpp/measurements/orbit_fields.cpp and focused tests.
 - Env: managed Python 3.11.15 on Windows with native gravity and local snapshot fixtures. One BLAS thread. Private source data and numerical results remain outside version control.
+
+## 2026-12-30 — Codex
+
+- State: review
+- Done: submitted PR #183 against main at dcd09fde. Replayed the stored direct integration comparison and the separate circularity and curvature checks.
+- Next: check the final PR revision and request human review through the open PR. Close the record only after merge and verification.
+- Commands: git diff origin/main --check, python scripts/archive_work_item.py --expired, python scripts/check_docs.py --base origin/main --check-retention.
+- Failing test: none in the final local runs. Earlier failures are recorded above.
+- Blockers: human review pending.
+- Files: paired specifications, metadata and handoff for FEAT-0097.
+- Env: same managed environment as above.
