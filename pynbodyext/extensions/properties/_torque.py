@@ -119,7 +119,16 @@ def _source(sim: SimSnap, value: Any) -> _Source:
         return value
     # A literal field may carry an adaptive decision on recipe replay.
     if isinstance(value, dict) and set(value) in ({"components", "gravity"}, {"components", "gravity", "quality"}):
-        return PotentialModel(value)
+        model = PotentialModel(value)
+        if "quality" in model:
+            # Recipe keys coalesce integral floats and ints. The field decision
+            # binds the typed coefficients, so restore its physical scalars.
+            physical_scalars = {"mass", "scale_radius", "softening", "theta"}
+            model["components"] = tuple(
+                {k: float(v) if k in physical_scalars and type(v) is int else v for k, v in c.items()}
+                for c in model.components
+            )
+        return model
     return _rows(sim, value)
 
 
@@ -307,6 +316,22 @@ class Selection:
             "check_indices": self.rows[self.sample],
             "errors": {},
         }
+        if not matrix:
+            checks = {
+                name: source.quality_summary(self.xyz[self.rows])
+                for name, source in self.sources.items()
+                if isinstance(source, PotentialModel) and "quality" in source
+            }
+            if checks:
+                self.info.update(
+                    # Report field decisions. The typed settings ID belongs to the
+                    # original fit, whose scalar types a recipe need not preserve.
+                    potential_quality={
+                        name: {k: v for k, v in q["potential_quality"].items() if k != "fit_settings_id"}
+                        for name, q in checks.items()
+                    },
+                    in_sample_bounds={name: q["in_sample_bounds"] for name, q in checks.items()},
+                )
 
     def _coordinates(self, sim: SimSnap, used: np.ndarray, smooth: bool) -> tuple[float | None, bool]:
         ctx = sim.conversion_context()

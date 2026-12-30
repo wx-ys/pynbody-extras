@@ -61,6 +61,9 @@ class TorqueResult(Measurement):
         and axial sum (S,).
     ids, velocity : array-like or None
         Exact target IDs and input velocities in km/s if tracking was requested.
+    potential_quality, in_sample_bounds : dict, optional
+        Adaptive source decisions and Boolean target masks by source name.
+        The sampled bounds give only a coarse coverage check.
 
     See Also
     --------
@@ -99,6 +102,8 @@ class TorqueResult(Measurement):
         total_projected: SimArray
         ids: np.ndarray | None
         velocity: SimArray | None
+        potential_quality: dict[str, dict[str, Any]]
+        in_sample_bounds: dict[str, np.ndarray]
 
     def _reduce(self, cells: np.ndarray, keep: np.ndarray, shape: tuple[int, ...]) -> Measurement:
         size = int(np.prod(shape))

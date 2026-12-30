@@ -54,6 +54,8 @@ class VirialResult(Measurement):
         km/s and (km/s)²/kpc. Input axes coincide at the measurement instant.
     count, mass, gravity : int, SimArray and Measurement
         Target count, total mass in Msol and source coverage and solver metadata.
+        For adaptive potentials, gravity.potential_quality records the fit
+        decision, in_sample_count and in_sample_mass per adaptive source.
     ids, particle_mass : sequence or None, SimArray or None
         Optional exact target IDs and individual masses in query order.
 
@@ -194,6 +196,9 @@ class VirialResult(Measurement):
             gravity["parent_count"] = len(value.mass)
             gravity["overlap"] = None
             gravity["uncovered_targets"] += len(value.mass) - len(rows)
+        if "potential_quality" in value:
+            gravity["potential_quality"] = value.potential_quality
+            gravity["in_sample_bounds"] = {k: mask[rows] for k, mask in value.in_sample_bounds.items()}
         return reduce_virial(
             vectors(value.position[rows], "kpc", "position"),
             value["velocity"][rows],
@@ -280,6 +285,17 @@ def reduce_virial(
     m = physical(mass, "Msol", "mass")
     if m.shape != (len(levers),) or np.any(m < 0) or not 0 < m.sum() < np.inf:
         raise ValueError("Supply one nonnegative mass per target with positive finite total.")
+    if "potential_quality" in gravity:
+        bounds = gravity.pop("in_sample_bounds")
+        quality = {}
+        for name, decision in gravity["potential_quality"].items():
+            mask = np.asarray(bounds[name])
+            if name not in names or mask.shape != m.shape or mask.dtype.kind != "b":
+                raise ValueError("Expected a Boolean coverage mask for each adaptive source and target.")
+            quality[name] = Measurement(
+                decision, in_sample_count=int(mask.sum()), in_sample_mass=SimArray(m[mask].sum(), "Msol")
+            )
+        gravity["potential_quality"] = quality
     if ids is not None:
         ids = integer_ids(ids, "ids", unique=True).copy()
         if len(ids) != len(m) or not isinstance(id_field, str) or not id_field.strip():

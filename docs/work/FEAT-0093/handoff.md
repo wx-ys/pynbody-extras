@@ -30,3 +30,14 @@
 - Blockers: none. Force completeness and resolution remain physical limitations. A valid time stencil alone cannot certify a closed budget.
 - Files: docs/adr/0092-tensor-virial.md, docs/tensor_virial.md, their translations, the virial modules in analysis, kernels and extensions, and the associated examples and tests.
 - Env: Windows, managed CPython 3.11.15, no new dependencies or native code.
+
+## 2026-12-30 — Codex, adaptive field integration
+
+- State: in-progress
+- Done: integrated main at 0622c5f7. Renumbered this decision as ADR-092 to leave the existing orbit decision intact. Rebuilt the native dependency changed upstream. Preserved the adaptive field selection, the validation decision, and counts and masses in the sampled range for each receiver set. An archived torque can project the coverage onto a new ID subset.
+- Next: finish full regression, check the local measurements and publish the independent PR.
+- Commands: ran focused gravity, virial and torque tests, replayed earlier recipes, ran the two guides, measured the harmonic bar and accelerating stream, and compared all four observer frames with independent trajectories.
+- Failing test: a new central mass control first exposed a missing adaptive decision, then a stale field ID on replay. Integral floating-point parameters were being restored as integers. The literal model now recovers its physical scalar types. The test also rejects modified coefficients. The focused set passed 117 tests. An interrupted full run had no terminal summary and is excluded.
+- Blockers: none. The sample bounds give a coarse spatial check. They do not guarantee local accuracy.
+- Files: shared gravity selection, torque and virial results, paired virial guides, tests/test_virial_gravity.py and the generated catalogue.
+- Env: managed Windows CPython 3.11.15, locked packages.

@@ -19,6 +19,7 @@ from pynbodyext.properties import (
     TensorVirial,
     VirialFromTorque,
     VirialResult,
+    fit_adaptive_potential,
     fit_potential,
     virial_history,
 )
@@ -244,6 +245,46 @@ def test_active_transform_requires_history_basis_and_archived_velocities_align()
     raw["velocity"] = raw.velocity[:-1]
     with pytest.raises(ValueError, match="velocity"):
         VirialResult.from_torque(raw, ids=raw.ids[:2])
+
+
+def test_adaptive_source_replay_coverage_and_local_tide():
+    sim = particles(3)
+    sim.star["pos"][:] = [[1.499, 0, 0], [1.501, 0, 0], [3, 0, 0]]
+    model = fit_adaptive_potential(
+        [[0, 0, 0]],
+        [1e9],
+        targets=[[0, 0, 0], [2, 0, 0], [0, 0, 1]],
+        softening=0.4,
+        candidates={"kind": "central_mass"},
+        limits={"force": 1e-9},
+    )
+    options = {"sources": {"core": model}, "target": "star", "center": [2, 1, 0], "id_field": "iord"}
+    recipe = TensorVirial(**options)
+    live = CalculatorBase.from_key(recipe.signature_key)(sim)
+    check = live.gravity.potential_quality["core"]
+    assert check["passed"] and check["field_id"] == model.quality["field_id"]
+    assert check == recipe(sim).gravity.potential_quality["core"]
+    assert check["in_sample_count"] == 2
+    assert float(check["in_sample_mass"]) == pytest.approx(float(sim.star["mass"][:2].sum()))
+    assert "in_sample_bounds" not in live.gravity
+
+    raw = GravitationalTorque(**options)(sim)
+    codec = ValueCodec(portable_only=True)
+    restored = codec.decode(codec.encode(raw))
+    np.testing.assert_array_equal(restored.in_sample_bounds["core"], [True, True, False])
+    np.testing.assert_allclose(VirialResult.from_torque(restored).W, live.W)
+    subset = VirialResult.from_torque(restored, ids=raw.ids[1::-1])
+    assert subset.gravity.potential_quality["core"]["in_sample_count"] == subset.count == 2
+    assert subset.gravity.potential_quality["core"]["in_sample_mass"] == pytest.approx(float(subset.mass))
+    outside = VirialResult.from_torque(restored, ids=raw.ids[2:])
+    assert outside.gravity.potential_quality["core"]["in_sample_count"] == 0
+    tide = np.asarray(model.tidal_tensor(subset.center, step=1e-4))
+    linear = np.asarray(subset.I) @ tide.T
+    np.testing.assert_allclose(subset.W_total, (linear + linear.T) / 2, rtol=0.002, atol=1e-7)
+
+    model.components[0]["coefficients"][0, 0] *= 2
+    with pytest.raises(ValueError, match="stale"):
+        TensorVirial(**options)(sim)
 
 
 def test_repeated_fitted_component_cannot_be_counted_twice():
