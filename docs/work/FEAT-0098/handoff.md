@@ -459,3 +459,20 @@
   field docstring, derivative tests, ADR-085 and both specifications.
 - Env: Windows, Python 3.11, MSVC C++17. Synthetic complementary force
   and energy tests. Timings are indicative on a shared machine.
+
+## 2026-12-30 — Codex, error–cost reports
+
+- State: in-progress
+- Done: mark the fastest measurement meeting the chosen ceiling in
+  each matched group. Separate explicitly matched reference rows from
+  external probes in report labels. Format small workloads in milliseconds.
+- Next: complete native locality measurements and the scale runs.
+- Commands: 468 solver tests passed in the previous increment. Twelve
+  benchmark tests passed. Rendered warm, cold and all-particle plots
+  for 39 configurations of the same 10,000-source sample.
+- Failing test: the first charts showed negative values below a zero
+  residual and tightly packed ticks on narrow ranges. Explicit nonnegative
+  limits and a linear scale on narrow ranges fixed the previews.
+- Blockers: human review pending.
+- Files: benchmarks/compare/gravity_frontier.py, tests/test_gravity_benchmarks.py.
+- Env: Windows, Python 3.11, software rendering and synthetic data.

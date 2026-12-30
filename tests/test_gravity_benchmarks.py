@@ -113,3 +113,17 @@ def test_asv_discovery_before_the_prepared_interface(monkeypatch):
     cls = runpy.run_path(str(HERE.parent / "bench_gravity_solvers.py"))["TimePreparedGravity"]
     with pytest.raises(NotImplementedError, match="predates"):
         cls().setup("ewald", 16)
+
+
+@pytest.mark.parametrize("levels", [[0.0, 0.0001, 0.01], [0.0], [0.00093, 0.00099]])
+def test_error_plot_axes_do_not_imply_negative_or_degenerate_errors(reports, levels):
+    Figure = pytest.importorskip("matplotlib.figure").Figure
+    _, report = reports
+    points = [{"seconds": i + 1, "error": e} for i, e in enumerate(levels)]
+    fig = Figure()
+    ax = fig.subplots()
+    report["_axes"](ax, points, points, None)
+    low, high = ax.get_ylim()
+    assert 0.0 <= low <= min(levels) <= max(levels) < high
+    if min(levels):
+        assert high - low < 0.5 * max(levels)

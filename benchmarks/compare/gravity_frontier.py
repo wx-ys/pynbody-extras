@@ -124,6 +124,64 @@ def write(groups, stream, args):
             )
 
 
+def _axes(ax, points, best, budget):
+    """Choose readable ticks for short sweeps and preserve zero-error oracles."""
+    from matplotlib.ticker import FixedLocator, FuncFormatter, MaxNLocator
+
+    slowest = max(p["seconds"] for p in points)
+    if slowest / best[0]["seconds"] >= 10:
+        ax.set_xscale("log")
+    else:
+        ax.xaxis.set_major_locator(MaxNLocator(nbins=7))
+    levels = [p["error"] for p in points]
+    if budget is not None:
+        levels.append(budget)
+    positive = [e for e in levels if e > 0]
+    if positive and max(positive) / min(positive) >= 10:
+        if min(levels) == 0:
+            # A reference can reproduce itself exactly. Keep zero
+            # visible without showing an unphysical negative domain.
+            ax.set_yscale("symlog", linthresh=min(positive) / 2)
+            ax.set_ylim(bottom=0)
+        else:
+            ax.set_yscale("log")
+    else:
+        if positive:
+            # Label the data range on a linear axis without squeezing
+            # close measurements into a narrow band at the top.
+            span = max(max(levels) - min(levels), 0.04 * max(levels))
+            ax.set_ylim(max(0, min(levels) - 0.12 * span), max(levels) + 0.12 * span)
+        else:
+            ax.set_ylim(0, 1)
+        ax.yaxis.set_major_locator(MaxNLocator(nbins=6) if positive else FixedLocator([0]))
+        ax.yaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:.3g}"))
+
+
+def _budget_note(fig, ax, best, budget, factor, unit):
+    """Highlight the fastest eligible point and identify the measured choice."""
+    if budget is not None:
+        within = next((p for p in best if p["error"] <= budget), None)
+        fig.text(0.78, 0.355, "Fastest within ceiling", fontsize=10, weight="bold", color="#173451")
+        if within is None:
+            note = "No measured option"
+        else:
+            x = within["seconds"] * factor
+            err = within["error"]
+            ax.scatter(
+                [x], [err], marker="o", s=170, facecolor="none", edgecolor="#263a55", lw=1.3, zorder=4, clip_on=False
+            )
+            options = json.loads(within["options"])
+            parts = []
+            if "mesh" in options:
+                parts.append(f"{options['mesh']}³ {options['assignment'].upper()}")
+                if options.get("interlace"):
+                    parts.append("interlaced")
+            if "theta" in options:
+                parts.append(f"p = {options['multipole_order']}, θ = {options['theta']:g}")
+            note = "\n".join([within["method"], *parts, f"{x:.3g} {unit}", f"Error {err:.3g}"])
+        fig.text(0.78, 0.325, note, fontsize=10, va="top", color="#314862", linespacing=1.45)
+
+
 def draw(groups, args):
     import matplotlib
 
@@ -135,49 +193,51 @@ def draw(groups, args):
     with PdfPages(args.plot) as pdf:
         for i, (key, points) in enumerate(groups.items(), 1):
             case = dict(zip((*_MATCH, "threads", "reference"), key, strict=True))
-            fig, ax = plt.subplots(figsize=(9.4, 5.4))
-            fig.subplots_adjust(left=0.13, right=0.78, top=0.80, bottom=0.16)
+            fig, ax = plt.subplots(figsize=(10, 5.8))
+            fig.subplots_adjust(left=0.13, right=0.74, top=0.80, bottom=0.16)
             best = list(frontier(points))
-            ax.plot([p["seconds"] for p in best], [p["error"] for p in best], lw=1.5, color="#66798a", zorder=1)
+            slowest = max(p["seconds"] for p in points)
+            factor, unit = (1000, "ms") if slowest < 5.0 else (1, "s")
+            ax.plot(
+                [p["seconds"] * factor for p in best], [p["error"] for p in best], lw=1.5, color="#66798a", zorder=1
+            )
             for name, (color, marker) in _STYLES.items():
                 pset = [p for p in points if p["method"] == name]
                 if pset:
                     ax.scatter(
-                        [p["seconds"] for p in pset],
+                        [p["seconds"] * factor for p in pset],
                         [p["error"] for p in pset],
                         color=color,
                         marker=marker,
                         label=name,
                         s=57,
+                        clip_on=False,
                         edgecolor="white",
                         linewidth=0.8,
                         zorder=2,
                     )
             if args.budget is not None:
                 ax.axhline(args.budget, linestyle="--", color="#787b83", label="error ceiling", lw=1)
-            ax.set_xscale("log")
-            positive = [p["error"] for p in points if p["error"] > 0]
-            if positive:
-                if len(positive) < len(points) or args.budget == 0.0:
-                    ax.set_yscale("symlog", linthresh=min(positive) / 2)
-                else:
-                    ax.set_yscale("log")
+            _axes(ax, points, best, args.budget)
             ax.set_xlabel(
                 {"cold": "Layout + copy + prepare + first query", "self": "All sources", "warm": "Warm query"}[
                     args.phase
                 ]
-                + " (s)"
+                + f" ({unit})"
             )
             ax.set_ylabel(f"{args.quantity.capitalize()} {args.scale.replace('_', ' ')} error ({args.statistic})")
             ax.spines[["right", "top"]].set_visible(False)
             ax.grid(alpha=0.2)
-            ax.legend(loc="upper left", bbox_to_anchor=(1.02, 1), frameon=False)
+            ax.legend(loc="upper left", bbox_to_anchor=(1.02, 1), frameon=False, fontsize=9)
+            _budget_note(fig, ax, best, args.budget, factor, unit)
             kernel = case["kernel"] if case["kernel"] != "No" else "Newtonian"
             if case["mixed"]:
                 kernel += " (mixed)"
             title = f"{i:02d}    {case['boundary'].capitalize()} {case['force_model']} field   /   {case['distribution']}   /   N = {case['n']:,}"
+            targets = "reference rows" if args.phase == "self" else "probes"
+            count = min(case["n"], case["queries"]) if args.phase == "self" else case["queries"]
             sub = (
-                f"{kernel}   •   h = {case['softening']:g}   •   {case['queries']} probes   •   {case['threads']} threads   •   seed {case['seed']}"
+                f"{kernel}   •   h = {case['softening']:g}   •   {count} {targets}   •   {case['threads']} threads   •   seed {case['seed']}"
                 + ("   •   tides" if case["tidal"] else "")
             )
             fig.text(0.13, 0.918, title, color="#173451", fontsize=15, fontweight="bold")
