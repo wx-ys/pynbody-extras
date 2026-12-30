@@ -27,9 +27,22 @@ _CUBE = 3 * np.log(2 + np.sqrt(3.0)) - np.pi / 2
 
 
 def _periodic_kernel(
-    n: int, dx: float, order: int, poisson: str, compensate: bool, split_scale: float | None, plummer_h: float
+    n: int,
+    dx: float,
+    order: int,
+    poisson: str,
+    compensate: bool,
+    split_scale: float | tuple[float, float] | None,
+    plummer_h: float,
 ) -> np.ndarray:
     """Poisson multiplier on mass per grid node. Include the volume conversion."""
+    if isinstance(split_scale, tuple):
+        # Split both fields on the *same* padded lattice and transform
+        # only their difference. The caller restores the finite zero mode.
+        fine, coarse = split_scale
+        delta = _periodic_kernel(n, dx, order, poisson, compensate, fine, plummer_h)
+        delta -= _periodic_kernel(n, dx, order, poisson, compensate, coarse, plummer_h)
+        return delta
     wave, _ = _frequencies((n,) * 3, np.full(3, dx), ("x", "y", "z"))
     k = wave if poisson == "spectral" else tuple(2 / dx * np.sin(0.5 * dx * q) for q in wave)
     kernel = k[0] ** 2 + k[1] ** 2 + k[2] ** 2
@@ -90,6 +103,11 @@ def _isolated_kernel(n: int, dx: float, component: int) -> np.ndarray:
     return tensor
 
 
+def mesh_bytes(n: int, charts: int, tidal: bool) -> int:
+    """Estimate retained fields plus real and complex FFT scratch arrays."""
+    return int(8 * n**3 * ((10 if tidal else 4) * charts + 8))
+
+
 class Mesh:
     """FFT Poisson field with a shared conservative scatter/gather and lazy tides."""
 
@@ -109,7 +127,7 @@ class Mesh:
         interlace: bool = False,
         fft_workers: int | None = None,
         max_mesh_bytes: int | None = 2**31,
-        split_scale: float | None = None,
+        split_scale: float | tuple[float, float] | None = None,
     ):
         self.gravity = gravity
         self.box = box
@@ -126,6 +144,7 @@ class Mesh:
         self.origin = self.origin.copy()
         if assignment not in _ORDERS:
             raise ValueError("assignment must be ngp, cic, tsc or pcs.")
+        self.assignment, self.interlace = assignment, interlace
         self.order = _ORDERS[assignment]
         if not isinstance(interlace, bool) or (compensate is not None and not isinstance(compensate, bool)):
             raise ValueError("interlace and compensate must be booleans.")
@@ -168,8 +187,7 @@ class Mesh:
         }
 
     def _bytes(self, tidal: bool) -> int:
-        # Retained components plus mass, response, spectra and inverse work arrays.
-        return int(8 * self.n**3 * ((10 if tidal else 4) * len(self.shifts) + 8))
+        return mesh_bytes(self.n, len(self.shifts), tidal)
 
     def _check_size(self, tidal: bool) -> None:
         if self.limit is not None and self._bytes(tidal) > self.limit:

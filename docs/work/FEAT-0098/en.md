@@ -41,7 +41,8 @@ and a change to the default boundary or physical definition of binding.
   and mesh memory. Separate isolated convolution from periodic Poisson.
 - [ ] Match Gaussian long range to a common short potential and its
   derivatives. Compare local direct neighbours, tree and multipole walks
-  against Ewald. Investigate transition errors and clustered refinement.
+  against Ewald. Use a fixed, guarded P³M refinement on clustered samples.
+  Check the transition, zero mode, memory budget and paired force symmetry.
 - [ ] Implement isolated dual-tree FMM including genuine local expansions.
   Check mutual forces, adaptive acceptance and accuracy vs cost. Explore
   FMM with a mesh and with periodic sums without a mesh.

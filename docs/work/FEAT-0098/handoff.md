@@ -243,3 +243,31 @@
   tests/test_gravity_continuum.py.
 - Env: Windows OpenMP, shared host, synthetic input. The extra position
   cache costs 24 bytes per source. Timings above exclude the FFT.
+
+## 2026-12-30 — Codex, one guarded level of local refinement
+
+- State: in-progress
+- Done: add an optional MeshRefinement to P³M. The full root box is
+  unchanged. Split local work by symmetric pair weights, use one padded
+  fine filter difference and restore the finite zero mode. Budget memory
+  across both levels and before building tides. Preserve a distinct
+  near-origin pair whose separation is smaller than the spacing at L.
+- Next: check high mass contrast in the reference sums and tune scheduling.
+- Commands: standalone C++, lint, gravity static checks and 114 targeted
+  tests passed. An independent prototype evaluated the two long filters
+  separately, including the shell sums for matched targets. The merged
+  filter uses one mesh. Mixed spline supports and a common Plummer length
+  are both covered.
+- Failing test: one probe sat exactly on the outer face, where its weight
+  vanishes. Count the interior explicitly. Keep the original 32³ TSC unit
+  check against an equivalent native-length calculation. A point missed
+  the 0.3% Ewald goal at 0.3016%, so also verify convergence under
+  interlaced PCS at the same resolution. Directly reducing -1e-18 to
+  [0, 1) gave a spurious singularity. Retain zero in the interior of a
+  shared chart and move fine sources by whole periods only.
+- Blockers: native review pending.
+- Files: _refinement.py, _solver.py, _split.py, _mesh.py, _hierarchy.py,
+  snapshot and export boundaries, short_range.*, module.cpp and
+  tests/test_gravity_refinement.py. Extended ADR-085 and both specifications.
+- Env: Windows OpenMP. The patch is fixed and optional. It consumes extra
+  memory and cannot recover missing matter outside the supplied sources.

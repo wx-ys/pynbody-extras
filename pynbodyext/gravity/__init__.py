@@ -1,8 +1,8 @@
 """
 pynbodyext.gravity — public exports for gravity helpers.
 
-This package exposes the core Gravity helper (TreeBH + direct-summation)
-and two high-level convenience functions that operate on pynbody Snapshots.
+Prepare an isolated or periodic field for repeated particle and tracer
+queries, or use the snapshot helpers to return physical quantities.
 
 It also supports optional gravitational softening (scalar or per-particle)
 with selectable softening kernels via ``KernelKind``.
@@ -22,7 +22,7 @@ from pynbodyext.util.deps import GRAVITY_NATIVE_AVAILABLE
 __all__ = ["GRAVITY_NATIVE_AVAILABLE"]
 
 if GRAVITY_NATIVE_AVAILABLE:
-    from ._solver import GravityField, GravityResult
+    from ._solver import GravityField, GravityResult, MeshRefinement
     from .base import Gravity, KernelKind
     from .pyn_gravity import calculate_acceleration, calculate_gravity, calculate_potential
 
@@ -31,6 +31,7 @@ if GRAVITY_NATIVE_AVAILABLE:
         "GravityField",
         "GravityResult",
         "KernelKind",
+        "MeshRefinement",
         "calculate_gravity",
         "calculate_potential",
         "calculate_acceleration",

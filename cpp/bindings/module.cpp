@@ -339,22 +339,26 @@ PYBIND11_MODULE(_native, m) {
     m.def("particle_field", particle_field);
 
     py::class_<CellList>(m, "GravityCells")
-        .def(py::init([](PyArr points, double box, double cutoff) {
+        .def(py::init([](PyArr points, double box, double cutoff, OptionalArray refinement) {
             const auto x = triples(points, "sources");
+            const auto w = target_column<double>(refinement,"source_weights",x.size());
             py::gil_scoped_release release;
-            return CellList(x,box,cutoff);
-        }))
+            return CellList(x,box,cutoff,w);
+        }), py::arg("points"),py::arg("box"),py::arg("cutoff"),py::arg("source_weights")=py::none())
         .def_property_readonly("cells_per_axis", &CellList::cells_per_axis)
         .def("evaluate", [](const CellList& cells, PyArr pos, OptionalArray masses, OptionalArray h,
                 std::optional<uint8_t> kernel, PyArr points, OptionalArray rows, OptionalArray lengths,
-                double box, size_t threads, bool tidal, double alpha, double cutoff) {
+                double box, size_t threads, bool tidal, double alpha, double cutoff, OptionalArray refinement) {
             auto sources = source_view(pos,masses,h,kernel);
             auto targets = triples(points,"points");
+            const auto w = target_column<double>(refinement,"target_weights",targets.size());
             auto meta = particle_targets(sources.positions,targets,rows,lengths,box);
             return evaluate_field(targets.size(),threads,tidal,[&](FieldOutput out) {
-                cells.evaluate(sources,targets,meta,ShortRange{{box,alpha,cutoff}},out);
+                cells.evaluate(sources,targets,meta,ShortRange{{box,alpha,cutoff}},out,w);
             });
-        });
+        }, py::arg("sources"),py::arg("masses"),py::arg("softenings"),py::arg("kernel"),
+           py::arg("points"),py::arg("rows"),py::arg("lengths"),py::arg("box"),py::arg("threads"),
+           py::arg("tidal"),py::arg("alpha"),py::arg("cutoff"),py::arg("target_weights")=py::none());
 
     image::register_scatter(m);
     image::register_isophotes(m);

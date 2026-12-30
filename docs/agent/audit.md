@@ -45,15 +45,15 @@ a re-export can contribute to a different area's count.
 
 <!-- api-audit -->
 
-597 modules · 1432 export paths · 841 export records · 468 candidates · 47 unlisted · 1934 members
+598 modules · 1433 export paths · 842 export records · 468 candidates · 47 unlisted · 1934 members
 
 | Scope | Total | Exported | Missing | One line | Parameters | Returns | Attributes | Notes | Examples |
 |---|---|---|---|---|---|---|---|---|---|
 | `candidate` | 468 | 0 | 88 | 306 | 26 | 28 | 4 | 36 | 37 |
-| `export` | 785 | 785 | 0 | 0 | 527 | 522 | 176 | 735 | 785 |
+| `export` | 786 | 786 | 0 | 0 | 528 | 522 | 176 | 736 | 786 |
 | `member` | 1934 | 0 | 0 | 1553 | 150 | 150 | 0 | 124 | 181 |
 | `unlisted` | 47 | 0 | 5 | 32 | 2 | 2 | 0 | 0 | 0 |
-| **Σ** | 3234 | 785 | 93 | 1891 | 705 | 702 | 180 | 895 | 1003 |
+| **Σ** | 3235 | 786 | 93 | 1891 | 706 | 702 | 180 | 896 | 1004 |
 
 | Source area | Total | Exported | Missing | One line | Parameters | Returns | Attributes | Notes | Examples |
 |---|---|---|---|---|---|---|---|---|---|
@@ -63,7 +63,7 @@ a re-export can contribute to a different area's count.
 | `database` | 207 | 4 | 31 | 161 | 1 | 1 | 3 | 4 | 4 |
 | `extensions` | 538 | 174 | 9 | 323 | 188 | 198 | 2 | 204 | 205 |
 | `filters` | 43 | 11 | 0 | 32 | 11 | 11 | 0 | 11 | 11 |
-| `gravity` | 17 | 7 | 0 | 0 | 9 | 7 | 0 | 9 | 11 |
+| `gravity` | 18 | 8 | 0 | 0 | 10 | 7 | 0 | 10 | 12 |
 | `imaging` | 273 | 66 | 1 | 131 | 74 | 73 | 23 | 80 | 111 |
 | `kernels` | 125 | 32 | 11 | 73 | 31 | 31 | 1 | 35 | 35 |
 | `log` | 11 | 3 | 3 | 5 | 3 | 3 | 0 | 3 | 3 |
@@ -76,7 +76,7 @@ a re-export can contribute to a different area's count.
 | `transforms` | 11 | 4 | 0 | 6 | 4 | 4 | 0 | 4 | 4 |
 | `util` | 60 | 12 | 0 | 29 | 13 | 15 | 3 | 12 | 13 |
 | `viz` | 169 | 61 | 0 | 80 | 51 | 47 | 13 | 64 | 64 |
-| **Σ** | 3234 | 785 | 93 | 1891 | 705 | 702 | 180 | 895 | 1003 |
+| **Σ** | 3235 | 786 | 93 | 1891 | 706 | 702 | 180 | 896 | 1004 |
 
 | Role | Total | Exported | Missing | One line | Parameters | Returns | Attributes | Notes | Examples |
 |---|---|---|---|---|---|---|---|---|---|
@@ -94,10 +94,10 @@ a re-export can contribute to a different area's count.
 | `post` | 34 | 26 | 0 | 0 | 32 | 34 | 0 | 34 | 34 |
 | `postprocessor` | 47 | 47 | 0 | 0 | 47 | 47 | 1 | 47 | 47 |
 | `property` | 359 | 0 | 0 | 321 | 0 | 10 | 0 | 19 | 25 |
-| `record` | 196 | 137 | 11 | 44 | 9 | 6 | 123 | 132 | 139 |
+| `record` | 197 | 138 | 11 | 44 | 10 | 6 | 123 | 133 | 140 |
 | `result` | 30 | 29 | 0 | 0 | 0 | 0 | 27 | 28 | 30 |
 | `transform` | 6 | 6 | 0 | 0 | 6 | 6 | 0 | 6 | 6 |
-| **Σ** | 3234 | 785 | 93 | 1891 | 705 | 702 | 180 | 895 | 1003 |
+| **Σ** | 3235 | 786 | 93 | 1891 | 706 | 702 | 180 | 896 | 1004 |
 
 ### Distinct definitions with a shared export name
 

@@ -23,6 +23,42 @@ _SHAPES = {"potential": (), "acceleration": (3,), "tidal": (3, 3)}
 
 
 @dataclass(frozen=True)
+class MeshRefinement:
+    """One optional, smoothly weighted cubic refinement for periodic P³M.
+
+    Parameters
+    ----------
+    centre : array-like
+        Centre of the patch in the same chart as the sources.
+    width : float
+        Side length including the transition region. Leave room for
+        an additional coarse cutoff in the parent box.
+    mesh : int
+        Cells per axis on the finer padded mesh. The fine spacing
+        must be smaller than the parent spacing.
+
+    Notes
+    -----
+    A particle's weight is one in the inner 80 percent of the side
+    and tapers to zero at each face. The product of the two weights
+    blends the parent and refined pair interactions. Weights are
+    frozen for the evaluation of spatial derivatives.
+
+    Examples
+    --------
+    >>> from pynbodyext.gravity import Gravity, MeshRefinement
+    >>> g = Gravity([[0.98, 0.5, 0.5], [0.02, 0.5, 0.5]], [1.0, 2.0])
+    >>> patch = MeshRefinement([0, 0.5, 0.5], width=0.2, mesh=40)
+    >>> f = g.prepare("p3m", box_size=1, mesh=32, refinement=patch)
+    >>> assert f.evaluate().diagnostics["refinement_sources"] == 2
+    """
+
+    centre: ArrayLike
+    width: float
+    mesh: int
+
+
+@dataclass(frozen=True)
 class GravityResult:
     """Gravity observables in target order, with the numerical configuration.
 
@@ -156,6 +192,8 @@ class GravityField:
         **options: Any,
     ) -> None:
         boundary = _boundary(method, boundary, box_size)
+        if method != "p3m" and "refinement" in options:
+            raise ValueError("A local mesh refinement requires method='p3m'.")
         if options and method not in MESH:
             raise TypeError(f"Unknown gravity options: {', '.join(sorted(options))}")
         if method not in (*EWALD, *HYBRID) and (split_scale is not None or tolerance is not None):

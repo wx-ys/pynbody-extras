@@ -17,7 +17,7 @@ from ._validation import integer, scalar
 
 if TYPE_CHECKING:
     from ._hierarchy import Hierarchy
-    from ._solver import Targets
+    from ._solver import MeshRefinement, Targets
     from .base import Gravity
 
 
@@ -55,6 +55,36 @@ def _tail_mean(box: float, alpha: float, cutoff: float, h: float) -> float:
     return 4 * pi / (box**3 * alpha**2) * (inner + outer)
 
 
+def neighbours(
+    cells: Any,
+    gravity: Gravity,
+    targets: Targets,
+    *,
+    box: float,
+    alpha: float,
+    cutoff: float,
+    threads: int,
+    tidal: bool,
+    weights: np.ndarray | None = None,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Evaluate a screened particle list, optionally reserving work for a finer level."""
+    return cells.evaluate(
+        gravity.pos,
+        gravity.mass,
+        gravity.softening,
+        gravity.tree_options.kernel.value,
+        targets.points,
+        targets.rows,
+        targets.lengths,
+        box,
+        threads,
+        tidal,
+        alpha,
+        cutoff,
+        weights,
+    )
+
+
 class Hybrid:
     """One periodic long field and one short solver, without a second Ewald force."""
 
@@ -69,6 +99,7 @@ class Hybrid:
         *,
         mesh: int = 64,
         cutoff: float | None = None,
+        refinement: MeshRefinement | None = None,
         **options: Any,
     ):
         self.gravity, self.threads, self.box = gravity, threads, box
@@ -103,7 +134,14 @@ class Hybrid:
         self.mesh = Mesh(gravity, box, threads, isolated=False, mesh=mesh, split_scale=scale, **options)
         self.mesh.self_phi, self.mesh.self_tidal = _long_self(box, self.alpha, self.h)
         self.hierarchy = hierarchy
-        self.cells = None if hierarchy else _native.GravityCells(gravity.pos, box, self.cutoff)
+        self.patch = None
+        weights = None
+        if refinement is not None:
+            from ._refinement import Patch
+
+            self.patch = Patch(self, refinement)
+            weights = self.patch.weights
+        self.cells = None if hierarchy else _native.GravityCells(gravity.pos, box, self.cutoff, weights)
         self.diagnostics = {
             **self.mesh.diagnostics,
             "split_scale": scale,
@@ -113,6 +151,8 @@ class Hybrid:
         }
         if self.cells is not None:
             self.diagnostics["cells_per_axis"] = self.cells.cells_per_axis
+        if self.patch is not None:
+            self.diagnostics.update(self.patch.diagnostics)
 
     def evaluate(
         self, targets: Targets, tidal: bool, diagnostics: dict[str, Any]
@@ -122,6 +162,8 @@ class Hybrid:
             if np.any(targets.lengths > limit):
                 raise ValueError("target_softening exceeds the matched short-range support or common Plummer length.")
         g = self.gravity
+        if self.patch is not None:
+            self.patch.check_size(tidal)
         phi, acc, tensor = self.mesh.evaluate(targets, tidal, diagnostics)
         if self.hierarchy is not None:
             short = self.hierarchy.evaluate(
@@ -129,19 +171,19 @@ class Hybrid:
             )
         else:
             assert self.cells is not None
-            short = self.cells.evaluate(
-                g.pos,
-                g.mass,
-                g.softening,
-                g.tree_options.kernel.value,
-                targets.points,
-                targets.rows,
-                targets.lengths,
-                self.box,
-                self.threads,
-                tidal,
-                self.alpha,
-                self.cutoff,
+            w = None
+            if self.patch is not None:
+                w = self.patch.add(targets, (phi, acc, tensor), tidal, diagnostics)
+            short = neighbours(
+                self.cells,
+                g,
+                targets,
+                box=self.box,
+                threads=self.threads,
+                tidal=tidal,
+                alpha=self.alpha,
+                cutoff=self.cutoff,
+                weights=w,
             )
         phi += short[0]
         phi += self.background(targets.lengths) - self.tail

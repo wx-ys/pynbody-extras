@@ -100,7 +100,8 @@ size_t CellList::flat(int x, int y, int z) const {
     return (static_cast<size_t>(x)*side+y)*side+z;
 }
 
-CellList::CellList(Vec3View points, double box_size, double cutoff) : n(points.size()), box(box_size) {
+CellList::CellList(Vec3View points, double box_size, double cutoff, const double* refinement)
+    : n(points.size()), box(box_size) {
     if (!std::isfinite(box) || !std::isfinite(cutoff) || cutoff <= 0 || cutoff > box/2)
         throw std::invalid_argument("Cell list requires a cutoff in (0, box_size/2]");
     // Limit the auxiliary index to O(N) even when the split length is tiny.
@@ -122,26 +123,39 @@ CellList::CellList(Vec3View points, double box_size, double cutoff) : n(points.s
     auto cursor = offsets;
     rows.resize(n);
     positions.resize(n);
+    if (refinement) {
+        weights.resize(n);
+        coarse_end.assign(offsets.begin()+1,offsets.end());
+    }
     for (size_t i = 0; i < n; ++i) {
         const Vec3 original = points[i];
         const auto p = canonical(original);
         reduced |= p.x != original.x || p.y != original.y || p.z != original.z;
-        const auto slot = cursor[index(p)]++;
+        const double w = refinement ? refinement[i] : 0.0;
+        if (!(w >= 0.0 && w <= 1.0)) throw std::invalid_argument("Invalid source refinement weight");
+        const auto id = index(p);
+        const auto slot = w == 1.0 ? --coarse_end[id] : cursor[id]++;
+        if (refinement) weights[slot] = w;
         rows[slot] = i;
         positions[slot] = p;
     }
 }
 
-void CellList::evaluate(Sources sources, Vec3View points, ParticleTargets targets, ShortRange range, FieldOutput out) const {
+void CellList::evaluate(Sources sources, Vec3View points, ParticleTargets targets, ShortRange range,
+                        FieldOutput out, const double* target_weights) const {
     range.split.check();
     if (sources.positions.size() != n || range.split.box != box || range.split.cutoff > 2*(box/side) ||
         range.split.cutoff > box/2)
         throw std::invalid_argument("Cell list and source or split configuration disagree");
+    if (bool(target_weights) != !coarse_end.empty())
+        throw std::invalid_argument("Supply refinement weights for both sources and targets");
     const double cut2 = range.split.cutoff * range.split.cutoff;
     const bool tidal = out.tidal != nullptr;
     const int reach = range.split.cutoff > box/side ? 2 : 1;
     const int count = 2*reach+1;
     for (size_t i = 0; i < points.size(); ++i) {
+        if (target_weights && !(target_weights[i] >= 0.0 && target_weights[i] <= 1.0))
+            throw std::invalid_argument("Invalid target refinement weight");
         Vec3 p = points[i];
         if (!std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(p.z))
             throw std::invalid_argument("Cell list requires finite targets");
@@ -151,6 +165,7 @@ void CellList::evaluate(Sources sources, Vec3View points, ParticleTargets target
         const auto skip = targets.source_indices ? static_cast<size_t>(targets.source_indices[i]) : NO_INDEX;
         const double ht = targets.softenings ? targets.softenings[i] : 0;
         const Vec3 p = points[i];
+        const double weight = target_weights ? target_weights[i] : 0.0;
         const Vec3 q{wrap(p.x),wrap(p.y),wrap(p.z)};
         const bool shifted = reduced || q.x != p.x || q.y != p.y || q.z != p.z;
         Interval axis[3][5];
@@ -168,11 +183,13 @@ void CellList::evaluate(Sources sources, Vec3View points, ParticleTargets target
                     if (d2+w.gap2 >= cut2) continue;
                     const auto id = flat(u.index,v.index,w.index);
                     const Vec3 shift{u.shift,v.shift,w.shift};
-                    for (size_t k = offsets[id]; k < offsets[id+1]; ++k) {
+                    const size_t end = weight == 1.0 ? coarse_end[id] : offsets[id+1];
+                    for (size_t k = offsets[id]; k < end; ++k) {
                         Vec3 x = (q-positions[k])-shift;
                         if (norm2(x) >= cut2) continue;
                         const size_t j = rows[k];
-                        const double m = sources.masses[j];
+                        double m = sources.masses[j];
+                        if (weight > 0.0) m *= 1.0 - weight*weights[k];
                         if (m == 0.0) continue;
                         // Preserve sub-ulp separations across a coordinate
                         // origin when reducing one coordinate rounded up to L.

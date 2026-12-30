@@ -21,6 +21,10 @@ class CellList {
     bool reduced = false;
     std::vector<Vec3> positions;
     std::vector<size_t> offsets, rows;
+    // Within each cell, put unit refinement weights last. A unit-weight
+    // target can skip that whole range before testing particle distances.
+    std::vector<size_t> coarse_end;
+    std::vector<double> weights;
     double wrap(double x) const;
     int cell(double x) const;
     struct Interval {
@@ -30,8 +34,9 @@ class CellList {
     void intervals(double x, int reach, Interval* result) const;
     size_t flat(int x, int y, int z) const;
 public:
-    CellList(Vec3View points, double box_size, double cutoff);
-    void evaluate(Sources sources, Vec3View points, ParticleTargets targets, ShortRange range, FieldOutput out) const;
+    CellList(Vec3View points, double box_size, double cutoff, const double* refinement = nullptr);
+    void evaluate(Sources sources, Vec3View points, ParticleTargets targets, ShortRange range,
+                  FieldOutput out, const double* target_weights = nullptr) const;
     int cells_per_axis() const { return side; }
 };
 

@@ -10,7 +10,7 @@ from pynbody.snapshot import SimSnap
 
 from pynbodyext.util.arrays import scaled_values
 
-from ._solver import GravityResult
+from ._solver import GravityResult, MeshRefinement
 from .base import Gravity, KernelKind, TreeOptions
 
 
@@ -130,6 +130,17 @@ def calculate_gravity(
     for key in ("box_size", "split_scale", "origin", "cutoff"):
         if isinstance(kwargs.get(key), SimArray):
             kwargs[key] = _coerce_softening(sim, kwargs[key])
+    patch = kwargs.get("refinement")
+    if isinstance(patch, MeshRefinement):
+        centre = patch.centre
+        width = patch.width
+        if isinstance(centre, SimArray):
+            centre = _source_lengths(centre, sim)
+        if isinstance(width, SimArray):
+            if width.ndim != 0:
+                raise ValueError("refinement width must be a scalar length.")
+            width = float(_source_lengths(width, sim))
+        kwargs["refinement"] = MeshRefinement(centre, width, patch.mesh)
     if isinstance(kwargs.get("atol"), SimArray):
         acceleration = units.G * sim["mass"].units / sim["pos"].units ** 2
         value = kwargs["atol"]

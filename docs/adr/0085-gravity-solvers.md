@@ -64,6 +64,24 @@ recover the full simulation potential.
   cancellation points. Only a symmetric self evaluation can make a momentum
   claim. Measure drift independently of agreement with a reference.
 
+## Local resolution
+
+Keep the parent mesh on the entire supplied distribution. An optional
+P³M refinement redistributes short work only. Each particle has a fixed
+weight w in [0, 1], with a smooth transition on each outer tenth of the
+cube. A pair retains fraction 1 − wᵢwⱼ of its coarse short field. The
+remaining fraction uses a finer short sum and the difference between the
+fine and coarse long filters on a common local lattice. Restore the finite
+zero mode of this difference and correct both regular self terms. A full
+coarse cutoff separates the weighted cube from its replicas.
+
+These are interpolation weights on force, potential and tensor separately.
+The force conserves pair antisymmetry. It need not be the exact derivative
+of the interpolated potential at finite resolution. Check both momentum
+and transition errors. A single fixed patch suits repeated measurements of
+one overdensity. It costs a second field and may not help if most pairs are
+still within the fine cutoff. Keep the original mesh and tree options.
+
 ## Consequences
 
 Compare like kernels, gauges and targets. Keep convergence controls distinct
