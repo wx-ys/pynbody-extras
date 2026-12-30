@@ -12,7 +12,7 @@ from pynbodyext.kernels.gravity_options import EWALD, EXPANSIONS, FMM, HYBRID, M
 from pynbodyext.util.arrays import box_length
 
 from ._hierarchy import Hierarchy
-from ._validation import integer, real_array, scalar
+from ._validation import integer, real_array, scalar, worker_limit
 
 if TYPE_CHECKING:
     from numpy.typing import ArrayLike
@@ -209,7 +209,7 @@ class GravityField:
         self.box = None if box_size is None else box_length(box_size)
         self.method = method
         self.gravity = gravity
-        self.threads = integer(threads, "threads", 0)
+        self.threads = worker_limit(threads, "threads", 0)
         self.block_size = None if block_size is None else integer(block_size, "block_size", 1)
         self.theta = scalar(theta, "theta")
         defaults = gravity.tree_options
@@ -227,6 +227,7 @@ class GravityField:
             "kernel": defaults.kernel.name,
             "sources": len(gravity.pos),
             "threads": self.threads,
+            "requested_threads": int(threads),
             "block_size": self.block_size,
             "gauge": {"isolated": "infinity", "nearest_image": "nearest_image", "periodic": "zero_mean"}[boundary],
         }
@@ -316,7 +317,7 @@ class GravityField:
             # The joint Cartesian walk supplies the analytic tensor through
             # degree p-2 and opens across variable pair softening lengths.
             result["tidal"] = self.hierarchy.evaluate(targets, True, diagnostics)[2]
-        elif "tidal" in names or self.compensated:
+        elif self.tree is None and ("tidal" in names or len(names) > 1 or self.compensated):
             phi, acc, tensor = _native.particle_field(
                 g.pos,
                 g.mass,

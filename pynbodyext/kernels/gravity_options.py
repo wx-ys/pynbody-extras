@@ -4,8 +4,6 @@ Keep the vocabulary importable during recipe construction on installations
 without the native extension. No solver or particle state is held here.
 """
 
-from pynbodyext.util._integers import is_integer
-
 ISOLATED = ("direct", "tree", "fmm")
 EWALD = ("ewald", "tree_ewald", "fmm_ewald")
 HYBRID = ("p3m", "treepm", "fmmpm")
@@ -17,6 +15,8 @@ EXPANSIONS = ("tree_ewald", "treepm", *FMM)
 
 def check_order(method: str, multipole_order: int, *, isolated: bool = False) -> None:
     """Check the physical problem before opening a snapshot or a native solver."""
+    from pynbodyext.util._integers import is_integer
+
     choices = ISOLATED if isolated else (*ISOLATED, *PERIODIC)
     if not isinstance(method, str) or method not in choices:
         raise ValueError(f"method must be one of {', '.join(choices)}.")

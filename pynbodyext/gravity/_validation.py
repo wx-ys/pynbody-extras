@@ -1,5 +1,6 @@
 """Validate scalar settings before allocating fields or entering native loops."""
 
+import os
 from typing import Any
 
 import numpy as np
@@ -39,3 +40,8 @@ def real_array(values: Any, name: str) -> np.ndarray:
     if result.dtype.kind not in "iuf" or np.ma.is_masked(values):
         raise ValueError(f"{name} must contain unmasked real numbers.")
     return result
+
+
+def worker_limit(value: Any, name: str, minimum: int) -> int:
+    """Treat an explicit worker count as a ceiling. Zero inherits the native setting."""
+    return min(integer(value, name, minimum), os.cpu_count() or 1)

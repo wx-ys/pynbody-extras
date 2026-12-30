@@ -341,3 +341,33 @@
   pyn_gravity.py, exports, snapshot tests and both specifications.
 - Env: Windows OpenMP, all ten numerical solvers. The orbit callback
   retains its own physical kpc and km/s convention.
+
+## 2026-12-30 — Codex, shared direct pass and worker bounds
+
+- State: in-progress
+- Done: reuse the direct packed, strided and symmetric loops for joint
+  fields, analytic tides and compensated sums. Evaluate the pair distance
+  once. Keep separate scalar and vector loops for single quantities.
+  Use symmetric self evaluation only for the same rows and lengths.
+  Treat requested thread counts as ceilings and avoid redundant changes
+  to the native runtime. Load numerical validation only when checking
+  a method so benchmark help works without the array dependencies.
+- Next: validate the benchmark commands and run the scaling study.
+- Commands: standalone C++ and 255 matched-row, view, precision, joint
+  and snapshot tests passed. Compared all three pair laws against the
+  previous build for 32,768 sources and 129 probes and for 2,048 sources
+  acting on themselves. Outputs were bitwise equal. Alternating both
+  versions in one process with 13 measured trials per case favoured the
+  compact joint sums for all six cases. In the final run median wall time
+  ranged from 56 to 67 ms for probes and 46 to 52 ms for self evaluation.
+- Failing test: a first implementation using the entire tidal accumulator
+  for ordinary fields slowed down both softened point cases. Use a compact
+  scalar and three-vector accumulator for these requests. Keep the full
+  accumulator for tides and compensation. A compiler report on this CPU
+  showed a vectorized assignment-index loop and no vectorization of the
+  direct source loops. Do not enable reassociation of sums.
+- Blockers: native review pending.
+- Files: direct.*, field.*, module.cpp, gravity configuration and validation,
+  tests/test_gravity_joint.py and both specifications.
+- Env: Windows, one worker in the comparison, shared CPU. Absolute timings
+  depend on system load. No architecture-specific intrinsics required.

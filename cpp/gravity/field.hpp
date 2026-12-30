@@ -20,8 +20,9 @@ struct Radial {
 };
 
 inline Radial particle_green(Vec3 x, double h, KernelKind law, bool tidal) {
-    const double d1 = -AccelAccumulator::factor(x, h, law);
-    const double g = -PotAccumulator::factor(x, h, law);
+    const auto pair = PairLaw<PairFactors>::factor(x,h,law);
+    const double d1 = -pair.acceleration;
+    const double g = -pair.potential;
     double d2 = 0;
     if (tidal) {
         if (law == KernelKind::CubicSplineW2 && norm2(x) < h*h) {
@@ -107,6 +108,7 @@ struct Sources {
     ScalarView masses, lengths;
     KernelKind law;
     double length(size_t i) const { return lengths ? lengths[i] : 0.0; }
+    bool is_self(Vec3View points, ParticleTargets targets) const;
 };
 
 inline Vec3 minimum_image(Vec3 x, double box) {

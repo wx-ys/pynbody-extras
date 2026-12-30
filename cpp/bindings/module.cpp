@@ -6,6 +6,7 @@
 #include <omp.h>
 #endif
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cmath>
@@ -35,10 +36,17 @@ namespace {
 
 #ifdef _OPENMP
 struct ThreadOverride {
-    int previous;
+    int previous = 0;
 
-    explicit ThreadOverride(std::size_t threads) : previous(threads ? omp_get_max_threads() : 0) {
-        if (threads) omp_set_num_threads(static_cast<int>(threads));
+    explicit ThreadOverride(std::size_t threads) {
+        if (!threads) return;
+        // Explicit worker counts are ceilings. Cap before narrowing
+        // size_t to the OpenMP int argument, including low-level callers.
+        const int n = static_cast<int>(std::min<std::size_t>(threads, omp_get_num_procs()));
+        const int active = omp_get_max_threads();
+        if (n == active) return;
+        previous = active;
+        omp_set_num_threads(n);
     }
     ~ThreadOverride() {
         if (previous) omp_set_num_threads(previous);

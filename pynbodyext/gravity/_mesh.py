@@ -13,7 +13,7 @@ from pynbodyext import _native
 from pynbodyext.kernels.cosmic_web import _frequencies
 from pynbodyext.kernels.grids import _BATCH
 
-from ._validation import integer, real_array
+from ._validation import integer, real_array, worker_limit
 
 if TYPE_CHECKING:
     from ._solver import Targets
@@ -132,7 +132,7 @@ class Mesh:
         self.gravity = gravity
         self.box = box
         self.threads = threads
-        self.workers = max(1, threads) if fft_workers is None else integer(fft_workers, "fft_workers", 1)
+        self.workers = max(1, threads) if fft_workers is None else worker_limit(fft_workers, "fft_workers", 1)
         self.mesh = integer(mesh, "mesh", 4, 2043 if isolated else 4096)
         self.dx = box / self.mesh
         self.isolated = isolated

@@ -1,5 +1,6 @@
 #include "gravity/direct.hpp"
 #include "gravity/common.hpp"
+#include "gravity/field.hpp"
 #include <cmath>
 #include <cstddef>
 #include <algorithm>
@@ -53,7 +54,7 @@ static void sum_self(const Positions& positions, Masses masses, ScalarView softe
 
                 const Vec3 d = pj - pi;
                 const double h = has_softening ? std::max(hi, softenings[j]) : 0.0;
-                const double radial = A::factor(d, h, kernel_kind);
+                const auto radial = A::factor(d, h, kernel_kind);
                 accums[i].add(d, mj, radial);
                 accums[j].add(-d, mi, radial);
             }
@@ -120,8 +121,8 @@ static void sum_targets(const Positions& positions, Masses masses, ScalarView so
                         // Evaluate both softened factors before updating either
                         // sum. Each target still receives sources in row order.
                         const Vec3 d1 = source - first, d2 = source - second;
-                        const double f1 = A::factor(d1, h, kernel_kind);
-                        const double f2 = A::factor(d2, h, kernel_kind);
+                        const auto f1 = A::factor(d1, h, kernel_kind);
+                        const auto f2 = A::factor(d2, h, kernel_kind);
                         a.add(d1, mass, f1);
                         b.add(d2, mass, f2);
                     }
@@ -191,9 +192,9 @@ struct PackedPositions {
     }
 };
 
-template<class A>
+template<class A, class Output>
 static void direct_into(Vec3View positions, ScalarView masses, ScalarView softenings,
-                        std::optional<Vec3View> targets, std::optional<KernelKind> kernel, double* out,
+                        std::optional<Vec3View> targets, std::optional<KernelKind> kernel, Output* out,
                         ParticleTargets particles = {}) {
     auto run = [&](auto xyz, auto weights) {
         if (targets) sum_targets<A>(xyz, weights, softenings, *targets, kernel, out, particles);
@@ -205,6 +206,61 @@ static void direct_into(Vec3View positions, ScalarView masses, ScalarView soften
         run(PackedPositions<float>{positions.packed_float(), positions.size()}, masses.packed_float());
     else
         run(positions, masses);
+}
+
+// Keep the two ordinary sums as compact as the separate scalar walks.
+// Both directions of a symmetric pair share a single radius.
+struct PotentialAndForce : PairLaw<PairFactors> {
+    PotAccumulator potential;
+    AccelAccumulator acceleration;
+    void add(const Vec3& d, double mass, const PairFactors& radial) {
+        potential.add(d,mass,radial.potential);
+        acceleration.add(d,mass,radial.acceleration);
+    }
+    void store(FieldOutput out, size_t i) const {
+        store_result(out.phi,i,potential.finish());
+        store_result(out.acceleration,i,acceleration.finish());
+    }
+    PotentialAndForce& finish() { return *this; }
+};
+
+// The direct walker uses source - target. Field uses target - source.
+template<class Sum, bool Tidal>
+struct JointAccumulator {
+    Sum value;
+    static Radial factor(const Vec3& d, double h, KernelKind law) {
+        return particle_green(d,h,law,Tidal);
+    }
+    void add(const Vec3& d, double mass, const Radial& radial) {
+        if (mass != 0.0) value.add(-d,mass,radial,Tidal);
+    }
+    Sum& finish() { return value; }
+};
+
+template<class Sum>
+inline void store_result(FieldOutput* out, size_t i, Sum& value) {
+    value.store(*out,i);
+}
+
+template<class Sum>
+static void joint_field(Sources s, Vec3View points, ParticleTargets targets, FieldOutput out) {
+    std::optional<Vec3View> queries;
+    if (!s.is_self(points,targets)) queries = points;
+    if (out.tidal)
+        direct_into<JointAccumulator<Sum,true>>(s.positions,s.masses,s.lengths,queries,s.law,&out,targets);
+    else if constexpr (std::is_same_v<Sum,Field>)
+        direct_into<PotentialAndForce>(s.positions,s.masses,s.lengths,queries,s.law,&out,targets);
+    else
+        direct_into<JointAccumulator<Sum,false>>(s.positions,s.masses,s.lengths,queries,s.law,&out,targets);
+}
+
+void direct_field(Sources s, Vec3View points, ParticleTargets targets, FieldOutput out, bool compensated) {
+    if (!s.positions.size()) {
+        for (size_t i = 0; i < points.size(); ++i) Field{}.store(out,i);
+        return;
+    }
+    if (compensated) joint_field<CompensatedField>(s,points,targets,out);
+    else joint_field<Field>(s,points,targets,out);
 }
 
 void direct_accelerations_into(Vec3View positions, ScalarView masses, ScalarView softenings,
