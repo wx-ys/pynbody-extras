@@ -57,6 +57,12 @@ to a new directory with `uv run --no-sync python examples/orbits.py --output .ca
 Add `--direct` with native gravity to check the initial forces. See the
 [orbit guide](../docs/orbits.md) for mixed components and rotating frames.
 
+## Fit orbit weights in a fixed potential
+
+The [tilted ring example](schwarzschild.py) uses independent phases for the target, fits one view and checks another. Choose a new directory and run `uv run --no-sync python examples/schwarzschild.py --output .cache/rings --convergence`. See [assumptions and identifiability](../docs/schwarzschild.md).
+
+For a triaxial tracer with a known stationary distribution, run `uv run --no-sync python examples/schwarzschild_rotating.py --output .cache/rotating`. [The rotating example](schwarzschild_rotating.py) compares density, moment and velocity histogram fits against an independent detector.
+
 ## Measure torques and test the time sampling
 
 Run `uv run --no-sync python examples/torque_budget.py --output .cache/torque-demo`

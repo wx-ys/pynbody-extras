@@ -1,0 +1,38 @@
+{
+  "id": "FEAT-0095",
+  "type": "feature",
+  "status": "review",
+  "title_en": "Schwarzschild orbit libraries and fixed-potential stellar dynamics",
+  "title_zh": "Schwarzschild 轨道库与固定势恒星动力学反演",
+  "owner": "codex",
+  "issue": 0,
+  "created": "2026-12-30",
+  "updated": "2026-12-30",
+  "completed": null,
+  "promoted": [
+    "docs/adr/0085-orbit-superposition.md",
+    "docs/adr/0085-orbit-superposition.zh-CN.md",
+    "docs/schwarzschild.md",
+    "docs/schwarzschild.zh-CN.md",
+    "docs/schwarzschild_performance.md",
+    "docs/schwarzschild_performance.zh-CN.md",
+    "examples/schwarzschild.py",
+    "examples/schwarzschild_rotating.py",
+    "benchmarks/compare/schwarzschild.py",
+    "tests/test_schwarzschild_comparisons.py",
+    "tests/test_schwarzschild_fit.py",
+    "tests/test_schwarzschild_library.py",
+    "tests/test_schwarzschild_panels.py",
+    "tests/test_schwarzschild_science.py",
+    "tests/test_schwarzschild_signals.py",
+    "tests/test_schwarzschild_starts.py",
+    "tests/test_schwarzschild_workflow.py"
+  ],
+  "resolution": null,
+  "pr": 182,
+  "related": [],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

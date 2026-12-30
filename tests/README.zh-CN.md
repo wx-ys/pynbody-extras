@@ -16,6 +16,7 @@
 | 作用量与恒星迁移 | [参考势](test_action_reference.py)、[角变量](test_action_angles.py)、[拟合](test_action_fit.py)、[焦距](test_focal_scan.py)、[导引半径](test_guiding_centre.py)、[演化](test_radial_migration.py)、[重放](test_action_workflow.py) |
 | 恒星动力学分解 | [轨道特征](test_stellar_features.py)、[估计器](test_stellar_estimators.py)、[演化](test_stellar_history.py)、[流程与重放](test_stellar_workflow.py) |
 | 恒星制图 | [测量、对齐与配方](test_stellar_maps.py)、[总览与布局](test_stellar_overview.py) |
+| 轨道叠加 | [初值](test_schwarzschild_starts.py)、[驻留时间](test_schwarzschild_library.py)、[PSF 和矩](test_schwarzschild_signals.py)、[反演](test_schwarzschild_fit.py)、[解析对照](test_schwarzschild_science.py)、[收敛性](test_schwarzschild_comparisons.py)、[图像](test_schwarzschild_panels.py)、[流程](test_schwarzschild_workflow.py) |
 | 图像或原生加速 | [像素顺序](test_plot_image_bins.py)、[扩展可用性](test_native_availability.py)、[原生计算对照](../cpp/README.zh-CN.md) |
 | 数据库、版本与恢复 | [SQL 工作流](test_sql_workflows.py)、[结果版本](test_result_versions.py)、[故障恢复](test_database_member_recovery.py) |
 | 并合树、研究和时间序列 | [SubLink](test_sublink.py)、[主分支](test_branch_study.py)、[红移对齐](test_study_redshift.py) |

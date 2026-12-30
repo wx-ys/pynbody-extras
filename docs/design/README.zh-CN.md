@@ -21,6 +21,7 @@
 | 暗晕边界 | [剖面与粒子测量](../splashback.zh-CN.md)、[轨道对照](../../tests/test_splashback_orbits.py) | [ADR-076](../adr/0076-halo-boundaries.zh-CN.md) |
 | 作用量和恒星输运 | [正则坐标](../actions.zh-CN.md)、[迁移收支](../migration.zh-CN.md)、[重放](../../tests/test_action_workflow.py) | [ADR-090](../adr/0090-actions-and-migration.zh-CN.md) |
 | 二维投影结构 | [模型与测量](../photometric_decomposition.zh-CN.md)、[重放](../../tests/test_photometry_workflow.py) | [ADR-084](../adr/0084-photometric-decomposition.zh-CN.md) |
+| 固定势轨道反演 | [参考系和假设](../schwarzschild.zh-CN.md)、[解析对照](../../tests/test_schwarzschild_science.py) | [ADR-085](../adr/0085-orbit-superposition.zh-CN.md) |
 | 恒星归属和身份 | [方法与收支](../stellar_decomposition.zh-CN.md)、[工作流](../../tests/test_stellar_workflow.py) | [ADR-082](../adr/0082-stellar-decomposition.zh-CN.md) |
 | 恒星成分制图 | [投影与相空间图](../stellar_maps.zh-CN.md)、[测试](../../tests/test_stellar_maps.py) | [ADR-083](../adr/0083-stellar-maps.zh-CN.md) |
 | 结果存储、元数据与 SQL 引擎 | [Database](../../pynbodyext/database/AGENTS.zh-CN.md)、[ORM](../../pynbodyext/orm/AGENTS.zh-CN.md)、[SQL](../../pynbodyext/sql/AGENTS.zh-CN.md)、[后端测试](../../tests/test_sql_workflows.py) | [SQL 后端](../adr/0032-flat-packages-and-sql-backends.md)、[SQLite 日志选项](../database.zh-CN.md#本地-sqlite-日志检查点与备份) |

@@ -8,7 +8,7 @@ from pynbody.array import SimArray
 
 from pynbodyext.analysis.frequencies import meridional_resonance
 from pynbodyext.analysis.orbital_frame import cylindrical, symmetry, tracers
-from pynbodyext.analysis.orbits import orbit_field
+from pynbodyext.analysis.orbits import PreparedOrbitField
 from pynbodyext.analysis.potential import PotentialModel
 from pynbodyext.calculate.store.measurements import Measurement
 from pynbodyext.kernels import circularity as circ, spherical_actions as sphere
@@ -166,7 +166,13 @@ def _plan(model: Any, method: str, focal: float | None, frame: np.ndarray, avera
         if method in ("auto", "isochrone") or average:
             raise ValueError("An external field requires an explicit symmetry method without symmetrize.")
         return _Plan(
-            method, method in ("spherical", "cylindrical"), orbit_field(model), (np.inf, -np.inf, np.inf), focal, 0, 0
+            method,
+            method in ("spherical", "cylindrical"),
+            PreparedOrbitField(model).evaluate,
+            (np.inf, -np.inf, np.inf),
+            focal,
+            0,
+            0,
         )
     if not isinstance(model, PotentialModel):
         raise TypeError("Supply a frozen potential model, stellar features or a force callable.")
@@ -197,7 +203,7 @@ def _plan(model: Any, method: str, focal: float | None, frame: np.ndarray, avera
     return _Plan(
         method,
         exact,
-        orbit_field(model),
+        PreparedOrbitField(model).evaluate,
         circ.domain(parts),
         focal,
         model.gravity * sum(c["mass"] for c in parts),
