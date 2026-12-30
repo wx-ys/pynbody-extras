@@ -7,6 +7,8 @@ namespace gravity {
 
 struct WalkCounts {
     size_t far = 0, pairs = 0, shifts = 0, evaluated = 0;
+    double max_bound = 0;
+    bool refined = false;
     void merge(const WalkCounts& c) {
         far += c.far;
         pairs += c.pairs;
@@ -22,6 +24,7 @@ struct WalkOptions {
     bool taper = false;
     double theta = 0.7;
     double rtol = 0, atol = 0;
+    bool bounded = false;
     void check() const;
     bool periodic() const { return split.alpha > 0; }
     double outer() const { return split.cutoff; }
@@ -63,7 +66,7 @@ struct Image {
 };
 
 std::vector<Image> image_offsets(const WalkOptions& options);
-WalkCounts screened_walk(const Octree& tree, Vec3View points, ParticleTargets targets,
+WalkCounts point_walk(const Octree& tree, Vec3View points, ParticleTargets targets,
                          WalkOptions options, FieldOutput out);
 
 } // namespace gravity

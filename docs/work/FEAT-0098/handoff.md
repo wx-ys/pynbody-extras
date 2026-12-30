@@ -190,3 +190,26 @@
 - Env: Windows OpenMP. Sampled coefficient differences were below 1e-16
   in an independent native trigonometric check. Test mixed, repeated and
   extreme mode indices separately.
+
+## 2026-12-30 — Codex, error budgets and cached tidal queries
+
+- State: in-progress
+- Done: add a conservative isolated force budget using Dehnen (2014)
+  eq. 10 with disjoint source mass shares. Verify relative budgets after
+  the first pass. An optimistic estimate at cancellation causes a second
+  symmetric sweep. Keep the faster per-cell estimate selectable. Include
+  the accepted truncation bound and sweep count in the result. Use a
+  cached point walk for tree tides and reduce the minimum target count
+  for parallel dual-tree queries against large fixed sources.
+- Next: compare matched synthetic workloads and examine near-field costs.
+- Commands: standalone native suite, 65 Python field and walk tests and
+  gravity type checks passed. On a private isolated stellar selection
+  the conservative bound reduced the upper error tail vs the local
+  estimate, at the cost of more direct pairs.
+- Failing test: a local threshold alone did not bound the total force
+  error. Added a conservative policy and a cancellation case that needs
+  the second pass. These bounds exclude floating-point errors.
+- Blockers: native review pending.
+- Files: cpp/gravity/fmm.cpp, walk.*, cpp/bindings/gravity_walk.hpp,
+  _hierarchy.py, _solver.py, tests/test_gravity_fmm.py.
+- Env: Windows OpenMP, one and three threads on the same prepared input.

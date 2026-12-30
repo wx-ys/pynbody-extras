@@ -8,6 +8,8 @@ void WalkOptions::check() const {
     if (!std::isfinite(theta) || theta < 0 || theta > 1 ||
         !std::isfinite(atol) || atol < 0 || !std::isfinite(rtol) || rtol < 0)
         throw std::invalid_argument("Invalid opening angle or error controls");
+    if (bounded && atol == 0.0 && rtol == 0.0)
+        throw std::invalid_argument("Bounded acceptance requires a positive force tolerance");
     if (split.alpha != 0 || taper) split.check();
 }
 
@@ -22,10 +24,9 @@ std::vector<Image> image_offsets(const WalkOptions& options) {
     return images;
 }
 
-WalkCounts screened_walk(const Octree& tree, Vec3View points, ParticleTargets targets,
+WalkCounts point_walk(const Octree& tree, Vec3View points, ParticleTargets targets,
                          WalkOptions opt, FieldOutput out) {
     opt.check();
-    if (!opt.periodic()) throw std::invalid_argument("Screened walk requires a periodic split");
     const int order = std::clamp<int>(tree.multipole_order,2,5);
     const auto images = image_offsets(opt);
     const auto& bh = tree.bh_payload();
@@ -50,7 +51,7 @@ WalkCounts screened_walk(const Octree& tree, Vec3View points, ParticleTargets ta
                     const auto next = tree.next_branch[idx];
                     const Vec3 d = p - bh[idx].com;
                     const double r = std::sqrt(norm2(d));
-                    if (bh[idx].mass == 0 || r-cell.radius > opt.outer()) {
+                    if (bh[idx].mass == 0 || (opt.periodic() && r-cell.radius > opt.outer())) {
                         idx = next;
                         continue;
                     }

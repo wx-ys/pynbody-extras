@@ -35,7 +35,11 @@ class Hierarchy:
         dual: bool,
         rtol: float,
         atol: float,
+        bounded: bool,
     ):
+        if bounded and not (rtol or atol):
+            raise ValueError("Bounded acceptance requires a positive rtol or atol.")
+        self.bounded = bounded
         self.dual = dual
         self.rtol = rtol
         self.atol = atol
@@ -47,7 +51,11 @@ class Hierarchy:
         self.diagnostics: dict[str, Any] = {"theta": self.theta, "multipole_order": order, "leaf_capacity": capacity}
 
         if dual:
-            self.diagnostics.update(rtol=rtol, atol=atol, acceptance="local_force" if rtol or atol else "geometric")
+            self.diagnostics.update(
+                rtol=rtol,
+                atol=atol,
+                acceptance="bounded" if bounded else "local_force" if rtol or atol else "geometric",
+            )
 
     def evaluate(
         self,
@@ -59,7 +67,7 @@ class Hierarchy:
         cutoff: float = 0.0,
         taper: bool = False,
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        fields, far, pairs, shifts, evaluated = _native.walk_field(
+        fields, far, pairs, shifts, evaluated, bound, refined = _native.walk_field(
             self.tree,
             _fundamental(targets.points, self.box),
             targets.rows,
@@ -75,12 +83,16 @@ class Hierarchy:
             targets.internal,
             self.rtol,
             self.atol,
+            self.bounded,
         )
         if self.dual:
             diagnostics["m2l"] = diagnostics.get("m2l", 0) + far
             diagnostics["l2l"] = diagnostics.get("l2l", 0) + shifts
             diagnostics["l2p"] = diagnostics.get("l2p", 0) + evaluated
             diagnostics["symmetric_walk"] = targets.internal
+            if self.bounded:
+                diagnostics["max_acceleration_bound"] = max(bound, diagnostics.get("max_acceleration_bound", 0.0))
+                diagnostics["refinements"] = int(refined) + diagnostics.get("refinements", 0)
         else:
             diagnostics["m2p"] = diagnostics.get("m2p", 0) + far
         diagnostics["p2p"] = diagnostics.get("p2p", 0) + pairs

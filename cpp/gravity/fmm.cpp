@@ -5,37 +5,46 @@
 #include <memory>
 #include <stdexcept>
 #include <utility>
+#ifdef _OPENMP
+#include <omp.h>
+#endif
 
 namespace gravity {
 namespace {
 
 using cartesian::Local;
 
-// A preliminary, low-accuracy acceleration scale for relative acceptance.
-// The minimum over a cell protects particles close to a cancellation point.
-std::vector<double> force_scales(const Octree& source, const Octree& sink,
-                                 ParticleTargets meta, bool self) {
-    std::vector<double> acc(3*sink.positions.size());
-    if (self) compute_accelerations_into(source,0.85,acc.data());
-    else accelerations_at_points_into(source,sink.positions,0.85,acc.data(),meta);
-    const Vec3View values(acc.data(),sink.positions.size());
+// Reduce a lower estimate per particle to all of its ancestors. In the
+// corrective sweep the previous absolute error bounds certify the floor.
+std::vector<double> force_scales(const Octree& sink, const double* acc,
+                                 const std::vector<double>* errors = nullptr) {
+    const Vec3View values(acc,sink.positions.size());
     std::vector<double> scales(sink.nodes.size());
     for (size_t a = sink.nodes.size(); a-- > 0;) {
         const Node& cell = sink.nodes[a];
-        double g2 = std::numeric_limits<double>::infinity();
+        double g = std::numeric_limits<double>::infinity();
         if (cell.children) {
             for (size_t c : *cell.children)
-                if (c != NO_INDEX) g2 = std::min(g2,scales[c]);
+                if (c != NO_INDEX) g = std::min(g,scales[c]);
         } else {
             for (size_t i : cell.indices) {
-                const double norm = norm2(values[i]);
-                g2 = std::isfinite(norm) ? std::min(g2,norm) : 0.0;
+                const double norm = std::sqrt(norm2(values[i]));
+                g = std::isfinite(norm) ? std::min(g,norm) : 0.0;
             }
+            if (errors) g = std::max(0.0,g-(*errors)[a]);
         }
-        scales[a] = g2;
+        scales[a] = g;
     }
-    for (double& g : scales) g = std::sqrt(g);
     return scales;
+}
+
+std::vector<double> preliminary(const Octree& source, const Octree& sink,
+                                ParticleTargets meta, bool self, double rtol) {
+    if (rtol == 0) return {};
+    std::vector<double> acc(3*sink.positions.size());
+    if (self) compute_accelerations_into(source,0.85,acc.data());
+    else accelerations_at_points_into(source,sink.positions,0.85,acc.data(),meta);
+    return force_scales(sink,acc.data());
 }
 
 struct Candidate {
@@ -63,21 +72,31 @@ class DualTree {
     const bool tidal;
     const int order;
     const std::vector<Image> images;
-    const std::vector<double> scale;
+    std::vector<double> scale;
+    // Each receiver is owned by one task. Children inherit the sum of
+    // their ancestors' truncation bounds, just like the local expansion.
+    mutable std::vector<double> errors;
+    const size_t batch;
 
     bool accurate(size_t a, size_t b, double radius, double r) const {
         if (opt.rtol == 0.0 && opt.atol == 0.0) return true;
-        // Tail of sum (n+1) q^n, starting at the first omitted force
-        // degree. This is a local indicator, not a bound on the total error.
         const double q = radius/r;
         const double gap = r-radius;
-        double factor = (1+order*(1-q))/(gap*gap);
+        // Dehnen (2014), eq. 10 for a total-degree-p expansion. A uniform
+        // Plummer length lifts the centre distance to sqrt(r^2+h^2) and
+        // leaves the offset unchanged, so r gives a conservative bound.
+        double factor = (opt.bounded ? 1+order : 1+order*(1-q))/(gap*gap);
         for (int k = 0; k < order; ++k) factor *= q;
         const auto accepts = [&](size_t target, size_t src) {
             const double threshold = opt.atol + (scale.empty() ? 0.0 : opt.rtol*scale[target]);
-            return (*source.bh)[src].mass * factor <= threshold;
+            // Allocate each accepted source cell its fraction of total
+            // mass. Cells seen by any particle have disjoint memberships.
+            const double mass = (*source.bh)[opt.bounded ? 0 : src].mass;
+            return mass * factor <= threshold;
         };
-        return accepts(a,b) && (!self || accepts(b,a));
+        if (!accepts(a,b) || (self && !accepts(b,a))) return false;
+        if (opt.bounded) errors[a] += (*source.bh)[b].mass * factor;
+        return true;
     }
 
     void refine(size_t a, Candidate item, Local& local, Neighbours& near, WalkCounts& counts) const {
@@ -157,7 +176,8 @@ class DualTree {
             Local child{};
             cartesian::descend(child,local,expansion_centre(sink,c)-centre,order);
             ++counts.shifts;
-            if (jobs && sink.nodes[c].population <= 512)
+            if (opt.bounded) errors[c] = errors[a];
+            if (jobs && sink.nodes[c].population <= batch)
                 jobs->push_back({c,child,shared});
             else
                 visit(c,child,jobs ? *shared : near,counts,jobs);
@@ -170,15 +190,44 @@ public:
         : source(sources), sink(receivers), meta(targets), opt(options), output(out),
           self(&sources == &receivers), tidal(out.tidal != nullptr),
           order(sources.multipole_order), images(image_offsets(opt)),
-          scale(opt.rtol > 0 ? force_scales(source,sink,meta,self) : std::vector<double>{}) {}
+          scale(preliminary(source,sink,meta,self,opt.rtol)),
+          errors(opt.bounded ? sink.nodes.size() : 0),
+          batch(std::max(sink.leaf_capacity,std::min<size_t>(512,sink.positions.size()/32))) {}
 
-    WalkCounts run() const {
+    WalkCounts run() {
+        WalkCounts result = sweep();
+        if (!opt.bounded) return result;
+        if (opt.rtol > 0) {
+            auto lower = force_scales(sink,output.acceleration,&errors);
+            // Verify each leaf against a lower bound on the true force.
+            // If the preliminary estimate was optimistic, rerun both
+            // directions with the certified floors, preserving symmetry.
+            for (size_t a = 0; a < sink.nodes.size(); ++a) {
+                if (sink.nodes[a].children || errors[a] <= opt.atol + opt.rtol*lower[a]) continue;
+                scale = std::move(lower);
+                std::fill(errors.begin(),errors.end(),0.0);
+                result.merge(sweep());
+                result.refined = true;
+                break;
+            }
+        }
+        result.max_bound = *std::max_element(errors.begin(),errors.end());
+        return result;
+    }
+
+private:
+    WalkCounts sweep() const {
         Neighbours roots;
         roots.reserve(images.size());
         for (size_t k = 0; k < images.size(); ++k) roots.push_back({0,k});
         WalkCounts counts;
         std::vector<Job> jobs;
-        visit(0,{},roots,counts,sink.positions.size() >= 512 ? &jobs : nullptr);
+        bool parallel = false;
+#ifdef _OPENMP
+        const size_t n = sink.positions.size();
+        parallel = omp_get_max_threads() > 1 && n >= 32 && source.positions.size() >= 65536/n;
+#endif
+        visit(0,{},roots,counts,parallel ? &jobs : nullptr);
         if (jobs.empty()) return counts;
 #pragma omp parallel
         {
@@ -202,7 +251,7 @@ WalkCounts multipole_walk(const Octree& sources, Vec3View points, ParticleTarget
     options.check();
     if (sources.multipole_order < 2 || sources.multipole_order > 5 || !sources.multipoles)
         throw std::invalid_argument("FMM requires source moments of order 2 to 5");
-    if (options.periodic() && (options.rtol > 0 || options.atol > 0))
+    if (options.periodic() && (options.rtol > 0 || options.atol > 0 || options.bounded))
         throw std::invalid_argument("The force error indicator is defined for isolated interactions");
     if (self) {
         if (points.size() != sources.positions.size())

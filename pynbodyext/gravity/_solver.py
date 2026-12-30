@@ -152,6 +152,7 @@ class GravityField:
         tolerance: float | None = None,
         rtol: float | None = None,
         atol: float | None = None,
+        error_policy: str = "local",
         **options: Any,
     ) -> None:
         boundary = _boundary(method, boundary, box_size)
@@ -159,7 +160,9 @@ class GravityField:
             raise TypeError(f"Unknown gravity options: {', '.join(sorted(options))}")
         if method not in (*EWALD, *HYBRID) and (split_scale is not None or tolerance is not None):
             raise ValueError("split_scale and tolerance require a split Green function.")
-        if method != "fmm" and (rtol is not None or atol is not None):
+        if error_policy not in ("local", "bounded"):
+            raise ValueError("error_policy must be local or bounded.")
+        if method != "fmm" and (rtol is not None or atol is not None or error_policy != "local"):
             raise ValueError("Local force tolerances rtol and atol require the isolated FMM.")
         self.box = None if box_size is None else box_length(box_size)
         self.method = method
@@ -186,7 +189,7 @@ class GravityField:
         }
         self.backend: Any = None
         hierarchy = None
-        if method in EXPANSIONS:
+        if method in EXPANSIONS or method == "tree":
             hierarchy = Hierarchy(
                 gravity,
                 self.box or 0.0,
@@ -195,6 +198,7 @@ class GravityField:
                 capacity,
                 order,
                 dual=method in FMM,
+                bounded=error_policy == "bounded",
                 rtol=0.0 if rtol is None else scalar(rtol, "rtol"),
                 atol=0.0 if atol is None else scalar(atol, "atol"),
             )
@@ -219,10 +223,8 @@ class GravityField:
             self.backend = Hybrid(gravity, self.box, self.threads, split_scale, tolerance, hierarchy, **options)
         if self.backend is not None:
             self.diagnostics.update(self.backend.diagnostics)
-        self.tree = None
-        if method == "tree" and len(gravity.pos):
-            self.tree = gravity.get_tree(capacity, order)
-            self.diagnostics.update(theta=min(1.0, self.theta), leaf_capacity=capacity, multipole_order=order)
+        self.hierarchy = hierarchy if method == "tree" else None
+        self.tree = None if self.hierarchy is None else self.hierarchy.tree
 
     def evaluate(
         self,
@@ -245,7 +247,7 @@ class GravityField:
         n = len(targets.points)
         diagnostics = dict(self.diagnostics, targets=n, self_query=targets.internal, quantities=names)
         if self.method == "tree" and "tidal" in names:
-            diagnostics["tidal_method"] = "direct"
+            diagnostics["tidal_method"] = "tree"
         if not len(self.gravity.pos) or not n:
             values = {name: np.zeros((n, *_SHAPES[name])) for name in names}
         elif self.block_size is None or self.block_size >= n:
@@ -266,7 +268,12 @@ class GravityField:
         g = self.gravity
         p, rows, h = targets.points, targets.rows, targets.lengths
         result = {}
-        if "tidal" in names:
+        if "tidal" in names and self.hierarchy is not None:
+            # Keep the legacy potential and force approximations unchanged.
+            # The joint Cartesian walk supplies the analytic tensor through
+            # degree p-2 and opens across variable pair softening lengths.
+            result["tidal"] = self.hierarchy.evaluate(targets, True, diagnostics)[2]
+        elif "tidal" in names:
             phi, acc, tensor = _native.particle_field(
                 g.pos,
                 g.mass,
@@ -281,9 +288,7 @@ class GravityField:
                 0.0,
                 0.0,
             )
-            result["tidal"] = tensor
-            if self.method == "direct":
-                return {k: v for k, v in zip(_SHAPES, (phi, acc, tensor), strict=True) if k in names}
+            return {k: v for k, v in zip(_SHAPES, (phi, acc, tensor), strict=True) if k in names}
         for name in names:
             if name == "tidal":
                 continue

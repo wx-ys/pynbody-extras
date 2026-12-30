@@ -188,3 +188,78 @@ def test_fmm_derivative_and_repeated_mixed_target_batches():
     first = f.evaluate(q, quantities=ALL)
     for name in ALL:
         np.testing.assert_array_equal(getattr(first, name), getattr(r, name))
+
+
+@pytest.mark.parametrize("law", list(KernelKind))
+def test_bounded_acceptance_sums_disjoint_source_budgets(law):
+    rng = np.random.default_rng(71313)
+    # Compact clumps give genuinely accepted pairs even with a conservative
+    # global allocation. An isolated light particle probes cancellation.
+    cloud = rng.normal(size=(450, 3)) * 0.018
+    x = np.vstack([cloud + [-1.0, 0, 0], -cloud + [1.0, 0, 0], np.zeros((1, 3))])
+    weights = rng.lognormal(0, 1, len(cloud))
+    m = np.r_[weights, weights, 0.0]
+    m /= m.sum()
+    h = None if law == KernelKind.No else 0.007
+    g = Gravity(x, m, h, law, leaf_capacity=6)
+    for atol, rtol in [(1e-5, 0.0), (1e-8, 0.002)]:
+        opts = dict(method="fmm", theta=0.85, multipole_order=5, error_policy="bounded", atol=atol, rtol=rtol)
+        for query in (None, np.vstack([np.zeros((1, 3)), x[:112] + [0.1, 0.1, 0.03]])):
+            actual = g.solve(query, threads=3, **opts)
+            ref = g.solve(query, method="direct", threads=1)
+            d = actual.diagnostics
+            assert d["acceptance"] == "bounded" and d["m2l"] > 0
+            error = np.linalg.norm(actual.acceleration - ref.acceleration, axis=1)
+            target = atol + rtol * np.linalg.norm(ref.acceleration, axis=1)
+            assert np.all(error <= target + 3e-10)
+            assert error.max() <= d["max_acceleration_bound"] + 3e-10
+            if rtol == 0:
+                assert d["max_acceleration_bound"] <= atol
+            if query is None:
+                assert _momentum(g, actual.acceleration) < 5e-14
+                assert np.linalg.norm(actual.acceleration[-1]) <= atol
+            serial = g.solve(query, threads=1, **opts)
+            np.testing.assert_array_equal(actual.acceleration, serial.acceleration)
+
+
+def test_bounded_acceptance_needs_a_budget_and_rejects_periodic_kernels():
+    g = _cloud(15)
+    with pytest.raises(ValueError, match="positive"):
+        g.prepare("fmm", error_policy="bounded")
+    with pytest.raises(ValueError, match="error_policy"):
+        g.prepare("fmm", error_policy="unknown")
+    with pytest.raises(ValueError, match="isolated"):
+        g.prepare("fmmpm", box_size=1, error_policy="bounded", atol=1e-4)
+
+
+@pytest.mark.parametrize("order", [0, 1, 2, 3, 4, 5])
+def test_tree_tides_use_the_cached_hierarchy_and_preserve_existing_fields(order):
+    g = _cloud(1257)
+    p = np.array([[2.0, 0.4, 0.55], [2.3, -0.43, 0.8]])
+    f = g.prepare("tree", multipole_order=order, theta=0.35)
+    with_tide = f.evaluate(p, quantities=ALL)
+    previous = f.evaluate(p)
+    assert with_tide.diagnostics["tidal_method"] == "tree"
+    assert with_tide.diagnostics["m2p"] > 0
+    assert with_tide.diagnostics["p2p"] < len(p) * len(g.pos)
+    np.testing.assert_array_equal(with_tide.acceleration, previous.acceleration)
+    np.testing.assert_array_equal(with_tide.potential, previous.potential)
+    expected = g.solve(p, method="direct", quantities="tidal").tidal
+    err = np.linalg.norm(with_tide.tidal - expected) / np.linalg.norm(expected)
+    assert err < (0.003 if order == 5 else 0.06)
+
+
+def test_optimistic_opening_at_force_cancellation_triggers_certified_repeat():
+    rng = np.random.default_rng(9081)
+    x = rng.normal([1.0, 0, 0], 0.07, size=(256, 3))
+    mass = np.full(len(x), 1 / len(x))
+    q = np.zeros((1, 3))
+    # Balance the exact field of an asymmetric cloud with one point.
+    vector = Gravity(x, mass).direct_accelerations(q)[0]
+    force = np.linalg.norm(vector)
+    g = Gravity(np.vstack([x, -vector / force]), np.r_[mass, force], leaf_capacity=4)
+    result = g.solve(q, method="fmm", theta=0.6, multipole_order=5, rtol=0.05, error_policy="bounded")
+    assert result.diagnostics["refinements"] == 1
+    assert result.diagnostics["m2l"] > 0
+    assert result.diagnostics["max_acceleration_bound"] == 0.0
+    assert np.linalg.norm(result.acceleration) < 1e-13
