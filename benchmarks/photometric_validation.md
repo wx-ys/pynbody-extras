@@ -259,6 +259,24 @@ columns took 136 ms and 25.04 MiB traced peak (48.8 ms and 17.04 MiB
 without holes). The periodic edge assumption and the limit of 2,048
 pixels in the smaller partition matter when transferring these results.
 
+### Calibrating with equivalent covariance inputs
+
+The `--paired` check uses the same 64 two-band images with both metrics.
+Each band has its own PSF, mask and covariance on an 11×13 grid. The
+diagonal direction of the pixel correlations reverses between bands.
+Draw the observations by Cholesky factorization of a covariance built
+from periodic lags, then supply either that covariance or its analytic
+spectrum to the fitter. Refine the disk centre, scale, axis ratio and PA
+for each of the no-bar and two fixed-bar candidates. Use two starts
+and `projected_jacobian` throughout.
+
+Compare the measured image, 39 training controls, 12 held-out controls
+and 12 injections. Require all gains to be available, a maximum absolute
+difference below 10⁻⁵ and identical observed and held-out decisions
+at α = 0.10. All decisions agreed. The largest absolute difference
+was 3.72 × 10⁻¹¹. This checks the joint search numerically. The small
+populations serve only to exercise the threshold and decision rule.
+
 ### Precision at high spectral contrast
 
 The `--conditioning` experiment uses an explicit complex Fourier basis,
@@ -572,7 +590,7 @@ uv run --no-sync python benchmarks/compare/photometric_injections.py --train 39 
 uv run --no-sync python benchmarks/compare/photometric_intervals.py --cases matched correlated ignored blur known_blur --experiments 96 --inner 99 --jobs 3 --output .cache/disk
 uv run --no-sync python benchmarks/compare/photometric_intervals.py --cases matched --experiments 256 --inner 99 --seed 903173 --jobs 3 --output .cache/repeat
 uv run --no-sync python benchmarks/compare/photometric_intervals.py --cases bar --experiments 64 --inner 99 --starts 2 --jobs 4 --output .cache/bar
-uv run --no-sync python benchmarks/compare/photometric_noise.py --conditioning
+uv run --no-sync python benchmarks/compare/photometric_noise.py --conditioning --paired
 uv run --no-sync python benchmarks/compare/photometric_performance.py --source .cache/reference --save .cache/before
 uv run --no-sync python benchmarks/compare/photometric_performance.py --backend projected_jacobian --compare .cache/before --save .cache/after
 uv run --no-sync python benchmarks/compare/photometric_performance.py --centred --repeats 1 --source .cache/reference --save .cache/centred-before

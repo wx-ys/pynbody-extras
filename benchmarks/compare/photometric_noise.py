@@ -112,6 +112,96 @@ def conditioning():
         assert worst[3] < 1e-11
 
 
+def paired_search():
+    """Check both covariance representations on identical two-band observations."""
+    import numpy as np
+
+    from pynbodyext.imaging.image import ImageData, gaussian_psf
+    from pynbodyext.imaging.photometry import calibrate, render
+
+    shape = (11, 13)
+    grid = ImageData(np.zeros(shape), extent=(-6.5, 6.5, -5.5, 5.5), x_units="kpc", y_units="kpc")
+    y, x = np.indices(shape)
+    dy = np.subtract.outer(y.ravel(), y.ravel())
+    dx = np.subtract.outer(x.ravel(), x.ravel())
+    fy = np.fft.fftfreq(shape[0])[:, None]
+    fx = np.fft.fftfreq(shape[1])[None, :]
+    power, dense, lower, mask, psf = {}, {}, {}, {}, {}
+    null, injected = {}, {}
+    for j, band in enumerate(("g", "r")):
+        # Reverse the diagonal correlation between bands. Build the reference
+        # from pixel lags, independently of the Fourier transform.
+        direction = (-1) ** j
+        variance = (0.63 + 0.2 * j) ** 2
+        lags = np.zeros(shape)
+        lags[0, 0] = 1.0
+        lags[0, 1] = lags[0, -1] = 0.15
+        lags[1, 0] = lags[-1, 0] = 0.12
+        lags[1, direction] = lags[-1, -direction] = 0.13
+        dense[band] = variance * lags[dy, dx]
+        lower[band] = np.linalg.cholesky(dense[band])
+        power[band] = variance * (
+            1
+            + 0.3 * np.cos(2 * np.pi * fx)
+            + 0.24 * np.cos(2 * np.pi * fy)
+            + 0.26 * np.cos(2 * np.pi * (fy + direction * fx))
+        )
+        mask[band] = (3 * y + 5 * x + j) % (6 + j) != 0
+        psf[band] = gaussian_psf(fwhm=1.5 + 0.7 * j)
+        disk = {"profile": "exponential", "h": 2.05, "q": 0.68, "pa": 29.0, "flux": 820 + 380 * j}
+        bar = {"profile": "ferrers", "a": 3.4, "q": 0.35, "pa": 71.0, "alpha": 1.5, "flux": 28 + 20 * j}
+        response = {"psf": psf[band], "order": 5, "background": 2.0}
+        null[band] = render(grid, {"disk": disk}, **response)
+        injected[band] = render(grid, {"disk": disk, "bar": bar}, **response)
+
+    rng = np.random.default_rng(10982)
+
+    def observe(mean):
+        return {
+            b: im.with_data(im.data + (lower[b] @ rng.normal(size=x.size)).reshape(shape)) for b, im in mean.items()
+        }
+
+    models = {"null": {"disk": {"profile": "exponential"}}}
+    options = {}
+    for pa in (28, 71):
+        label = f"bar{pa}"
+        models[label] = {**models["null"], "bar": {"profile": "ferrers"}}
+        fixed = {"x0": 0.0, "y0": 0.0, "a": 3.4, "q": 0.35, "pa": pa, "alpha": 1.5}
+        options[label] = {"fixed": {"bar." + name: value for name, value in fixed.items()}}
+    observation = observe(injected)
+    controls = [observe(null) for _ in range(39 + 12)]
+    tests = [observe(injected) for _ in range(12)]
+
+    def search(**metric):
+        result = calibrate(
+            observation,
+            models,
+            options=options,
+            null=controls,
+            alternative=tests,
+            psf=psf,
+            mask=mask,
+            background=2.0,
+            order=3,
+            shared_center=False,
+            train=39,
+            draws=12,
+            starts=2,
+            alpha=0.1,
+            backend="projected_jacobian",
+            **metric,
+        )
+        rows = (result.observed, *result.training, *result.null.draws, *result.alternative.draws)
+        assert all(row.statistic is not None for row in rows)
+        return np.array([row.statistic for row in rows]), [row.status for row in rows]
+
+    fft, decision = search(noise_power=power)
+    direct, reference = search(covariance=dense)
+    error = np.abs(fft - direct)
+    print("paired two-band searches, median and maximum absolute gain errors", len(error), np.median(error), max(error))
+    assert len(error) == 64 and max(error) < 1e-5 and decision == reference
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, default=Path.cwd())
@@ -119,12 +209,15 @@ def main():
     parser.add_argument("--repeats", type=int, default=5)
     parser.add_argument("--draws", type=int, default=32)
     parser.add_argument("--conditioning", action="store_true", help="Add small high-contrast spectral tests.")
+    parser.add_argument("--paired", action="store_true", help="Compare full two-band searches with both metrics.")
     args = parser.parse_args()
     if min(args.sizes) < 12 or min(args.draws, args.repeats) < 1:
         parser.error("Use at least 12 pixels on each side and positive repeats and draws.")
     load_source(args.source, (), threads=1)
     if args.conditioning:
         conditioning()
+    if args.paired:
+        paired_search()
     for size in args.sizes:
         for missing in (0, 63):
             check(size, missing, args.repeats, args.draws)

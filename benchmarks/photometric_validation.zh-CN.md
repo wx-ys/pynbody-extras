@@ -122,6 +122,14 @@
 
 [白化验证](compare/photometric_noise.py)使用周期五点协方差模板，分别遮挡 0 或 63 个像素。在 17² 上对照有效像素子矩阵的 Cholesky 分解检查对数行列式和 Gram 矩阵。所有尺寸直至 512² 都选取四列 X，直接以五点模板形成 B = Cᵥᵥ X。要求求解探针误差和 `(WB)ᵀ WB = Bᵀ X` 的相对误差均小于 10⁻¹¹，并要求 32 次模拟的平均 χ² 与有效像素数相差不超过六个标准误。所有尺寸通过。512² 遮挡 63 个像素时两项误差为 7.47 × 10⁻¹⁶ 和 1.83 × 10⁻¹⁵，归一化 χ² 均值 0.99962。四列白化耗时 136 ms，跟踪峰值 25.04 MiB（无遮挡时 48.8 ms 和 17.04 MiB）。应用时须注意周期边界假设和较小像素集合最多 2,048 个的限制。
 
+### 用等价的协方差输入复核校准
+
+`--paired` 用两种度量处理同一批 64 份双波段图像。每个波段在 11×13 网格上有各自的 PSF、掩膜和协方差，两个波段的像素相关沿不同的对角线方向延伸。
+根据周期性像素间距构造协方差并用 Cholesky 分解生成观测，再分别将协方差或其解析功率谱交给拟合器。无棒模型和两种棒形状固定的模型都重新拟合盘的中心、尺度、轴比和 PA，全程使用两个起点和 `projected_jacobian`。
+
+比较 1 份观测、39 份训练对照、12 份留出对照和 12 份注入样本。要求所有增益均可计算，最大绝对差小于 10⁻⁵，且 α = 0.10 时观测和留出样本的判定完全一致。
+实测判定全部一致，增益最大绝对差为 3.72 × 10⁻¹¹。这项小样本实验只检验联合搜索及阈值判定的数值一致性。
+
 ### 高谱对比度下的数值精度
 
 `--conditioning` 实验用显式复数傅里叶基构造有效像素协方差子矩阵并直接求解。
@@ -296,7 +304,7 @@ uv run --no-sync python benchmarks/compare/photometric_injections.py --train 39 
 uv run --no-sync python benchmarks/compare/photometric_intervals.py --cases matched correlated ignored blur known_blur --experiments 96 --inner 99 --jobs 3 --output .cache/disk
 uv run --no-sync python benchmarks/compare/photometric_intervals.py --cases matched --experiments 256 --inner 99 --seed 903173 --jobs 3 --output .cache/repeat
 uv run --no-sync python benchmarks/compare/photometric_intervals.py --cases bar --experiments 64 --inner 99 --starts 2 --jobs 4 --output .cache/bar
-uv run --no-sync python benchmarks/compare/photometric_noise.py --conditioning
+uv run --no-sync python benchmarks/compare/photometric_noise.py --conditioning --paired
 uv run --no-sync python benchmarks/compare/photometric_performance.py --source .cache/reference --save .cache/before
 uv run --no-sync python benchmarks/compare/photometric_performance.py --backend projected_jacobian --compare .cache/before --save .cache/after
 uv run --no-sync python benchmarks/compare/photometric_performance.py --centred --repeats 1 --source .cache/reference --save .cache/centred-before
