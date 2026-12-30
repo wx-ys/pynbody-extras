@@ -10,6 +10,7 @@ from scipy.optimize import least_squares, lsq_linear
 
 from pynbodyext.util._integers import as_integer
 
+from . import _projection
 from ._grid import Grid
 from ._model import by_band, geometry
 
@@ -32,7 +33,7 @@ def _bounded(matrix: np.ndarray, target: np.ndarray, lo: np.ndarray, hi: np.ndar
     if (x < left).any() or (x > right).any():
         solution = lsq_linear(a, target / b, bounds=(left, right), method="bvls")
         if not solution.success:
-            raise RuntimeError(f"Linear photometric fit failed: {solution.message}")
+            raise np.linalg.LinAlgError(f"Linear photometric fit failed: {solution.message}")
         x = solution.x
     return np.clip(x * b / norms, lo, hi)
 
@@ -50,7 +51,10 @@ def _sky(band: Band, names: dict[str, str]) -> dict[str, np.ndarray]:
 class Problem:
     """Per-fit template cache, bounded to two recent geometries per component and band."""
 
-    def __init__(self, bands: list[Band], parts: list[Component], params: Parameters) -> None:
+    def __init__(
+        self, bands: list[Band], parts: list[Component], params: Parameters, *, accelerated: bool = False
+    ) -> None:
+        self.accelerated = accelerated
         self.bands, self.parts, self.params = bands, parts, params
         self.cache: dict[str, dict[tuple[float, ...], dict[str, np.ndarray]]] = {}
         # Bands with the same normalized response can also share a convolution.
@@ -63,28 +67,38 @@ class Problem:
             owner = keys.setdefault(key, b.name)
             self.response[b.name] = owner
             groups.setdefault(sampling, {})[owner] = b.grid
+        if accelerated:
+            for group in groups.values():
+                group.update({key: grid.prepared() for key, grid in group.items()})
         self.detectors = [(Grid.covering(list(group.values())), group) for group in groups.values()]
         self.sky = {b.name: _sky(b, params.roots) for b in bands}
         self.index = {name: i for i, name in enumerate(params.names)}
         self.n = sum(len(band.data) for band in bands)
+        self.rows = sum(len(b.data) if b.noise is None else b.noise.rows for b in bands)
+
+    def render(self, part: Component, coords: dict[str, float]) -> dict[str, np.ndarray]:
+        images = {}
+        for support, group in self.detectors:
+            source = part.template(support, coords)
+            images.update({name: grid.observe(source) for name, grid in group.items()})
+        return images
+
+    def templates(self, part: Component, coords: dict[str, float]) -> dict[str, np.ndarray]:
+        cache = self.cache.setdefault(part.name, {})
+        key = tuple(coords.values())
+        if key not in cache:
+            if len(cache) == 2:
+                del cache[next(iter(cache))]
+            cache[key] = self.render(part, coords)
+        else:
+            cache[key] = cache.pop(key)
+        return cache[key]
 
     def basis(self, band: Band, values: dict[str, float]) -> dict[str, np.ndarray]:
         images = self.sky[band.name].copy()
         for part in self.parts:
-            cache = self.cache.setdefault(part.name, {})
-            coords = geometry(part, values)
-            key = tuple(coords.values())
-            if key not in cache:
-                if len(cache) == 2:
-                    del cache[next(iter(cache))]
-                images_at_key = {}
-                for support, group in self.detectors:
-                    source = part.template(support, coords)
-                    images_at_key.update({name: grid.observe(source) for name, grid in group.items()})
-                cache[key] = images_at_key
-            else:
-                cache[key] = cache.pop(key)
-            images[by_band(part.name + ".flux", band.name)] = cache[key][self.response[band.name]]
+            templates = self.templates(part, geometry(part, values))
+            images[by_band(part.name + ".flux", band.name)] = templates[self.response[band.name]]
         return images
 
     def _predict(self, band: Band, x: np.ndarray, values: dict[str, float], project: bool) -> np.ndarray:
@@ -102,9 +116,8 @@ class Problem:
             ids = list(columns)
             matrix = np.column_stack(list(columns.values()))
             target = band.data - model
-            weights = band.sigma
-            a = matrix if weights is None else matrix / weights[:, None]
-            b = target if weights is None else target / weights
+            a = band.whiten(matrix)
+            b = band.whiten(target)
             x[ids] = _bounded(a, b, self.params.low[ids], self.params.high[ids])
             model += np.einsum("ij,j->i", matrix, x[ids])
         return model
@@ -140,9 +153,24 @@ def _optimize(
     if objective == "linear":
         normalization = max(float(np.max(abs(b.data - b.background[b.valid]))) for b in problem.bands) or 1.0
 
+    last_residual: np.ndarray | None = None
+
     def residual(z: np.ndarray) -> np.ndarray:
+        nonlocal last_residual
         x[active] = z
-        return problem.evaluate(x, project=projected) / normalization
+        values = problem.evaluate(x, project=projected)
+        if problem.accelerated:
+            last_residual = values
+        return values / normalization
+
+    def jacobian(z: np.ndarray) -> np.ndarray:
+        nonlocal last_residual
+        # The residual evaluation also stored the optimal fluxes in x.
+        # Any other point requires a fresh bounded solve.
+        previous = last_residual if np.array_equal(x[active], z) else None
+        last_residual = None
+        x[active] = z
+        return _projection.projected(problem, x, previous) / normalization
 
     if active.any():
         lower, upper = p.low[active], p.high[active]
@@ -150,7 +178,9 @@ def _optimize(
         # difference entirely. Use wider central differences when rounding
         # would cost more than 1% of a nominal step on the detector.
         step = np.sqrt(np.finfo(float).eps) * p.scale[active]
-        if solver is least_squares and np.any(np.spacing(abs(p.origin[active])) > 0.01 * step):
+        if problem.accelerated:
+            fit = solver(residual, start[active], bounds=(lower, upper), max_nfev=max_nfev, jac=jacobian)
+        elif solver is least_squares and np.any(np.spacing(abs(p.origin[active])) > 0.01 * step):
             fit = solver(residual, start[active], bounds=(lower, upper), max_nfev=max_nfev, jac="3-point")
         else:
             fit = solver(residual, start[active], bounds=(lower, upper), max_nfev=max_nfev)
@@ -175,6 +205,26 @@ def _optimize(
         "initial": p.expand(start),
         "params": p.expand(x),
     }
+
+
+def _attempt(
+    problem: Problem, start: np.ndarray, projected: bool, solver: Callable[..., Any], max_nfev: int, *, scan: bool
+) -> tuple[np.ndarray, dict[str, Any]]:
+    """Keep a failed numerical start without hiding invalid model or solver arguments."""
+    try:
+        if scan:
+            start = _seed_bar(problem, projected)
+        return _optimize(problem, start, projected, solver, max_nfev)
+    except (np.linalg.LinAlgError, FloatingPointError) as exc:
+        values = problem.params.expand(start)
+        return start.copy(), {
+            "success": False,
+            "message": f"{type(exc).__name__}: {exc}",
+            "nfev": 0,
+            "score": np.inf,
+            "initial": values,
+            "params": values.copy(),
+        }
 
 
 def _seed_bar(problem: Problem, projected: bool) -> np.ndarray:
@@ -204,14 +254,21 @@ def solve(
     can_project = problem.bands[0].objective in ("linear", "gaussian")
     if backend == "auto":
         backend = "projected" if can_project else "joint"
-    if backend == "projected" and not can_project:
+    projected = backend in ("projected", "projected_jacobian")
+    if projected and not can_project:
         raise ValueError("Variable projection requires linear or Gaussian residuals.")
-    if not callable(backend) and backend not in ("joint", "projected"):
+    if not callable(backend) and backend != "joint" and not projected:
         raise ValueError("Unknown fitting backend.")
     solver = backend if callable(backend) else least_squares
-    start = _seed_bar(problem, backend == "projected") if seed_bar else problem.params.start
     results = [
-        _optimize(problem, start if i == 0 else problem.params.jitter(rng), backend == "projected", solver, max_nfev)
+        _attempt(
+            problem,
+            problem.params.start if i == 0 else problem.params.jitter(rng),
+            projected,
+            solver,
+            max_nfev,
+            scan=seed_bar and i == 0,
+        )
         for i in range(starts)
     ]
     trials = tuple(t for _, t in results)

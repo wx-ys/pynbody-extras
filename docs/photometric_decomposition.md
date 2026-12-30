@@ -1,6 +1,6 @@
 # Fit projected light and mass profiles
 
-[简体中文](photometric_decomposition.zh-CN.md) · [Example](../examples/photometric_decomposition.py) · [Method choices and references](adr/0084-photometric-decomposition.md)
+[简体中文](photometric_decomposition.zh-CN.md) · [Example](../examples/photometric_decomposition.py) · [Method choices and references](adr/0084-photometric-decomposition.md) · [Search calibration and intervals](photometric_calibration.md)
 
 Use `fit` for a measured image and `render` for the corresponding prediction.
 Start with a small set of hypotheses on identical pixels. This example draws two
@@ -82,12 +82,13 @@ Diagonal variance alone then understates some uncertainties.
 | Surface mass density | `surface_brightness=True`, length axes | Pixel means. Integrated units equal the data unit times the squared common length unit. |
 | Large dynamic range | `objective="asinh", softening=s` | Difference of `asinh(value/s)`, with positive `s` in image units. Report the chosen scale. |
 | Independent Gaussian errors | `variance=var` | Sum of squared residuals divided by known variances. |
+| Correlated Gaussian errors | `covariance=C` or `noise_power=P` | [Fixed valid-pixel covariance](photometric_calibration.md) with independent bands. |
 | Raw photon or electron counts | `objective="poisson", background=expected_sky` | Nonnegative integer pixels. Include the sky in the expected mean. No variance map or surface density. |
 
 `kind="auto"` detects mass and mass per area by dimension and treats other
 images as light. Labelled mass densities require length axes. Declare
 `surface_brightness=True` for other surface measurements. The default
-objective is linear, or Gaussian when variance is supplied. Choose the
+objective is linear, or Gaussian with a supplied variance, covariance or spectrum. Choose the
 Poisson likelihood explicitly for raw counts. The signed deviance residual
 squares to $2[m-d+d\log(d/m)]$ for prediction $m$ and datum $d$.
 Zero counts contribute $2m$. Positive counts at zero mean invalidate the fit.
@@ -253,6 +254,12 @@ Rounding a resampled flux map does not produce independent counts.
 For significant read noise use a calibrated variance in the well-exposed
 regime or supply an appropriate direct residual function.
 
+For a detection claim use [calibration with independent tests](photometric_calibration.md).
+Repeat the whole search on each control and injection. Conditional refit
+intervals are available from `bootstrap`. For an optional faster projected
+Jacobian use `backend="projected_jacobian"` and check the
+[accuracy and timing evidence](../benchmarks/photometric_validation.md).
+
 ## Joint bands, storage and experiments
 
 `fit({"g": g, "i": i}, "bulge+disk", psf=kernels, variance=variances)`
@@ -343,7 +350,9 @@ with `--size 64 --repeats 3 --draws 16` for solver timing, traced memory,
 an integration check and 16 recovery conditions. In a reference run the
 128 injections with B/T 0.25 all favoured the extended model by BIC.
 Of 128 pure disks, 119 yielded two converged fits and all 119 favoured
-the single disk. Nine comparisons failed. The experiment fixes disk
+the single disk. Nine comparisons failed. Counting all unresolved cases
+at either extreme gives 0–9 selections in 128 (0–7.03%). This range excludes
+finite-sample uncertainty. The experiment fixes disk
 orientation, flattening and centre. At `q=0.82`, FWHM 3.2 pixels and
 noise 1.6 per pixel, the recovered 16th to 84th percentiles for B/T 0.25
 spanned 0.19 to 0.44. This controlled experiment cannot establish component

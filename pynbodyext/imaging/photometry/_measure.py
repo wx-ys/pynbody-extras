@@ -160,6 +160,7 @@ def _measure_band(
         flux_unit(im, problem.bands[0].image, b.grid.surface_brightness),
         b.softening,
         b.grid.psf_oversample,
+        None if b.noise is None else b.noise.info.copy(),
     )
 
 

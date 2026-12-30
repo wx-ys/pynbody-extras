@@ -1,6 +1,6 @@
 # 拟合投影光度和质量分布
 
-[English](photometric_decomposition.md) · [可运行示例](../examples/photometric_decomposition.py) · [方法选择与文献](adr/0084-photometric-decomposition.zh-CN.md)
+[English](photometric_decomposition.md) · [可运行示例](../examples/photometric_decomposition.py) · [方法选择与文献](adr/0084-photometric-decomposition.zh-CN.md) · [检出校准与区间](photometric_calibration.zh-CN.md)
 
 用 `fit` 拟合已测量的图像，用 `render` 产生对应的预测图。先在相同像素上比较少量
 候选模型。下面的例子叠加两个成分，卷积 PSF，加入已知背景，再抽样高斯噪声。
@@ -72,11 +72,12 @@ fit_r = fit(image, "bulge+disk", mask=good, variance=var, psf=kernel, sky=True, 
 | 质量面密度 | `surface_brightness=True`，坐标轴用长度单位 | 拟合像素均值。积分单位为图像单位乘公共长度单位的平方。 |
 | 大动态范围 | `objective="asinh", softening=s` | 对 `asinh(value/s)` 作差，报告图像单位下的正尺度 `s`。 |
 | 独立高斯误差 | `variance=var` | 残差平方按已知方差的倒数加权后求和。 |
+| 相关高斯误差 | `covariance=C` 或 `noise_power=P` | 使用[有效像素的固定协方差](photometric_calibration.zh-CN.md)，波段相互独立。 |
 | 原始光子或电子计数 | `objective="poisson", background=expected_sky` | 像素为非负整数，期望计数中包括天空。不能给方差图或面密度。 |
 
 `kind="auto"` 按量纲识别质量和质量面密度，其他图像按光度处理。带单位的质量面密度
 需要长度坐标。其他面亮度测量请显式指定 `surface_brightness=True`。默认目标为线性
-最小二乘，给定方差后自动采用高斯似然。对原始计数显式指定泊松似然。设预测为
+最小二乘，给定方差、协方差或噪声功率谱后自动采用高斯似然。对原始计数显式指定泊松似然。设预测为
 $m$，观测为 $d$，带符号偏差残差的平方是 $2[m-d+d\log(d/m)]$。零计数
 贡献 $2m$。正计数遇到零期望时拟合无效。
 
@@ -196,6 +197,10 @@ result = fit(image, {"disk": disk}, mask=good, variance=var, psf=kernel)
   `delta_aicc`。这一常规回归修正用于非线性和计数模型时仅供参考。参数边界、
   奇异解和像素相关性都可能影响排序。对质量图，可用 `mask` 留出空间小块验证预测。
 
+报告检出之前，应[用独立样本校准](photometric_calibration.zh-CN.md)，对每份对照和注入
+重新执行完整的搜索。可用 `bootstrap` 求条件重拟合区间。需要半解析投影雅可比时
+指定 `backend="projected_jacobian"`，先核对[精度与计时](../benchmarks/photometric_validation.zh-CN.md)。
+
 对于计数率或数字化读数，先核对曝光、增益、零偏和天空的约定。只有实际测量量
 为整数计数时才使用相应的泊松模型。重采样通量图取整无法得到独立计数。有显著
 读出噪声时，在高信噪比条件下使用已标定方差，或直接提供相应的残差函数。
@@ -273,6 +278,7 @@ FWHM 为 2.5 像素时则从 6.56% 降到 0.12%。实测图中的噪声、背景
 `--size 64 --repeats 3 --draws 16`，可比较求解时间、追踪到的内存峰值、
 积分误差和 16 种恢复条件。一次参考运行中，128 次注入 B/T 为 0.25 的试验均由
 BIC 选中双成分。128 次纯盘中 119 次两模型均收敛，均支持单盘，9 次无法比较。
-实验固定了盘的位置角、轴比和中心。`q=0.82`、FWHM 为 3.2 像素、每像素噪声
+把无法判定的情况分别算作全部未检出或全部检出，选择双成分的经验范围为 0–9/128
+（0–7.03%），尚未计入样本量有限带来的不确定性。实验固定了盘的位置角、轴比和中心。`q=0.82`、FWHM 为 3.2 像素、每像素噪声
 为 1.6 时，注入 B/T 为 0.25 的恢复结果第 16 至 84 百分位为 0.19 至 0.44。
 这组受控试验无法确认巡天或模拟中各成分的物理身份。
