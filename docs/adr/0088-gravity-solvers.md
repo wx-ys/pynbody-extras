@@ -109,7 +109,9 @@ mixed-length correction and derivative order once for potential and force.
 Share the pair accumulator with direct summation. Walk independent target
 leaves in spatial groups for locality. Keep original output rows and
 per-target source order. The separate tidal walk retains its own opening
-criteria across softening transitions.
+criteria across softening transitions. The screened walk and tidal walk
+share this target scheduler, with per-worker interaction counts. Reuse a
+receiver tree only when rows, positions and pair lengths match the source.
 
 Keep the original tree on both sides of an unblocked self interaction.
 An external batch may have fewer points and a different density. Its leaf

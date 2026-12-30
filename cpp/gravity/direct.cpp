@@ -229,7 +229,8 @@ inline void store_result(FieldOutput* out, size_t i, Sum& value) {
 template<class Sum>
 static void joint_field(Sources s, Vec3View points, ParticleTargets targets, FieldOutput out) {
     std::optional<Vec3View> queries;
-    if (!s.is_self(points,targets)) queries = points;
+    // Nearest-image pairs must follow the displacement reduction path.
+    if (targets.box_size || !s.is_self(points,targets)) queries = points;
     if (out.tidal)
         direct_into<JointAccumulator<Sum,true>>(s.positions,s.masses,s.lengths,queries,s.law,&out,targets);
     else if constexpr (std::is_same_v<Sum,Field>)

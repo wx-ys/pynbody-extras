@@ -1,4 +1,5 @@
 #include "gravity/walk.hpp"
+#include "gravity/traversal.hpp"
 #include <cmath>
 #include <stdexcept>
 #ifdef _OPENMP
@@ -27,9 +28,17 @@ std::vector<Image> image_offsets(const WalkOptions& options) {
     return images;
 }
 
+void check_self_targets(const Octree& tree, Vec3View points, ParticleTargets targets) {
+    const double* h = tree.softenings ? tree.softenings->data() : nullptr;
+    const Sources rows{tree.positions,{},h,tree.kernel};
+    if (!rows.is_self(points,targets))
+        throw std::invalid_argument("Self query requires all sources in order with their own softenings");
+}
+
 WalkCounts point_walk(const Octree& tree, Vec3View points, ParticleTargets targets,
-                         WalkOptions opt, FieldOutput out) {
+                         WalkOptions opt, FieldOutput out, bool self) {
     opt.check();
+    if (self) check_self_targets(tree,points,targets);
     const int order = std::clamp<int>(tree.multipole_order,2,5);
     const auto images = image_offsets(opt);
     const auto& bh = tree.bh_payload();
@@ -37,14 +46,14 @@ WalkCounts point_walk(const Octree& tree, Vec3View points, ParticleTargets targe
     const double* h = tree.softenings ? tree.softenings->data() : nullptr;
     const double* m = tree.masses ? tree.masses->data() : nullptr;
     WalkCounts total;
+    int workers = 1;
 #ifdef _OPENMP
-    const int workers = detail::direct_target_threads(tree.positions.size(),points.size(),omp_get_max_threads());
+    workers = detail::direct_target_threads(tree.positions.size(),points.size(),omp_get_max_threads());
 #pragma omp parallel if(workers > 1) num_threads(workers)
 #endif
     {
         WalkCounts counts;
-#pragma omp for schedule(dynamic,32)
-        for (std::ptrdiff_t i = 0; i < static_cast<std::ptrdiff_t>(points.size()); ++i) {
+        const auto evaluate = [&](size_t i) {
             const auto skip = targets.source_indices ? static_cast<size_t>(targets.source_indices[i]) : NO_INDEX;
             const double ht = targets.softenings ? targets.softenings[i] : 0;
             Field value;
@@ -56,8 +65,9 @@ WalkCounts point_walk(const Octree& tree, Vec3View points, ParticleTargets targe
                     const auto& cell = tree.nodes[idx];
                     const auto next = tree.next_branch[idx];
                     const Vec3 d = p - bh[idx].com;
-                    const double r = std::sqrt(norm2(d));
-                    if (bh[idx].mass == 0 || (opt.periodic() && r-cell.radius > opt.outer())) {
+                    const double r2 = norm2(d);
+                    const double limit = opt.outer() + cell.radius;
+                    if (bh[idx].mass == 0 || (opt.periodic() && r2 > limit*limit)) {
                         idx = next;
                         continue;
                     }
@@ -71,6 +81,7 @@ WalkCounts point_walk(const Octree& tree, Vec3View points, ParticleTargets targe
                         idx = next;
                         continue;
                     }
+                    const double r = std::sqrt(r2);
                     const double lo = std::max(node_min(tree,idx),ht);
                     const double hi = std::max(node_max(tree,idx),ht);
                     if (cell.opening_size2 < opt.theta*opt.theta*r*r &&
@@ -86,7 +97,8 @@ WalkCounts point_walk(const Octree& tree, Vec3View points, ParticleTargets targe
             }
             cartesian::add_point(value,derivatives,tidal);
             value.store(out,i);
-        }
+        };
+        detail::tree_targets(tree,points.size(),self,workers,evaluate);
 #pragma omp critical(gravity_walk_counts)
         { total.merge(counts); }
     }

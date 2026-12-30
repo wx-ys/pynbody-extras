@@ -38,6 +38,9 @@ Support the existing unit-string convention for scalar lengths.
 Validate fixed P³M sources once. Subsequent queries must visit only target
 metadata and neighbouring source cells. Preserve physical row identity,
 the within-target sum and raw separations across the periodic seam.
+Share target scheduling across isolated and screened point walks.
+A native tree self query must check all row identities, locations and
+softening lengths before reusing the source geometry as a receiver.
 
 For fixed-source orbit probes offer an opt-in cubic mesh potential with
 analytic first and second target derivatives. Compare force errors and

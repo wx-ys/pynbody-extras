@@ -237,18 +237,9 @@ void evaluate_tree(const Octree& tree, std::optional<Vec3View> points, double th
 #ifdef _OPENMP
     workers = detail::direct_target_threads(tree.positions.size(),n,omp_get_max_threads());
 #endif
-    // Reuse the octree's grouping without permuting inputs or allocating
-    // a second index. Every leaf owns disjoint output rows. For a small
-    // number of leaves distribute the targets themselves instead.
-    if (!points && n >= 1024 && tree.nodes.size() >= 32*static_cast<size_t>(workers)) {
-#pragma omp parallel for if(workers > 1) num_threads(workers) schedule(dynamic,16)
-        for (std::ptrdiff_t j = 0; j < static_cast<std::ptrdiff_t>(tree.nodes.size()); ++j) {
-            const auto& node = tree.nodes[static_cast<size_t>(j)];
-            if (!node.children) for (size_t i : node.indices) evaluate(i);
-        }
-    } else {
-#pragma omp parallel for if(workers > 1) num_threads(workers) schedule(dynamic,8)
-        for (std::ptrdiff_t i = 0; i < static_cast<std::ptrdiff_t>(n); ++i) evaluate(static_cast<size_t>(i));
+#pragma omp parallel if(workers > 1) num_threads(workers)
+    {
+        detail::tree_targets(tree,n,!points,workers,evaluate);
     }
 }
 

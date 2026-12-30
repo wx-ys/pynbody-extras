@@ -108,3 +108,52 @@ def test_treepm_reuses_the_source_tree_and_reports_local_counts():
     np.testing.assert_allclose(single.acceleration, once.acceleration, rtol=1e-13)
     with pytest.raises(ValueError, match="multipole_order"):
         g.prepare("treepm", multipole_order=1, **constructor)
+
+
+@pytest.mark.parametrize("method", ["tree", "tree_ewald", "treepm"])
+def test_full_point_walk_matches_unsorted_and_blocked_queries(method):
+    rng = np.random.default_rng(2430)
+    n = 1061
+    x = rng.random((n, 3))
+    x[3::4] *= 0.09
+    m = rng.lognormal(size=n) / n
+    m[2::11] = 0
+    h = rng.uniform(0.01, 0.02, n)
+    g = Gravity(x, m, h, KernelKind.Spline, leaf_capacity=4, multipole_order=4)
+    options = {} if method == "tree" else {"box_size": 1}
+    if method == "treepm":
+        options.update(mesh=48, fft_workers=1)
+    f = g.prepare(method, threads=3, **options)
+    full = f.evaluate(quantities=ALL)
+    rows = rng.permutation(n)
+    shuffled = f.evaluate(x[rows], source_indices=rows, target_softening=h[rows], quantities=ALL)
+    split = g.prepare(method, threads=1, block_size=173, **options).evaluate(quantities=ALL)
+    for name in ALL:
+        np.testing.assert_array_equal(getattr(full, name), getattr(split, name))
+        np.testing.assert_array_equal(getattr(full, name)[rows], getattr(shuffled, name))
+    for counter in ("m2p", "p2p"):
+        assert full.diagnostics[counter] == split.diagnostics[counter] == shuffled.diagnostics[counter]
+
+
+@pytest.mark.parametrize("dual", [False, True])
+def test_native_walk_requires_particle_identity_and_pair_lengths_for_self(dual):
+    from pynbodyext import _native
+
+    x = np.eye(3)
+    h = np.array([0.1, 0.2, 0.3])
+    g = Gravity(x, [1, 2, 3], h, KernelKind.Spline)
+
+    def walk(ix, lengths, self):
+        return _native.walk_field(
+            g.tree, x[ix], ix, lengths, 1, False, 0.5, 0.0, 0.0, 0.0, False, dual, self, 0.0, 0.0, False
+        )[0]
+
+    rows = np.arange(3, dtype=np.int64)
+    reverse = rows[::-1].copy()
+    own = walk(rows, h, True)
+    external = walk(reverse, h[reverse], False)
+    for a, b in zip(own, external, strict=True):
+        np.testing.assert_array_equal(a[::-1], b)
+    for ix, lengths in [(reverse, h[reverse]), (rows[:-1], h[:-1]), (rows, None), (rows, h * 2)]:
+        with pytest.raises(ValueError, match="Self query"):
+            walk(ix, lengths, True)

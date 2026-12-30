@@ -66,7 +66,8 @@ struct Image {
 };
 
 std::vector<Image> image_offsets(const WalkOptions& options);
+void check_self_targets(const Octree& tree, Vec3View points, ParticleTargets targets);
 WalkCounts point_walk(const Octree& tree, Vec3View points, ParticleTargets targets,
-                         WalkOptions options, FieldOutput out);
+                         WalkOptions options, FieldOutput out, bool self);
 
 } // namespace gravity

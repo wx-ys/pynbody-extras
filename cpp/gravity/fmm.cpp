@@ -258,8 +258,7 @@ WalkCounts multipole_walk(const Octree& sources, Vec3View points, ParticleTarget
     if (options.periodic() && (options.rtol > 0 || options.atol > 0 || options.bounded))
         throw std::invalid_argument("The force error indicator is defined for isolated interactions");
     if (self) {
-        if (points.size() != sources.positions.size())
-            throw std::invalid_argument("Self query requires all sources in order");
+        check_self_targets(sources,points,targets);
         return DualTree(sources,sources,targets,options,out).run();
     }
     std::vector<Vec3> positions;

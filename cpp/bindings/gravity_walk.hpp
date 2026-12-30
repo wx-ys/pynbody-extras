@@ -28,7 +28,7 @@ static py::tuple walk_field(PyOctree& tree, PyArr points, OptionalArray rows, Op
     auto fields = evaluate_field(targets.size(),threads,tidal,[&](FieldOutput out) {
         std::shared_lock lock(tree.mutex);
         counts = dual ? multipole_walk(tree.inner,targets,meta,options,out,self,target_capacity)
-                      : point_walk(tree.inner,targets,meta,options,out);
+                      : point_walk(tree.inner,targets,meta,options,out,self);
     });
     return py::make_tuple(fields,counts.far,counts.pairs,counts.shifts,counts.evaluated,
                           counts.max_bound,counts.refined);

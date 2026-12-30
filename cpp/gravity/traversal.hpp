@@ -35,6 +35,25 @@ void tree_field(const Octree& tree, std::optional<Vec3View> points, double theta
 
 namespace detail {
 
+// Call once per worker inside a parallel region. The evaluation may
+// keep private counters. No two iterations write the same output row.
+template<class Evaluate>
+inline void tree_targets(const Octree& tree, size_t n, bool self, int workers, const Evaluate& evaluate) {
+    // Reuse the octree's grouping without permuting inputs or allocating
+    // a second index. Every leaf owns disjoint output rows. For a small
+    // number of leaves distribute the targets themselves instead.
+    if (self && n >= 1024 && tree.nodes.size() >= 32*static_cast<size_t>(workers)) {
+#pragma omp for schedule(dynamic,16)
+        for (std::ptrdiff_t j = 0; j < static_cast<std::ptrdiff_t>(tree.nodes.size()); ++j) {
+            const auto& node = tree.nodes[static_cast<size_t>(j)];
+            if (!node.children) for (size_t i : node.indices) evaluate(i);
+        }
+    } else {
+#pragma omp for schedule(dynamic,8)
+        for (std::ptrdiff_t i = 0; i < static_cast<std::ptrdiff_t>(n); ++i) evaluate(static_cast<size_t>(i));
+    }
+}
+
 // Hot-path argument bundles passed through the treewalk.
 struct TargetArgs {
     Vec3 point;

@@ -709,3 +709,30 @@
 - Blockers: human review pending.
 - Files: gravity/_ewald.py and test_gravity_ewald.py.
 - Env: Windows, locked native core.
+
+## 2026-12-30 — Codex, shared scheduling and receiver checks
+
+- State: in-progress
+- Done: share one leaf scheduling loop across isolated and screened
+  point walks. Reject out-of-support subtrees using squared distance
+  before taking a square root. Check the complete target metadata
+  against immutable tree data before symmetric or grouped self queries.
+- Next: install the final native core, repeat the public and private
+  reference comparisons and run the repository gates.
+- Commands: OpenMP and serial standalone C++ suites passed. 210 Python
+  tests passed, including permuted, complete and blocked calls with
+  tensor requests. A four-worker pilot rotated four traversal variants
+  on identical synthetic data and checked exact output. Median wall
+  time for the short walk on 131,072 uniform sources was 3.81 s in
+  input order, 2.32 s with leaf scheduling, and 2.15 s with squared
+  rejection too. For 8,192 clustered particles the same measurements
+  were 0.450, 0.463 and 0.437 s. Additional image culling gave no clear
+  benefit. Retain the same particle test and opening rules.
+- Failing tests: passing reversed matching rows together with a false
+  assertion of self order to the private dual walk produced two spurious
+  singularities in a three-source test. It now raises. External rows
+  still work. The Python solver never asserted self for such a query.
+- Blockers: native design review pending.
+- Files: native tree scheduling, walk validation and tests. The direct
+  nearest-image path explicitly retains its displacement reduction.
+- Env: Windows, MSVC 14.44, synthetic tests on a shared CPU.
