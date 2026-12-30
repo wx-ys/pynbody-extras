@@ -1,7 +1,7 @@
 {
   "id": "FEAT-0096",
   "type": "feature",
-  "status": "in-progress",
+  "status": "review",
   "title_en": "Calibration and correlated noise for photometric decomposition",
   "title_zh": "光度分解的检出校准与相关噪声",
   "owner": "codex",
