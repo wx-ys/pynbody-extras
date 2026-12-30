@@ -10,7 +10,7 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.analysis.orbits import PreparedOrbitField, figure_vectors
-from pynbodyext.analysis.potential import PotentialModel
+from pynbodyext.analysis.potential import PotentialModel, _ParticleField
 from pynbodyext.analysis.stellar import StellarComponents, StellarFeatures
 from pynbodyext.analysis.stellar_features import stellar_ids
 from pynbodyext.calculate.store.codec import ValueCodec
@@ -229,14 +229,18 @@ def orbit_starts(
 
 
 def field_identity(potential: Any, field_id: str | None) -> str:
-    """Use the measured model, a versioned custom field or an anonymous callback name."""
+    """Identify a measured or particle model, then fall back to user callback labels."""
     if isinstance(potential, PotentialModel):
         if field_id is not None:
             raise ValueError("A PotentialModel supplies its own field identity.")
         return ValueCodec(portable_only=True).content_hash(potential)
+    if field_id is not None and (not isinstance(field_id, str) or not field_id.strip()):
+        raise ValueError("Use a nonempty field_id.")
+    if isinstance(potential, _ParticleField):
+        # A label can refine a prepared field's identity but cannot mask
+        # a change in its physical sources, kernel or expansion.
+        return ValueCodec(portable_only=True).content_hash(("particle-field-v1", potential.identity, field_id))
     if field_id is not None:
-        if not isinstance(field_id, str) or not field_id.strip():
-            raise ValueError("Use a nonempty field_id.")
         return field_id
     obj = potential if hasattr(potential, "__qualname__") else type(potential)
     return f"callback:{obj.__module__}.{obj.__qualname__}"
@@ -357,7 +361,8 @@ def start_space(
         Population columns per site and duplicate policy as for orbit_starts.
     field_id : str, optional
         Stable version and parameters of a callback, repeated at integration.
-        Without a label only its qualified name and measured outputs are known.
+        A prepared particle field includes its own source and solver
+        identity with any label. Other callbacks default to a qualified name.
 
     Returns
     -------

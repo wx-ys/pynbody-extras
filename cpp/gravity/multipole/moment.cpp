@@ -1,4 +1,5 @@
 #include "gravity/multipole/moment.hpp"
+#include "gravity/multipole/basis.hpp"
 #include "gravity/vec3.hpp"
 #include <cmath>
 #include <cstddef>
@@ -184,127 +185,38 @@ MultipoleMoments multipole_moments_from_full(std::vector<MultipoleMoment> full, 
 // translate_multipole — M2M operator
 // ===========================================================================
 
-namespace {
-
-using Coefficient = double MultipoleMoment::*;
-
-Coefficient coefficient(int l, int mm, int n) {
-    switch (l * 100 + mm * 10 + n) {
-        case 0: return &MultipoleMoment::m000;
-        case 100: return &MultipoleMoment::m100;
-        case 10: return &MultipoleMoment::m010;
-        case 1: return &MultipoleMoment::m001;
-        case 200: return &MultipoleMoment::m200;
-        case 20: return &MultipoleMoment::m020;
-        case 2: return &MultipoleMoment::m002;
-        case 110: return &MultipoleMoment::m110;
-        case 101: return &MultipoleMoment::m101;
-        case 11: return &MultipoleMoment::m011;
-        case 300: return &MultipoleMoment::m300;
-        case 30: return &MultipoleMoment::m030;
-        case 3: return &MultipoleMoment::m003;
-        case 210: return &MultipoleMoment::m210;
-        case 201: return &MultipoleMoment::m201;
-        case 120: return &MultipoleMoment::m120;
-        case 102: return &MultipoleMoment::m102;
-        case 21: return &MultipoleMoment::m021;
-        case 12: return &MultipoleMoment::m012;
-        case 111: return &MultipoleMoment::m111;
-        case 400: return &MultipoleMoment::m400;
-        case 40: return &MultipoleMoment::m040;
-        case 4: return &MultipoleMoment::m004;
-        case 310: return &MultipoleMoment::m310;
-        case 301: return &MultipoleMoment::m301;
-        case 130: return &MultipoleMoment::m130;
-        case 103: return &MultipoleMoment::m103;
-        case 31: return &MultipoleMoment::m031;
-        case 13: return &MultipoleMoment::m013;
-        case 220: return &MultipoleMoment::m220;
-        case 202: return &MultipoleMoment::m202;
-        case 22: return &MultipoleMoment::m022;
-        case 211: return &MultipoleMoment::m211;
-        case 121: return &MultipoleMoment::m121;
-        case 112: return &MultipoleMoment::m112;
-        case 500: return &MultipoleMoment::m500;
-        case 50: return &MultipoleMoment::m050;
-        case 5: return &MultipoleMoment::m005;
-        case 410: return &MultipoleMoment::m410;
-        case 401: return &MultipoleMoment::m401;
-        case 140: return &MultipoleMoment::m140;
-        case 104: return &MultipoleMoment::m104;
-        case 41: return &MultipoleMoment::m041;
-        case 14: return &MultipoleMoment::m014;
-        case 320: return &MultipoleMoment::m320;
-        case 302: return &MultipoleMoment::m302;
-        case 230: return &MultipoleMoment::m230;
-        case 32: return &MultipoleMoment::m032;
-        case 23: return &MultipoleMoment::m023;
-        case 203: return &MultipoleMoment::m203;
-        case 221: return &MultipoleMoment::m221;
-        case 212: return &MultipoleMoment::m212;
-        case 122: return &MultipoleMoment::m122;
-        case 311: return &MultipoleMoment::m311;
-        case 131: return &MultipoleMoment::m131;
-        case 113: return &MultipoleMoment::m113;
-        default: return nullptr;
+MultipoleMoment translate_multipole(const MultipoleMoment& child, const Vec3& shift, unsigned char order) {
+    using namespace cartesian;
+    static_assert(sizeof(MultipoleMoment) == sizeof(Coefficients));
+    const int degree = std::min<int>(order,5);
+    const auto input = pack(child);
+    Coefficients translated{}, weights{};
+    // The same translation monomial enters many terms. Evaluate the powers
+    // only once per edge. Keep the original product and summation order.
+    double xyz[3][6];
+    for (int d = 0; d < 3; ++d) {
+        xyz[d][0] = 1.0;
+        for (int i = 1; i <= degree; ++i) xyz[d][i] = std::pow(shift[d], i);
     }
-}
-
-double get_moment(const MultipoleMoment& m, int l, int mm, int n) {
-    const auto field = coefficient(l, mm, n);
-    return field ? m.*field : 0.0;
-}
-
-void set_moment(MultipoleMoment& m, int l, int mm, int n, double value) {
-    if (const auto field = coefficient(l, mm, n)) m.*field = value;
-}
-
-} // namespace
-
-MultipoleMoment translate_multipole(const MultipoleMoment& m_child, const Vec3& shift, unsigned char order) {
-    const double FACT[6] = {1.0, 1.0, 2.0, 6.0, 24.0, 120.0};
-    int o = (order < 5) ? static_cast<int>(order) : 5;
-    MultipoleMoment out = MultipoleMoment::zero();
-
-    for (int l = 0; l <= o; ++l) {
-        for (int mm = 0; mm <= o; ++mm) {
-            for (int n = 0; n <= o; ++n) {
-                if (l + mm + n > o) {
-                    continue;
-                }
-
-                double sum = 0.0;
-                for (int i = 0; i <= l; ++i) {
-                    for (int j = 0; j <= mm; ++j) {
-                        for (int k = 0; k <= n; ++k) {
-                            double base = get_moment(m_child, i, j, k);
-                            if (base == 0.0) {
-                                continue;
-                            }
-                            int dl = l - i;
-                            int dm = mm - j;
-                            int dn = n - k;
-                            double pow_val;
-                            if (dl + dm + dn == 0) {
-                                pow_val = 1.0;
-                            } else {
-                                double sx = (dl > 0) ? std::pow(shift.x, dl) : 1.0;
-                                double sy = (dm > 0) ? std::pow(shift.y, dm) : 1.0;
-                                double sz = (dn > 0) ? std::pow(shift.z, dn) : 1.0;
-                                pow_val = sx * sy * sz;
-                            }
-                            double sign = ((dl + dm + dn) % 2 == 0) ? 1.0 : -1.0;
-                            double coeff = sign * pow_val / (FACT[dl] * FACT[dm] * FACT[dn]);
-                            sum += coeff * base;
-                        }
-                    }
-                }
-
-                set_moment(out, l, mm, n, sum);
-            }
-        }
+    for (int b = 0; b < count(degree); ++b) {
+        const auto t = powers[b];
+        const double sign = t.degree()%2 == 0 ? 1.0 : -1.0;
+        const double product = xyz[0][t.x]*xyz[1][t.y]*xyz[2][t.z];
+        weights[b] = sign*product/(factorial[t.x]*factorial[t.y]*factorial[t.z]);
     }
-
+    for (int b = 0; b < count(degree); ++b) {
+        const auto t = powers[b];
+        double sum = 0;
+        for (int i = 0; i <= t.x; ++i)
+            for (int j = 0; j <= t.y; ++j)
+                for (int k = 0; k <= t.z; ++k) {
+                    const double base = input[basis.index[i][j][k]];
+                    if (base != 0.0) sum += weights[basis.index[t.x-i][t.y-j][t.z-k]]*base;
+                }
+        translated[b] = sum;
+    }
+    MultipoleMoment out;
+    std::memcpy(&out, translated.data(), sizeof(out));
     return out;
 }
 

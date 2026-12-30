@@ -130,3 +130,55 @@ def test_grouped_velocity_moments_keep_both_large_offsets_and_small_means():
     speeds, sigma = grouped_velocity_moments(velocities, bins, weights, 5)
     np.testing.assert_array_equal(speeds, [1 / 3, 1e12, np.nan, np.nan, 1e150])
     np.testing.assert_allclose(sigma, [np.sqrt(2 / 3) * 1e16, 1, np.nan, np.nan, 0])
+
+def test_periodic_offset_retains_distinct_points_and_even_ties():
+    from pynbodyext.kernels.neighbourhood import periodic_offset
+
+    x = np.array([[-1.5, -0.5, 0.5], [1.5, 3.5, -6.5], [-10.0, 0.0, 1.0]])
+    x.flags.writeable = False
+    np.testing.assert_array_equal(periodic_offset(x, np.zeros(3), 1.0), x - np.rint(x))
+    for c in [-1.0e-17, 1.0e-17]:
+        actual = periodic_offset(x, np.full(3, c), 1.0)
+        np.testing.assert_array_equal(actual[:2], np.copysign(0.5, c))
+        np.testing.assert_array_equal(actual[2], -c)
+        np.testing.assert_array_equal(periodic_offset(np.full(3, c), x, 1.0), -actual)
+    p = np.array([[1.0, 0.0, 0.0]])
+    np.testing.assert_allclose(periodic_offset(p, np.zeros(3), 0.1)[0, 0], -5.551115123125783e-17, atol=0)
+    assert periodic_offset(np.empty((0, 3)), np.zeros(3), 1).shape == (0, 3)
+    for bad in [np.ma.array(x, mask=True), x + 1j, [np.nan]]:
+        with pytest.raises(ValueError, match="positions"):
+            periodic_offset(bad, np.zeros(3), 1.0)
+    with pytest.raises(ValueError, match="box_size"):
+        periodic_offset(x, np.zeros(3), 0.0)
+
+
+def test_grid_slices_keep_particle_order_and_bound_the_last_batch():
+    from pynbodyext.kernels.grids import grid_slices
+
+    assert list(grid_slices(0)) == []
+    assert list(grid_slices(7, batch=3)) == [slice(0, 3), slice(3, 6), slice(6, 7)]
+    with pytest.raises(ValueError, match="batch"):
+        list(grid_slices(10, batch=0))
+
+
+def test_real_fft_wavenumbers_preserve_rectangular_axes_and_nyquist_curvature():
+    from pynbodyext.kernels.grids import real_fft_wavenumbers
+
+    axes = ("z", "x", "y")
+    shape = (6, 5, 8)
+    widths = np.array([0.2, 0.5, 0.1])
+    k, odd = real_fft_wavenumbers(shape, widths, axes)
+    for output, axis in enumerate((1, 2, 0)):
+        n = shape[axis]
+        freq = np.fft.rfftfreq if axis == 2 else np.fft.fftfreq
+        expected = 2 * np.pi * freq(n, d=widths[axis])
+        assert k[output].shape == tuple(len(expected) if dim == axis else 1 for dim in range(3))
+        np.testing.assert_array_equal(k[output].ravel(), expected)
+        if n % 2 == 0:
+            assert k[output].ravel()[n // 2] != 0
+            expected[n // 2] = 0
+        np.testing.assert_array_equal(odd[output].ravel(), expected)
+    with pytest.raises(ValueError, match="permutation"):
+        real_fft_wavenumbers(shape, widths, ("x", "x", "y"))
+    with pytest.raises(ValueError, match="spacings"):
+        real_fft_wavenumbers(shape, np.array([0.2, 0, 0.1]), axes)

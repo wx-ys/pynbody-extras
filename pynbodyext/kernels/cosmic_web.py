@@ -5,25 +5,10 @@ from itertools import combinations_with_replacement
 
 import numpy as np
 
+from pynbodyext.kernels.grids import real_fft_wavenumbers
+
 _PAIRS = tuple(combinations_with_replacement(range(3), 2))
 _BLOCK = 65536
-
-
-def _frequencies(
-    shape: tuple[int, ...], steps: np.ndarray, axes: tuple[str, ...]
-) -> tuple[tuple[np.ndarray, ...], tuple[np.ndarray, ...]]:
-    """Return sparse wavevectors and odd-derivative factors in physical xyz order."""
-    freq = [2 * np.pi * np.fft.fftfreq(n, d=dx) for n, dx in zip(shape, steps, strict=True)]
-    freq[-1] = 2 * np.pi * np.fft.rfftfreq(shape[-1], d=steps[-1])
-    wave = np.ix_(*(k.copy() for k in freq))
-    # The +/- Nyquist samples coincide. Average the two signs independently
-    # for each axis. An odd power vanishes, but the diagonal k_i² survives.
-    for k, n in zip(freq, shape, strict=True):
-        if n % 2 == 0:
-            k[n // 2] = 0
-    odd = np.ix_(*freq)
-    order = [axes.index(name) for name in "xyz"]
-    return tuple(wave[i] for i in order), tuple(odd[i] for i in order)
 
 
 def _components(
@@ -31,7 +16,7 @@ def _components(
 ) -> Iterator[np.ndarray]:
     """Generate six real fields, sharing the source transform and Gaussian window."""
     shape = data.shape[:3]
-    wave, odd = _frequencies(shape, steps, axes)
+    wave, odd = real_fft_wavenumbers(shape, steps, axes)
     k2 = sum(k * k for k in wave)
     window = np.exp(-0.5 * smoothing**2 * k2)
     if hubble_kpc is None:

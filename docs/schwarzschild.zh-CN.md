@@ -32,6 +32,7 @@ grid = viz.orbit_panels(target, view.predict(fit))
 按[轨道指南](orbits.zh-CN.md)处理周期边界、定心、扣除整体速度、定向并拟合全部引力源。保存中心、速度零点、坐标变换和选择条件。长度用物理 kpc，时间用 Myr，速度用 km/s，比能用 (km/s)²。建议传入带单位的数组。裸数值按这里指定的单位解释。
 
 - 球对称、轴对称和三轴展开可用 `PotentialExpansion`，有限盘网格可用 `CylindricalExpansion`。积分前可以相加兼容的模型。检查各成分的力、分辨率和覆盖域，尤其是中心和远心点附近。
+- 发射和积分使用同一个[固定粒子场](orbits.zh-CN.md)。`particle_field` 与 `direct_field` 根据按输入顺序排列的物理源数组、引力常数和有效求解设置生成标识。库只保存摘要，另行指定的 `field_id` 也参与计算。单位换算后的数值须逐位相同。早先按匿名粒子回调记录的发射条件需重新生成。使用 FMM 时，设 `block_size=1` 可以在示踪粒子分批方式变化时固定各测点的展开中心。
 - 自定义函数接收势主轴坐标下形状为 `(n, 3)` 的位置，返回形状为 `(n,)` 的势和 `(n, 3)` 的加速度，单位分别为 (km/s)² 和 (km/s)²/kpc。对 `start_space` 和 `build_library` 使用同一 `field_id`，包含版本与参数。未指定时，签名只能利用函数限定名和测量结果，无法重建回调内部的隐藏状态。
 - 整个势共用一个角速度。正 `pattern_speed` 绕 +z 轴旋转，单位为 km/s/kpc。将角速度换算为 Myr 的倒数后，时刻 $t$ 的角度为 $\theta(t)=\theta_0+\Omega_p t$。`phase` 是零时刻相位，单位为弧度。起始时刻 `start` 可以非零。
 

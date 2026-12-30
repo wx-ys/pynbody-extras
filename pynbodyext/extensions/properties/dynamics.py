@@ -31,6 +31,14 @@ class RotationCurve(PropertyBase[dict[str, Any]]):
         Enclosed mass or four in-plane gravity samples.
     softening : length or calculator, keyword-only, default 0.0
         Plummer length for midplane gravity. Bare values are in kpc.
+    solver : {"direct", "tree", "fmm"}, default "direct"
+        Isolated particle solver for the midplane model.
+    theta : float, default 0.5
+        Tree or FMM opening angle. Zero resolves individual particles.
+    multipole_order : int, default 3
+        Derivative order for tree (0–5) or FMM (2–5).
+    threads : int, default 0
+        Particle gravity workers. Zero inherits the native setting.
 
     Returns
     -------
@@ -47,7 +55,7 @@ class RotationCurve(PropertyBase[dict[str, Any]]):
     Use r or rxy in the desired frame. The spherical model includes all
     selected mass strictly inside each center in 3D, even below the first
     bin. The midplane model samples the signed inward radial force at four
-    azimuths in the xy plane using direct gravity and optional Plummer
+    azimuths in the xy plane using the chosen solver and optional Plummer
     softening (bare kpc). Outward forces have no circular speed. In both
     models kappa uses epicyclic_frequency and breaks at gaps in coverage.
     The source is the selected snapshot, without implicit parent particles.
@@ -64,19 +72,34 @@ class RotationCurve(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.RotationCurve"
+    signature_version = 1
 
     bins: Param[BinNDResult]
     method: str = Param.static(default="spherical", kw_only=True)
     softening: Param[Any] = Param(default=0.0, target_units="kpc", kw_only=True)
+    solver: str = Param.static(default="direct", kw_only=True)
+    theta: float = Param.static(default=0.5, kw_only=True)
+    multipole_order: int = Param.static(default=3, kw_only=True)
+    threads: int = Param.static(default=0, kw_only=True)
 
     def __post_init__(self) -> None:
         _same_frame(self.bins)
-        if self.method not in ("spherical", "midplane"):
-            raise ValueError("method must be spherical or midplane.")
+        dynamics.rotation_settings(self.method, self.solver, self.theta, self.multipole_order, self.threads)
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
         """Evaluate circular speed and epicyclic frequency at the supplied radial bin centres."""
-        return owned(dynamics.circular(sim, particle_inputs(params.bins), params.method, params.softening))
+        return owned(
+            dynamics.circular(
+                sim,
+                particle_inputs(params.bins),
+                params.method,
+                params.softening,
+                params.solver,
+                params.theta,
+                params.multipole_order,
+                params.threads,
+            )
+        )
 
 
 def _use_curve(curve: Any, result: dict[str, Any]) -> None:

@@ -67,7 +67,7 @@ from pynbodyext.extensions.postprocessors.inertia import PrincipalAxes
 | `spin` | [kernels/vectors.py](../kernels/vectors.py) | 角动量矢量之间的夹角 | `spin_angle_deg` |
 | `dynamics` | [properties/dynamics.py](../extensions/properties/dynamics.py) | 旋转曲线、盘稳定性、速度各向异性和环带傅里叶模 | `FourierModes`、`RotationCurve`、`ToomreQ`、`VelocityAnisotropy` |
 | `dynamics` | [kernels/dynamics.py](../kernels/dynamics.py) | 由旋转曲线求本轮频率 | `epicyclic_frequency` |
-| `potential` | [analysis/potential.py](../analysis/potential.py) | 拟合、比较和保存[引力势模型](../../docs/orbits.zh-CN.md) | `PotentialModel`、`direct_field`、`fit_cylindrical_potential`、`fit_potential` |
+| `potential` | [analysis/potential.py](../analysis/potential.py) | 拟合、比较和保存[引力势模型](../../docs/orbits.zh-CN.md) | `PotentialModel`、`direct_field`、`fit_cylindrical_potential`、`fit_potential`、`particle_field` |
 | `potential` | [analysis/adaptive.py](../analysis/adaptive.py) | 依据分区受力与力矩误差选择展开 | `fit_adaptive_potential`、`potential_targets` |
 | `potential` | [analysis/potential_quality.py](../analysis/potential_quality.py) | 检验势场与重放精度测量 | `potential_quality`、`replay_quality` |
 | `potential` | [properties/potential.py](../extensions/properties/potential.py) | 球谐与柱谐展开计算器 | `AdaptiveExpansion`、`CylindricalExpansion`、`PotentialExpansion` |

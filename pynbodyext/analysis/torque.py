@@ -61,6 +61,9 @@ class TorqueResult(Measurement):
         and axial sum (S,).
     ids, velocity : array-like or None
         Exact target IDs and input velocities in km/s if tracking was requested.
+    boundary, check_method, solver_info : str, str or None, dict
+        Particle boundary, optional reference method and diagnostics by
+        source. Earlier archives may omit these fields.
     potential_quality, in_sample_bounds : dict, optional
         Adaptive source decisions and Boolean target masks by source name.
         The sampled bounds give only a coarse coverage check.
@@ -102,6 +105,9 @@ class TorqueResult(Measurement):
         total_projected: SimArray
         ids: np.ndarray | None
         velocity: SimArray | None
+        boundary: str
+        check_method: str | None
+        solver_info: dict[str, dict[str, Any]]
         potential_quality: dict[str, dict[str, Any]]
         in_sample_bounds: dict[str, np.ndarray]
 

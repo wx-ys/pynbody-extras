@@ -9,6 +9,7 @@ from pynbody import units
 from pynbody.array import SimArray
 
 from pynbodyext.calculate.store.measurements import Measurement
+from pynbodyext.kernels.neighbourhood import in_compact_chart
 from pynbodyext.kernels.orbit_units import ACCELERATION, FREQUENCY, SPEED, physical, vectors
 from pynbodyext.kernels.virial import (
     ENERGY,
@@ -21,7 +22,7 @@ from pynbodyext.kernels.virial import (
     principal_axes,
     vector,
 )
-from pynbodyext.util.arrays import integer_ids, match_ids
+from pynbodyext.util.arrays import integer_ids, match_ids, scalar_in_units
 from pynbodyext.util.camera import alignment_basis
 
 from .torque import TorqueResult
@@ -54,6 +55,10 @@ class VirialResult(Measurement):
         km/s and (km/s)²/kpc. Input axes coincide at the measurement instant.
     count, mass, gravity : int, SimArray and Measurement
         Target count, total mass in Msol and source coverage and solver metadata.
+        For particle solves, gravity.boundary and gravity.solver_info identify
+        the numerical model. The compact flag describes the original joint
+        selection, including all sources. A strictly periodic field needs
+        only a compact receiver chart for the force moment.
         For adaptive potentials, gravity.potential_quality records the fit
         decision, in_sample_count and in_sample_mass per adaptive source.
     ids, particle_mass : sequence or None, SimArray or None
@@ -172,6 +177,10 @@ class VirialResult(Measurement):
             "overlap",
         )
         gravity = {name: value[name] for name in fields}
+        # Older archives predate periodic solvers and have no method diagnostics.
+        for key in ("boundary", "check_method", "solver_info"):
+            if key in value:
+                gravity[key] = value[key]
         gravity.update(transformed=value.get("transformed"), repeated_component=value.get("repeated_component"))
         for name in ("position", "mass", "velocity", "acceleration", "center"):
             if not units.has_unit(value[name]):
@@ -247,7 +256,7 @@ def _force_moments(
     return work, mean
 
 
-def _source_names(gravity: dict[str, Any], independent_sources: bool) -> tuple[str, ...]:
+def _validate_gravity(gravity: dict[str, Any], independent_sources: bool, levers: np.ndarray) -> tuple[str, ...]:
     """Require an auditable source partition before forming a total."""
     names = tuple(gravity["sources"])
     if not names or any(not isinstance(n, str) or not n.strip() for n in names) or len(set(names)) != len(names):
@@ -259,7 +268,13 @@ def _source_names(gravity: dict[str, Any], independent_sources: bool) -> tuple[s
     opaque = any(gravity.get("smooth", ())) or gravity["method"] == "supplied"
     if len(names) > 1 and opaque and not independent_sources:
         raise ValueError("Confirm independent_sources=True only after excluding common mass from these sources.")
-    if gravity.get("compact") is False:
+    if gravity.get("boundary") == "periodic":
+        # The force already includes every image. Test the actual receiving
+        # rows before COM subtraction, including ID subsets of a saved field.
+        period = scalar_in_units(gravity["box_size"], "kpc", "box_size")
+        if not in_compact_chart(levers, period):
+            raise ValueError("Choose a compact receiver chart for a periodic virial tensor.")
+    elif gravity.get("compact") is False:
         raise ValueError("Choose a compact common chart or unwrap before measuring a virial tensor.")
     return names
 
@@ -280,7 +295,7 @@ def reduce_virial(
     motion: tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray],
 ) -> VirialResult:
     """Consume one physical acceleration field at a time in the input chart."""
-    names = _source_names(gravity, independent_sources)
+    names = _validate_gravity(gravity, independent_sources, levers)
 
     m = physical(mass, "Msol", "mass")
     if m.shape != (len(levers),) or np.any(m < 0) or not 0 < m.sum() < np.inf:

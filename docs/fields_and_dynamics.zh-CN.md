@@ -42,6 +42,12 @@ $v_c^2=GM(<R)/R$。恰好在 R 上的质量不计入。若盘的自引力很强�
 调用原生引力模块，对盘面四个方位的有符号径向加速度求平均。软化长度应根据模拟选择。
 示踪群体的平均流动速度在 `v_phi` 中，与圆周速度分开保存。
 
+盘面法默认使用孤立的 `solver="direct"`。源较多时可选 `solver="tree"` 或
+`solver="fmm"`，改变 `theta` 和 `multipole_order` 并与直接求和对照。
+`rings.queries.rotation_curve(method="midplane", solver="fmm", ...)`
+接受相同设置，这些选项进入配方及缓存键。球对称计算不调用粒子求解器。
+见[引力方法](../pynbodyext/gravity/README.zh-CN.md)。
+
 ```python
 rings = Bin1D("rxy", edges=[0, 1, 2, 3])
 shells = Bin1D("r", edges=[0, 1, 2, 3])

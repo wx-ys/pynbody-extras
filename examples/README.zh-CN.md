@@ -39,6 +39,15 @@ uv run --no-sync python examples/compare_galaxies.py
 运行 `uv run --no-sync python examples/splashback.py`。[示例](splashback.py)先恢复已知的截断密度模型，
 再用另一组偏心轨迹测量首次远心点。[暗晕边界指南](../docs/splashback.zh-CN.md)介绍采样检查和主分支研究流程。
 
+## 在固定测点比较引力
+
+构建原生扩展后运行 `uv run --no-sync python examples/gravity_solvers.py --threads 2`。
+[示例](gravity_solvers.py)生成单位立方体，用直接求和检验孤立树和 FMM。
+随后把同一立方体看作完整周期分布，用直接 Ewald 求和检验两种屏蔽核树遍历和三种网格分裂算法。
+再单独构造余弦密度波，将纯 PM 的势和加速度与解析解比较。
+示例还检验跨盒平移、目标与源行匹配，以及固定历元下的物理单位。
+参见[求解器指南](../pynbodyext/gravity/README.zh-CN.md)。
+
 ## 选择并验证势模型
 
 运行 `uv run --no-sync python examples/adaptive_potential.py --output .cache/abe-demo`。

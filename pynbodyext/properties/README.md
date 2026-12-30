@@ -78,7 +78,7 @@ small kernel near the far end of a long ray is remeasured on the next run.
 | `spin` | [kernels/vectors.py](../kernels/vectors.py) | Angle between angular momentum vectors | `spin_angle_deg` |
 | `dynamics` | [properties/dynamics.py](../extensions/properties/dynamics.py) | Rotation curves, disc stability, velocity anisotropy and annular Fourier modes | `FourierModes`, `RotationCurve`, `ToomreQ`, `VelocityAnisotropy` |
 | `dynamics` | [kernels/dynamics.py](../kernels/dynamics.py) | Epicyclic frequency from a rotation curve | `epicyclic_frequency` |
-| `potential` | [analysis/potential.py](../analysis/potential.py) | Fit, compare and save [potential models](../../docs/orbits.md) | `PotentialModel`, `direct_field`, `fit_cylindrical_potential`, `fit_potential` |
+| `potential` | [analysis/potential.py](../analysis/potential.py) | Fit, compare and save [potential models](../../docs/orbits.md) | `PotentialModel`, `direct_field`, `fit_cylindrical_potential`, `fit_potential`, `particle_field` |
 | `potential` | [analysis/adaptive.py](../analysis/adaptive.py) | Select expansions by regional force and torque errors | `fit_adaptive_potential`, `potential_targets` |
 | `potential` | [analysis/potential_quality.py](../analysis/potential_quality.py) | Assess the field and replay its measured accuracy | `potential_quality`, `replay_quality` |
 | `potential` | [properties/potential.py](../extensions/properties/potential.py) | Spherical and cylindrical expansion calculators | `AdaptiveExpansion`, `CylindricalExpansion`, `PotentialExpansion` |

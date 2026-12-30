@@ -14,5 +14,7 @@
 
 - [星表列转换](catalogue.py)分别读取数据掩码和单位元数据。测量值用 `column_values`，阈值用 `cut_in_column`，换算到主列参考系的坐标用 `values_in_column`。输出仍需宇宙学换算时保留来源。粒子键使用 [integer_ids](../util/arrays.py)，防止大整数舍入。
 - [minimum_image](neighbourhood.py) 接受与位移同单位的标量或逐轴周期长度。正好相差半个周期时，取最近的偶数镜像编号。该点是否可用由估计量决定。绕圈数与覆盖范围的限制在调用处明确处理。
+- 立方盒中已知两个原始位置时用 [periodic_offset](neighbourhood.py)。它保留跨盒面近邻间隔的减法低位，区分真实半盒平局和舍入产生的平局。
+- [网格数值核](grids.py)提供分块的 `grid_slices` 和 `real_fft_wavenumbers`。输入沿实际数组的轴序排列，波数按 x、y、z 返回。奇次导数在对应轴的 Nyquist 频率置零。
 
 这些契约可用 `python -m pytest tests/test_numerical_kernels.py tests/test_catalogue_columns.py tests/test_filament_numerics.py` 验证。

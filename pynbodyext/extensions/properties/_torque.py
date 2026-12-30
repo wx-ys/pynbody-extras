@@ -19,7 +19,8 @@ from pynbodyext.calculate.params.fields import Param, record_init_value
 from pynbodyext.calculate.runtime import CalcRuntime
 from pynbodyext.calculate.store.measurements import Measurement
 from pynbodyext.kernels._orbit_units import ACCELERATION, GRAVITY, SPEED, physical, vectors
-from pynbodyext.kernels.neighbourhood import minimum_image
+from pynbodyext.kernels.gravity_options import FMM, MESH, PERIODIC, check_order
+from pynbodyext.kernels.neighbourhood import in_compact_chart, periodic_offset
 from pynbodyext.util._integers import check_integer
 from pynbodyext.util._particle_fields import stored_field
 from pynbodyext.util.arrays import box_length, integer_ids, scalar_in_units
@@ -45,20 +46,29 @@ class _GravityBase(PropertyBase[_T]):
     leaf_capacity: int = Param.static(default=8, kw_only=True)
     multipole_order: int = Param.static(default=3, kw_only=True)
     box_size: Param[Any] = Param(default=None, kw_only=True)
+    mesh: int = Param.static(default=64, kw_only=True)
+    assignment: str = Param.static(default="tsc", kw_only=True)
+    interlace: bool = Param.static(default=False, kw_only=True)
+    split_scale: Param[Any] = Param(default=None, kw_only=True)
     threads: int = Param.static(default=0, kw_only=True)
 
     def __post_init__(self) -> None:
-        if self.method not in ("direct", "tree"):
-            raise ValueError("method must be direct or tree.")
+        check_order(self.method, self.multipole_order)
+        if self.method in PERIODIC and self.box_size is None:
+            raise ValueError("A periodic solver requires an explicit box_size.")
+        if self.method not in MESH and (self.mesh != 64 or self.assignment != "tsc" or self.interlace):
+            raise ValueError("Choose a mesh method for mesh, assignment or interlace.")
+        if self.split_scale is not None and (self.method not in PERIODIC or self.method == "pm"):
+            raise ValueError("split_scale requires a split Green function.")
+        check_integer(self.mesh, "mesh", 4)
+        if self.assignment not in ("ngp", "cic", "tsc", "pcs") or not isinstance(self.interlace, bool):
+            raise ValueError("Choose a valid assignment and Boolean interlace.")
         check_kernel(self.kernel)
         if scalar_in_units(self.theta, None, "theta") < 0:
             raise ValueError("theta must be nonnegative.")
         check_integer(self.threads, "threads", 0)
         check_integer(self.check, "check", 0)
         check_integer(self.leaf_capacity, "leaf_capacity")
-        check_integer(self.multipole_order, "multipole_order", 0)
-        if self.multipole_order > 5:
-            raise ValueError("multipole_order must be between 0 and 5.")
         for key in ("sources", "targets"):
             if not hasattr(self, key):
                 continue
@@ -277,9 +287,27 @@ class Selection:
             if len(np.unique(parent)) != len(used):
                 raise ValueError("Repeated particle rows cannot define a unique interaction.")
         period, compact = self._coordinates(sim, used, any(smooth))
-        self.period = None if compact else period
-        self.r = self.levers[self.rows]
-        self.m = self.mass[self.rows]
+        periodic = params.method in PERIODIC
+        self.period = period if periodic or params.method == "direct" else None
+        self.reference = "ewald" if periodic else "direct"
+        self.settings: dict[str, Any] = {
+            "threads": params.threads,
+            "theta": params.theta,
+            "leaf_capacity": params.leaf_capacity,
+            "multipole_order": params.multipole_order,
+            "box_size": self.period,
+        }
+        if params.method in MESH:
+            self.settings.update(mesh=params.mesh, assignment=params.assignment, interlace=params.interlace)
+        if params.split_scale is not None:
+            self.settings["split_scale"] = scalar_in_units(
+                params.split_scale, "kpc", "split_scale", **sim.conversion_context()
+            )
+        self.solver_info: dict[str, Any] = {}
+        selection = slice(None) if len(self.rows) == len(sim) else self.rows
+        self.r = self.levers[selection]
+        self.probes = self.field_positions[selection]
+        self.m = self.mass[selection]
         self.groups = [np.searchsorted(self.rows, rows) for rows in self.targets.values()]
         self.sample = np.sort(
             np.random.default_rng(0).choice(len(self.rows), min(len(self.rows), params.check), replace=False)
@@ -308,6 +336,11 @@ class Selection:
             "compact": compact,
             "box_size": SimArray(period, "kpc") if period is not None else None,
             "method": params.method,
+            "boundary": "periodic"
+            if periodic
+            else ("nearest_image" if period and params.method == "direct" else "isolated"),
+            "check_method": self.reference if params.check else None,
+            "solver_info": self.solver_info,
             "theta": params.theta,
             "kernel": params.kernel,
             "leaf_capacity": params.leaf_capacity,
@@ -347,17 +380,26 @@ class Selection:
         self.xyz = vectors(sim["pos"], "kpc", "pos", ctx)
         if self.xyz.shape != (len(sim), 3):
             raise ValueError("Supply a position per particle.")
-        self.levers = self.xyz - self.center
+        # The torque origin sets levers only. Translating field coordinates
+        # would move the mesh phase and could round two particles together.
+        self.field_positions = self.xyz
         self.h = _lengths(sim, self.options.softening)
         if self.options.box_size is None:
+            if self.options.method in PERIODIC:
+                raise ValueError("A periodic solver requires an explicit box_size.")
+            self.levers = self.xyz - self.center
             return None, True
         if smooth:
             raise ValueError("Unwrap before fitting and evaluating smooth fields. Omit box_size.")
         period = box_length(scalar_in_units(self.options.box_size, "kpc", "box_size", **ctx))
-        self.levers = minimum_image(self.levers, period)
-        compact = not len(used) or bool(np.all(np.ptp(self.levers[used], axis=0) < period / 2))
-        if not compact and self.options.method == "tree":
-            raise ValueError("Tree gravity needs a compact common chart. Use direct for minimum images.")
+        self.levers = periodic_offset(self.xyz, self.center, period)
+        compact = in_compact_chart(self.levers[used], period)
+        if self.options.method in ("tree", "fmm") and len(used):
+            if not compact:
+                raise ValueError("Tree gravity needs a compact common chart. Use direct for minimum images.")
+            # A common compact chart guarantees that the shortest displacement
+            # from one selected row puts every row in the same unwrapped box.
+            self.field_positions = periodic_offset(self.xyz, self.xyz[used[0]], period)
         return period, compact
 
     def reciprocal_rows(self) -> np.ndarray | None:
@@ -398,32 +440,34 @@ class Selection:
             lookup[group] = -1
             lookup[positive] = np.arange(len(positive))
         skip = lookup[self.rows]
-        solver = _particle_solver(self.levers[positive], self.mass[positive], self.h[positive], self.options.kernel)
-        args = {"threads": self.options.threads, "source_indices": skip, "target_softening": self.h[self.rows]}
-        if self.options.method == "tree":
-            a = solver.tree_accelerations(
-                self.r,
-                theta=self.options.theta,
-                leaf_capacity=self.options.leaf_capacity,
-                multipole_order=self.options.multipole_order,
-                **args,
-            )
-        else:
-            a = solver.direct_accelerations(self.r, box_size=self.period, **args)
-        a *= GRAVITY
+        solver = _particle_solver(
+            self.field_positions[positive], self.mass[positive], self.h[positive], self.options.kernel
+        )
+        targets: dict[str, Any] = {}
+        if self.options.method not in FMM or not np.array_equal(self.rows, positive):
+            targets.update(positions=self.probes, source_indices=skip, target_softening=self.h[self.rows])
+        solution = solver.solve(method=self.options.method, quantities="acceleration", **self.settings, **targets)
+        self.solver_info[name] = solution.diagnostics
+        a = GRAVITY * solution.acceleration
         if not np.isfinite(a).all():
             raise ValueError("Non-finite force. Distinct coincident particles require positive pair softening.")
         if len(self.sample):
             i = self.sample
             sample = a[i]
             reference = sample
-            if self.options.method == "tree":
-                reference = GRAVITY * solver.direct_accelerations(
-                    self.r[i],
-                    box_size=self.period,
-                    threads=self.options.threads,
-                    source_indices=skip[i],
-                    target_softening=self.h[self.rows[i]],
+            if self.options.method != "direct":
+                reference = (
+                    GRAVITY
+                    * solver.solve(
+                        self.probes[i],
+                        method=self.reference,
+                        tolerance=1e-14 if self.reference == "ewald" else None,
+                        quantities="acceleration",
+                        box_size=self.period,
+                        threads=self.options.threads,
+                        source_indices=skip[i],
+                        target_softening=self.h[self.rows[i]],
+                    ).acceleration
                 )
             self._check(name, sample, reference)
         return a, overlap

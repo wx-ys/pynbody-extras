@@ -64,6 +64,10 @@ _PROBE = textwrap.dedent(
     if MODE != "real":
         assert deps._native_symbol("sph_deposit") is None
         assert deps._native_symbol("sph_deposit_float32", False) is False
+        with pytest.raises(ImportError) as unavailable:
+            deps.require_native_symbol("particle_field")
+        assert unavailable.value.name == deps.NATIVE_MODULE
+        assert unavailable.value.__cause__ is deps.native_import_error()
 
     import numpy as np
     import pynbody
@@ -142,6 +146,8 @@ def test_optional_symbols_follow_the_loaded_extension(monkeypatch):
     assert deps._native_symbol("sph_deposit_float32", True) is False
     native.sph_deposit = object()
     assert deps._native_symbol("sph_deposit") is native.sph_deposit
+    assert deps.require_native_symbol("sph_deposit") is native.sph_deposit
+    assert deps.require_native_symbol("sph_deposit_float32") is False
 
 
 def test_optional_kernel_execution_errors_reach_the_caller(monkeypatch):

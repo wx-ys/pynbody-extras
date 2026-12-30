@@ -59,6 +59,11 @@ A broader six-dimensional Sobol sample provides 512 starts at specified Jacobi v
 | Density and three raw moments | 0.0075 | 0.0275 | 0.0974 |
 | Density and LOSVD | 0.0220 | 0.0225 | 0.0786 |
 
+Keep the default `tolerance=1e-9` for this experiment. The coupled moments
+can need more iterations to pass the first-order gap check when sums are
+reordered. This tolerance controls the optimizer. The independent detector
+and the observational error scales stay fixed.
+
 The histogram fit improved the unseen velocity histogram at the expense of the cell masses under these illustrative error scales. The three fits have different training data. Their raw training scores cannot rank the methods. This reproducible tracer checks a known stationary solution in a rotating frame. It provides no estimate of pattern speed and no test of a self-gravitating bar.
 
 ## When does the numerical method change?

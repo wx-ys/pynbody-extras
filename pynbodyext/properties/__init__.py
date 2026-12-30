@@ -143,6 +143,7 @@ if TYPE_CHECKING:
         direct_field as direct_field,
         fit_cylindrical_potential as fit_cylindrical_potential,
         fit_potential as fit_potential,
+        particle_field as particle_field,
     )
     from pynbodyext.analysis.potential_quality import (
         potential_quality as potential_quality,

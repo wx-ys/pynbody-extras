@@ -81,6 +81,11 @@ kpc 和 K 表示的半径边界与温度切点。
 指定 `thermal_field="u"` 后计入气体内能 U = Σm u，默认忽略。
 `potential`、`kinetic`、`thermal` 和 `total` 均为单位 Msol km²/s² 的标量 SimArray。
 
+`SelfBinding` 和 `IterativeUnbinding` 均可使用孤立 `method="fmm"`、
+`"tree"` 或 `"direct"`。层级求解器可调 `leaf_capacity` 和
+`multipole_order`。临界能量的符号与迭代后保留的粒子都应和直接求和对照。
+周期势取零均值，不能用来定义孤立逃逸。见[粒子引力](../pynbodyext/gravity/README.zh-CN.md)。
+
 `is_bound` 表示孤立选区整体满足 W + K + U < 0。此判据不能确定每个粒子是否
 逃逸，也不能证明维里平衡。默认树算法使用 `theta=0.5`，临界情况在粒子数允许时
 用 `method="direct"` 复核。按模拟设置选择软化长度和软化核（`"plummer"` 或

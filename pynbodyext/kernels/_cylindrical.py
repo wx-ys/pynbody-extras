@@ -6,10 +6,22 @@ import numpy as np
 from scipy.interpolate import CubicSpline
 
 from pynbodyext.kernels._orbit_units import GRAVITY, Field, operation, physical
+from pynbodyext.kernels.gravity_options import check_order
 from pynbodyext.util._integers import as_integer
 from pynbodyext.util.arrays import increasing_edges, scalar_in_units
 
 MAX_HARMONIC = 128
+
+
+def sampling(method: str | None, theta: float | None, order: int) -> tuple[str, float, int]:
+    """Keep the legacy theta switch for callers that omit method."""
+    angle = (0.5 if method in ("tree", "fmm") else 0.0) if theta is None else scalar_in_units(theta, None, "theta")
+    if method is None:
+        method = "tree" if angle else "direct"
+    check_order(method, order, isolated=True)
+    if angle < 0 or (method == "direct" and angle != 0):
+        raise ValueError("theta must be nonnegative and zero for direct sampling.")
+    return method, angle, int(order)
 
 
 def check_grid(radii: np.ndarray, heights: np.ndarray, mmax: int, nphi: int, softening: float) -> None:
@@ -93,13 +105,12 @@ def sample(
     threads: int,
     *,
     template: np.ndarray | None = None,
+    method: str | None = None,
 ) -> np.ndarray:
     """Sample a prepared solver. An optional compact template folds coincident axis points."""
     grid = grid_points(radii, heights, nphi) if template is None else template
-    if theta:
-        values = solver.tree_potentials(grid, theta=theta, threads=threads)
-    else:
-        values = solver.direct_potentials(grid, threads=threads)
+    method, theta, _ = sampling(method, theta, solver.tree_options.multipole_order)
+    values = solver.solve(grid, method=method, theta=theta, threads=threads, quantities="potential").potential
     if not np.isfinite(values).all():
         raise ValueError("Non-finite cylindrical potential samples.")
     if template is None:

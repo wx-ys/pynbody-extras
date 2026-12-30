@@ -26,7 +26,7 @@ missing-value conventions.
 | Smooth fields and test particles | [Physical units](orbit_units.py), [spherical expansion](_scf.py), [disk splines](_cylindrical.py), [integration](_orbits.py), [spectral lines](frequencies.py) |
 | Stellar kinematics | [Circular reference](circularity.py), [ring harmonics](bars.py), [membership](stellar_classification.py), [reflection](_stellar_histograms.py), [mixtures](_stellar_mixture.py) and [Gaussian EM](_gaussian_em.py) |
 | Halo boundaries | [Local slopes](_steepening.py), [shell-integrated fits](_truncated.py), [turns](_passages.py) |
-| Grid assignment, interpolation and projected coverage | [Grids](grids.py), [coverage](coverage.py) |
+| Grid assignment, interpolation, real FFT wavevectors and projected coverage | [Grids](grids.py), [coverage](coverage.py) |
 | Periodic potential Hessian, velocity shear and tidal invariants | [Cosmic web](cosmic_web.py) |
 | Filaments | [Extraction](_filament_detection.py), [geometry and distance](filaments.py), [matching](filament_matching.py), [sections](_filament_sections.py) |
 | Rays, volume sampling and integral curves | [Cartesian rays](grid_rays.py), [leaf grids](leaf_grid.py), [streamlines](streamlines.py) |

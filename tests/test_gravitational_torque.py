@@ -37,12 +37,21 @@ def test_public_torque_signature_and_recipe_order(cls, receivers):
         "leaf_capacity",
         "multipole_order",
         "box_size",
+        "mesh",
+        "assignment",
+        "interlace",
+        "split_scale",
         "threads",
         "allow_overlap",
         "check",
     )
     assert all(p.kind == inspect.Parameter.KEYWORD_ONLY for k, p in params.items() if k != "sources")
-    assert cls().signature_key == f'pe1:{{"@properties.{cls.__name__}":{{}}}}'
+    legacy = f'pe1:{{"@properties.{cls.__name__}":{{}}}}'
+    with pytest.raises(ValueError, match="signature version 0 differs from current 2"):
+        CalculatorBase.from_key(legacy)
+    key = f'pe1:{{"class":"pynbodyext.properties.{cls.__name__}","node":"dataclass","version":2}}'
+    assert cls().signature_key == key
+    assert CalculatorBase.from_key(key).signature_key == key
 
 
 def pair():
