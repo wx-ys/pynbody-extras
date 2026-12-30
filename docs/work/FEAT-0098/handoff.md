@@ -606,3 +606,18 @@
 - Files: gravity data contract, screening, dispatcher, adapters, physical
   field documentation, analysis catalogue, paired decision and owner map.
 - Env: Windows, Python 3.11, native extension loaded from this worktree.
+
+## 2026-12-30 — Codex, orbit library integration
+
+- State: in-progress
+- Done: integrated main at f35bdbae. Kept both orbit_starts and
+  particle_field in the public routes, regenerated the work index,
+  disclosure payload and both inventory summaries after integration.
+- Next: check a prepared field against the integrated orbit library.
+  Profile the legacy joint tree query and repeat the repository gates.
+- Commands: docs index and refresh_disclosure, base and retention check,
+  then 117 package, gravity, orbit and property domain tests passed.
+- Failing tests: none in this integration group.
+- Blockers: human native review pending.
+- Files: shared routes and generated documentation, upstream orbit library.
+- Env: Windows, Python 3.11, editable native build.

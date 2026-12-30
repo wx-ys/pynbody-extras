@@ -41,6 +41,12 @@ if TYPE_CHECKING:
     )
     from pynbodyext.util.camera import Camera as Camera
 
+    from ._orbit_panels import (
+        orbit_distribution as orbit_distribution,
+        orbit_family_panels as orbit_family_panels,
+        orbit_panels as orbit_panels,
+        orbit_sensitivity as orbit_sensitivity,
+    )
     from ._panels import (
         PanelGrid as PanelGrid,
         Partition as Partition,

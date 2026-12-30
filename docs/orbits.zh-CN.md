@@ -2,6 +2,8 @@
 
 [English](orbits.md) · [测量索引](../pynbodyext/properties/README.zh-CN.md) · [数值方法选择](adr/0073-snapshot-orbits.zh-CN.md)
 
+要从同一批轨迹重建密度、视向速度分布或非负轨道权重，请看[固定势轨道叠加](schwarzschild.zh-CN.md)。
+
 没有模拟数据时，运行
 `uv run --no-sync python examples/orbits.py --output .cache/orbits-demo`。
 [示例](../examples/orbits.py) 构建一个三轴星系，写入 `model.npz`，读回模型后

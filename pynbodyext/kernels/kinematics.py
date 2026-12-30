@@ -1,6 +1,6 @@
 """Aperture statistics, seeing and pooling of detached velocity moment maps."""
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from typing import Any
 
 import numpy as np
@@ -140,29 +140,43 @@ def aperture_radii(values: Any) -> np.ndarray:
     return radii
 
 
-def _blur(
-    weight: np.ndarray, v: np.ndarray, s: np.ndarray, psf: ArrayLike
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def kinematic_psf(psf: ArrayLike) -> np.ndarray:
+    """Validate and normalize a nonnegative detector PSF in image (y, x) order."""
     kernel = np.asarray(psf)
     if (
-        kernel.ndim != 2
+        np.ma.is_masked(psf)
+        or kernel.ndim != 2
         or kernel.dtype.kind not in "iuf"
         or any(n % 2 == 0 for n in kernel.shape)
         or np.any(kernel < 0)
     ):
         raise ValueError("psf must be a nonnegative kernel with odd image dimensions.")
-    kernel = _normalize_psf(kernel).T
+    return _normalize_psf(kernel)
+
+
+def psf_stencil(
+    kernel: np.ndarray, shape: tuple[int, ...]
+) -> Iterator[tuple[float, tuple[slice, ...], tuple[slice, ...]]]:
+    """Translate a normalized PSF over a finite detector, dropping light beyond its edges."""
+    for index in zip(*np.nonzero(kernel), strict=True):
+        offset = np.asarray(index) - np.asarray(kernel.shape) // 2
+        if np.any(np.abs(offset) >= shape):
+            continue
+        src = tuple(slice(max(0, -d), -d if d > 0 else None) for d in offset)
+        dst = tuple(slice(max(0, d), d if d < 0 else None) for d in offset)
+        yield kernel[index], src, dst
+
+
+def _blur(
+    weight: np.ndarray, v: np.ndarray, s: np.ndarray, psf: ArrayLike
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    kernel = kinematic_psf(psf).T
     # Merge distributions with their centred second moments. This gives
     # the convolution of F, FV and F(V²+sigma²) without subtracting two
     # nearly equal squares for a cold stream with large systemic motion.
     total, mean, m2 = (np.zeros_like(weight) for _ in range(3))
-    for index in zip(*np.nonzero(kernel), strict=True):
-        offset = np.asarray(index) - np.asarray(kernel.shape) // 2
-        if np.any(np.abs(offset) >= weight.shape):
-            continue
-        src = tuple(slice(max(0, -d), -d if d > 0 else None) for d in offset)
-        dst = tuple(slice(max(0, d), d if d < 0 else None) for d in offset)
-        incoming = kernel[index] * weight[src]
+    for fraction, src, dst in psf_stencil(kernel, weight.shape):
+        incoming = fraction * weight[src]
         merge_moments(total[dst], mean[dst], m2[dst], incoming, v[src], s[src] ** 2)
     return total, mean, np.sqrt(np.divide(m2, total, out=np.zeros_like(total), where=total > 0))
 

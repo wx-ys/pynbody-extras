@@ -13,6 +13,7 @@
 | 星系结构与演化 | [自旋、束缚能与径向输运](galaxy_diagnostics.zh-CN.md) · [盘稳定性、棒模与空间场](fields_and_dynamics.zh-CN.md) |
 | 粒子引力 | [选择边界、求解器和软化核](../pynbodyext/gravity/README.zh-CN.md) · [在固定场中求值](../examples/gravity_solvers.py) |
 | 测试粒子动力学 | [重建引力势、积分轨道与解读频率图](orbits.zh-CN.md) |
+| 固定势轨道叠加 | [构建轨道库、反演权重并检验退化](schwarzschild.zh-CN.md) · [科学对照和开销](schwarzschild_performance.zh-CN.md) |
 | 恒星成分 | [测量同能量圆度、分类恒星并追踪粒子身份](stellar_decomposition.zh-CN.md) |
 | 恒星成分制图 | [对比投影、轨道坐标与各成分收支](stellar_maps.zh-CN.md) |
 | 角动量 | [分解引力矩，检验角动量交换、输运与时间积分](torque.zh-CN.md) |
