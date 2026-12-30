@@ -11,7 +11,7 @@ Use the tensor equation to quantify anisotropic support, time variation and exte
 - [x] Measure I, its first derivative, K, signed symmetric W by source, their sum and the full tensor balance. Provide traces, principal values and directions and a scale-free residual with an undefined zero scale. Separate inertial, centre-of-mass, accelerating and rotating observers. Check uniform acceleration, linear tides, a Newtonian and a softened pair, source truncation and a rotating bar.
 - [x] Follow fixed IDs of constant individual mass using physical times and common inertial components. Keep missing measurements, receipts, changing membership and mass changes separate. Compare local derivatives of I on unequal steps with the instantaneous equations, report numerical error indicators, and refuse invalid comparisons. Exercise particle samples, shared bins, Pipeline, Study and portable replay.
 - [x] Treat fixed physical control volumes separately. Account for thermal and magnetic stress in the volume and on the surface, advected momentum, the derivative of the inertia flux, gravity and independent body forces. Reuse field sampling and mesh conventions. Mark incomplete terms and coverage, enforce consistent boundaries and avoid charging pressure twice. Check uniform and nonuniform analytic fields, time variation, incomplete surfaces and inadequate sampling.
-- [ ] Measure performance and sensitivity to selection, source extent and resolution on reproducible and locally available inputs. Deliver paired guides, decision, runnable examples, acceptance and regression tests, generated indexes, handoff and a separate PR for review.
+- [x] Measure performance and sensitivity to selection, source extent and resolution on reproducible and locally available inputs. Deliver paired guides, decision, runnable examples, acceptance and regression tests, generated indexes, handoff and a separate PR for review.
 
 ## Design and limits
 
@@ -20,3 +20,9 @@ Start with collisionless particles. Follow the existing measurement, analysis an
 ## Verification plan
 
 Run focused analytic tests first, then the owning integration checks, equivalent commands for make check and make test-all, disclosure and retention checks. Compare independent particle sums, convergence under cadence and spatial refinement, and results restored from a fresh process. Leave integration to review.
+
+## Result and review
+
+[PR #187](https://github.com/wx-ys/pynbody-extras/pull/187) is open for scientific and interface review. See the [decision](../../adr/0092-tensor-virial.md), [guide](../../tensor_virial.md), [example](../../../examples/tensor_virial.py) and [benchmark](../../../benchmarks/compare/tensor_virial.py).
+
+The rotating figure has constant trace and changing tensor components. On two local simulations, changing the source radius affected the fixed dark matter cohort and the aperture-selected stars differently. Stellar mass changes prevented a constant-mass comparison. A small error in a force moment could coexist with a failed tangential force test. The gas volumes lacked evidence for feedback and mass source terms. Retain the partial budgets and the area fractions. Individual measurements and simulation data remain local.

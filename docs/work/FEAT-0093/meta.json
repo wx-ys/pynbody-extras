@@ -1,7 +1,7 @@
 {
   "id": "FEAT-0093",
   "type": "feature",
-  "status": "in-progress",
+  "status": "review",
   "title_en": "Tensor virial analysis and multicomponent dynamical balance",
   "title_zh": "张量维里分析与多成分力学平衡诊断",
   "owner": "codex",
@@ -9,9 +9,21 @@
   "created": "2026-12-30",
   "updated": "2026-12-30",
   "completed": null,
-  "promoted": null,
+  "promoted": [
+    "docs/adr/0092-tensor-virial.md",
+    "docs/adr/0092-tensor-virial.zh-CN.md",
+    "docs/tensor_virial.md",
+    "docs/tensor_virial.zh-CN.md",
+    "examples/tensor_virial.py",
+    "benchmarks/compare/tensor_virial.py",
+    "tests/test_tensor_virial.py",
+    "tests/test_virial_gravity.py",
+    "tests/test_virial_history.py",
+    "tests/test_gas_virial.py",
+    "tests/test_virial_example.py"
+  ],
   "resolution": null,
-  "pr": null,
+  "pr": 187,
   "related": [],
   "locales": [
     "en",

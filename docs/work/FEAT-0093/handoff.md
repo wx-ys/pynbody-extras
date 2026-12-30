@@ -41,3 +41,14 @@
 - Blockers: none. The sample bounds give a coarse spatial check. They do not guarantee local accuracy.
 - Files: shared gravity selection, torque and virial results, paired virial guides, tests/test_virial_gravity.py and the generated catalogue.
 - Env: managed Windows CPython 3.11.15, locked packages.
+
+## 2026-12-30 — Codex, PR #187
+
+- State: review
+- Done: integrated main at 1c8e0476, regenerated the shared outputs and opened PR #187. Tested irregular trajectories in four observer frames, the rotating figure and fixed gas controls. Checked two local simulations across source and receiver cuts, force models, resolution, cohort identity and stored results. Measured blocked reductions and the cost of reusing a tracked torque.
+- Next: review the observers, disjoint sources, derivative masks, gas traction signs and public interfaces. Leave the merge to the maintainer.
+- Commands: ran the Makefile equivalents for docs-index, check and test-all, the private import boundary and documentation retention checks. 949 integration tests passed. Fast suite 9,930 passed, 11 skipped and 76 deselected. Full suite 10,006 passed and 11 skipped. With pandas 3.1.2, 10,017 passed. Without native code, 45 focused tests passed and 6 skipped. Both guides ran against prepared inputs.
+- Failing test: none outstanding. Earlier constructor order, adaptive field replay and catalogue failures are covered. Replayed ten original torque recipes. Digest-only inputs require a pinned result or the original arrays. Large selections were checked with a registered physical selection, a reopened database and a saved field.
+- Blockers: none for review. The halo fits have explicit validation decisions. A complete gas force and mass-source budget was unavailable. Sampling and cadence can limit every comparison.
+- Files: see the promoted decision, guides, example, benchmark and five focused test modules in meta.json.
+- Env: managed Windows CPython 3.11.15 with the locked native build and snapshot fixtures. Local validation files are ignored.
