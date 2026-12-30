@@ -85,6 +85,11 @@ small kernel near the far end of a long ray is remeasured on the next run.
 | `torque` | [properties/torque.py](../extensions/properties/torque.py) | [Torque measurements](../../docs/torque.md) and source–target exchange | `GravitationalTorque`, `TorqueMatrix` |
 | `torque` | [analysis/torque.py](../analysis/torque.py) | Retain particle forces and reduce them in space | `TorqueResult` |
 | `torque` | [postprocessors/torque.py](../extensions/postprocessors/torque.py) | Radial profiles and signed maps | `TorqueMap`, `TorqueProfile` |
+| `virial` | [analysis/virial.py](../analysis/virial.py) | Physical second moments and source-resolved tensor budgets | `VirialResult`, `tensor_virial` |
+| `gas_virial` | [analysis/gas_virial.py](../analysis/gas_virial.py) | Gas virial terms in a fixed volume | `eulerian_virial` |
+| `virial` | [histories/virial.py](../analysis/histories/virial.py) | Time derivatives for cohorts and fixed volumes | `eulerian_history`, `virial_history` |
+| `virial` | [properties/virial.py](../extensions/properties/virial.py) | Source-resolved particle tensors and gas stresses | `GasVirial`, `TensorVirial` |
+| `virial` | [postprocessors/virial.py](../extensions/postprocessors/virial.py) | Reuse measured forces and integrate boundary terms | `VirialFromTorque`, `VirialSurface`, `virial_surface` |
 | `orbits` | [analysis/orbits.py](../analysis/orbits.py) | Static and rigidly rotating test-particle orbits | `OrbitTrack`, `integrate_orbit` |
 | `schwarzschild` | [analysis/schwarzschild/starts.py](../analysis/schwarzschild/starts.py) | Observed or systematic orbit launches | `OrbitStarts`, `orbit_starts`, `start_space` |
 | `schwarzschild` | [analysis/schwarzschild/library.py](../analysis/schwarzschild/library.py) | [Fixed-potential orbit libraries](../../docs/schwarzschild.md) | `OrbitLibrary`, `build_library` |

@@ -1066,3 +1066,34 @@
 - Env: Windows Python 3.11 with MSVC and GCC standalone checks, hosted
   Linux 3.11, macOS 3.13 and Windows 3.14. The macOS job used the serial
   runtime. Simulation-specific measurements stay local.
+
+## 2026-12-30 — Codex, shared force selections after #187
+
+- State: review
+- Done: Integrated main at 8cc2bca7 after all five PR jobs passed on
+  14d21e0f. Extended the common selection used by both gravitational
+  moments. Kept the fit kernel validator with the potential model.
+  Full periodic sources can act on compact virial receivers, including
+  an ID subset of a tracked torque measurement. Keep joint compactness
+  for minimum images and retain the unwrapped gas and history rules.
+  Forward the boundary, reference and solver diagnostics when present.
+  Version 2 keys preserve the old relative parameter order and reject
+  stale recipes. Archived torque arrays without solver details still work.
+- Next: Recheck all platforms and snapshot suites on this integration.
+  Review the signed force moment and the physical velocity convention
+  independently from the force law.
+- Commands: Located TensorVirial and ran the existing torque and virial
+  subset (104 passed). Ran the new live and detached checks, then
+  60 signature and gravity tests and a wider 55-file integration suite
+  (1,076 passed). Ruff, mypy on 639 files and the private import check
+  against origin/main passed. Regenerated the index and disclosure.
+- Failing tests: None remaining in the focused suite. Eight new cases
+  initially rejected compact receivers with noncompact periodic sources.
+  Two upstream pins detected the new keyword-only controls. Test both
+  the original unversioned keys and the new full signatures explicitly.
+- Blockers: Independent scientific and native review.
+- Files: Shared selection, virial reduction, torque and potential
+  declarations, neighbourhood geometry, tests, paired guides, ADR-088
+  and generated catalogues.
+- Env: Windows, Python 3.11, existing MSVC build. The integration changes
+  no native translation unit or dependency.

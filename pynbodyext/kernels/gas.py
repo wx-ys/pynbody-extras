@@ -9,6 +9,7 @@ from pynbody import units
 
 from pynbodyext.util.arrays import _boundary_values, increasing_edges as _boundaries, scalar_in_units
 
+GAUSS = "g^1/2 cm^-1/2 s^-1"
 _THOMSON_CM2 = 6.6524587321e-25  # CODATA 2018
 _C_CGS = units.c.in_units("cm s^-1")
 _Y_PER_K = units.k.in_units("erg K^-1") / (units.m_e.in_units("g") * _C_CGS**2)

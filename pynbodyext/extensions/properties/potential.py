@@ -7,7 +7,7 @@ import numpy as np
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.analysis.adaptive import fit_adaptive_potential
-from pynbodyext.analysis.potential import PotentialModel, fit_cylindrical_potential, fit_potential
+from pynbodyext.analysis.potential import PotentialModel, check_kernel, fit_cylindrical_potential, fit_potential
 from pynbodyext.calculate.nodes.base import CalculatorBase
 from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params import RuntimeValueResolver, resolve_value_for
@@ -156,7 +156,7 @@ class CylindricalExpansion(PropertyBase[PotentialModel]):
     threads: int = Param.static(default=0, kw_only=True)
 
     def __post_init__(self) -> None:
-        _cylindrical.check_kernel(self.kernel)
+        check_kernel(self.kernel)
         _, theta, order = _cylindrical.sampling(self.method, self.theta, self.multipole_order)
         r, z, *config = _cylindrical.settings(
             self.radii, self.heights, self.softening, self.mmax, self.nphi, theta, self.threads
@@ -370,7 +370,7 @@ class AdaptiveExpansion(PropertyBase[PotentialModel]):
         if isinstance(self.reference_limit, Mapping):
             self.reference_limit = thresholds
             record_init_value(self, "reference_limit", self.reference_limit)
-        _cylindrical.check_kernel(self.kernel)
+        check_kernel(self.kernel)
         for name in (
             "targets",
             "validation",

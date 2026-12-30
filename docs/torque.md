@@ -165,6 +165,10 @@ np.testing.assert_allclose(rings.mass.sum(), t.mass.sum())
   `check_method` is Ewald for periodic methods and direct otherwise.
   PM errors then include the difference between the assigned field and
   point gravity. Larger sampling runs can make this reference expensive.
+- With tracked velocities, [tensor virial analysis](tensor_virial.md)
+  can reuse the measured force on a compact receiver group. For periodic
+  solvers the other sources may span the full box. Force diagnostics
+  still refer to the parent selection.
 
 For a smooth comparison fit in a centred, unwrapped frame. The model sees
 the original coordinates. Its own smoothing and truncation determine the

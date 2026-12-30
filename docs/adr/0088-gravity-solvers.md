@@ -65,6 +65,15 @@ still needs one common unwrapped chart. Anchor it to a selected row
 independently of the torque origin. Test the low subtraction bits
 before treating a half-period displacement as exactly tied.
 
+Share this selection and the solver diagnostics with the
+[tensor virial reduction](0092-tensor-virial.md). A force moment
+requires a compact receiver chart. For strictly periodic gravity,
+all images already contribute to the force, so do not also constrain
+the extent of the sources. Check the receiving levers after selecting
+archived IDs and before recentering. Retain the original joint chart
+check for nearest images. The fixed Eulerian gas volume still requires
+unwrapped positions.
+
 Cylindrical grids use one particle sampler, including the compact
 axis templates of [ADR-089](0089-adaptive-expansion.md). The implicit
 order-three rule has unchanged numerics and keeps its recipe identity

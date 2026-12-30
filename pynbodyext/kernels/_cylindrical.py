@@ -13,12 +13,6 @@ from pynbodyext.util.arrays import increasing_edges, scalar_in_units
 MAX_HARMONIC = 128
 
 
-def check_kernel(kernel: str) -> None:
-    """Require an explicit softened force law before using the particle solver."""
-    if not isinstance(kernel, str) or kernel not in ("plummer", "spline"):
-        raise ValueError("kernel must be plummer or spline.")
-
-
 def sampling(method: str | None, theta: float | None, order: int) -> tuple[str, float, int]:
     """Keep the legacy theta switch for callers that omit method."""
     angle = (0.5 if method in ("tree", "fmm") else 0.0) if theta is None else scalar_in_units(theta, None, "theta")

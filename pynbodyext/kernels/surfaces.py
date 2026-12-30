@@ -505,7 +505,7 @@ def iso_surface(
     return triangular_surface(vertices, faces if outward == "decreasing" else faces[:, ::-1])
 
 
-def _face_samples(
+def face_samples(
     data: Any, key: str, centers: SimArray, tail: tuple[int, ...], unit: Any = None, *, rows: slice | None = None
 ) -> SimArray:
     """Sample a grid or broadcast a constant in physical xyz component order."""
@@ -539,7 +539,7 @@ def _face_samples(
 
 
 def _sample(data: Any, key: str, centers: SimArray, unit: str, tail: tuple[int, ...]) -> np.ndarray:
-    values = np.asarray(_face_samples(data, key, centers, tail, unit))
+    values = np.asarray(face_samples(data, key, centers, tail, unit))
     if not np.isfinite(values).all():
         raise ValueError(f"Provide finite {key} values at every face centroid.")
     return values

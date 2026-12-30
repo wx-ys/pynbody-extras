@@ -13,6 +13,7 @@
 | Galaxy structure and evolution | [Spin, binding and radial transport](galaxy_diagnostics.md) · [Disc stability, bar modes and fields](fields_and_dynamics.md) |
 | Particle gravity | [Choose a boundary, solver and softening law](../pynbodyext/gravity/README.md) · [Evaluate a fixed field](../examples/gravity_solvers.py) |
 | Adaptive potentials | [Select and screen a field](adaptive_potential.md) · [Accuracy and performance](adaptive_validation.md) |
+| Tensor virial analysis | [Support by source, rotating figures and gas transport in a fixed volume](tensor_virial.md) |
 | Test-particle dynamics | [Fit a potential, integrate orbits and read a frequency map](orbits.md) |
 | Orbit superposition | [Build a library, fit weights and test degeneracy](schwarzschild.md) · [Controls and costs](schwarzschild_performance.md) |
 | Stellar components | [Measure equal-energy circularity, classify stars and track their IDs](stellar_decomposition.md) |

@@ -191,4 +191,5 @@ Plummer 计算保留软化长度以及混合长度的质量加权修正。默认
 选取相同边界和软化的直接求和或 Ewald 作为参考。检查长尾、抵消处的绝对误差、
 有限差分，以及适用场景下的净力。改变源的聚集程度或目标数后重新比较。另见
 [性能测量](../../benchmarks/gravity.zh-CN.md)、[方法依据](../../docs/adr/0088-gravity-solvers.zh-CN.md)、
-[重叠粒子组](../../docs/torque.zh-CN.md)和[轨道所用的物理场](../../docs/orbits.zh-CN.md)。
+[重叠粒子组](../../docs/torque.zh-CN.md)、[张量维里分析](../../docs/tensor_virial.zh-CN.md)
+和[轨道所用的物理场](../../docs/orbits.zh-CN.md)。

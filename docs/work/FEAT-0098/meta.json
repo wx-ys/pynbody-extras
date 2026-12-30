@@ -18,6 +18,8 @@
     "benchmarks/gravity.zh-CN.md",
     "docs/fields_and_dynamics.md",
     "docs/fields_and_dynamics.zh-CN.md",
+    "docs/tensor_virial.md",
+    "docs/tensor_virial.zh-CN.md",
     "docs/torque.md",
     "docs/torque.zh-CN.md",
     "docs/orbits.md",
@@ -39,13 +41,15 @@
     "tests/test_gravity_derivatives.py",
     "tests/test_gravity_fmm.py",
     "tests/test_gravity_continuum.py",
+    "tests/test_gravity_virial.py",
     "tests/test_gravity_analysis.py",
     "tests/test_gravity_benchmarks.py"
   ],
   "resolution": null,
   "pr": 186,
   "related": [
-    "FEAT-0085"
+    "FEAT-0085",
+    "FEAT-0093"
   ],
   "locales": [
     "en",

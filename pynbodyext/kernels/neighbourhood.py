@@ -41,6 +41,12 @@ def minimum_image(delta: np.ndarray, box_size: float | np.ndarray | None) -> np.
     return delta - length * np.rint(delta / length)
 
 
+def in_compact_chart(levers: np.ndarray, box_size: float) -> bool:
+    """Check that a set of physical levers spans less than half a period along every axis."""
+    length = box_length(box_size)
+    return not len(levers) or bool(np.all(np.ptp(levers, axis=0) < length / 2))
+
+
 def periodic_offset(points: np.ndarray, origin: np.ndarray, box_size: float) -> np.ndarray:
     """Form precise minimum-image displacements between two sets of coordinates.
 

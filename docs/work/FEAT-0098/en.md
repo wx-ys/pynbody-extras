@@ -73,6 +73,18 @@ gradient consistency separately. Retain the default antisymmetric mesh
 force. Remove the mesh diagonal with the source weights held fixed and
 state the different momentum properties of these two gradient choices.
 
+Use the same source selection, solver settings and diagnostics for the
+tensor virial and torque measurements introduced on the integration base.
+A periodic solve may draw its sources from the full box, but the receivers
+must occupy a compact chart for a tensor virial moment. Check the actual
+ID subset on replay. Preserve the common-chart rule for nearest images,
+the unwrapped fixed gas volume and the restrictions on histories.
+Keep archived torque results without solver diagnostics readable.
+Preserve the relative order of the original torque parameters. Insert only
+keyword-only mesh controls with the other solver settings. Version 2 must
+separate new force recipes from the original unversioned keys. Verify
+rejection of old recipe keys alongside replay of new keys.
+
 ## Non-goals
 
 Cosmological time integration, inference of exterior mass, GPU dependencies,

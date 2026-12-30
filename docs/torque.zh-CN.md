@@ -132,6 +132,8 @@ np.testing.assert_allclose(rings.mass.sum(), t.mass.sum())
 - 核对 `boundary` 和各源的 `solver_info`。设置 `check=N` 时，周期方法的
   `check_method` 为 Ewald，其余为直接求和。纯 PM 的误差包括网格赋值场与点质量解
   之间的偏差。大样本的参考检查成本可能很高。
+- 已跟踪速度时，[张量维里分析](tensor_virial.zh-CN.md)可以复用紧致接收粒子组上的引力。
+  严格周期方法允许其余源分布在整个盒内，力的诊断仍对应原有选区。
 
 平滑势对照需要在已展开并定心的坐标中拟合。模型直接读取输入坐标，其自身的平滑和截断
 决定引力场。下例在相同目标行上做比较。

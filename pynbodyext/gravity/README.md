@@ -251,4 +251,5 @@ Inspect tails, absolute errors near cancellation, finite differences
 and net force for the applicable query. Recheck after changing source
 concentration or the number of targets. See [benchmarks](../../benchmarks/gravity.md),
 [reasons and references](../../docs/adr/0088-gravity-solvers.md),
-[overlapping groups](../../docs/torque.md) and [physical fields for orbits](../../docs/orbits.md).
+[overlapping groups](../../docs/torque.md),
+[tensor virial moments](../../docs/tensor_virial.md) and [physical fields for orbits](../../docs/orbits.md).
