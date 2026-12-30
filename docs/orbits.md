@@ -2,6 +2,8 @@
 
 [简体中文](orbits.zh-CN.md) · [Measurement index](../pynbodyext/properties/README.md) · [Numerical choices](adr/0073-snapshot-orbits.md)
 
+To reuse these trajectories for density, line-of-sight velocity distributions or nonnegative weights, see [orbit superposition](schwarzschild.md).
+
 For a complete run without simulation data, execute
 `uv run --no-sync python examples/orbits.py --output .cache/orbits-demo`.
 The [example](../examples/orbits.py) builds a triaxial galaxy, writes `model.npz`,

@@ -53,6 +53,12 @@ uv run --no-sync python examples/compare_galaxies.py
 将系数、频率表和频率图写入新目录。已构建原生引力模块时，可加 `--direct`
 检查初始加速度。混合分量和旋转参考系的用法见[轨道指南](../docs/orbits.zh-CN.md)。
 
+## 固定势下的轨道叠加
+
+[倾斜圆环](schwarzschild.py)用独立相位生成目标，从一幅图恢复轨道权重，再检验另一视角。选取新目录，运行 `uv run --no-sync python examples/schwarzschild.py --output .cache/rings --convergence`。见[动力学假设和可识别性](../docs/schwarzschild.zh-CN.md)。
+
+对具有已知稳态分布的三轴示踪体，运行 `uv run --no-sync python examples/schwarzschild_rotating.py --output .cache/rotating`。[旋转势示例](schwarzschild_rotating.py)用独立视角比较密度、速度矩与速度直方图拟合。
+
 ## 测量引力矩并检查时间采样
 
 构建原生引力扩展后运行 `uv run --no-sync python examples/torque_budget.py --output .cache/torque-demo`。

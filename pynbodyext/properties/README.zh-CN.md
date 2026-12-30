@@ -75,11 +75,14 @@ from pynbodyext.extensions.postprocessors.inertia import PrincipalAxes
 | `torque` | [analysis/torque.py](../analysis/torque.py) | 保存逐粒子受力并做空间汇总 | `TorqueResult` |
 | `torque` | [postprocessors/torque.py](../extensions/postprocessors/torque.py) | 径向剖面与有符号二维图 | `TorqueMap`、`TorqueProfile` |
 | `orbits` | [analysis/orbits.py](../analysis/orbits.py) | 静态势和刚性旋转势中的测试粒子轨道 | `OrbitTrack`、`integrate_orbit` |
+| `schwarzschild` | [analysis/schwarzschild/starts.py](../analysis/schwarzschild/starts.py) | 观测样本和系统采样的轨道初值 | `OrbitStarts`、`orbit_starts`、`start_space` |
+| `schwarzschild` | [analysis/schwarzschild/library.py](../analysis/schwarzschild/library.py) | [固定势下的轨道库](../../docs/schwarzschild.zh-CN.md) | `OrbitLibrary`、`build_library` |
 | `stellar` | [properties/stellar.py](../extensions/properties/stellar.py) | 在共同势场中测量恒星特征 | `StellarKinematics` |
 | `stellar` | [postprocessors/stellar.py](../extensions/postprocessors/stellar.py) | 分解恒星并[绘制各成分](../../docs/stellar_maps.zh-CN.md) | `StellarDecomposition`、`StellarMaps` |
 | `stellar` | [analysis/stellar.py](../analysis/stellar.py) | 检查恒星标签、概率和轨道诊断 | `StellarComponents`、`StellarFeatures` |
 | `stellar` | [analysis/histories/components.py](../analysis/histories/components.py) | 对齐成分质量收支和粒子身份 | `ComponentHistory`、`ComponentTransition`、`compare_components`、`component_history` |
 | `orbits` | [postprocessors/orbits.py](../extensions/postprocessors/orbits.py) | 对上游势模型积分和分析 | `OrbitFrequencies`、`OrbitIntegration`、`PotentialQuality`、`PotentialTides` |
+| `schwarzschild` | [postprocessors/schwarzschild.py](../extensions/postprocessors/schwarzschild.py) | 从上游轨迹归约驻留时间 | `OrbitOccupations` |
 | `frequencies` | [analysis/frequencies.py](../analysis/frequencies.py) | 频率图、频率漂移、共振与候选轨道族 | `FrequencyMap`、`frequency_map` |
 | `frequencies` | [kernels/frequencies.py](../kernels/frequencies.py) | 在连续频率上求谱线、振幅和相位 | `naff` |
 | `bars` | [postprocessors/bars.py](../extensions/postprocessors/bars.py) | 由已测量的傅里叶模求相干棒结构 | `BarStructure` |

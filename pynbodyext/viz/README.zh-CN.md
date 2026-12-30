@@ -6,6 +6,8 @@
 
 用 `viz.stellar_overview(parts)` [比较恒星成分](../../docs/stellar_maps.zh-CN.md)。`viz.stellar_maps` 测量单个视角，`viz.stellar_panels` 共享色标，`viz.stellar_rgb` 叠色，`viz.stellar_joint` 展示轨道坐标。这些入口复用已有的成分分解结果。
 
+用 `viz.orbit_panels` 比较[轨道叠加模型](../../docs/schwarzschild.zh-CN.md)、目标和残差。`viz.orbit_family_panels`、`viz.orbit_distribution` 和 `viz.orbit_sensitivity` 分别展示候选轨道族、质量分布与拟合敏感性。
+
 处理粒子时，可用 `viz.particles` [逐粒子着色并叠加多个族](../../docs/particle_rendering.zh-CN.md)，或用 `viz.scene(gas).sph()` [测量有限的 SPH 视线](../../docs/sph_cameras.zh-CN.md)。另见[大规模预览](../../docs/particle_scaling.zh-CN.md)和[粒子运动与相机组](../../docs/particle_motion.zh-CN.md)。
 
 通过[交互探索和相机回放](../../docs/interactive_observations.zh-CN.md)联动比较面密度图与速度图。另见 [SPH 抽样](../../docs/particle_previews.zh-CN.md)、[阈值表面](../../docs/threshold_surfaces.zh-CN.md)与[可选 GPU 效果](../../docs/preview_effects.zh-CN.md)。
