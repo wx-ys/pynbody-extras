@@ -944,3 +944,23 @@
 - Files: cpp/gravity/rounding.hpp, direct.cpp, traversal.cpp, test_core.cpp,
   paired native guides and regenerated catalog.
 - Env: Windows, Python 3.11.15, MSVC 14.44, GCC 14.1.
+
+## 2026-12-30 — Codex, rotating tracer integration across reduction orders
+
+- State: in-progress
+- Done: restored the default 1e-9 optimizer tolerance in the analytic
+  example. Verified the stored first-order gap against the fitted objective.
+  No solver, physical scales, aperture, regularization or held-out checks
+  changed. The printed nine measurements and Jacobi drift were unchanged.
+- Next: verify both repairs on hosted platforms, then update review evidence.
+- Commands: example in a new output directory, 38 fit and science tests,
+  Ruff. On 24 permutations of the constraint rows for each fit, all 72
+  trials met the simplex test before correction, within 2,406 iterations.
+- Failing tests: the 1e-7 override left a large gap for two of the first
+  five moment orderings locally. Also reproduced on all three platforms
+  at main 1c8e0476. One existing dict constructor lint was corrected in
+  the exercised test file.
+- Blockers: hosted checks and human review pending.
+- Files: schwarzschild_rotating.py, test_schwarzschild_science.py,
+  both Schwarzschild performance guides and regenerated catalog.
+- Env: Windows, Python 3.11, native build with OpenMP.

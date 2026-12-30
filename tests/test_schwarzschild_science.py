@@ -106,7 +106,7 @@ def test_independent_counterrotating_rings_moments_losvd_and_held_out_view():
 
 def test_launch_and_callback_versions_and_integral_are_verified():
     s = sc.start_space(harmonic, [1, 0, 0], 1.0e4, field_id="harmonic/100")
-    options = dict(dt=0.2, steps=48)
+    options = {"dt": 0.2, "steps": 48}
     ref = sc.build_library(harmonic, s, field_id="harmonic/100", **options)
     with pytest.raises(ValueError, match="same potential"):
         sc.build_library(harmonic, s, field_id="harmonic/95", **options)
@@ -140,6 +140,8 @@ def test_stationary_rotating_distribution_against_analytic_unseen_detector(tmp_p
         np.testing.assert_allclose(target["end_Fv"], -target["end_Fv"][:, ::-1], rtol=1e-10)
         for mode in ("density", "moments", "losvd"):
             fit = sc.WeightFit.load(output / f"fit-{mode}.h5")
+            assert fit.solver_check["criterion"] == "simplex_gap"
+            assert fit.solver_check["gap"] <= 4 * np.sqrt(fit.tolerance) * fit.objective
             predicted = sc.OrbitMaps.load(output / f"prediction-{mode}.h5")
             intrinsic = np.asarray(cells.predict(fit).F)
             assert np.abs(intrinsic - target["mass"]).sum() < 0.04 * MASS
