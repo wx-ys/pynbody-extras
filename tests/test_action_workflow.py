@@ -124,3 +124,32 @@ def test_example_migration_replays_the_intervention():
         np.testing.assert_allclose(step.delta(name)[control], 0, atol=2e-6)
     assert (step.delta("lz")[~control] > 0).all()
     assert (step.delta("guiding_radius", "potential_effect")[control] < 0).all()
+
+
+def test_static_library_and_guiding_circles_have_an_independent_energy_normalization():
+    model = p.isochrone_potential(1e11, 2)
+    x = [[5, 0, 1], [5, 0, 1], [2, 0, 0], [5, 0.8, 0.2]]
+    v = [[30, -115, 40], [30, 115, 40], [0, 80, 5], [10, 45, -60]]
+    ids = np.arange(4, dtype=np.uint64) + 2**63
+    starts = p.orbit_starts(x, v, ids=ids)
+    orbit = p.build_library(model, starts, dt=0.5, steps=512, method="yoshida4", max_samples=12)
+    guide = p.guiding_centre(model, x, v)
+    launch = p.orbital_actions(model, x, v)
+    assert orbit.valid.all() and guide.circularity_valid.all() and launch.valid.all()
+    # Setting JR = 0 in the spherical isochrone gives Jc = I - GM b / I.
+    gm = model.gravity * 1e11
+    energy = 0.5 * np.sum(np.square(v), axis=1) - gm / (2 + np.sqrt(4 + np.sum(np.square(x), axis=1)))
+    invariant = gm / np.sqrt(-2 * energy)
+    expected = np.cross(x, v)[:, 2] / (invariant - 2 * gm / invariant)
+    for actual in (orbit.epsilon, guide.epsilon):
+        np.testing.assert_allclose(actual, expected, atol=1e-7, rtol=0)
+    assert np.all(np.abs(guide.epsilon_local - expected) > 0.1)
+    assert np.all(np.abs(orbit.circularity - expected) > 0.01)
+    np.testing.assert_allclose(orbit.mean_lz, launch.jphi, atol=1e-9, rtol=0)
+    sample = orbit.replay(inertial=True)
+    np.testing.assert_array_equal(sample.source_ids, ids[sample.orbit_index])
+    visited = p.orbital_actions(model, sample.position, sample.velocity)
+    assert visited.valid.all()
+    np.testing.assert_allclose(visited.actions, launch.actions[sample.orbit_index], rtol=0, atol=4e-4)
+    rotating = p.build_library(model, starts, dt=0.5, steps=64, method="yoshida4", pattern_speed=17.0)
+    assert rotating.valid.all() and np.isnan(rotating.epsilon).all()

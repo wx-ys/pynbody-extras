@@ -22,6 +22,8 @@ assert step.budget().matched.count == 31
 
 Use `delta("radius")` for actual displacements, `delta("guiding_radius")` for shifts of the circular reference, `delta("lz")` for signed specific angular momentum and `delta("jr")`, `delta("jz")` for radial and vertical oscillations. Even a star with constant actions can change radius. At corotation a star can exchange angular momentum with little increase in random motion ([Sellwood & Binney 2002](https://arxiv.org/abs/astro-ph/0203510)). Compare [Halle et al. (2015)](https://arxiv.org/abs/1501.00664) for blurring and churning. The sign of $L_z$ matters. A reversal can leave the guiding radius unchanged.
 
+Equal signs at the two endpoints can hide a temporary reversal between snapshots. When a controlled orbit is available, repeat the integration with smaller steps and save more often. In a rigidly rotating field with constant pattern speed $\Omega_p$, check both the Jacobi integral $E-\Omega_p L_z$ and the [torque integral](torque.md) $\Delta L_z=\int (x a_y-y a_x)\,dt$ in one inertial frame with consistent units. Inspect the largest deviations near pericentre as well as the population RMS. A single unresolved passage can change the action validity mask at later times. Agreement in this experiment cannot establish the torque history in a simulation with an evolving centre, pole and potential.
+
 ## Supply measured epochs
 
 Use `pynbodyext.properties` as `p`. The following function accepts a mapping from snapshot number to a `StellarKinematics` result or a measured decomposition. It also accepts a branch `StudyTable` with a column name as `label`. The history records the original receipts in `h.refs`. Load the pinned results before disconnecting from their store.

@@ -178,3 +178,22 @@ Check `momentum_floor` before interpreting low spin. It includes the largest of 
 | `epicycle_amplitude` | $\sqrt{(R-R_g)^2+(v_R/\kappa)^2}$. Check `epicycle_fraction` before adopting the linear regime. |
 
 The three masks `valid`, `circularity_valid` and `local_valid` address different measurements. A clear equal-energy match does not guarantee a resolved guiding radius. In a finite core the momentum curve may resolve a guiding radius even when circular energies round to the same value. Use the [stellar decomposition guide](stellar_decomposition.md) for population assignments and the [migration guide](migration.md) for cross-epoch comparisons.
+
+### Compare phases in an orbit library
+
+In a static axisymmetric model, $L_z$ is constant. Compare the initial `epsilon` with the [orbit library](schwarzschild.md) value $\langle L_z\rangle/J_c(E)$.
+
+```python
+field = p.isochrone_potential(1e11, 2)
+q0, v0 = [5, 0, 1], [30, -115, 40]
+starts = p.orbit_starts(q0, v0)
+lib = p.build_library(field, starts, dt=0.5, steps=512, method="yoshida4")
+g0 = p.guiding_centre(field, q0, v0)
+assert lib.valid[0] and g0.circularity_valid[0]
+np.testing.assert_allclose(lib.epsilon, g0.epsilon, atol=1e-7)
+sample = lib.replay(inertial=True)
+phases = p.orbital_actions(field, sample.position, sample.velocity)
+print(g0.epsilon, g0.epsilon_local, lib.circularity)
+```
+
+For this retrograde orbit both equal-energy estimates are about −0.783. The local speed normalization gives −0.601 at launch. The library's `circularity` is $\langle L_z\rangle/\sqrt{\langle r^2\rangle\langle v^2\rangle}$ over the saved clock, about −0.738 here. It uses three-dimensional radius and speed. The library withholds `epsilon` for a rotating figure. Compare phases only on valid orbits, using `sample.orbit_index` to find the launch row. Repeated phases of one orbit cannot supply independent stellar IDs for a migration history.

@@ -178,3 +178,22 @@ print("Phase range (rad)", np.ptp(np.asarray(psi), axis=0))
 | `epicycle_amplitude` | $\sqrt{(R-R_g)^2+(v_R/\kappa)^2}$。使用线性近似前应先检查 `epicycle_fraction`。 |
 
 `valid`、`circularity_valid` 与 `local_valid` 分别对应三项测量。即使等能量匹配明确，导引半径仍可能分辨不足。在有限势核中，圆轨道能量可能已舍入成同一个值，此时角动量曲线仍可能分辨导引半径。划分星族请参阅[恒星分解](stellar_decomposition.zh-CN.md)，跨时刻比较请参阅[径向迁移](migration.zh-CN.md)。
+
+### 用轨道库比较不同相位
+
+在静止轴对称势中，$L_z$ 守恒。可以将初始的 `epsilon` 与[轨道库](schwarzschild.zh-CN.md)中的 $\langle L_z\rangle/J_c(E)$ 比较。
+
+```python
+field = p.isochrone_potential(1e11, 2)
+q0, v0 = [5, 0, 1], [30, -115, 40]
+starts = p.orbit_starts(q0, v0)
+lib = p.build_library(field, starts, dt=0.5, steps=512, method="yoshida4")
+g0 = p.guiding_centre(field, q0, v0)
+assert lib.valid[0] and g0.circularity_valid[0]
+np.testing.assert_allclose(lib.epsilon, g0.epsilon, atol=1e-7)
+sample = lib.replay(inertial=True)
+phases = p.orbital_actions(field, sample.position, sample.velocity)
+print(g0.epsilon, g0.epsilon_local, lib.circularity)
+```
+
+这条逆行轨道的两种同能量估计均约为 −0.783。按起点当地圆速度归一化得到 −0.601。轨道库的 `circularity` 是按保存的时间序列求出的 $\langle L_z\rangle/\sqrt{\langle r^2\rangle\langle v^2\rangle}$，使用三维半径和速率，约为 −0.738。图案旋转时，轨道库不提供 `epsilon`。只在有效轨道上比较相位，按 `sample.orbit_index` 找到起点行。同一条轨道的不同相位不能当作迁移历史中的独立恒星 ID。

@@ -20,7 +20,9 @@ print(step.matrix().probability("mass_before"))
 assert step.budget().matched.count == 31
 ```
 
-用 `delta("radius")` 查看实际位移，`delta("guiding_radius")` 查看参考圆轨道的移动，`delta("lz")` 查看带符号的比角动量，`delta("jr")`、`delta("jz")` 查看径向和垂直振荡的作用量变化。即使作用量恒定，恒星的半径也会改变。在共转处，恒星可以交换角动量而只增加很少的随机运动（[Sellwood 与 Binney，2002](https://arxiv.org/abs/astro-ph/0203510)）。轨道振荡和导引中心变化的区分参见 [Halle 等（2015）](https://arxiv.org/abs/1501.00664)。应保留 $L_z$ 的符号。转向反转时导引半径可能不变。
+用 `delta("radius")` 查看实际位移，`delta("guiding_radius")` 查看参考圆轨道的移动，`delta("lz")` 查看带符号的比角动量，`delta("jr")`、`delta("jz")` 查看径向和垂直振荡的作用量变化。即使作用量恒定，恒星的半径也会改变。在共转处，恒星可以交换角动量而只增加很少的随机运动（[Sellwood 与 Binney，2002](https://arxiv.org/abs/astro-ph/0203510)）。轨道振荡和导引中心变化的区分参见 [Halle 等（2015）](https://arxiv.org/abs/1501.00664)。应保留 $L_z$ 的符号。顺逆行反转时导引半径可能不变。
+
+端点的角动量同号也可能漏掉两次快照之间的短暂逆行。有可控轨道时，缩短积分步长并加密输出，重复检验。在图案速度 $\Omega_p$ 不变的刚性旋转场中，可在同一惯性系、统一单位下同时检查 Jacobi 积分 $E-\Omega_p L_z$ 与[力矩积分](torque.zh-CN.md) $\Delta L_z=\int (x a_y-y a_x)\,dt$。除群体均方根外，还要检查近心处的最大偏差。一次分辨不足的近心通过就可能改变后续时刻的作用量有效性。此实验吻合仍无法还原中心、极轴和势场均在演化的模拟中的力矩史。
 
 ## 提供各时刻的测量
 
