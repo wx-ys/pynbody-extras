@@ -111,3 +111,20 @@ def test_periodic_snapshot_lengths_and_coverage_are_explicit():
     assert result.diagnostics["box_size"] == 4 and result.diagnostics["split_scale"] == 0.5
     expected = (1e9 * REGULAR / 8) * pynbody.units.G.in_units("kpc km^2 s^-2 Msol^-1")
     np.testing.assert_allclose(np.asarray(result.potential), [expected])
+
+
+@pytest.mark.parametrize("method", ["ewald", "tree_ewald", "fmm_ewald"])
+def test_target_spline_support_extends_the_reported_sum_without_mutating_the_field(method):
+    g = Gravity([[0.1, 0.2, 0.3], [0.8, 0.1, 0.1]], [1, 2], 0.03, KernelKind.Spline)
+    q = [[0.94, 0.7, 0.4], [0.3, 0.3, 0.8], [0.65, 0.1, 0.15], [0.1, 0.3, 0.6]]
+    # The largest target has compact support beyond a complete period.
+    # Its block precedes a block that needs only the default cutoff.
+    h = [1.17, 0.04, 0.01, 0.27]
+    ref = g.solve(q, method="ewald", box_size=1, target_softening=h, split_scale=0.13, quantities=ALL)
+    field = g.prepare(method, box_size=1, split_scale=0.06, block_size=2, theta=0)
+    original = field.diagnostics["real_cutoff"]
+    out = field.evaluate(q, target_softening=h, quantities=ALL)
+    assert original < max(h) == out.diagnostics["real_cutoff"]
+    assert field.diagnostics["real_cutoff"] == field.evaluate(q).diagnostics["real_cutoff"] == original
+    for component in ALL:
+        np.testing.assert_allclose(getattr(out, component), getattr(ref, component), rtol=5e-12, atol=4e-12)

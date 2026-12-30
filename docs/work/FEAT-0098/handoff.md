@@ -694,3 +694,18 @@
 - Files: potential callbacks, Schwarzschild launches, gravity analysis
   tests, paired orbit guides and disclosure.
 - Env: Windows, locked Python 3.11.15 with MSVC 14.44.
+
+## 2026-12-30 — Codex, realized Ewald support
+
+- State: in-progress
+- Done: report the maximum real-space cutoff used across target blocks
+  and keep the prepared source cutoff unchanged.
+- Next: check ordered target scheduling in the screened tree walk.
+- Commands: Ewald, mode lattice, precision, tree-walk and FMM tests (71 passed).
+- Failing tests: a 1.17-box spline floor in the first target block
+  previously reported 0.696 box in all three periodic sum methods.
+  Accelerations already agreed with a longer sum to 2.5e-14 in this check.
+  Added tests of the report, all fields and the following smaller query.
+- Blockers: human review pending.
+- Files: gravity/_ewald.py and test_gravity_ewald.py.
+- Env: Windows, locked native core.

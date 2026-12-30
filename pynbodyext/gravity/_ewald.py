@@ -264,6 +264,8 @@ class Ewald:
         cutoff = self.cutoff
         if self.compact and targets.lengths is not None:
             cutoff = max(cutoff, float(np.max(targets.lengths, initial=0.0)))
+            # A later block with smaller supports cannot narrow the report.
+            diagnostics["real_cutoff"] = max(diagnostics["real_cutoff"], cutoff)
         if self.hierarchy is not None:
             phi, acc, tensor = self.hierarchy.evaluate(
                 targets, tidal, diagnostics, alpha=self.alpha, cutoff=cutoff, taper=False
