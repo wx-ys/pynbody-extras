@@ -210,3 +210,26 @@ def test_published_sweeps_run_on_matching_frontier_samples(reports):
             assert getattr(opts, key) == getattr(baseline, key), (name, key)
     [scale] = settings["t-span"].scales
     assert scale == pytest.approx(1.25 / min(baseline.mesh))
+
+
+def test_independent_samples_keep_the_measured_parameters_and_change_the_seed(reports):
+    solver, _ = reports
+    study = runpy.run_path(str(HERE / "gravity_studies.py"))
+    jobs = json.loads((HERE / "gravity_sweeps.json").read_text(encoding="utf-8"))
+    args = solver["_arguments"]()
+    measured = []
+    seeds = set(study["_VALIDATION_SEEDS"])
+    assert len(seeds) == 16
+    for key in ("t-front", "t-interlace", "t-span"):
+        trial = args.parse_args(jobs[key].split())
+        assert trial.seed not in seeds
+        for method in trial.methods:
+            measured.extend(solver["configurations"](trial, method))
+        for seed in seeds:
+            sample = study["uniform"](seed)
+            assert sample["n"] == trial.sizes[0] and sample["distribution"] == trial.distribution[0]
+            for field in ("kernel", "mixed", "queries", "softening"):
+                assert sample[field] == getattr(trial, field)
+    chosen = list(study["validation_cases"]())
+    assert len({json.dumps(cfg, sort_keys=True) for cfg in chosen}) == len(chosen) == 9
+    assert all(cfg in measured for cfg in chosen)

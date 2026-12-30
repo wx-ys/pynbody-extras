@@ -27,7 +27,9 @@ A prepared snapshot field must retain the original sources, units and
 conversion context. Do not silently drop a mask or an imaginary part.
 Joint direct and isolated tree evaluation must preserve pair laws and the
 individual sums’ accumulation order. Share accepted cells, moments and
-radial factors. Reorder independent targets only. Treat explicit worker
+radial factors. Verify the same roundoff with and without joint
+outputs on compilers that can contract multiply-adds. Reorder
+independent targets only. Treat explicit worker
 counts as upper limits. Check the new orbit library on a prepared field,
 including launch identity and the effect of splitting tracer batches.
 The identity must distinguish physical particle sources and numerical
@@ -98,10 +100,15 @@ and a change to the default boundary or physical definition of binding.
   translations against full local expansions at a singleton receiver.
 - [ ] Integrate torque, binding, rotation curves, fixed fields and orbits.
   Test recipe identity, optional extension loading, examples and both
-  language guides. Record a native decision for human review.
+  language guides. Recheck the rotating orbit example on Linux and macOS
+  at its existing physical targets and first-order stopping test. Record
+  a native decision for human review.
 - [ ] Measure build, warm and all-particle costs, peak memory and scaling
   at 10³–10⁶ sources where feasible. Compare only matched physics and
   report tails, cancellation, gradients, momentum and error–cost curves.
+  Freeze selected settings and retest on independent realizations to
+  measure how often an empirical accuracy threshold transfers. Compare
+  sampled full evaluations and arbitrary probes separately.
 
 ## Design notes
 

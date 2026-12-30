@@ -894,3 +894,32 @@
 - Files: gravity backends, shared grids and dependency probes, numerical
   tests, guides, indexes and ADR-088.
 - Env: Python 3.11, MSVC 14.44, Windows.
+
+## 2026-12-30 — Codex, accuracy and cost on matched synthetic samples
+
+- State: in-progress
+- Done: measured the Windows solver at c34b7cff on 21 workloads (205 rows)
+  through one million sources. Recorded query, preparation and full costs,
+  peaks, errors, cancellations, layout, mesh resolution and worker scaling
+  in both benchmark guides. Kept the 52-row Pareto comparison separate from
+  16 new seeds at nine fixed settings. The single 48-cubed PCS P³M grid
+  met the relative force p99 ceiling 0.001 on 13 of 16 external batches and
+  12 of 16 samples from complete evaluations. The two interlaced grids met
+  it in every trial. Do not generalize those frequencies to a new sample.
+- Next: correct compiler-dependent accumulation and investigate the
+  pre-existing stalled orbit example, then integrate the latest main.
+- Commands: the named sweeps, all three phases of gravity_frontier, all
+  four gravity_studies experiments, 18 benchmark tests, Ruff. Replaying the
+  original seed reproduced all nine configurations and error statistics.
+- Failing tests: PowerShell rounded a long decimal passed as a numeric
+  argument for t-span. Repeated those five rows with the exact arguments
+  read from JSON and regenerated the three fronts. Native P2 at c34b7cff
+  passed installation on three platforms and 10,094 tests on Windows.
+  Linux had 27 joint-field equality failures. Both Linux and macOS also
+  failed the rotating tracer fit, reproduced on main at 1c8e0476 in run
+  52702292709. The synthetic GCC reproducer failed with one and three
+  workers. A two-file contraction control passed.
+- Blockers: cross-platform regressions above and native review.
+- Files: gravity_studies.py, test_gravity_benchmarks.py, benchmark guides,
+  paired acceptance criteria. Raw data are local only.
+- Env: Windows, Core i7-1360P, MSVC 14.44, Python 3.11.15, GCC 14.1 control.
