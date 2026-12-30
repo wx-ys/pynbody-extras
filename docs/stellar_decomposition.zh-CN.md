@@ -16,6 +16,19 @@ disk = parts.select(sim, "cold_disk")
 
 用 `viz.stellar_overview(parts)` 查看[恒星成分对比图](stellar_maps.zh-CN.md)，将三个轨道坐标平面、已有拟合协方差、正视和侧视密度、视向速度并列显示。只画总图时可直接把 `f` 传给 `viz.stellar_maps`。
 
+使用[自适应势](adaptive_potential.zh-CN.md)时，除 `f.valid` 外还要检查
+`f.potential_quality`。即使恒星位置在包围范围内，等能量圆轨道也可能超出范围。
+保守筛选可在原有有效性判定之外同时使用两种覆盖标记。
+
+```python
+inside = f.in_sample_bounds & f.circle_in_sample_bounds
+eligible = f.valid & inside & f.potential_quality["passed"]
+```
+
+第二个掩码检查整条匹配圆轨道，包括倾斜轨道的高度极值。没有匹配圆轨道时为假。
+如有留出点则用其包围范围。这不能验证局部精度，也不能担保能量曲线上每个插值节点。
+设置容差前请查看[解析对照](adaptive_validation.zh-CN.md)。
+
 ## 构造可重放的测量
 
 - `sim` 应覆盖星系的全部引力源，包括实际存在的气体和暗物质。用 `selection` 传入针对**当前所有粒子**的布尔向量或筛选器，用 `aperture` 指定含边界的三维恒星孔径。对计算器本身加筛选也会改变建势质量。不要用恒星子视图单独建势。默认实现会拒绝仅含恒星的输入，也会拒绝完全丢掉祖先快照中已有气体族或暗物质族的视图。代码无法推断外晕是否被截掉，也无法判断裁剪范围是否充分。

@@ -6,6 +6,7 @@ from math import exp, lgamma, log, pi, sqrt
 import numpy as np
 from scipy.special import eval_gegenbauer
 
+from pynbodyext.kernels._mode_statistics import mode_filter
 from pynbodyext.kernels._orbit_units import Field, operation
 from pynbodyext.util._integers import as_integer
 
@@ -127,6 +128,174 @@ def project(
     if not np.isfinite(coefficients).all():
         raise ValueError("Non-finite expansion coefficients. Check the scale and source masses.")
     return coefficients
+
+
+def radial_sequence(x: np.ndarray, alpha: float, nmax: int) -> np.ndarray:
+    """Evaluate all Gegenbauer orders together in linear time."""
+    c = np.empty((nmax + 1, len(x)))
+    c[0] = 1
+    if nmax:
+        c[1] = 2 * alpha * x
+    for n in range(2, nmax + 1):
+        c[n] = (2 * (n + alpha - 1) * x * c[n - 1] - (n + 2 * alpha - 2) * c[n - 2]) / n
+    return c
+
+
+def _sampling_covariance(
+    raw: np.ndarray,
+    variance: np.ndarray,
+    cross: np.ndarray,
+    first: np.ndarray,
+    fractions: np.ndarray,
+    draws: np.ndarray,
+    weights: np.ndarray,
+    lmax: int,
+) -> dict[str, np.ndarray]:
+    """Centre the bootstrap draws or finish the fixed-total influence moments."""
+    count = 0
+    if np.count_nonzero(fractions) < 2:
+        variance.fill(0)
+        cross.fill(0)
+    elif len(draws):
+        good = weights > 0
+        count = int(np.count_nonzero(good))
+        if count < 2:
+            raise ValueError("Need at least two positive-mass bootstrap draws.")
+        draws = draws[good] / weights[good, None, None]
+        draws -= draws.mean(axis=0)
+        variance = np.einsum("bnm,bnm->nm", draws, draws) / (count - 1)
+        for l in range(1, lmax + 1):
+            co = slice(l * l + 1, (l + 1) ** 2, 2)
+            si = slice(l * l + 2, (l + 1) ** 2, 2)
+            cross[:, co] = np.einsum("bnm,bnm->nm", draws[:, :, co], draws[:, :, si]) / (count - 1)
+    else:
+        norm2 = np.sum(fractions**2)
+        variance += raw * (norm2 * raw - 2 * first)
+        for l in range(1, lmax + 1):
+            co = slice(l * l + 1, (l + 1) ** 2, 2)
+            si = slice(l * l + 2, (l + 1) ** 2, 2)
+            cross[:, co] += (norm2 * raw[:, co] - first[:, co]) * raw[:, si] - first[:, si] * raw[:, co]
+        variance *= len(fractions) / (len(fractions) - 1)
+        cross *= len(fractions) / (len(fractions) - 1)
+        # Cancellation in nearly constant modes can violate the Cauchy bound by roundoff.
+        np.maximum(variance, 0, out=variance)
+        for l in range(1, lmax + 1):
+            co = slice(l * l + 1, (l + 1) ** 2, 2)
+            si = slice(l * l + 2, (l + 1) ** 2, 2)
+            limit = np.sqrt(variance[:, co]) * np.sqrt(variance[:, si])
+            np.clip(cross[:, co], -limit, limit, out=cross[:, co])
+    if not all(np.isfinite(a).all() for a in (raw, variance, cross)):
+        raise ValueError("Non-finite projection statistics. Check mass and scale.")
+    return {"raw": raw, "variance": variance, "cross": cross, "draw_count": np.array([count])}
+
+
+def project_statistics(
+    points: np.ndarray,
+    mass: np.ndarray,
+    scale: float,
+    nmax: int,
+    lmax: int,
+    basis: str,
+    *,
+    bootstrap: int = 0,
+    seed: int = 0,
+) -> dict[str, np.ndarray]:
+    """Project once and estimate covariance of each real pair at fixed total mass.
+
+    With c=sum(m_i f_i), the influence of row i is m_i(f_i-c/M).
+    Accumulate its outer products via sufficient statistics, without forming
+    an N by number-of-coefficients design. Alternatively use the same Poisson
+    multiplicities for every mode and normalize each draw back to mass M.
+    """
+    orders(nmax, lmax, "none", basis)
+    core = basis == "plummer"
+    raw = np.zeros((nmax + 1, (lmax + 1) ** 2))
+    total = float(mass.sum())
+    fractions = mass / total
+    variance, cross, first = np.zeros_like(raw), np.zeros_like(raw), np.zeros_like(raw)
+    rng = np.random.default_rng(seed)
+    draws = np.zeros((bootstrap, *raw.shape))
+    weights = np.zeros(bootstrap)
+    angular = [_angular_norm(l)[:, None] for l in range(lmax + 1)]
+    norms = np.array([[_inverse_norm(n, l, core) for n in range(nmax + 1)] for l in range(lmax + 1)])
+    for start in range(0, len(points), 8192):
+        block = slice(start, start + 8192)
+        t, u, _ = _coordinates(points[block], scale, core)
+        xi = 1 - 2 * t**2 if core else 1 - 2 * t
+        if bootstrap:
+            counts = rng.poisson(1.0, (len(t), bootstrap)).T.astype(float)
+            weights += np.einsum("bi,i->b", counts, fractions[block])
+        for l, q in enumerate(_solid(u, lmax)):
+            columns = slice(l * l, (l + 1) ** 2)
+            harmonic = np.empty((2 * l + 1, len(t)))
+            harmonic[0] = q[0].real
+            harmonic[1::2] = q[1:].real
+            harmonic[2::2] = q[1:].imag
+            harmonic *= angular[l]
+            radial = radial_sequence(xi, _alpha(l, core), nmax)
+            radial *= mass[block] * t
+            radial *= norms[l, :, None]
+            # These narrow products need no threaded BLAS.
+            raw[:, columns] += np.einsum("ni,mi->nm", radial, harmonic)
+            if bootstrap:
+                # Limit temporary particle contributions to about 8 MiB.
+                chunk = max(1, (1 << 20) // (len(harmonic) * len(t)))
+                for j in range(0, len(radial), chunk):
+                    rows = slice(j, j + chunk)
+                    contribution = radial[rows, None, :] * harmonic[None, :, :]
+                    draws[:, rows, columns] += np.einsum("bi,nmi->bnm", counts, contribution)
+            else:
+                first[:, columns] += np.einsum("ni,mi->nm", radial * fractions[block], harmonic)
+                squared = radial**2
+                variance[:, columns] += np.einsum("ni,mi->nm", squared, harmonic**2)
+                if l:
+                    pairs = harmonic[1::2] * harmonic[2::2]
+                    cross[:, l * l + 1 : (l + 1) ** 2 : 2] += np.einsum("ni,mi->nm", squared, pairs)
+    return _sampling_covariance(raw, variance, cross, first, fractions, draws, weights, lmax)
+
+
+def truncate(
+    projection: dict[str, np.ndarray],
+    nmax: int,
+    lmax: int,
+    symmetry: str,
+    strength: float,
+    protect: tuple[int | tuple[int, int, int], ...],
+) -> tuple[np.ndarray, dict[str, np.ndarray]]:
+    """Restrict to a nested subspace, then shrink each retained real pair together."""
+    stats = {k: projection[k][: nmax + 1, : (lmax + 1) ** 2].copy() for k in ("raw", "variance", "cross")}
+    raw, variance = stats["raw"], stats["variance"]
+    if raw.shape != (nmax + 1, (lmax + 1) ** 2):
+        raise ValueError("Truncation cannot increase either order.")
+    gain = np.zeros_like(raw)
+    protected = np.zeros(raw.shape, dtype=bool)
+    power, noise = np.zeros_like(raw), np.zeros_like(raw)
+    for l in range(lmax + 1):
+        for m in range(l + 1):
+            left = l * l + max(0, 2 * m - 1)
+            stop = l * l + 2 * m + 1
+            if symmetry == "axisymmetric" and m or symmetry == "triaxial" and (l % 2 or m % 2):
+                stop = left
+            elif symmetry == "triaxial" and m:
+                stop -= 1
+                stats["cross"][:, left] = 0
+            for a in stats.values():
+                a[:, stop : l * l + 2 * m + 1] = 0
+            if stop == left:
+                continue
+            cols = slice(left, stop)
+            power[:, cols] = np.sum(raw[:, cols] ** 2, axis=1, keepdims=True)
+            noise[:, cols] = np.sum(variance[:, cols], axis=1, keepdims=True)
+            gain[:, cols] = 1
+            if m in protect:
+                protected[:, cols] = True
+            for mode in protect:
+                if isinstance(mode, tuple) and mode[1:] == (l, m) and mode[0] <= nmax:
+                    protected[mode[0], cols] = True
+    protected[0, 0] = True
+    stats.update(mode_filter(power, noise, strength, protected, gain))
+    stats["draw_count"] = projection["draw_count"].copy()
+    return raw * gain, stats
 
 
 def _weights(coefficients: np.ndarray, l: int) -> tuple[np.ndarray, np.ndarray]:

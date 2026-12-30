@@ -45,6 +45,14 @@ recovers a known truncated density law and measures first apocentres on a
 separate ensemble of eccentric trajectories. See [halo boundaries](../docs/splashback.md)
 for the sampling checks and a branch study workflow.
 
+## Choose and validate a potential
+
+Run `uv run --no-sync python examples/adaptive_potential.py --output .cache/abe-demo`.
+The [example](adaptive_potential.py) compares two spherical bases with an analytic
+reference and replays the selected model before integrating any tracers.
+Use `--particles` and a fresh directory for a softened finite-particle check.
+The [guide](../docs/adaptive_potential.md) explains failed budgets.
+
 ## Separate a velocity change from a change of reference
 
 Run [actions_and_migration.py](actions_and_migration.py) with `uv run --no-sync python examples/actions_and_migration.py`. Compare 31 matched stars after 250 Myr. Four receive an imposed change of azimuthal velocity. Use the [migration guide](../docs/migration.md) to check both endpoint masses and the effect of the changing circular-speed curve.

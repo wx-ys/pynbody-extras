@@ -10,6 +10,8 @@ A guiding radius inverts circular angular momentum on a unique stable branch. Us
 
 Match detached targets by unique integer keys across measured epochs. Retain each endpoint mass and all gap reasons. Work relative to the centre and rest velocity measured at each epoch. Repeat measurements with the same reference model and axis, then the same model with the local pole, then the epoch model and pole. Differences between these counterfactuals depend on their order. Report the signed changes and the residual about the guiding radius. Neither a change of action nor proximity to a commensurability establishes a mechanism.
 
+For [adaptive fields](0089-adaptive-expansion.md), keep the original budget and sample bounds separate from solver validity. An orbit can converge in a poorly fitted field. Check target positions, complete guiding circles, equal-energy circles and turning envelopes separately. Projecting coefficients generally changes the field. Carry the original decision as source information only. The projected field needs an independent accuracy assessment.
+
 ## Consequences
 
 The local separation error can dominate quadrature error, especially near a change of orbital topology. A time series may fail to constrain Fourier modes even with tiny energy errors. A displaced centre or missing predecessor can dominate an apparent migration. Keep input provenance and usable denominators visible. Review numerical limits, angle conventions, reference selection and cohort weights before integration. No new graph node, backend, loader, global particle field or storage protocol is required.

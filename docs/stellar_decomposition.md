@@ -16,6 +16,22 @@ disk = parts.select(sim, "cold_disk")
 
 Use `viz.stellar_overview(parts)` for the [component comparison](stellar_maps.md). It combines the three orbital planes, fitted covariances when available, face-on and edge-on density, and line-of-sight velocity. `viz.stellar_maps` also accepts `f` directly for total maps.
 
+With an [adaptive field](adaptive_potential.md), inspect `f.potential_quality`
+alongside `f.valid`. Equal-energy matching can succeed outside the tested
+envelope even when the measured star lies inside. For a conservative screen
+use the two coverage masks independently of the validity definition.
+
+```python
+inside = f.in_sample_bounds & f.circle_in_sample_bounds
+eligible = f.valid & inside & f.potential_quality["passed"]
+```
+
+The second mask tests the entire matched circle, including extrema of a
+tilted plane, and is false for missing circles. This checks the envelope
+of the validation positions when supplied. It cannot verify local
+accuracy or every knot of the interpolated energy curve. Inspect the
+[analytic controls](adaptive_validation.md) before setting a tolerance.
+
 ## Build a reproducible measurement
 
 - Give `sim` all gravitational sources in one galaxy, including gas and dark matter when present. Use `selection` for a Boolean vector or filter on **all active rows**, and `aperture` for an inclusive three-dimensional cut on the stars. A calculator-level filter changes the source mass too. Never fit the field on a star-only subview. The default rejects that case and a view that drops an entire gas or dark matter family present in the ancestor. No code can infer an omitted outer halo or the completeness of a cutout.
