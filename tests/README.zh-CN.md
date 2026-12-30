@@ -12,6 +12,7 @@
 | 计算节点或配方 | [计算图契约](test_calculate_contract.py)、[签名回放](test_signature_roundtrip.py)、[变换作用域](test_pipeline_branch_scopes.py) |
 | 剖面或网格测量 | [测量组合](test_composable_measurements.py)、[单位](test_bin_scientific_units.py)、[归档值](test_saved_bins.py) |
 | 物理量 | [惯量](test_inertia.py)、[径向流率](test_radial_mass_flux.py)、[星系样本](test_galaxy_populations.py) |
+| 检出和不确定性 | [校准和重拟合](test_photometry_calibration.py)、[协方差](test_photometry_covariance.py)、[投影导数](test_photometry_derivatives.py)、[存储与重放](test_photometry_workflow.py) |
 | 二维光度分解 | [轮廓](test_photometry_profiles.py)、[像素](test_photometry_render.py)、[拟合](test_photometry_fit.py)、[边界](test_photometry_contracts.py)、[恢复](test_photometry_recovery.py)、[重放](test_photometry_workflow.py) |
 | 作用量与恒星迁移 | [参考势](test_action_reference.py)、[角变量](test_action_angles.py)、[拟合](test_action_fit.py)、[焦距](test_focal_scan.py)、[导引半径](test_guiding_centre.py)、[演化](test_radial_migration.py)、[受力检验](test_action_quality.py)、[重放](test_action_workflow.py) |
 | 自适应引力势 | [选模](test_adaptive_potential.py)、[解析检验](test_adaptive_science.py)、[球谐](test_expansion_statistics.py)与[网格](test_cylindrical_statistics.py)统计、[轨道](test_orbit_fidelity.py)及[重放](test_adaptive_workflow.py) |

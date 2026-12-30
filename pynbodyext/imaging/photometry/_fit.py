@@ -33,6 +33,8 @@ def fit(
     psf_oversample: int | Mapping[str, int] = 1,
     mask: Any = None,
     variance: Any = None,
+    covariance: Any = None,
+    noise_power: Any = None,
     background: Any = 0.0,
     aperture: Any = None,
     softening: Any = None,
@@ -55,7 +57,7 @@ def fit(
     image : ImageData or mapping
         Image, MultibandImage or named images in a common detector frame.
         For named images, supply common settings or one per band for psf,
-        mask, variance, background, aperture and softening.
+        mask, variance, covariance, noise_power, background, aperture and softening.
     model : str or mapping, optional
         A profile, disk, bulge+disk, bulge+disk+bar, or named component
         specifications. Supplied numeric values initialize the fit.
@@ -63,7 +65,7 @@ def fit(
         Auto recognizes physical mass units and otherwise assumes light.
         Use mass for unlabelled mass maps. Mass excludes Poisson statistics.
     objective : str or callable, optional
-        Auto chooses linear least squares or Gaussian with variance.
+        Auto chooses Gaussian for a known noise metric and linear otherwise.
         Use poisson for raw counts, asinh for a softened dynamic range,
         or a direct callable returning residuals from model and data vectors.
     surface_brightness : bool, optional
@@ -78,6 +80,13 @@ def fit(
         True includes the pixel. Nonfinite pixels are excluded independently.
     variance : scalar or map, optional
         Positive independent variance in squared data units.
+    covariance : array or mapping, optional
+        Fixed Gaussian covariance on the full flattened image in row-major
+        order. The Cholesky factor uses only the valid submatrix.
+    noise_power : array or mapping, optional
+        Fixed stationary covariance eigenvalues on the full unshifted FFT
+        grid with periodic boundaries. Use one of variance, covariance and
+        noise_power, in squared data units. Bands are independent.
     background : scalar or map, optional
         Known additive background in input units, included in the model.
     aperture : array, optional
@@ -100,7 +109,8 @@ def fit(
         Trial count, random seed and nonlinear evaluation limit per trial.
     backend : str or callable, optional
         Auto uses projected least squares for linear or Gaussian residuals
-        and joint optimization otherwise. A direct solver accepts a residual
+        and joint optimization otherwise. ``projected_jacobian`` adds a
+        semi-analytic derivative for projected fits. A direct solver accepts a residual
         function, scaled initial vector, bounds and max_nfev.
     profiles : mapping, optional
         Additional radial Profile definitions for direct use.
@@ -134,6 +144,8 @@ def fit(
         psf=psf,
         psf_oversample=psf_oversample,
         variance=variance,
+        covariance=covariance,
+        noise_power=noise_power,
         background=background,
         aperture=aperture,
         surface_brightness=surface_brightness,
@@ -146,6 +158,6 @@ def fit(
     parts, limits = components(model, bands[0].grid, convert, profiles, guess)
     shared = isinstance(model, str) if shared_center is None else shared_center
     parameters = Parameters.create(parts, limits | sky_specs, bands, guess, shared, ties, fixed, bounds, convert)
-    problem = Problem(bands, parts, parameters)
+    problem = Problem(bands, parts, parameters, accelerated=backend == "projected_jacobian")
     solution = solve(problem, starts, seed, max_nfev, backend, model == "bulge+disk+bar")
     return measure(problem, solution, kind)

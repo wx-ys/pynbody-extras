@@ -22,7 +22,7 @@ ID in history to recover an earlier checkout.
 | Typed bin measurements and postprocessing | [Bin extensions](../../pynbodyext/calculate/bins/AGENTS.md), [migration tests](../../tests/test_bin_property_migration.py) | [Measurement types](../adr/0033-bin-measurements-and-posts.md), [weighted queries](../adr/0054-weighted-query-contract.md) |
 | Halo boundaries | [Profile and particle measurements](../splashback.md), [orbit controls](../../tests/test_splashback_orbits.py) | [ADR-076](../adr/0076-halo-boundaries.md) |
 | Actions and stellar transport | [Canonical coordinates](../actions.md), [migration budgets](../migration.md), [replay](../../tests/test_action_workflow.py) | [ADR-090](../adr/0090-actions-and-migration.md) |
-| Projected structure | [Models and measurements](../photometric_decomposition.md), [replay](../../tests/test_photometry_workflow.py) | [ADR-084](../adr/0084-photometric-decomposition.md) |
+| Projected structure | [Models and measurements](../photometric_decomposition.md), [replay](../../tests/test_photometry_workflow.py) | [ADR-084](../adr/0084-photometric-decomposition.md), [ADR-091](../adr/0091-photometric-calibration.md) |
 | Orbit superposition | [Frames and assumptions](../schwarzschild.md), [analytic controls](../../tests/test_schwarzschild_science.py) | [ADR-085](../adr/0085-orbit-superposition.md) |
 | Stellar membership and identity | [Methods and budgets](../stellar_decomposition.md), [workflow](../../tests/test_stellar_workflow.py) | [ADR-082](../adr/0082-stellar-decomposition.md) |
 | Stellar component maps | [Projection and phase planes](../stellar_maps.md), [tests](../../tests/test_stellar_maps.py) | [ADR-083](../adr/0083-stellar-maps.md) |

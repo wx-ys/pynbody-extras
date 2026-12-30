@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from copy import deepcopy
-from dataclasses import KW_ONLY, dataclass, fields
+from dataclasses import KW_ONLY, dataclass, field, fields
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -13,7 +13,7 @@ from pynbodyext.util._integers import check_integer
 if TYPE_CHECKING:
     from pynbodyext.imaging.photometry import PhotometricFit
 
-_FIELDS = ("psf", "mask", "variance", "background", "aperture")
+_FIELDS = ("psf", "mask", "variance", "covariance", "noise_power", "background", "aperture")
 _TAG = "photometry_field_v1"
 
 
@@ -55,6 +55,8 @@ class PhotometrySettings:
     psf_oversample: int | dict[str, int] = 1
     mask: Any = None
     variance: Any = None
+    covariance: Any = field(default=None, metadata={"post_omit_default": True})
+    noise_power: Any = field(default=None, metadata={"post_omit_default": True})
     background: Any = 0.0
     aperture: Any = None
     softening: Any = None
@@ -85,10 +87,14 @@ class PhotometrySettings:
         for key in _FIELDS:
             object.__setattr__(self, key, _field(getattr(self, key), restore=False))
 
+    def _arguments(self, *, restore: bool) -> dict[str, Any]:
+        settings = {f.name: getattr(self, f.name) for f in fields(PhotometrySettings)}
+        if restore:
+            for key in _FIELDS:
+                settings[key] = _field(settings[key], restore=True)
+        return settings
+
     def _measure(self, value: Any) -> PhotometricFit:
         from pynbodyext.imaging.photometry import fit
 
-        settings = {f.name: getattr(self, f.name) for f in fields(self)}
-        for key in _FIELDS:
-            settings[key] = _field(settings[key], restore=True)
-        return fit(value, **settings)
+        return fit(value, **self._arguments(restore=True))

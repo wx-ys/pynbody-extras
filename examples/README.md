@@ -360,3 +360,9 @@ Run `uv run --no-sync python examples/photometric_decomposition.py`.
 The [example](photometric_decomposition.py) predicts two detector responses,
 draws paired noise realizations, compares disk and bulge-plus-disk fits and
 checks aperture fractions. See the [guide](../docs/photometric_decomposition.md).
+
+Run `uv run --no-sync python examples/photometric_calibration.py` for
+[a two-angle bar search](photometric_calibration.py) with held-out
+controls, a masked Gaussian field and conditional bootstrap intervals.
+Add `--figure calibration.png` to draw the residuals and detection threshold.
+See [calibration](../docs/photometric_calibration.md).
