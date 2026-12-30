@@ -1,6 +1,6 @@
-# ADR-085 · Fixed sources and gravitational boundary conditions
+# ADR-088 · Fixed sources and gravitational boundary conditions
 
-[简体中文](0085-gravity-solvers.zh-CN.md) · FEAT-0098 · Proposed for human review
+[简体中文](0088-gravity-solvers.zh-CN.md) · FEAT-0098 · Proposed for human review
 
 ## Decision
 

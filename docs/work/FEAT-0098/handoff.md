@@ -537,3 +537,26 @@
 - Env: Windows, Python 3.11, NumPy 2.3.5 and SciPy 1.16.3. Synthetic data.
   Separate private isolated validation passed the physical unit and
   bounded-force checks. No simulation material in the repository.
+
+## 2026-12-30 — Codex, translation and receiver geometry
+
+- State: in-progress
+- Done: moved the proposed decision to ADR-088 after an independently
+  published proposal used its original number. The feature ID is unchanged.
+  Separate a periodic translation at fixed receivers from regrouping
+  targets in the dual walk. Test singleton reuse under reordering.
+- Next: time the receiver hierarchy on sparse external probes, then
+  finish the integration checks.
+- Commands: 38 FMM and package guide tests passed. The base-aware document
+  check passed. The test for an archived work item also passed unchanged
+  on rerun outside the Windows sandbox.
+- Failing test: the first component check changed batch size at the same
+  time as translating a subset. Keeping target geometry fixed recovered
+  the translated forces within roundoff. Compare changed geometries against
+  Ewald and check tide convergence separately. A local Git clone test in
+  the fast suite hit a sandbox MSYS permission failure. Preserve its log
+  and repeat the suite in a regular worktree process.
+- Blockers: human review of ADR-088 pending.
+- Files: paired decision, solver guide, maintenance and work item, FMM tests.
+- Env: Windows, Python 3.11, synthetic regression data. A separate local
+  component experiment verified shard counts before selecting sources.

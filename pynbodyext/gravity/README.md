@@ -144,7 +144,12 @@ polynomials. Its force and tides have at most degrees $p-1$ and $p-2$.
 A nonempty unblocked all-source evaluation uses symmetric opening in both
 directions. This preserves net linear momentum up to roundoff in the
 isolated case. Arbitrary targets and blocked self queries build a receiver
-tree per batch and have no such guarantee. Check `symmetric_walk`,
+tree per batch and have no such guarantee. Changing the batch, or adding
+other probes, can move the local expansion centres. This changes the
+truncation error at finite `theta`. Keep the same targets together when
+testing translations. To make each probe independent of the other receivers
+set `block_size=1` for external queries, at extra call cost. Check tidal
+errors separately as second derivatives lose two orders. Check `symmetric_walk`,
 `p2p`, `m2l`, `l2l` and `l2p`. A one-sided walk reports `m2p` when used.
 
 For isolated `fmm`, positive `rtol` or `atol` adds an acceptance test to
@@ -218,5 +223,5 @@ Compare probes with direct or Ewald at matched boundaries and softening.
 Inspect tails, absolute errors near cancellation, finite differences
 and net force for the applicable query. Recheck after changing source
 concentration or the number of targets. See [benchmarks](../../benchmarks/gravity.md),
-[reasons and references](../../docs/adr/0085-gravity-solvers.md),
+[reasons and references](../../docs/adr/0088-gravity-solvers.md),
 [overlapping groups](../../docs/torque.md) and [physical fields for orbits](../../docs/orbits.md).

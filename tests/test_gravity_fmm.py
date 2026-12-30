@@ -270,3 +270,40 @@ def test_optimistic_opening_at_force_cancellation_triggers_certified_repeat():
     assert result.diagnostics["m2l"] > 0
     assert result.diagnostics["max_acceleration_bound"] == 0.0
     assert np.linalg.norm(result.acceleration) < 1e-13
+
+
+@pytest.mark.parametrize(("method", "reference"), [("fmm_ewald", "ewald"), ("fmmpm", "p3m")])
+def test_periodic_translation_keeps_the_same_receivers_and_batching_converges(method, reference):
+    # Integer translations of dyadic positions do not lose any bits.
+    # Changing the batch at the same time would change the receiver tree.
+    rng = np.random.default_rng(375)
+    q = rng.random((80, 3))
+    q[:32] = rng.normal([0.04, 0.36, 0.53], 0.02, (32, 3))
+    q = np.rint(q * 2**18) / 2**18
+    offsets = rng.integers(-3, 4, q.shape)
+    g = _cloud(1280)
+    options = {"box_size": 1.0, "threads": 2}
+    if reference == "p3m":
+        options.update(mesh=32, assignment="pcs")
+    field = g.prepare(method, theta=0.32, multipole_order=5, **options)
+    result = field.evaluate(q, quantities=ALL)
+    moved = field.evaluate(q + offsets, quantities=ALL)
+    assert result.diagnostics["m2l"] > 0
+    assert result.diagnostics["m2l"] == moved.diagnostics["m2l"]
+    for k in ALL:
+        np.testing.assert_allclose(getattr(result, k), getattr(moved, k), rtol=5e-13, atol=5e-11)
+
+    # Regrouping the same targets can change local centres. Compare
+    # each partition to the matched particle law at the same split.
+    ref = g.solve(q, method=reference, quantities=ALL, **options)
+    changed = g.solve(q, method=method, theta=0.32, multipole_order=5, block_size=17, quantities=ALL, **options)
+    for v in result, changed:
+        np.testing.assert_array_less(_relative(v, ref), [0.0001, 0.001, 0.005])
+
+    # Singleton receivers keep each expansion centre fixed even when
+    # the position occurs in a longer list in a different place.
+    single = g.prepare(method, theta=0.32, multipole_order=5, block_size=1, **options)
+    a = single.evaluate(q[:6], quantities=ALL)
+    b = single.evaluate(q[[2, 4, 0]], quantities=ALL)
+    for k in ALL:
+        np.testing.assert_array_equal(getattr(a, k)[[2, 4, 0]], getattr(b, k))

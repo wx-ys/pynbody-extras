@@ -62,7 +62,9 @@ and a change to the default boundary or physical definition of binding.
   Check the transition, zero mode, memory budget and paired force symmetry.
 - [ ] Implement isolated dual-tree FMM including genuine local expansions.
   Check mutual forces, adaptive acceptance and accuracy vs cost. Explore
-  FMM with a mesh and with periodic sums without a mesh.
+  FMM with a mesh and with periodic sums without a mesh. Test periodic
+  translations at fixed receiver geometry. Assess changes of target
+  batching against the reference and document a fixed-centre option.
 - [ ] Integrate torque, binding, rotation curves, fixed fields and orbits.
   Test recipe identity, optional extension loading, examples and both
   language guides. Record a native decision for human review.
@@ -72,7 +74,7 @@ and a change to the default boundary or physical definition of binding.
 
 ## Design notes
 
-Follow [ADR-085](../../adr/0085-gravity-solvers.md). Retain the existing
+Follow [ADR-088](../../adr/0088-gravity-solvers.md). Retain the existing
 array and tree owners. Stage reference, mesh, split and multipole work in
 separate testable commits. Prefer a documented limit over a false guarantee.
 

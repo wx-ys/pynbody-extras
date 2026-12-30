@@ -2,7 +2,7 @@
 
 [English](AGENTS.md) · [上层约定](../AGENTS.zh-CN.md) · [用法](README.zh-CN.md)
 
-- 先看[求解契约](README.zh-CN.md)与 [ADR-085](../../docs/adr/0085-gravity-solvers.zh-CN.md)。
+- 先看[求解契约](README.zh-CN.md)与 [ADR-088](../../docs/adr/0088-gravity-solvers.zh-CN.md)。
   新方法在[方法列表](../kernels/gravity_options.py)和[固定场分发器](_solver.py)注册。
   按势、加速度、加速度雅可比矩阵的顺序返回，分块诊断应累积。只排除匹配行的中心项，
   保留有限镜像贡献。不能从目录猜测周期边界。

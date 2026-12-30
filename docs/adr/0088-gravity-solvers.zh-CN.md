@@ -1,6 +1,6 @@
-# ADR-085 · 固定源引力场和边界条件
+# ADR-088 · 固定源引力场和边界条件
 
-[English](0085-gravity-solvers.md) · FEAT-0098 · 提请人工评审
+[English](0088-gravity-solvers.md) · FEAT-0098 · 提请人工评审
 
 ## 决策
 
