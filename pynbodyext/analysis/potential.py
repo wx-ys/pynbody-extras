@@ -243,6 +243,8 @@ class PotentialModel(Measurement):
         Project even multipoles analytically. A cylindrical grid must already
         be aligned and have mirrored height knots. An oblate analytic potential
         must also be aligned. Averaging discards torques about the chosen axis.
+        A fit decision belongs to the original field. Validate it before
+        projection and leave it off the returned potential.
 
         Examples
         --------
@@ -252,12 +254,14 @@ class PotentialModel(Measurement):
         >>> assert average.acceleration([1, 0, 0])[1] == 0
         """
         self._field()
+        if "quality" in self:
+            self.check_quality()
         pole = alignment_basis(axis)[0]
         components = deepcopy(self.components)
         for part in components:
             if part["kind"] == "scf":
                 part["coefficients"] = _scf.zonal_average(part["coefficients"], pole)
-                part["symmetry"] = "axisymmetric"
+                part["symmetry"] = "axisymmetric_even"
                 continue
             if part["kind"] == "isochrone" and part["vertical_scale"] == part["scale_radius"]:
                 continue
@@ -591,9 +595,9 @@ def fit_potential(
         Inclusive radial order from 0 to 64.
     lmax : int, default 4
         Inclusive spherical harmonic degree from 0 to 16.
-    symmetry : {"none", "axisymmetric", "triaxial"}, default "none"
-        Retain all modes, only m=0 about z, or only modes invariant under
-        reflection across each coordinate plane.
+    symmetry : {"none", "axisymmetric", "axisymmetric_even", "triaxial"}, default "none"
+        Retain all modes, only m=0 about z, only m=0 of even degree, or
+        only modes invariant under reflection across each coordinate plane.
 
     Returns
     -------

@@ -103,6 +103,46 @@ $$
 * [Wright 与 Binney（2026）](https://arxiv.org/abs/2512.06519)指出，由壳轨道估计的焦距可能错置高偏心率轨道的内部势垒。这里 `barrier` 扣除方位项，检查内侧径向切线，在一般势中还检查采样到的局部极小值。以各项绝对值之和归一化。若近似解同时有低角动量与 `near_transition`（$|\mathrm{barrier}|<0.05$），则拒绝估计。这是局部警告，未通过截面构建全局临界作用量曲面。
 * `near_resonance` 检查总阶不超过六的互素整数组合，条件为 $|m\Omega_R+n\Omega_z|/(|m\Omega_R|+|n\Omega_z|)\le0.01$。应单独检查缺失频率。判断捕获前应观察多个周期中的候选角组合。若持续天平动，需采用 [Binney（2016）](https://arxiv.org/abs/1608.01633)等共振方法。
 
+### 单独检查势的精度
+
+数值积分误差很小时，受力拟合仍可能很差。这个[光滑球模型](../examples/adaptive_potential.py)有独立的解析力和留出验证点，拟合的单极势还可用作轨道拟合所需的可积辅助势。
+
+```python
+from examples.adaptive_potential import recipe, sources
+from pynbodyext.calculate import calculator_from_signature
+
+field_plan = recipe(particles=False)
+fit = field_plan(sources())
+xyz = [[2, 0, 0], [9, 0, 1]]
+vel = [[5, 86, 4], [16, -61, 32]]
+acts = p.orbital_actions(fit, xyz, vel)
+circles = p.guiding_centre(fit, xyz, vel)
+passed = acts.potential_quality["passed"]
+use = passed & acts.valid & acts.in_sample_bounds & acts.turning_in_sample_bounds
+use &= circles.valid & circles.guiding_in_sample_bounds
+print(use, circles.circle_in_sample_bounds, circles.local_circle_in_sample_bounds)
+
+track = p.OrbitIntegration(xyz, vel, dt=1, steps=512, source=field_plan)
+plan_fit = p.FitOrbitActions(source=track, toy=fit)
+saved = plan_fit.to_signature(inline_array_bytes=1_000_000)
+restored = calculator_from_signature(saved)
+assert restored.to_signature().same_identity(plan_fit.to_signature())
+```
+
+两行作用量和导引半径的数值结果都有效。第二条轨道的估计活动范围超过验证包络，所以 `use` 只选第一行。通过 `potential_quality` 检查受力判定和 `fit_settings_id`。以下几何条件均在拟合时的原坐标系内检验。
+
+| 逐行标志 | 须落在采样半径和高度界限内的对象 |
+| --- | --- |
+| `in_sample_bounds` | 当前点，轨道积分结果则要求覆盖全部已保存位置 |
+| `guiding_in_sample_bounds` | 导引半径对应的完整圆环 |
+| `circle_in_sample_bounds` | 相同能量对应的完整圆环 |
+| `local_circle_in_sample_bounds` | 当前柱半径对应的完整圆环 |
+| `turning_in_sample_bounds` | 有效轨道的估计转向范围在空间中的保守包络 |
+
+球对称势使用轨道在原坐标系中的倾角。长旋转椭球坐标下，先把纬度转成高度再比较。若各个极值在实际轨道上无法同时达到，这项保守筛选可能排除本可用的轨道。通过筛选也无法验证包络内的每个位置或给出作用量的误差上界。[自适应拟合](adaptive_potential.zh-CN.md)可在显式展开候选中设置 `symmetry="axisymmetric_even"`，直接检验关于赤道对称的轴对称势。普通 `"axisymmetric"` 会保留奇数阶项。如果在拟合后再投影，`symmetrize=True` 只保留 `source_potential_quality` 和 `source_in_sample_bounds`。普通固定势和独立旋转曲线没有拟合判定。
+
+对积分轨道做生成函数拟合或焦距扫描时，保留输入轨迹的判定和覆盖掩码。`toy_potential_quality` 和 `toy_in_sample_bounds` 记录自适应辅助势的检验。`scan_potential_quality` 和 `scan_in_sample_bounds` 记录扫描用势在降采样前全部已保存位置上的检验。辅助势带有较大的实测数组时，可能超过简短配方的内嵌上限。对于可信配方，使用足以容纳最大数组的 `inline_array_bytes`，在同一设置下比较签名。
+
 ## 通过静态势中的轨道独立检查
 
 ```python

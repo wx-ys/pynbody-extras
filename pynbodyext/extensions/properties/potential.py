@@ -37,8 +37,9 @@ class PotentialExpansion(PropertyBase[PotentialModel]):
         Maximum radial order, inclusive, from 0 to 64.
     lmax : int, default 4
         Maximum spherical harmonic degree, inclusive, from 0 to 16.
-    symmetry : {"none", "axisymmetric", "triaxial"}, default "none"
-        Keep all modes, only m=0, or only modes even in each coordinate.
+    symmetry : {"none", "axisymmetric", "axisymmetric_even", "triaxial"}, default "none"
+        Keep all modes, only m=0, only m=0 with even degree, or only modes
+        even in each coordinate.
 
     Returns
     -------

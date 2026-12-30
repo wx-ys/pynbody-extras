@@ -21,6 +21,7 @@
     "tests/test_action_reference.py",
     "tests/test_action_angles.py",
     "tests/test_action_fit.py",
+    "tests/test_action_quality.py",
     "tests/test_focal_scan.py",
     "tests/test_guiding_centre.py",
     "tests/test_radial_migration.py",

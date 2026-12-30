@@ -75,6 +75,33 @@ np.testing.assert_allclose(split.covariance.sum(), split.total_std**2)
 
 Use **all** entries of either matrix, including both off-diagonal halves. The calculation uses one intersection of valid stars and one set of weights. `step.budget()` reports moments on the support of each coordinate separately, with `joint` counting their intersection. Its default weights are `mass_before`. Choose `mass_after` or `count` for other questions. The effective sample size is $(\sum w)^2/\sum w^2$. Empty or zero-weight moments are NaN. Check `action_reason`, `guiding_reason`, `near_transition`, `low_momentum` and `near_resonance` on each measured view before adding cuts. Failed actions do not remove valid angular momenta.
 
+### Require force evidence at both endpoints
+
+For an adaptive reference, compare the unfiltered result with a cohort meeting both force decisions. Here the same two stars are observed in reverse order with different chart origins. Both have a guiding radius. Only ID 7 also passes the action excursion check.
+
+```python
+from examples.adaptive_potential import recipe, sources
+from examples.actions_and_migration import observe
+
+field = recipe(particles=False)(sources())
+keys = np.array([7, 8])
+q = np.array([[2, 0, 0], [9, 0, 1]])
+u = np.array([[5, 86, 4], [16, -61, 32]])
+early = observe(field, keys, q, u, [1, 0, 0], [0, 1, 0])
+late = observe(field, keys[::-1], q[::-1], u[::-1], [2, 0, 0], [0, 2, 0])
+pair = p.radial_migration(
+    {1: early, 2: late}, times_gyr={1: 4, 2: 4.25}, edges=[0, 4, 12]
+).compare(1, 2)
+keep = pair.field_support("guiding_radius") & pair.field_support("jr")
+screened = pair.matrix(ids=pair.shared_ids[keep])
+print(pair.shared_ids[keep], screened.matched.mass_before)
+assert screened.matched.count == 1 and pair.matrix().matched.count == 2
+```
+
+`field_support(name, reference)` returns a Boolean mask in `shared_ids` order. Both endpoints must have a finite value, a passed fit and coverage of the point and its guiding circle (`guiding_radius`, `offset`) or estimated excursion (`jr`, `jz`). For `axis_effect` or `potential_effect` it intersects both comparisons. Apply `continuous` separately if required. Neither radius nor signed angular momentum needs a force model. Keep the unfiltered counts and both endpoint masses to quantify the effect of screening.
+
+Inspect `fixed`, `tilted` and `epoch` separately. Each fitted view records its `source_to_aligned` rotation. A change of the vertical direction removes the original height bounds from the aligned model. The measured view checks the original chart. A projection after fitting retains only the original source decision and point coverage. Projected or unassessed fields give an all-false evidence mask. Use an [even axial fit](actions.md) with `symmetrize=False` to test the field actually used. Never interpret a change in coverage as a change in the same stars.
+
 ## Account for selection, mass and birth radius
 
 `step.matrix("guiding_radius")` and `step.matrix("radius")` have early rows and late columns. Bins include the left edge and the very last right edge. Each table retains `count`, `mass_before` and `mass_after`. `probability()` conditions on **matched, valid, in-range** destinations. Empty rows are NaN. Add `outside` and `invalid` to the in-range totals to recover `matched`. Compare unmatched IDs separately.

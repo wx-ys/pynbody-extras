@@ -75,6 +75,33 @@ np.testing.assert_allclose(split.covariance.sum(), split.total_std**2)
 
 求和时要包括两个非对角三角区在内的**所有**元素。这里对有效恒星求交，使用相同权重。`step.budget()` 按每个坐标自己的有效样本计算矩，`joint` 给出交集计数。默认权重为 `mass_before`，也可选 `mass_after` 或 `count`。有效样本量为 $(\sum w)^2/\sum w^2$。空组或权重总和为零时矩为 NaN。进一步筛选前，请逐一查看各视图的 `action_reason`、`guiding_reason`、`near_transition`、`low_momentum` 和 `near_resonance`。作用量计算失败时，有效角动量仍保留。
 
+### 要求两端都有受力检验依据
+
+使用自适应参考势时，可把原始结果与两端都通过受力检验的子样本对照。以下两颗星在第二次测量时顺序颠倒，位置和速度原点均有改变。两者都能求出导引半径，只有 ID 7 还能通过作用量的轨道活动范围检查。
+
+```python
+from examples.adaptive_potential import recipe, sources
+from examples.actions_and_migration import observe
+
+field = recipe(particles=False)(sources())
+keys = np.array([7, 8])
+q = np.array([[2, 0, 0], [9, 0, 1]])
+u = np.array([[5, 86, 4], [16, -61, 32]])
+early = observe(field, keys, q, u, [1, 0, 0], [0, 1, 0])
+late = observe(field, keys[::-1], q[::-1], u[::-1], [2, 0, 0], [0, 2, 0])
+pair = p.radial_migration(
+    {1: early, 2: late}, times_gyr={1: 4, 2: 4.25}, edges=[0, 4, 12]
+).compare(1, 2)
+keep = pair.field_support("guiding_radius") & pair.field_support("jr")
+screened = pair.matrix(ids=pair.shared_ids[keep])
+print(pair.shared_ids[keep], screened.matched.mass_before)
+assert screened.matched.count == 1 and pair.matrix().matched.count == 2
+```
+
+`field_support(name, reference)` 按 `shared_ids` 顺序返回布尔掩码。两端都须有有限的测量值、通过拟合检验，且覆盖当前点与导引圆（`guiding_radius`、`offset`）或估计的活动范围（`jr`、`jz`）。`axis_effect` 和 `potential_effect` 还要求两种比较同时满足这些条件。如需中途每次观测都可见，再叠加 `continuous`。实际半径与带符号角动量无需引力模型。保留筛选前的计数和两端质量，用来衡量筛选影响。
+
+分别检查 `fixed`、`tilted` 和 `epoch`。各拟合参考视图记录 `source_to_aligned` 旋转矩阵。改变垂直方向时，对齐后的模型不再携带原高度界限，测量视图仍在原坐标系检验。拟合后另做投影只保留原势的判定和当前点覆盖。投影势或未检验的势在这项筛选中全为假。可在拟合时施加[轴对称和赤道反射对称](actions.zh-CN.md)，再用 `symmetrize=False`，直接检验轨道所用的势。解释不同筛选下的变化时，核对前后样本是否仍为同一批恒星。
+
 ## 核算样本选择、质量和出生半径
 
 `step.matrix("guiding_radius")` 和 `step.matrix("radius")` 的行是早期分箱，列是晚期分箱。分箱含左边界，最后一箱还含右边界。每张表都保留 `count`、`mass_before` 和 `mass_after`。`probability()` 只在**已匹配、有效且位于范围内**的目标上归一化。空行保留 NaN。范围内的总和加上 `outside` 与 `invalid` 应还原 `matched`。未匹配的 ID 另行核算。

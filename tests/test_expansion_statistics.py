@@ -23,7 +23,7 @@ def test_linear_recurrence_has_the_legacy_scale(alpha):
 
 
 @pytest.mark.parametrize("basis", ["hernquist", "plummer"])
-@pytest.mark.parametrize("symmetry", ["none", "axisymmetric", "triaxial"])
+@pytest.mark.parametrize("symmetry", ["none", "axisymmetric", "axisymmetric_even", "triaxial"])
 def test_reuse_matches_independent_legacy_projection_and_gradient(basis, symmetry):
     x, mass = sources(8301)
     x[0] = 0
@@ -40,6 +40,24 @@ def test_reuse_matches_independent_legacy_projection_and_gradient(basis, symmetr
             *[_scf.scf_field(c, 1.7, 1, "numpy", basis)(x[:20]) for c in (fit, expected)], strict=True
         ):
             np.testing.assert_allclose(actual, ref, rtol=2e-11, atol=1e-9)
+
+
+@pytest.mark.parametrize("basis", ["hernquist", "plummer"])
+@pytest.mark.parametrize("bootstrap", [0, 5])
+def test_restricted_zonal_statistics_match_full_candidate_group(basis, bootstrap):
+    x, mass = sources(8250)
+    x[1, :2] = x[0] = 0
+    args = x, mass, 1.7, 9, 7, basis
+    opts = {"bootstrap": bootstrap, "seed": 33}
+    raw = _scf.project_statistics(*args, **opts)
+    fast = _scf.project_statistics(*args, **opts, even_zonal=True)
+    for n, degree in [(0, 0), (2, 3), (5, 4), (9, 7)]:
+        settings = n, degree, "axisymmetric_even", 1.5, ((3, 2, 0),)
+        a, left = _scf.truncate(raw, *settings)
+        b, right = _scf.truncate(fast, *settings)
+        np.testing.assert_allclose(a, b, rtol=3e-12, atol=3e-12)
+        for name in left:
+            np.testing.assert_allclose(left[name], right[name], rtol=3e-12, atol=3e-12)
 
 
 @pytest.mark.parametrize("basis", ["hernquist", "plummer"])

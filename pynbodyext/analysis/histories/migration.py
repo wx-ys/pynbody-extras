@@ -39,6 +39,9 @@ class RadialMigration(Measurement):
         and three sets of measurements. Missing observations are None.
     reference, reference_axis : PotentialModel, ndarray
         Fixed model in its aligned coordinates and its pole in common axes.
+        A changed z direction or projection removes native fit metadata from
+        the aligned model. Inspect each epoch's measurements for the original
+        decision, sample coverage and source_to_aligned rotation.
     intervals : tuple
         Adjacent comparisons, with None across a gap. Derived on access from
         measured arrays without rereading particles or re-evaluating fields.
@@ -262,10 +265,10 @@ class RadialMigration(Measurement):
 
 def _reference(
     samples: dict[int, Measurement], reference: int | PotentialModel | None, axis: Any, average: bool
-) -> tuple[PotentialModel, np.ndarray, int | None]:
+) -> tuple[frames.ReferenceField, np.ndarray, int | None]:
     if isinstance(reference, PotentialModel):
         pole = basis((0, 0, 1) if axis is None else axis)
-        return frames.aligned_model(reference, pole[2], average), pole, None
+        return frames.aligned_model(reference, pole[2], average, pole), pole, None
     if axis is not None:
         raise ValueError("reference_axis applies only to an explicit reference potential.")
     if reference is None:
@@ -275,11 +278,10 @@ def _reference(
     selected = samples[int(reference)]
     if not np.isfinite(selected["axis"]).all():
         raise ValueError("The reference snapshot has no directed pole. Choose a different reference.")
-    return (
-        frames.aligned_model(selected["model"], selected["local_axis"], average),
-        basis(selected["axis"]),
-        int(reference),
-    )
+    common = basis(selected["axis"])
+    rotation = common @ selected["orientation"]
+    fixed = frames.aligned_model(selected["model"], selected["local_axis"], average, rotation)
+    return fixed, common, int(reference)
 
 
 def _inputs(
@@ -458,7 +460,7 @@ def radial_migration(
         reasons=clock.reasons,
         receipts=tuple(r.as_dict() if r is not None else None for r in clock.refs),
         epochs=epochs,
-        reference=fixed,
+        reference=fixed.aligned,
         reference_axis=common[2],
         anchor=anchor,
         id_field=next(iter(samples.values()))["id_field"],

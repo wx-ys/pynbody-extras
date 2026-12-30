@@ -192,7 +192,8 @@ def fit_adaptive_potential(
     candidates : str, mapping or sequence, default "auto"
         Choose auto, scf, cylindrical or a sequence of fixed settings. An
         SCF mapping accepts basis, scale_radius, nmax, lmax, symmetry and
-        nonnegative shrinkage. A cylindrical mapping sets kind to cylindrical
+        nonnegative shrinkage. Use symmetry="axisymmetric_even" to test
+        only even zonal terms. A cylindrical mapping sets kind to cylindrical
         and supplies radii and heights with optional nphi, mmax, theta and
         shrinkage. Filtering a grid requires positive bootstrap. Auto uses
         the exact central_mass option for positive masses at the origin

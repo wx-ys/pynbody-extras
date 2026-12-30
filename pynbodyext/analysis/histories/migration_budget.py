@@ -14,6 +14,7 @@ from pynbodyext.util.arrays import integer_ids, match_ids
 
 _COLUMNS = ("radius", "guiding_radius", "offset", "lz", "jr", "jz")
 _REFERENCES = ("fixed", "tilted", "epoch")
+_EFFECTS = {"axis_effect": ("tilted", "fixed"), "potential_effect": ("epoch", "tilted")}
 _WEIGHTS = ("count", "mass_before", "mass_after")
 
 
@@ -154,12 +155,53 @@ class MigrationInterval(Measurement):
             Late minus early per shared ID in kpc or kpc km/s. Missing
             support and disallowed plane comparisons give NaN.
         """
-        if reference == "axis_effect":
-            return self.delta(name, "tilted") - self.delta(name, "fixed")
-        if reference == "potential_effect":
-            return self.delta(name, "epoch") - self.delta(name, "tilted")
+        if reference in _EFFECTS:
+            a_ref, b_ref = _EFFECTS[reference]
+            return self.delta(name, a_ref) - self.delta(name, b_ref)
         a, b = self._endpoints(name, reference)
         return SimArray(b - a, MOMENTUM if name in ("lz", "jr", "jz") else "kpc")
+
+    def field_support(self, name: str = "guiding_radius", reference: str = "fixed") -> np.ndarray:
+        """Select matched rows with force-budget evidence at both endpoints.
+
+        Parameters
+        ----------
+        name : {"guiding_radius", "offset", "jr", "jz"}
+            Check the complete guiding circle or estimated turning range in
+            addition to the observed point. Radius and Lz need no fitted force.
+        reference : {"fixed", "tilted", "epoch", "axis_effect", "potential_effect"}
+            A difference of changes requires both comparisons to pass.
+
+        Returns
+        -------
+        ndarray
+            Boolean mask in shared_ids order. Require finite measurements,
+            comparable axes where applicable and passed adaptive fits covering
+            both endpoints. Absent or projected decisions cannot pass this
+            screen. Geometric coverage alone gives no local error bound.
+
+        Examples
+        --------
+        Given a measured interval step with adaptive references,
+
+        >>> keep = step.field_support()
+        >>> table = step.matrix(ids=step.shared_ids[keep])
+        >>> assert table.matched.count == keep.sum()
+        """
+        if name not in ("guiding_radius", "offset", "jr", "jz"):
+            raise ValueError("Choose a field-dependent coordinate from guiding_radius, offset, jr and jz.")
+        if reference in _EFFECTS:
+            a_ref, b_ref = _EFFECTS[reference]
+            return self.field_support(name, a_ref) & self.field_support(name, b_ref)
+        left, right = self._endpoints(name, reference)
+        keep = np.isfinite(left) & np.isfinite(right)
+        limit = "turning_in_sample_bounds" if name in ("jr", "jz") else "guiding_in_sample_bounds"
+        for end, rows in (("before", "i"), ("after", "j")):
+            data = self[end][reference]
+            if data is None or "potential_quality" not in data or not data["potential_quality"]["passed"]:
+                return np.zeros_like(keep)
+            keep &= (data["in_sample_bounds"] & data[limit])[self[rows]]
+        return keep
 
     def matrix(
         self, coordinate: str = "guiding_radius", *, reference: str = "fixed", ids: Any = None, edges: Any = None

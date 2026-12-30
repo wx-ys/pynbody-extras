@@ -255,6 +255,13 @@ report = p.replay_quality(restored)
 同时要求积分有效和通过这项科研筛选。原始驻留列仍可使用。直接从静态模型积分的轨道库
 也会给出匹配圆轨道的 `circle_in_sample_bounds`，单独的轨迹没有圆速度曲线。
 
+测量[作用量与导引中心](actions.zh-CN.md)时，可在显式 SCF 候选中指定
+`symmetry="axisymmetric_even"`，在模型选择时就检验偶数阶带谐场。
+候选组只含此对称性时投影会跳过无用模式，混合组仍共用完整投影。
+轴对称力不产生绕轴的力矩，须确定所需的参考力。
+[迁移比较](migration.zh-CN.md)可用 `step.field_support()` 检验两端的覆盖与判定。
+合并样本前分别检查各次拟合。
+
 `field.quality_summary()` 可在不传入新位置时取得判定。数值场的 `field_id` 标识系数。
 即使最差分数没有变化，`fit_settings_id` 也能区分拟合选项、分量设置和分区预算。
 新拟合按输入顺序记录逐源软化长度与布尔掩码的摘要，摘要不能证明不同快照中的粒子身份相同。

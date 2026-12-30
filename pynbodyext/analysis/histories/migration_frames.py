@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping
 from copy import deepcopy
+from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
@@ -18,6 +19,7 @@ from pynbodyext.analysis.stellar import StellarComponents, StellarFeatures
 from pynbodyext.analysis.stellar_features import formation_values
 from pynbodyext.calculate.store.measurements import Measurement
 from pynbodyext.calculate.study.table import SavedResultRef
+from pynbodyext.kernels.field_diagnostics import inside_sample
 from pynbodyext.kernels.neighbourhood import minimum_image
 from pynbodyext.kernels.orbit_units import SPEED, physical, vectors
 from pynbodyext.util.arrays import integer_ids, scalar_in_units
@@ -185,21 +187,59 @@ def prepare(
     )
 
 
-def aligned_model(model: PotentialModel, pole: np.ndarray, average: bool) -> PotentialModel:
-    """Return a frozen model expressed with positive z along its measured pole."""
+@dataclass(frozen=True)
+class ReferenceField:
+    """A symmetric field with the rotation from its original chart to aligned axes."""
+
+    model: PotentialModel
+    rotation: np.ndarray
+    source_quality: dict[str, Any] | None = None
+
+    @property
+    def aligned(self) -> PotentialModel:
+        """Do not transfer a native height cut to an aligned copy with a new z."""
+        if "quality" in self.model and not np.array_equal(self.rotation[2], [0.0, 0.0, 1.0]):
+            return PotentialModel(components=self.model.components, gravity=self.model.gravity)
+        return self.model
+
+
+def aligned_model(model: PotentialModel, pole: np.ndarray, average: bool, rotation: np.ndarray) -> ReferenceField:
+    """Prepare a frozen model and retain the chart of any validation sample."""
     if average:
-        return model.axisymmetric(pole)
+        source = model.quality_summary().get("potential_quality")
+        return ReferenceField(model.axisymmetric(pole), rotation, source)
     if symmetry(model, pole) not in ("axisymmetric", "spherical"):
         raise ValueError("Migration requires a symmetric field or explicitly chosen symmetrize=True.")
-    return deepcopy(model)
+    return ReferenceField(deepcopy(model), rotation)
 
 
 def _measure(
-    model: PotentialModel, p: np.ndarray, v: np.ndarray, grid: np.ndarray, min_lz: float, options: Mapping[str, Any]
+    view: ReferenceField, p: np.ndarray, v: np.ndarray, grid: np.ndarray, min_lz: float, options: Mapping[str, Any]
 ) -> Measurement:
-    guide = guiding_centre(model, p, v, radii=grid, min_lz=min_lz)
-    actions = orbital_actions(model, p, v, **options)
+    quality: dict[str, Any] = {}
+    axis = None
+    if "quality" in view.model:
+        # Return to the fitted chart even for spherical fields. The validation
+        # sample can be a thin disc with a preferred direction in this chart.
+        p, v, axis = p @ view.rotation, v @ view.rotation, view.rotation[2]
+    guide = guiding_centre(view.model, p, v, axis=axis, radii=grid, min_lz=min_lz)
+    actions = orbital_actions(view.model, p, v, axis=axis, **options)
+    if "potential_quality" in guide:
+        quality.update(
+            potential_quality=guide["potential_quality"],
+            in_sample_bounds=guide["in_sample_bounds"],
+            guiding_in_sample_bounds=guide["guiding_in_sample_bounds"],
+            turning_in_sample_bounds=actions["turning_in_sample_bounds"],
+        )
+    elif view.source_quality is not None:
+        quality.update(
+            source_potential_quality=dict(view.source_quality),
+            source_in_sample_bounds=inside_sample(p @ view.rotation, view.source_quality["sample_bounds_kpc"]),
+        )
+    if quality:
+        quality["source_to_aligned"] = view.rotation.copy()
     return Measurement(
+        **quality,
         radius=guide.radius,
         guiding_radius=guide.guiding_radius,
         offset=guide.offset,
@@ -225,7 +265,7 @@ def _measure(
 
 def measure_frame(
     frame: Measurement,
-    reference: PotentialModel,
+    reference: ReferenceField,
     common: np.ndarray,
     grid: np.ndarray,
     average: bool,
@@ -244,10 +284,16 @@ def measure_frame(
     local = basis(frame["local_axis"])
     q, u = p @ local.T, v @ local.T
     shared = np.allclose(frame["axis"], common[2], rtol=0, atol=1e-13)
-    frame["tilted"] = deepcopy(fixed) if shared else _measure(reference, q, u, grid, min_lz, options)
-    if anchor:
-        frame.update(epoch=deepcopy(frame["tilted"]), potential=deepcopy(reference))
+    if shared:
+        frame["tilted"] = deepcopy(fixed)
     else:
-        current = aligned_model(model, frame["local_axis"], average)
-        frame.update(epoch=_measure(current, q, u, grid, min_lz, options), potential=current)
+        # Fix the in-plane directions in the common chart so that relabelling
+        # one input cannot change where the tilted orbit samples a fitted field.
+        tilt = basis(frame["axis"]) @ frame["orientation"]
+        frame["tilted"] = _measure(reference, p @ tilt.T, v @ tilt.T, grid, min_lz, options)
+    if anchor:
+        frame.update(epoch=deepcopy(frame["tilted"]), potential=deepcopy(reference.aligned))
+    else:
+        current = aligned_model(model, frame["local_axis"], average, local)
+        frame.update(epoch=_measure(current, q, u, grid, min_lz, options), potential=current.aligned)
     return frame

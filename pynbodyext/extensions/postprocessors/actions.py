@@ -1,5 +1,6 @@
 """Bind one stored potential, stellar measurement or trajectory to orbital diagnostics."""
 
+from copy import deepcopy
 from typing import Any
 
 from pynbodyext.analysis.action_fit import OrbitActionFit, fit_options, fit_orbit_actions
@@ -244,6 +245,8 @@ class FitOrbitActions(PostprocessorBase[OrbitActionFit]):
     -----
     Intended for regular circulating trajectories with resolved radial
     and vertical phases. Fitted constants are withheld for failed rows.
+    For a measured toy with large arrays, use to_signature with sufficient
+    inline_array_bytes to embed those arrays for reconstruction.
 
     Examples
     --------
@@ -264,9 +267,14 @@ class FitOrbitActions(PostprocessorBase[OrbitActionFit]):
     def __post_init__(self) -> None:
         fit_options(self.max_order, self.min_cycles, self.max_drift, self.max_residual, self.spectrum)
         if self.toy is not None:
-            if not isinstance(self.toy, dict) or set(self.toy) != {"components", "gravity"}:
+            if not isinstance(self.toy, dict) or set(self.toy) not in (
+                {"components", "gravity"},
+                {"components", "gravity", "quality"},
+            ):
                 raise ValueError("Supply an integrable potential as toy.")
             validate_toy(PotentialModel(self.toy))
+            self.toy = deepcopy(dict(self.toy))
+            record_init_value(self, "toy", self.toy)
 
     def process(self, value: OrbitTrack) -> OrbitActionFit:
         """Recover an independent fit with fixed harmonic and acceptance settings."""

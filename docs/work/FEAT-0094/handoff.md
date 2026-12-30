@@ -42,3 +42,15 @@
 - Blockers: no implementation blocker. The automated reviewer skipped the large diff. No independent human sign-off. Endpoints and approximate actions alone cannot establish trapping, diffusion or irreversible heating.
 - Files: paired actions and migration guides, ADR-090, `examples/actions_and_migration.py`, `benchmarks/compare/actions.py`, orbit and history analyses, kernels and regression tests. Raw inputs and particle-level evidence remain local.
 - Env: Windows x64, managed Python 3.11.15, native modules, headless plotting.
+
+## 2026-12-30 — Adaptive field integration
+
+- State: integrated main 0622c5f7 in fe829257 with updated criteria for FEAT-0097 interoperability. Review continues on [PR #184](https://github.com/wx-ys/pynbody-extras/pull/184).
+- Done: checked both endpoints of the same cohort for fitted force decisions, point and orbit coverage. Kept original fit information separate after projection. Added even axial fitting and shared the harmonic selection between the independent projection and adaptive statistics.
+- Evidence: compared full and restricted moments including resampling. Tested the averaged force separately from the original softened particle force. Checked an independent mass-ring sum against direct angular quadrature. Repeated the test with stricter selection on fresh validation positions. A numerical solution can outlive a failed force test.
+- Commands: the focused run including measurement benchmarks passed 140 cases. Related field, orbit, stellar and particle checks passed 379. Integration checks passed 272. All 15 guide blocks ran in both languages. The import audit and the 405-tool documentation audit passed.
+- Failing test: initial checks dropped decisions on tracks and in aligned references. The tilted circular counterexample passed an incorrect height test in three methods. A new projection required the direct and statistical restrictions and the coefficient cost to agree. Repaired and retested. Large measured toys need an explicit inline limit for signature reconstruction.
+- Next: run the full repository checks and repeat the raw-input experiments on this integrated revision. Keep older evidence separate.
+- Blockers: no implementation blocker. Independent scientific review remains open.
+- Files: paired guides for actions, migration, orbits and adaptive fields, ADR-090, the action quality and projection tests, field kernels, analyses and postprocessors.
+- Env: managed Python 3.11, independently rebuilt native field evaluation and local-only simulation inputs.

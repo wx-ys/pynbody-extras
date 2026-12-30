@@ -174,9 +174,10 @@ def cost(spec: dict[str, Any], count: int, order: int, bootstrap: int = 0) -> tu
         return 1, count, 1
     if spec["kind"] == "scf":
         n, l = spec["nmax"] + 1, spec["lmax"]
-        harmonics = {"none": (l + 1) ** 2, "triaxial": (l // 2 + 1) * (l // 2 + 2) // 2, "axisymmetric": l + 1}
+        harmonics = _scf.harmonic_count(spec["symmetry"], l)
         dense = n * (l + 1) ** 2
-        return n * harmonics[spec["symmetry"]], (bootstrap + 1) * count * dense, dense
+        projected = n * harmonics if spec["symmetry"] == "axisymmetric_even" else dense
+        return n * harmonics, (bootstrap + 1) * count * projected, dense
     rings = len(spec["radii"]) * len(spec["heights"])
     modes = 2 * spec["mmax"] + 1
     visits = float(count)
@@ -340,7 +341,17 @@ def fit_components(
     for (basis, scale), group in groups.items():
         n = max(specs[j]["nmax"] for j in group)
         degree = max(specs[j]["lmax"] for j in group)
-        projection = _scf.project_statistics(xyz, mass, scale, n, degree, basis, bootstrap=bootstrap, seed=seed)
+        projection = _scf.project_statistics(
+            xyz,
+            mass,
+            scale,
+            n,
+            degree,
+            basis,
+            bootstrap=bootstrap,
+            seed=seed,
+            even_zonal=all(specs[j]["symmetry"] == "axisymmetric_even" for j in group),
+        )
         usage["projections"] += 1
         for j in group:
             c = specs[j]

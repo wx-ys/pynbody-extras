@@ -14,6 +14,7 @@ from pynbodyext.calculate.store.measurements import Measurement
 from pynbodyext.kernels import circularity as circ, spherical_actions as sphere
 from pynbodyext.kernels.axisymmetric_actions import MeridionalField, crosses_axis, cylindrical_motion, prolate_motion
 from pynbodyext.kernels.confocal_actions import Components
+from pynbodyext.kernels.field_diagnostics import inside_sample
 from pynbodyext.kernels.orbit_units import ENERGY, FREQUENCY, MOMENTUM, Field
 from pynbodyext.util._integers import as_integer
 from pynbodyext.util.arrays import scalar_in_units
@@ -64,6 +65,10 @@ class ActionAngles(Measurement):
     meridional_family : ndarray
         Index into meridional_families. Only exact, nonsingular oblate
         solutions with Jphi exactly zero receive a box or loop label.
+    potential_quality, in_sample_bounds, turning_in_sample_bounds : optional
+        Adaptive field decision, point coverage and conservative coverage
+        of the estimated excursion. For explicit projection only the original
+        source_potential_quality and source_in_sample_bounds apply.
     ids : ndarray or None
         Stellar IDs in measurement order, when provided.
 
@@ -125,6 +130,7 @@ class _Plan:
     mu: float
     scale: float
     components: Components = ()
+    quality: dict[str, Any] | None = None
 
 
 def action_options(
@@ -200,10 +206,11 @@ def _plan(model: Any, method: str, focal: float | None, frame: np.ndarray, avera
         and focal is not None
         and np.isclose(focal, known, rtol=32 * np.finfo(float).eps, atol=0)
     )
+    prepared = PreparedOrbitField(model)
     return _Plan(
         method,
         exact,
-        PreparedOrbitField(model).evaluate,
+        prepared.evaluate,
         circ.domain(parts),
         focal,
         model.gravity * sum(c["mass"] for c in parts),
@@ -211,6 +218,7 @@ def _plan(model: Any, method: str, focal: float | None, frame: np.ndarray, avera
         tuple((model.gravity * part["mass"], part["scale_radius"], part["vertical_scale"]) for part in parts)
         if exact and method == "staeckel"
         else (),
+        prepared.potential_quality,
     )
 
 
@@ -335,6 +343,45 @@ def _selection(
         reason[rows & ~np.isfinite(focus)] = 5
 
     return reason, phi, energy, lz, focus, polar
+
+
+def _turning_coverage(
+    method: str,
+    pole: np.ndarray,
+    q: np.ndarray,
+    u: np.ndarray,
+    bounds: np.ndarray,
+    height: np.ndarray,
+    focus: np.ndarray,
+    envelope: tuple[float, float, float, float, float],
+) -> np.ndarray:
+    """Enclose the estimated orbit in the original fit's radial and vertical limits."""
+    lo, hi, max_r, zmin, zmax = envelope
+    inner, outer = bounds.T
+    radius = outer
+    if method in ("spherical", "isochrone"):
+        # The measured pole can differ from the native z of a spherical fit.
+        # In the radial limit bound the excursion on the line through q.
+        j = np.cross(q, u)
+        length = circ.angular_lengths(j, q, u, rtol=8 * np.finfo(float).eps)
+        r = np.linalg.norm(q, axis=1)
+        sine = np.divide(np.abs(q[:, 2]), r, out=np.zeros_like(r), where=r > 0)
+        np.divide(np.hypot(j[:, 0], j[:, 1]), length, out=sine, where=length > 0)
+        z = outer * sine
+    elif method == "staeckel":
+        # With x = Delta sinh(u) and latitude b, r² = x² + Delta² sin²(b).
+        sine = np.sin(height)
+        radius = np.hypot(outer, focus * sine)
+        z = np.hypot(outer, focus) * sine
+    else:
+        radius = np.hypot(outer, height)
+        z = height
+    if method not in ("spherical", "isochrone"):
+        # Bound projections of a tilted cylinder in the fit's original chart.
+        # The spherical envelope is invariant under this rotation.
+        tilt = np.hypot(*pole[:2])
+        z, outer = np.minimum(radius, abs(pole[2]) * z + tilt * outer), np.minimum(radius, outer + tilt * z)
+    return (inner >= lo) & (radius <= hi) & (outer <= max_r) & (z <= min(-zmin, zmax))
 
 
 def _coordinate_support(
@@ -500,7 +547,19 @@ def orbital_actions(
         bounds[:, 1] - bounds[:, 0], bounds.sum(axis=1), out=np.full(n, np.nan), where=bounds.sum(axis=1) > 0
     )
     coordinate = "r" if polar else "delta_sinh_u" if plan.method == "staeckel" else "R"
+    quality: dict[str, Any] = {}
+    if plan.quality is not None:
+        envelope = plan.quality["sample_bounds_kpc"]
+        quality.update(
+            potential_quality=plan.quality,
+            in_sample_bounds=inside_sample(q, envelope),
+            turning_in_sample_bounds=valid
+            & _turning_coverage(plan.method, frame[2], q, u, bounds, height, focus, envelope),
+        )
+    elif symmetrize:
+        quality = {"source_" + key: value for key, value in model.quality_summary(q).items()}
     return ActionAngles(
+        **quality,
         ids=ids,
         method=plan.method,
         axis=frame[2] if not weak else np.full(3, np.nan),

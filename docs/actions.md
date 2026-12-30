@@ -103,6 +103,46 @@ For a nonzero adiabatic correction each order uses its own vertical action in th
 * [Wright & Binney (2026)](https://arxiv.org/abs/2512.06519) show why a shell-orbit focal length can misplace the inner barrier on eccentric orbits. Here `barrier` removes the azimuthal term and inspects the inner radial cut, including sampled local minima in a general field. Normalize by the sum of the magnitudes of the contributing terms. Reject an approximate low-momentum estimate with `near_transition` ($|\mathrm{barrier}|<0.05$). This is a local warning. It does not construct a global critical-action surface from surfaces of section.
 * `near_resonance` tests primitive pairs through total order six using $|m\Omega_R+n\Omega_z|/(|m\Omega_R|+|n\Omega_z|)\le0.01$. Check missing frequencies separately. Inspect the candidate angle combination over many periods before suggesting trapping. A persistent libration needs a resonant treatment such as [Binney (2016)](https://arxiv.org/abs/1608.01633).
 
+### Check field accuracy separately
+
+A small integration error can coexist with a poor force fit. This [smooth sphere](../examples/adaptive_potential.py) has an independent analytic force and separate validation points. The fitted monopole also supplies an integrable toy for the orbit fit.
+
+```python
+from examples.adaptive_potential import recipe, sources
+from pynbodyext.calculate import calculator_from_signature
+
+field_plan = recipe(particles=False)
+fit = field_plan(sources())
+xyz = [[2, 0, 0], [9, 0, 1]]
+vel = [[5, 86, 4], [16, -61, 32]]
+acts = p.orbital_actions(fit, xyz, vel)
+circles = p.guiding_centre(fit, xyz, vel)
+passed = acts.potential_quality["passed"]
+use = passed & acts.valid & acts.in_sample_bounds & acts.turning_in_sample_bounds
+use &= circles.valid & circles.guiding_in_sample_bounds
+print(use, circles.circle_in_sample_bounds, circles.local_circle_in_sample_bounds)
+
+track = p.OrbitIntegration(xyz, vel, dt=1, steps=512, source=field_plan)
+plan_fit = p.FitOrbitActions(source=track, toy=fit)
+saved = plan_fit.to_signature(inline_array_bytes=1_000_000)
+restored = calculator_from_signature(saved)
+assert restored.to_signature().same_identity(plan_fit.to_signature())
+```
+
+Both action estimates and guiding radii are numerically valid. The second estimated orbit reaches beyond the validation envelope, so `use` selects only the first row. Inspect `potential_quality` for the force decision and `fit_settings_id`. The geometric flags apply in the original fit coordinates.
+
+| Flag | What must fit inside the sampled radial and height extrema |
+| --- | --- |
+| `in_sample_bounds` | The current point, or all saved points for an integrated track |
+| `guiding_in_sample_bounds` | The whole circle at the inferred guiding radius |
+| `circle_in_sample_bounds` | The whole circle at the same energy |
+| `local_circle_in_sample_bounds` | The whole circle at the current cylindrical radius |
+| `turning_in_sample_bounds` | A conservative enclosure of the estimated turning range on a valid row |
+
+For spherical motion use the orbital inclination in the original chart. For prolate separation convert the latitude to a height before comparing bounds. This screen can reject correlated extrema that never coincide. A pass does not test every location inside the envelope or bound the action error. For a [fitted field](adaptive_potential.md), use `symmetry="axisymmetric_even"` in an explicit expansion candidate to assess the equatorially symmetric field directly. Ordinary `"axisymmetric"` retains odd degrees. If you project a fitted field afterwards, `symmetrize=True` carries only `source_potential_quality` and `source_in_sample_bounds`. Fixed fields and bare curves have no fitted decision.
+
+An integrated fit and a focal scan keep the input track's decision and sample mask. `toy_potential_quality` and `toy_in_sample_bounds` refer to an adaptive toy. `scan_potential_quality` and `scan_in_sample_bounds` test the supplied scan field on all saved points before subsampling. A large measured toy can exceed the short recipe's array limit. For trusted recipes, choose `inline_array_bytes` large enough for the largest array and compare signatures at the same setting.
+
 ## Check a stationary orbit independently
 
 ```python

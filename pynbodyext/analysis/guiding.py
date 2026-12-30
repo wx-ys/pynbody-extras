@@ -54,6 +54,10 @@ class GuidingOrbits(Measurement):
         Guiding solution mask, index into reasons and number of intersected branches.
     circularity_valid, local_valid, energy_hits : ndarray
         Availability of each normalization and branch count in the energy inversion.
+    potential_quality, in_sample_bounds : dict, ndarray, optional
+        Adaptive force decision and input coverage. guiding_in_sample_bounds,
+        circle_in_sample_bounds and local_circle_in_sample_bounds test the
+        complete guiding, equal-energy and local rings independently.
     ids : ndarray or None
         Stable integers when measured from stellar features.
 
@@ -232,6 +236,7 @@ def guiding_centre(
     radius, vr, lz = cylindrical(p @ frame.T, v @ frame.T)
     n = len(p)
     known = isinstance(model, PotentialModel)
+    quality = model.quality_summary(p) if known else {}
     if known:
         reference = symmetry(model, frame[2])
         if nphi <= 2 * circ.angular_order(model.components):
@@ -277,7 +282,16 @@ def guiding_centre(
     local[~field_ok] = np.nan
     offset = radius - rg
     amplitude = np.hypot(offset, vr / freq)
+    local_valid = np.isfinite(local) & np.isfinite(lz)
+    if quality:
+        bounds = quality["potential_quality"]["sample_bounds_kpc"]
+        quality.update(
+            guiding_in_sample_bounds=circ.sampled_circles(rg, frame[2], bounds),
+            circle_in_sample_bounds=circ.sampled_circles(rc, frame[2], bounds),
+            local_circle_in_sample_bounds=local_valid & circ.sampled_circles(radius, frame[2], bounds),
+        )
     return GuidingOrbits(
+        **quality,
         ids=ids,
         axis=np.full(3, np.nan) if weak else frame[2],
         reference=reference,
@@ -299,7 +313,7 @@ def guiding_centre(
         omega=SimArray(lz / rg**2, FREQUENCY),
         energy_hits=energy_hits,
         circularity_valid=np.isfinite(jc),
-        local_valid=np.isfinite(local) & np.isfinite(lz),
+        local_valid=local_valid,
         valid=valid,
         reason=reason,
         reasons=_REASONS,

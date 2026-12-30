@@ -7,7 +7,7 @@ import numpy as np
 from pynbody.array import SimArray
 
 from pynbodyext.analysis.actions import orbital_actions, validate_toy
-from pynbodyext.analysis.frequencies import frequency_map, meridional_resonance, orbit_samples
+from pynbodyext.analysis.frequencies import frequency_map, meridional_resonance, orbit_samples, track_quality
 from pynbodyext.analysis.orbits import OrbitTrack
 from pynbodyext.analysis.potential import PotentialModel
 from pynbodyext.calculate.store.measurements import Measurement
@@ -30,6 +30,9 @@ class OrbitActionFit(Measurement):
         radians at the first saved sample and frequencies in km/s/kpc.
     valid, reason : ndarray
         Accepted rows and index into reasons. Failed fits have no fitted constants.
+    potential_quality, in_sample_bounds : dict, ndarray, optional
+        Decision for the integrated field and coverage per track. An adaptive
+        toy contributes toy_potential_quality and toy_in_sample_bounds separately.
     modes, coefficients, derivatives : ndarray
         (K, 2) radial and vertical integers, (N, K) generating amplitudes
         in kpc km/s and (N, K, 3) action derivatives.
@@ -175,6 +178,7 @@ def fit_orbit_actions(
     if len(harmonics) + 2 >= len(time):
         raise ValueError("Reduce max_order or provide more independent time samples.")
     change, torque = orbit_drift(track, p, v)
+    quality = track_quality(track, p.shape[1])
     parameters = None
     if toy is None:
         coordinates, scales = action_fit.harmonic_toy(p, v)
@@ -182,6 +186,11 @@ def fit_orbit_actions(
     else:
         validate_toy(toy)
         result = orbital_actions(toy, p.reshape(-1, 3), v.reshape(-1, 3))
+        if "potential_quality" in result:
+            quality.update(
+                toy_potential_quality=result["potential_quality"],
+                toy_in_sample_bounds=result["in_sample_bounds"].reshape(p.shape[:2]).all(axis=0),
+            )
         coordinates = Coordinates(
             *(np.asarray(result[k]).reshape(p.shape) for k in ("actions", "angles", "frequencies"))
         )
@@ -205,6 +214,7 @@ def fit_orbit_actions(
         data[name] = SimArray(data[name], unit)
     return OrbitActionFit(
         **data,
+        **quality,
         modes=harmonics,
         energy_drift=change,
         lz_drift=torque,

@@ -16,8 +16,8 @@ def orders(nmax: int, lmax: int, symmetry: str, basis: str) -> tuple[int, int]:
     n, l = as_integer(nmax, "nmax", 0), as_integer(lmax, "lmax", 0)
     if n > 64 or l > 16:
         raise ValueError("Supported orders are 0 <= nmax <= 64 and 0 <= lmax <= 16.")
-    if not isinstance(symmetry, str) or symmetry not in ("none", "axisymmetric", "triaxial"):
-        raise ValueError("symmetry must be none, axisymmetric or triaxial.")
+    if not isinstance(symmetry, str) or symmetry not in ("none", "axisymmetric", "axisymmetric_even", "triaxial"):
+        raise ValueError("symmetry must be none, axisymmetric, axisymmetric_even or triaxial.")
     if not isinstance(basis, str) or basis not in ("hernquist", "plummer"):
         raise ValueError("basis must be hernquist or plummer.")
     return n, l
@@ -61,7 +61,7 @@ def _coordinates(points: np.ndarray, scale: float, core: bool) -> tuple[np.ndarr
     return t, relative.T * t**2, direction
 
 
-def _solid(u: np.ndarray, lmax: int) -> Iterator[np.ndarray]:
+def _solid(u: np.ndarray, lmax: int, *, zonal: bool = False) -> Iterator[np.ndarray]:
     """Regular solid harmonics r^l P_l^m(z/r) exp(i m phi), including on the polar axis."""
     x, y, z = u
     xy = x + 1j * y
@@ -70,12 +70,15 @@ def _solid(u: np.ndarray, lmax: int) -> Iterator[np.ndarray]:
     yield prev
     older = prev
     for l in range(1, lmax + 1):
-        q = np.empty((l + 1, len(z)), dtype=complex)
-        q[l] = -(2 * l - 1) * xy * prev[l - 1]
-        q[l - 1] = (2 * l - 1) * z * prev[l - 1]
+        q = np.empty((1 if zonal else l + 1, len(z)), dtype=complex)
+        if not zonal:
+            q[l] = -(2 * l - 1) * xy * prev[l - 1]
+        if not zonal or l == 1:
+            q[l - 1] = (2 * l - 1) * z * prev[l - 1]
         if l > 1:
-            m = np.arange(l - 1)[:, None]
-            q[:-2] = ((2 * l - 1) * z * prev[:-1] - (l + m - 1) * r2 * older) / (l - m)
+            count = 1 if zonal else l - 1
+            m = np.arange(count)[:, None]
+            q[:count] = ((2 * l - 1) * z * prev[:count] - (l + m - 1) * r2 * older) / (l - m)
         yield q
         older, prev = prev, q
 
@@ -99,6 +102,22 @@ def zonal_average(coefficients: np.ndarray, axis: np.ndarray) -> np.ndarray:
     return result
 
 
+def _real_modes(symmetry: str, l: int, m: int) -> int:
+    """Number of real coefficients retained from a harmonic, cosine first."""
+    if symmetry in ("axisymmetric_even", "triaxial") and l % 2:
+        return 0
+    if m == 0:
+        return 1
+    if symmetry == "none":
+        return 2
+    return int(symmetry == "triaxial" and m % 2 == 0)
+
+
+def harmonic_count(symmetry: str, lmax: int) -> int:
+    """Count allowed real harmonics before noise filtering."""
+    return sum(_real_modes(symmetry, l, m) for l in range(lmax + 1) for m in range(l + 1))
+
+
 def project(
     points: np.ndarray, mass: np.ndarray, scale: float, nmax: int, lmax: int, symmetry: str, basis: str
 ) -> np.ndarray:
@@ -110,8 +129,9 @@ def project(
         block = slice(start, start + 8192)
         t, u, _ = _coordinates(points[block], scale, core)
         xi = 1 - 2 * t**2 if core else 1 - 2 * t
-        for l, q in enumerate(_solid(u, lmax)):
-            if symmetry == "triaxial" and l % 2:
+        zonal = symmetry in ("axisymmetric", "axisymmetric_even")
+        for l, q in enumerate(_solid(u, lmax, zonal=zonal)):
+            if not _real_modes(symmetry, l, 0):
                 continue
             radial = eval_gegenbauer(n, _alpha(l, core), xi) * (mass[block] * t)
             out = coefficients[:, l * l : (l + 1) ** 2]
@@ -199,6 +219,7 @@ def project_statistics(
     *,
     bootstrap: int = 0,
     seed: int = 0,
+    even_zonal: bool = False,
 ) -> dict[str, np.ndarray]:
     """Project once and estimate covariance of each real pair at fixed total mass.
 
@@ -206,6 +227,8 @@ def project_statistics(
     Accumulate its outer products via sufficient statistics, without forming
     an N by number-of-coefficients design. Alternatively use the same Poisson
     multiplicities for every mode and normalize each draw back to mass M.
+    If every candidate uses only even zonal terms, preserve the full
+    layout but skip all contributions to columns that will be discarded.
     """
     orders(nmax, lmax, "none", basis)
     core = basis == "plummer"
@@ -225,13 +248,16 @@ def project_statistics(
         if bootstrap:
             counts = rng.poisson(1.0, (len(t), bootstrap)).T.astype(float)
             weights += np.einsum("bi,i->b", counts, fractions[block])
-        for l, q in enumerate(_solid(u, lmax)):
-            columns = slice(l * l, (l + 1) ** 2)
-            harmonic = np.empty((2 * l + 1, len(t)))
+        for l, q in enumerate(_solid(u, lmax, zonal=even_zonal)):
+            if even_zonal and l % 2:
+                continue
+            width = 1 if even_zonal else 2 * l + 1
+            columns = slice(l * l, l * l + width)
+            harmonic = np.empty((width, len(t)))
             harmonic[0] = q[0].real
             harmonic[1::2] = q[1:].real
             harmonic[2::2] = q[1:].imag
-            harmonic *= angular[l]
+            harmonic *= angular[l][:width]
             radial = radial_sequence(xi, _alpha(l, core), nmax)
             radial *= mass[block] * t
             radial *= norms[l, :, None]
@@ -248,7 +274,7 @@ def project_statistics(
                 first[:, columns] += np.einsum("ni,mi->nm", radial * fractions[block], harmonic)
                 squared = radial**2
                 variance[:, columns] += np.einsum("ni,mi->nm", squared, harmonic**2)
-                if l:
+                if width > 1:
                     pairs = harmonic[1::2] * harmonic[2::2]
                     cross[:, l * l + 1 : (l + 1) ** 2 : 2] += np.einsum("ni,mi->nm", squared, pairs)
     return _sampling_covariance(raw, variance, cross, first, fractions, draws, weights, lmax)
@@ -273,11 +299,9 @@ def truncate(
     for l in range(lmax + 1):
         for m in range(l + 1):
             left = l * l + max(0, 2 * m - 1)
-            stop = l * l + 2 * m + 1
-            if symmetry == "axisymmetric" and m or symmetry == "triaxial" and (l % 2 or m % 2):
-                stop = left
-            elif symmetry == "triaxial" and m:
-                stop -= 1
+            retained = _real_modes(symmetry, l, m)
+            stop = left + retained
+            if m and retained == 1:
                 stats["cross"][:, left] = 0
             for a in stats.values():
                 a[:, stop : l * l + 2 * m + 1] = 0

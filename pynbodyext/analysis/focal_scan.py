@@ -7,7 +7,7 @@ from pynbody.array import SimArray
 
 from pynbodyext.analysis.action_fit import orbit_drift
 from pynbodyext.analysis.actions import orbital_actions
-from pynbodyext.analysis.frequencies import orbit_samples
+from pynbodyext.analysis.frequencies import orbit_samples, track_quality
 from pynbodyext.analysis.orbital_frame import symmetry
 from pynbodyext.analysis.orbits import OrbitTrack
 from pynbodyext.analysis.potential import PotentialModel
@@ -43,6 +43,10 @@ class FocalScan(Measurement):
     choice, valid, reason : ndarray
         Training winner (-1 if none), usable comparison and status code
         indexing reasons. Validation can veto a choice but never replace it.
+    potential_quality, in_sample_bounds : dict, ndarray, optional
+        Integration decision and coverage. The supplied scan field has
+        separate scan_potential_quality and scan_in_sample_bounds evaluated
+        over all saved positions, including those skipped in the scan.
     excursions : ndarray
         Per orbit and window, counts of inward-to-outward radial turns and
         upward plane crossings on the original output cadence.
@@ -199,6 +203,13 @@ def scan_focal_lengths(
     assert v is not None
     if omega:
         raise ValueError("Use a static field for all segments of the track.")
+    quality = track_quality(track, p.shape[1])
+    test_field = model.quality_summary(p)
+    if test_field:
+        quality.update(
+            scan_potential_quality=test_field["potential_quality"],
+            scan_in_sample_bounds=test_field["in_sample_bounds"].all(axis=0),
+        )
     energy, torque = orbit_drift(track, p, v)
     half = min(len(t), count) // 2
     indices = np.concatenate(
@@ -244,6 +255,7 @@ def scan_focal_lengths(
         default=0,
     )
     return FocalScan(
+        **quality,
         candidates=SimArray(candidates, "kpc"),
         coverage=coverage,
         scatter=scatter,

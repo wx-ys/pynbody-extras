@@ -65,7 +65,7 @@ def tracers(
         ids = integer_ids(source.ids, "stellar ids", unique=True).copy()
         position, velocity = source.position, source.velocity
         source = source.potential
-    if isinstance(source, Mapping) and set(source) == {"components", "gravity"}:
+    if isinstance(source, Mapping) and set(source) in ({"components", "gravity"}, {"components", "gravity", "quality"}):
         source = PotentialModel(source)
         source._field()
     p, v = phase_points(position, velocity)

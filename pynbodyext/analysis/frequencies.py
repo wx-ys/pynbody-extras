@@ -369,6 +369,22 @@ def _resonances(omega: np.ndarray, max_order: int, tolerance: float) -> tuple[np
     return eligible[rows], error[rows]
 
 
+def track_quality(track: Mapping[str, Any], count: int) -> dict[str, Any]:
+    """Copy a track's force decision and its full integration coverage together."""
+    if "potential_quality" not in track and "in_sample_bounds" not in track:
+        return {}
+    check = track.get("potential_quality")
+    coverage = np.asarray(track.get("in_sample_bounds"))
+    if (
+        not isinstance(check, Mapping)
+        or not isinstance(check.get("passed"), bool)
+        or coverage.shape != (count,)
+        or coverage.dtype.kind != "b"
+    ):
+        raise ValueError("Expected a potential quality decision and one sample flag per orbit.")
+    return {"potential_quality": dict(check), "in_sample_bounds": coverage.copy()}
+
+
 def orbit_samples(
     track: Mapping[str, Any], frame: str, classify: bool, bar_angle: float
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray | None, str, float, float]:
@@ -565,19 +581,11 @@ def frequency_map(
         good = np.isfinite(drift) & (drift <= max_drift)
         result.update(max_relative_error=drift.copy(), conservation_ok=good)
         ambiguous |= ~good
-    if "potential_quality" in track:
-        check = track["potential_quality"]
-        coverage = np.asarray(track["in_sample_bounds"])
-        if (
-            not isinstance(check, Mapping)
-            or not isinstance(check.get("passed"), bool)
-            or coverage.shape != ambiguous.shape
-            or coverage.dtype.kind != "b"
-        ):
-            raise ValueError("Expected a potential quality decision and one sample flag per orbit.")
-        result.update(potential_quality=dict(check), in_sample_bounds=coverage.copy())
-        ambiguous |= ~coverage
-        if not check["passed"]:
+    quality = track_quality(track, x.shape[1])
+    if quality:
+        result.update(quality)
+        ambiguous |= ~quality["in_sample_bounds"]
+        if not quality["potential_quality"]["passed"]:
             ambiguous[:] = True
     if classify:
         result["family"][ambiguous] = "unclassified"
