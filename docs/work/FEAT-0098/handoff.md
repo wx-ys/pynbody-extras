@@ -512,3 +512,28 @@
 - Blockers: human review pending.
 - Files: paired guides and maps, benchmarks/gravity*, examples/gravity_solvers.py.
 - Env: Windows, Python 3.11, synthetic inputs only.
+
+## 2026-12-30 — Codex, numerical alternatives
+
+- State: in-progress
+- Done: self-contained studies of tabulated regular periodic corrections,
+  two single-cell bases and fixed queries in six worker orderings. The
+  compiled kernels and the public method list remain unchanged.
+- Next: report matched timings, memory, error tails and coverage.
+- Commands: the locked build installed in this worktree. 489 focused tests
+  passed including package guides and the native boundary. Both introductory
+  guides and examples ran. Both mypy checks, lint, distribution and lock
+  checks and the base-aware retention check passed. The study driver
+  reproduced 12 table and 32 basis cases. Benchmark tests include exact
+  polynomial gradients and a direct comparison of the two bases.
+- Failing test: a coarse table left a face-normal force at a symmetry plane.
+  Even with 32 intervals per half-axis and cubic stencils the p99 residual
+  for a differentiated potential was 4.73e-4. The two independent isolated
+  bases agreed to roundoff at production orders. High-order storage benefits
+  and the slow convergence of close cells are documented separately.
+- Blockers: human native review pending.
+- Files: benchmarks/compare/gravity_studies.py and the basis and table
+  experiments, paired benchmark guide and ADR-085, benchmark tests.
+- Env: Windows, Python 3.11, NumPy 2.3.5 and SciPy 1.16.3. Synthetic data.
+  Separate private isolated validation passed the physical unit and
+  bounded-force checks. No simulation material in the repository.

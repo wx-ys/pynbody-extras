@@ -64,6 +64,14 @@ recover the full simulation potential.
   cancellation points. Only a symmetric self evaluation can make a momentum
   claim. Measure drift independently of agreement with a reference.
 
+The [numerical studies](../../benchmarks/gravity.md#numerical-studies)
+compare independent expansion bases and interpolation of the regular
+point correction. The test on a face shows residual normal forces even
+at high interpolation order. Retain analytic derivatives for the screened
+part. The isolated experiment confirms equivalent low-order truncation
+in Cartesian and spherical bases. Revisit harmonic storage if expansion
+order increases for the Laplace kernel.
+
 ## Reuse and error control
 
 Prepare the copy of the particles, epoch and units together for snapshot

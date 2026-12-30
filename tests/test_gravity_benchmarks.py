@@ -4,6 +4,7 @@ import runpy
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -98,15 +99,13 @@ def test_pareto_report_separates_force_models_and_charges_preparation_once(repor
     assert [(r["seconds"], r["error"]) for r in report["frontier"](data)] == [(1, 0.3), (2, 0.2), (3, 0.15)]
 
 
-@pytest.mark.parametrize("script", ["gravity_solvers.py", "gravity_frontier.py"])
+@pytest.mark.parametrize("script", ["gravity_solvers.py", "gravity_frontier.py", "gravity_studies.py"])
 def test_benchmark_help_does_not_need_a_built_extension(script):
     text = subprocess.check_output([sys.executable, "-S", "-X", "utf8", str(HERE / script), "--help"], encoding="utf-8")
     assert "--output" in text
 
 
 def test_asv_discovery_before_the_prepared_interface(monkeypatch):
-    from types import SimpleNamespace
-
     legacy = SimpleNamespace(Gravity=object, KernelKind=object)
     monkeypatch.setitem(sys.modules, "pynbodyext.gravity", legacy)
     monkeypatch.setitem(sys.modules, "pynbodyext.kernels.gravity_options", None)
@@ -127,3 +126,42 @@ def test_error_plot_axes_do_not_imply_negative_or_degenerate_errors(reports, lev
     assert 0.0 <= low <= min(levels) <= max(levels) < high
     if min(levels):
         assert high - low < 0.5 * max(levels)
+
+
+def test_octant_permutations_and_force_from_potential():
+    experiment = runpy.run_path(str(HERE / "_gravity_tables.py"))
+
+    # Symmetric quartic term and an isotropic quadratic have known parity
+    # and are exact with degree five, including the one-sided stencils.
+    def fields(points, **kwargs):
+        return SimpleNamespace(
+            potential=np.sum(points**2 + points**4, axis=1), acceleration=-(2 * points + 4 * points**3)
+        )
+
+    zero = SimpleNamespace(evaluate=lambda x, **kwargs: fields(0 * x))
+    data, count = experiment["table"](zero, SimpleNamespace(evaluate=fields), 8)
+    assert count == 165
+    rng = np.random.default_rng(101)
+    x = np.vstack([rng.uniform(-0.5, 0.5, (80, 3)), [0.5, 0, -0.5], [0, 0, 0]])
+    v, a = experiment["gather"](x, data, 5)
+    exact = fields(x)
+    np.testing.assert_allclose(v[:, 0], exact.potential, atol=1e-14, rtol=1e-13)
+    np.testing.assert_allclose(v[:, 1:], exact.acceleration, atol=1e-14, rtol=1e-13)
+    np.testing.assert_allclose(a, exact.acceleration, atol=1e-13, rtol=1e-13)
+
+
+def test_isolated_cell_experiment_uses_the_same_force_degree_in_both_bases():
+    pytest.importorskip("scipy", minversion="1.15")
+    study = runpy.run_path(str(HERE / "_gravity_basis.py"))
+    x = np.array([[0.3, -0.4, 0.1], [0.1, 0.2, -0.3]])
+    y = np.array([[0.5, 3.0, 0.7], [-3.0, 0.1, 0.5]])
+    m = np.array([1.0, 2.0])
+    for p in (3, 5, 8):
+        v, a = study["cart_sink"](y, study["cart_moments"](p, x, m))
+        w, b = study["harmonic_sink"](p, y, study["harmonic_moments"](p, x, m))
+        np.testing.assert_allclose(v, w, atol=1e-14, rtol=1e-14)
+        np.testing.assert_allclose(a, b, atol=1e-14, rtol=1e-14)
+    # Force truncation through degree p-1 has a small nonzero remainder.
+    delta = x[None] - y[:, None]
+    direct = ((m[None, :, None] * delta) / np.linalg.norm(delta, axis=-1, keepdims=True) ** 3).sum(axis=1)
+    assert 1e-12 < np.max(abs(a - direct)) < 1e-5
