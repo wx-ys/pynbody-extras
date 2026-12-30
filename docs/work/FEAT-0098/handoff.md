@@ -476,3 +476,23 @@
 - Blockers: human review pending.
 - Files: benchmarks/compare/gravity_frontier.py, tests/test_gravity_benchmarks.py.
 - Env: Windows, Python 3.11, software rendering and synthetic data.
+
+## 2026-12-30 — Codex, periodic cell locality
+
+- State: in-progress
+- Done: index one shared fundamental cube for translated source clouds
+  when possible. Retain the original pair subtraction on that chart and
+  fall back to individual reduction for sources spanning several periods.
+  Check external probes in other images and the half-period cutoff.
+- Next: repeat fixed-source and patch benchmarks with the locked build.
+- Commands: 61 focused tests passed with the trial extension. MSVC
+  standalone checks with and without OpenMP covered the shared kernels.
+- Failing test: the reduction path charged every pair for minimum-image
+  correction in translated clusters. In eight alternating single-thread
+  trials, a translated dense cloud took 184 ms of CPU time per short
+  query before and 121 ms after. Six comparison cases differed by at most
+  3.7e-15 in relative L2. Retain the raw subtraction for sub-ulp pairs.
+- Blockers: human native review pending.
+- Files: cpp/gravity/short_range.*, tests/test_gravity_split.py.
+- Env: Windows, Python 3.11 and MSVC. Isolated kernel timings on synthetic
+  inputs exclude mesh work and do not predict end-to-end speedup.

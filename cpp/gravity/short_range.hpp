@@ -12,12 +12,13 @@ struct ShortRange {
     Radial pair(Vec3 x, double h, KernelKind law, bool matched, bool tidal) const;
 };
 
-// Contiguous cell ranges for an immutable particle set. Store wrapped
-// coordinates in cell order. The original indices address masses and h.
+// Contiguous cell ranges for an immutable particle set. Store one
+// chart in cell order. The original indices address masses and h.
 class CellList {
     size_t n;
     double box;
     int side;
+    Vec3 origin{};
     bool reduced = false;
     std::vector<Vec3> positions;
     std::vector<size_t> offsets, rows;

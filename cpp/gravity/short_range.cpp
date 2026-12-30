@@ -113,15 +113,36 @@ CellList::CellList(Vec3View points, double box_size, double cutoff, const double
     const double per_axis = 2+std::floor(std::cbrt(static_cast<double>(n)/8));
     side = static_cast<int>(std::min(std::floor(2*(box/cutoff)), per_axis));
     if (side > 2 && cutoff > 2*(box/side)) --side;
-    offsets.resize(static_cast<size_t>(side)*side*side+1);
-    const auto canonical = [&](Vec3 p) { return Vec3{wrap(p.x),wrap(p.y),wrap(p.z)}; };
-    const auto index = [&](Vec3 p) { return flat(cell(p.x),cell(p.y),cell(p.z)); };
+    // When the sources fit in one period, index a common chart but
+    // keep original coordinates in cell order. Within that chart the
+    // image displacement is constant for the entire cell. A guarded
+    // patch can use this path even when it straddles the parent seam.
+    Vec3 lo = n ? points[0] : Vec3{}, hi = lo;
     for (size_t i = 0; i < n; ++i) {
         const Vec3 p = points[i];
-        if (!std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(p.z))
-            throw std::invalid_argument("Cell list requires finite coordinates");
-        ++offsets[index(canonical(p))+1];
+        for (int d = 0; d < 3; ++d) {
+            if (!std::isfinite(p[d])) throw std::invalid_argument("Cell list requires finite coordinates");
+            lo[d] = std::min(lo[d],p[d]);
+            hi[d] = std::max(hi[d],p[d]);
+        }
     }
+    for (int d = 0; d < 3; ++d) {
+        if (lo[d] >= 0 && hi[d] < box) continue;
+        double start = lo[d]-wrap(lo[d]);
+        if (hi[d]-start >= box) start = lo[d]-0.5*(box-(hi[d]-lo[d]));
+        if (!(lo[d] >= start && hi[d]-start < box)) {
+            reduced = true;
+            origin = {};
+            break;
+        }
+        origin[d] = start;
+    }
+    offsets.resize(static_cast<size_t>(side)*side*side+1);
+    const auto canonical = [&](Vec3 p) {
+        return reduced ? Vec3{wrap(p.x),wrap(p.y),wrap(p.z)} : p-origin;
+    };
+    const auto index = [&](Vec3 p) { return flat(cell(p.x),cell(p.y),cell(p.z)); };
+    for (size_t i = 0; i < n; ++i) ++offsets[index(canonical(points[i]))+1];
     std::partial_sum(offsets.begin(),offsets.end(),offsets.begin());
     auto cursor = offsets;
     rows.resize(n);
@@ -133,14 +154,13 @@ CellList::CellList(Vec3View points, double box_size, double cutoff, const double
     for (size_t i = 0; i < n; ++i) {
         const Vec3 original = points[i];
         const auto p = canonical(original);
-        reduced |= p.x != original.x || p.y != original.y || p.z != original.z;
         const double w = refinement ? refinement[i] : 0.0;
         if (!(w >= 0.0 && w <= 1.0)) throw std::invalid_argument("Invalid source refinement weight");
         const auto id = index(p);
         const auto slot = w == 1.0 ? --coarse_end[id] : cursor[id]++;
         if (refinement) weights[slot] = w;
         rows[slot] = i;
-        positions[slot] = p;
+        positions[slot] = reduced ? p : original;
     }
 }
 
@@ -159,7 +179,7 @@ void CellList::evaluate(Sources sources, Vec3View points, ParticleTargets target
     for (size_t i = 0; i < points.size(); ++i) {
         if (target_weights && !(target_weights[i] >= 0.0 && target_weights[i] <= 1.0))
             throw std::invalid_argument("Invalid target refinement weight");
-        Vec3 p = points[i];
+        const Vec3 p = points[i]-origin;
         if (!std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(p.z))
             throw std::invalid_argument("Cell list requires finite targets");
     }
@@ -172,8 +192,10 @@ void CellList::evaluate(Sources sources, Vec3View points, ParticleTargets target
         const double ht = targets.softenings ? targets.softenings[i] : 0;
         const Vec3 p = points[i];
         const double weight = target_weights ? target_weights[i] : 0.0;
-        const Vec3 q{wrap(p.x),wrap(p.y),wrap(p.z)};
-        const bool shifted = reduced || q.x != p.x || q.y != p.y || q.z != p.z;
+        const Vec3 t = p-origin;
+        const Vec3 q{wrap(t.x),wrap(t.y),wrap(t.z)};
+        const bool shifted = reduced || q.x != t.x || q.y != t.y || q.z != t.z;
+        const Vec3 representative = shifted ? q+origin : p;
         Interval axis[3][5];
         for (int d = 0; d < 3; ++d) intervals(q[d],reach,axis[d]);
         Field value;
@@ -191,7 +213,7 @@ void CellList::evaluate(Sources sources, Vec3View points, ParticleTargets target
                     const Vec3 shift{u.shift,v.shift,w.shift};
                     const size_t end = weight == 1.0 ? coarse_end[id] : offsets[id+1];
                     for (size_t k = offsets[id]; k < end; ++k) {
-                        Vec3 x = (q-positions[k])-shift;
+                        Vec3 x = (representative-positions[k])-shift;
                         if (norm2(x) >= cut2) continue;
                         const size_t j = rows[k];
                         double m = sources.masses[j];
@@ -199,7 +221,13 @@ void CellList::evaluate(Sources sources, Vec3View points, ParticleTargets target
                         if (m == 0.0) continue;
                         // Preserve sub-ulp separations across a coordinate
                         // origin when reducing one coordinate rounded up to L.
-                        if (shifted) x = minimum_image(p-sources.positions[j],box);
+                        if (shifted) {
+                            x = p-sources.positions[j];
+                            // The support is at most half the period. Raw
+                            // displacements inside it are already the unique
+                            // closest image, including in a translated patch.
+                            if (norm2(x) >= cut2) x = minimum_image(x,box);
+                        }
                         const double h = std::max(ht, sources.length(j));
                         value.add(x,m,range.pair(x,h,sources.law,j==skip,tidal),tidal);
                     }

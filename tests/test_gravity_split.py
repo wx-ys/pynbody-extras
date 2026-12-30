@@ -147,3 +147,26 @@ def test_second_neighbour_layer_at_corners_and_cell_faces(cut):
     exact = _native.particle_field(*args)
     for actual, reference in zip(cells.evaluate(*args), exact, strict=True):
         np.testing.assert_allclose(actual, reference, rtol=3e-12, atol=2e-11)
+
+
+@pytest.mark.parametrize("offset", [[1.0, -2.0, 3.0], [0.37, -0.89, 0.0], [-0.57, 0.19, 0.42]])
+@pytest.mark.parametrize("n", [5, 1024])
+def test_translated_cell_charts_preserve_near_pairs_and_external_images(offset, n):
+    rng = np.random.default_rng(14039)
+    x = np.asarray(offset) + 0.32 * rng.uniform(-1, 1, (n, 3))
+    mass = rng.lognormal(size=n)
+    h = rng.uniform(0.004, 0.03, n)
+    q = x[: min(n, 48)] + [0.003, 0.006, -0.001]
+    # Include targets in the indexed chart and in remote copies. A
+    # second chart contains a suffix shifted independently of the rest.
+    both = np.vstack((q, q + [-3, 1, 2]))
+    for mixed in [False, True]:
+        src = x.copy()
+        if mixed:
+            src[2::4] += [1.0, 1.0, -2.0]
+        for cut in (0.19, 0.5):
+            args = (src, mass, h, 1, both, None, None, 1.0, 2, True, 10 / cut, cut)
+            ref = _native.particle_field(*args)
+            got = _native.GravityCells(src, 1.0, cut).evaluate(*args)
+            for a, b in zip(got, ref, strict=True):
+                np.testing.assert_allclose(a, b, rtol=2e-11, atol=2e-9)
