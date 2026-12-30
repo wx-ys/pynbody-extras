@@ -326,17 +326,19 @@ PYBIND11_MODULE(_native, m) {
 
     const auto particle_field = [](PyArr pos, OptionalArray masses, OptionalArray h,
                 std::optional<uint8_t> kernel, PyArr points, OptionalArray rows, OptionalArray lengths,
-                double box, size_t threads, bool tidal, double alpha, double cutoff) {
+                double box, size_t threads, bool tidal, double alpha, double cutoff, bool compensated) {
         auto sources = source_view(pos, masses, h, kernel);
         auto targets = triples(points, "points");
         auto meta = particle_targets(sources.positions, targets, rows, lengths, box);
         return evaluate_field(targets.size(), threads, tidal, [&](FieldOutput out) {
-            if (alpha == 0) direct_field(sources, targets, meta, out);
-            else ewald_real(sources, targets, meta, {box, alpha, cutoff}, out);
+            if (alpha == 0) direct_field(sources, targets, meta, out, compensated);
+            else ewald_real(sources, targets, meta, {box, alpha, cutoff}, out, compensated);
         });
     };
     m.def("walk_field",&walk_field);
-    m.def("particle_field", particle_field);
+    m.def("particle_field", particle_field, py::arg("sources"),py::arg("masses"),py::arg("softenings"),
+          py::arg("kernel"),py::arg("points"),py::arg("rows"),py::arg("lengths"),py::arg("box"),
+          py::arg("threads"),py::arg("tidal"),py::arg("alpha"),py::arg("cutoff"),py::arg("compensated")=false);
 
     py::class_<CellList>(m, "GravityCells")
         .def(py::init([](PyArr points, double box, double cutoff, OptionalArray refinement) {

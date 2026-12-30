@@ -7,7 +7,8 @@ namespace gravity {
 
 // Joint queries with tides use one distance per source and no pair matrix.
 // The specialised single-quantity direct paths retain their packed fast loops.
-void direct_field(Sources sources, Vec3View points, ParticleTargets targets, FieldOutput out) {
+template<class Accumulator>
+static void accumulate_pairs(Sources sources, Vec3View points, ParticleTargets targets, FieldOutput out) {
     const bool tidal = out.tidal != nullptr;
 #ifdef _OPENMP
     const int workers = detail::direct_target_threads(sources.positions.size(), points.size(), omp_get_max_threads());
@@ -17,7 +18,7 @@ void direct_field(Sources sources, Vec3View points, ParticleTargets targets, Fie
         const auto skip = targets.source_indices ? static_cast<size_t>(targets.source_indices[i]) : NO_INDEX;
         const double ht = targets.softenings ? targets.softenings[i] : 0.0;
         const Vec3 p = points[i];
-        Field value;
+        Accumulator value;
         for (size_t j = 0; j < sources.positions.size(); ++j) {
             const double m = sources.masses[j];
             if (j == skip || m == 0.0) continue;
@@ -28,6 +29,11 @@ void direct_field(Sources sources, Vec3View points, ParticleTargets targets, Fie
         }
         value.store(out, i);
     }
+}
+
+void direct_field(Sources sources, Vec3View points, ParticleTargets targets, FieldOutput out, bool compensated) {
+    if (compensated) accumulate_pairs<CompensatedField>(sources,points,targets,out);
+    else accumulate_pairs<Field>(sources,points,targets,out);
 }
 
 } // namespace gravity

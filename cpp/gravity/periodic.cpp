@@ -67,7 +67,8 @@ Radial short_green(Vec3 x, double h, KernelKind law, double alpha, bool matched,
     return {d[0], d[1], d[2]};
 }
 
-void ewald_real(Sources sources, Vec3View points, ParticleTargets targets, Split split, FieldOutput out) {
+template<class Accumulator>
+static void accumulate_images(Sources sources, Vec3View points, ParticleTargets targets, Split split, FieldOutput out) {
     split.check();
     const double box = split.box, cut2 = split.cutoff*split.cutoff;
     const int extent = static_cast<int>(std::floor(split.cutoff/box + 0.5));
@@ -79,7 +80,7 @@ void ewald_real(Sources sources, Vec3View points, ParticleTargets targets, Split
         const auto skip = targets.source_indices ? static_cast<size_t>(targets.source_indices[i]) : NO_INDEX;
         const double ht = targets.softenings ? targets.softenings[i] : 0;
         const Vec3 p = points[i];
-        Field value;
+        Accumulator value;
         for (size_t j = 0; j < sources.positions.size(); ++j) {
             const double mass = sources.masses[j];
             if (mass == 0) continue;
@@ -102,6 +103,12 @@ void ewald_real(Sources sources, Vec3View points, ParticleTargets targets, Split
         }
         value.store(out, i);
     }
+}
+
+void ewald_real(Sources sources, Vec3View points, ParticleTargets targets, Split split, FieldOutput out,
+                bool compensated) {
+    if (compensated) accumulate_images<CompensatedField>(sources,points,targets,split,out);
+    else accumulate_images<Field>(sources,points,targets,split,out);
 }
 
 } // namespace gravity

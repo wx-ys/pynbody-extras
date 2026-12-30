@@ -16,6 +16,7 @@ void screened_derivatives(double q2, double alpha, int order, double* d);
 // matched case removes only the physical central pair, leaving its regular part.
 Radial short_green(Vec3 x, double h, KernelKind law, double alpha, bool matched, bool tidal);
 
-void ewald_real(Sources sources, Vec3View points, ParticleTargets targets, Split split, FieldOutput out);
+void ewald_real(Sources sources, Vec3View points, ParticleTargets targets, Split split, FieldOutput out,
+                bool compensated = false);
 
 } // namespace gravity

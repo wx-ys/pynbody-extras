@@ -158,6 +158,14 @@ def _validate_sources(gravity: Gravity) -> None:
             raise ValueError("Source softening must be finite and nonnegative")
 
 
+def _compensated(method: str, summation: str) -> bool:
+    if not isinstance(summation, str) or summation not in ("standard", "compensated"):
+        raise ValueError("summation must be standard or compensated.")
+    if summation == "compensated" and method not in ("direct", "ewald"):
+        raise ValueError("Compensated summation is supported for direct and ewald reference fields.")
+    return summation == "compensated"
+
+
 class GravityField:
     """Prepared solver for one set of sources and numerical choices.
 
@@ -189,9 +197,11 @@ class GravityField:
         rtol: float | None = None,
         atol: float | None = None,
         error_policy: str = "local",
+        summation: str = "standard",
         **options: Any,
     ) -> None:
         boundary = _boundary(method, boundary, box_size)
+        self.compensated = _compensated(method, summation)
         if method != "p3m" and "refinement" in options:
             raise ValueError("A local mesh refinement requires method='p3m'.")
         if options and method not in MESH:
@@ -217,6 +227,7 @@ class GravityField:
         _validate_sources(gravity)
         self.diagnostics: dict[str, Any] = {
             "method": method,
+            "summation": summation,
             "boundary": boundary,
             "box_size": self.box,
             "kernel": defaults.kernel.name,
@@ -248,7 +259,7 @@ class GravityField:
 
             assert self.box is not None
             tol = 1e-12 if tolerance is None else tolerance
-            self.backend = Ewald(gravity, self.box, self.threads, split_scale, tol, hierarchy)
+            self.backend = Ewald(gravity, self.box, self.threads, split_scale, tol, hierarchy, self.compensated)
         elif method == "pm":
             from ._mesh import Mesh
 
@@ -311,7 +322,7 @@ class GravityField:
             # The joint Cartesian walk supplies the analytic tensor through
             # degree p-2 and opens across variable pair softening lengths.
             result["tidal"] = self.hierarchy.evaluate(targets, True, diagnostics)[2]
-        elif "tidal" in names:
+        elif "tidal" in names or self.compensated:
             phi, acc, tensor = _native.particle_field(
                 g.pos,
                 g.mass,
@@ -322,9 +333,10 @@ class GravityField:
                 h,
                 self.box or 0.0,
                 self.threads,
-                True,
+                "tidal" in names,
                 0.0,
                 0.0,
+                self.compensated,
             )
             return {k: v for k, v in zip(_SHAPES, (phi, acc, tensor), strict=True) if k in names}
         for name in names:

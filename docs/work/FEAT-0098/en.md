@@ -35,7 +35,9 @@ and a change to the default boundary or physical definition of binding.
   diagnostics and fixed-source reuse across direct, tree and new solvers.
 - [ ] Converge independent real and reciprocal Ewald sums, including the
   background, finite self term, nearby softening and periodic images.
-  Investigate periodic tree corrections and force consistency.
+  Investigate periodic tree corrections and force consistency. Offer
+  compensated reference sums for small high-contrast samples and test
+  weak residual forces under source permutations.
 - [ ] Test conservative NGP, CIC and TSC, window and alias control, spectral
   and discrete operators, Nyquist modes, linear superposition, streaming
   and mesh memory. Separate isolated convolution from periodic Poisson.

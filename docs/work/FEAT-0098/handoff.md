@@ -271,3 +271,28 @@
   tests/test_gravity_refinement.py. Extended ADR-085 and both specifications.
 - Env: Windows OpenMP. The patch is fixed and optional. It consumes extra
   memory and cannot recover missing matter outside the supplied sources.
+
+## 2026-12-30 — Codex, reference summation under cancellation
+
+- State: in-progress
+- Done: opt into compensated summation on direct or direct Ewald fields.
+  Use a residual per native observable and evaluate reciprocal modes at
+  pair displacements before reducing weighted contributions. Preserve
+  physical singularities and zero-mass tracers. Keep the cached structure
+  factors for the standard path.
+- Next: measure fixed-degree contractions and short-query scheduling,
+  then verify the entire workflow on repeated unit-aware targets.
+- Commands: standalone C++ and 40 precision, field, lattice and reciprocal
+  tests passed. Checked all six permutations of three bodies and two box
+  charts with exactly representable reflections.
+- Failing test: adding a unit acceleration between opposite terms of
+  magnitude 2^55 gave zero in standard double precision. In a second
+  case with a mass ratio of 2^36, standard Ewald returned 12.72 or 99.57
+  depending on source order. Compensated sums recover 1 and 99.568651
+  respectively. Factored out option validation after the lint check.
+- Blockers: native review pending.
+- Files: gravity field and periodic accumulators, module.cpp, _solver.py,
+  _ewald.py, tests/test_gravity_precision.py and both specifications.
+- Env: Windows OpenMP. The reciprocal pair check scales as sources times
+  targets times modes. It cannot restore lost input precision or ensure
+  small relative error at exact cancellation.

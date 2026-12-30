@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from math import fsum
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -104,20 +105,14 @@ def _phase(points: np.ndarray, wave: np.ndarray) -> np.ndarray:
     return np.cos(angle) + 1j * np.sin(angle)
 
 
-class Spectrum:
-    """Direct reciprocal sum with cached structure factors and no mesh.
-
-    A compact spline differs from Newtonian only in real space. For
-    Plummer, sort by source h once and split the modes at each target
-    floor. A prefix of unweighted modes and suffix of weighted modes
-    suffice even when every particle has a different length.
-    """
+class ModeLattice:
+    """Conjugate pairs, Plummer groups and radial coefficients of one kernel."""
 
     def __init__(self, g: Gravity, box: float, alpha: float, tail: float, threads: int):
         self.box = box
         self.alpha = alpha
-        index, self.shell = _wavenumbers(box, alpha, tail)
-        self.wave = index * (2 * np.pi / box)
+        self.index, self.shell = _wavenumbers(box, alpha, tail)
+        self.wave = self.index * (2 * np.pi / box)
         self.threads = threads
         self.scale = 2 * np.pi / (alpha**2 * box**3)
         self.u = (np.pi / (alpha * box)) ** 2
@@ -128,28 +123,41 @@ class Spectrum:
             self.groups = self.groups.reshape(-1)
         else:
             self.h, self.groups = np.zeros(1), None
-        self.points = np.remainder(np.asarray(g.pos, dtype=float), box)
         self.mass = np.asarray(g.mass, dtype=float)
         self.width = max(1, min(2048, _BLOCK // len(self.h)))
         # Cache up to 64 MiB of grouped coefficients. Above that stream tiles.
-        cache = len(self.wave) * len(self.h) <= 8 * _BLOCK
-        self.blocks: list[tuple[slice, tuple[np.ndarray, np.ndarray] | None]] = []
-        self.modes: dict[int, Any] = {}
-        for start in range(0, len(self.wave), self.width):
-            tile = slice(start, start + self.width)
-            if len(self.h) == 1:
-                self.modes[start] = _native.GravityModes(index[tile], box)
-            self.blocks.append((tile, self._coefficients(tile) if cache else None))
-        if cache:
-            self.points = np.empty((0, 3))
-            self.mass = np.empty(0)
-            self.groups = None
+        self.cache = len(self.wave) * len(self.h) <= 8 * _BLOCK
 
     def weights(self, tile: slice, h: np.ndarray) -> np.ndarray:
         shell, index = np.unique(self.shell[tile], return_inverse=True)
         lengths, rows = np.unique(h, return_inverse=True)
         values = _integral(self.u * shell, (self.alpha * lengths) ** 2)
         return self.scale * values[rows[:, None], index]
+
+
+class Spectrum(ModeLattice):
+    """Direct reciprocal sum with cached structure factors and no mesh.
+
+    A compact spline differs from Newtonian only in real space. For
+    Plummer, sort by source h once and split the modes at each target
+    floor. A prefix of unweighted modes and suffix of weighted modes
+    suffice even when every particle has a different length.
+    """
+
+    def __init__(self, g: Gravity, box: float, alpha: float, tail: float, threads: int):
+        super().__init__(g, box, alpha, tail, threads)
+        self.points = np.remainder(np.asarray(g.pos, dtype=float), box)
+        self.blocks: list[tuple[slice, tuple[np.ndarray, np.ndarray] | None]] = []
+        self.modes: dict[int, Any] = {}
+        for start in range(0, len(self.wave), self.width):
+            tile = slice(start, start + self.width)
+            if len(self.h) == 1:
+                self.modes[start] = _native.GravityModes(self.index[tile], box)
+            self.blocks.append((tile, self._coefficients(tile) if self.cache else None))
+        if self.cache:
+            self.points = np.empty((0, 3))
+            self.mass = np.empty(0)
+            self.groups = None
 
     def _coefficients(self, tile: slice) -> tuple[np.ndarray, np.ndarray]:
         wave = self.wave[tile]
@@ -206,6 +214,75 @@ class Spectrum:
                     tidal[rows] -= np.einsum("ij,jkl->ikl", mode.real, pairs)
 
 
+class PairSpectrum(ModeLattice):
+    """High-contrast reference. Phase each displacement before summing masses.
+
+    A projected sine coefficient at a symmetry point can lose all the
+    information about a very small force. This slower O(M N K) check
+    evaluates the same modes on relative coordinates for each target,
+    then sums weighted responses with math.fsum. It stores no M x N array.
+    """
+
+    def __init__(self, g: Gravity, box: float, alpha: float, tail: float, threads: int):
+        super().__init__(g, box, alpha, tail, threads)
+        self.points = np.asarray(g.pos, dtype=float)
+        self.blocks = []
+        for start in range(0, len(self.wave), self.width):
+            tile = slice(start, start + self.width)
+            mode = _native.GravityModes(self.index[tile], box)
+            coeff = self.weights(tile, self.h).astype(complex) if self.cache else None
+            self.blocks.append((tile, mode, coeff))
+        self.rows: list[slice | np.ndarray] = [slice(None)]
+        if len(self.h) > 1:
+            assert self.groups is not None
+            order = np.argsort(self.groups)
+            cuts = np.cumsum(np.bincount(self.groups))[:-1]
+            self.rows = list(np.split(order, cuts))
+
+    def _terms(self, points: np.ndarray, floor: float, tidal: bool) -> np.ndarray:
+        # Only one response tile for each source and one target is live.
+        width = 13 if tidal else 4
+        field = np.empty((len(points), width))
+        sums = np.empty((len(self.blocks), width))
+        for k, (tile, mode, coeff) in enumerate(self.blocks):
+            base = coeff if coeff is not None else self.weights(tile, self.h).astype(complex)
+            override = None
+            if floor > self.h[0]:
+                override = self.weights(tile, np.array([floor]))[0].astype(complex)
+            for j, rows in enumerate(self.rows):
+                c = override if override is not None and self.h[j] < floor else base[j]
+                phi, acc, tensor = mode.evaluate(points[rows], c, self.threads, tidal)
+                field[rows, 0] = phi
+                field[rows, 1:4] = acc
+                if tidal:
+                    field[rows, 4:] = tensor.reshape(-1, 9)
+            # Odd derivatives vanish exactly on each reflection plane.
+            planes = (points == 0.0) | (np.abs(points) == self.box / 2)
+            field[:, 1:4][planes] = 0.0
+            if tidal:
+                for i in range(3):
+                    for j in range(3):
+                        if i != j:
+                            field[planes[:, i] | planes[:, j], 4 + 3 * i + j] = 0.0
+            for column in range(width):
+                sums[k, column] = fsum(self.mass * field[:, column])
+        return sums
+
+    def add(self, target: Targets, phi: np.ndarray, acc: np.ndarray, tidal: np.ndarray) -> None:
+        for i, p in enumerate(target.points):
+            # Signed reduction preserves the exact odd symmetry of
+            # representable opposite displacements at cancellation.
+            delta = np.subtract(p, self.points, dtype=float)
+            delta -= self.box * np.rint(delta / self.box)
+            h = 0.0 if not self.plummer or target.lengths is None else target.lengths[i]
+            terms = self._terms(delta, h, bool(len(tidal)))
+            v = np.array([fsum(column) for column in terms.T])
+            phi[i] += v[0]
+            acc[i] += v[1:4]
+            if len(tidal):
+                tidal[i] += v[4:].reshape(3, 3)
+
+
 class Ewald:
     """Combine screened image pairs, regular self interaction and reciprocal modes."""
 
@@ -217,6 +294,7 @@ class Ewald:
         split_scale: float | None,
         tolerance: float,
         hierarchy: Hierarchy | None,
+        compensated: bool = False,
     ):
         self.hierarchy = hierarchy
         self.gravity, self.box, self.threads = gravity, box, threads
@@ -232,11 +310,14 @@ class Ewald:
         if self.cutoff > 32 * box:
             raise ValueError("Ewald real-space radius is too large. Reduce split_scale or softening.")
         self.background = Background(gravity, box, self.alpha)
-        self.spectrum = Spectrum(gravity, box, self.alpha, tail, threads)
+        self.compensated = compensated
+        constructor = PairSpectrum if compensated else Spectrum
+        self.spectrum: PairSpectrum | Spectrum = constructor(gravity, box, self.alpha, tail, threads)
         self.diagnostics: dict[str, Any] = {
             "split_scale": self.scale,
             "tolerance": tolerance,
             "real_cutoff": self.cutoff,
+            "reciprocal": "pair_displacements" if compensated else "structure_factors",
             "conjugate_pairs": len(self.spectrum.wave),
             "mean_density": self.background.mass / box**3,
         }
@@ -266,6 +347,7 @@ class Ewald:
                 tidal,
                 self.alpha,
                 cutoff,
+                self.compensated,
             )
         phi += self.background(targets.lengths)
         self.spectrum.add(targets, phi, acc, tensor)

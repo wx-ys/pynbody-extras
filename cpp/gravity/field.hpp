@@ -69,6 +69,39 @@ struct Field {
     }
 };
 
+// The reference paths opt into Neumaier summation. Keep the residual
+// separate: a much larger negative term can follow a tiny positive one.
+// Never evaluate inf-inf in the correction for a singular external pair.
+struct CompensatedField {
+    Field value, residual;
+
+    static void accumulate(double x, double& sum, double& error) {
+        const double next = sum + x;
+        if (std::isfinite(next))
+            error += std::abs(sum) >= std::abs(x) ? (sum-next)+x : (x-next)+sum;
+        sum = next;
+    }
+
+    void add(Vec3 d, double mass, Radial green, bool tidal) {
+        Field term;
+        term.add(d,mass,green,tidal);
+        accumulate(term.phi,value.phi,residual.phi);
+        for (int axis=0; axis<3; ++axis)
+            accumulate(term.acc[axis],value.acc[axis],residual.acc[axis]);
+        if (tidal)
+            for (int i=0; i<6; ++i)
+                accumulate(term.tensor[i],value.tensor[i],residual.tensor[i]);
+    }
+
+    void store(FieldOutput out, size_t i) {
+        value.phi += residual.phi;
+        value.acc += residual.acc;
+        if (out.tidal)
+            for (int j=0; j<6; ++j) value.tensor[j] += residual.tensor[j];
+        value.store(out,i);
+    }
+};
+
 struct Sources {
     Vec3View positions;
     ScalarView masses, lengths;
@@ -81,6 +114,7 @@ inline Vec3 minimum_image(Vec3 x, double box) {
     return x;
 }
 
-void direct_field(Sources sources, Vec3View points, ParticleTargets targets, FieldOutput out);
+void direct_field(Sources sources, Vec3View points, ParticleTargets targets, FieldOutput out,
+                  bool compensated = false);
 
 } // namespace gravity
