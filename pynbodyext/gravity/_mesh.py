@@ -292,35 +292,52 @@ class Mesh:
             field[:, 4:] /= -(self.dx**2)
         return field
 
-    def _sample(self, data: list[np.ndarray], response: np.ndarray, target: Targets, tidal: bool) -> np.ndarray:
-        channels = (10 if tidal else 4) if self.potential_only else data[0].shape[0]
-        values = np.zeros((len(target.points), channels))
-        for shift, grid in zip(self.shifts, data, strict=True):
-            xyz = self._points(target.points, shift)
+    def _matched(self, rows: np.ndarray | None) -> tuple[slice | np.ndarray, np.ndarray] | None:
+        """Select the discrete diagonal. A complete self query needs no boolean gathers."""
+        if rows is None:
+            return None
+        keep = rows >= 0
+        if not keep.any():
+            return None
+        index = slice(None) if keep.all() else keep
+        return index, self.gravity.mass[rows[index]]
+
+    def _sample(
+        self,
+        data: list[np.ndarray],
+        response: np.ndarray,
+        points: tuple[np.ndarray, ...],
+        diagonal: tuple[slice | np.ndarray, np.ndarray] | None,
+        tidal: bool,
+    ) -> np.ndarray:
+        values = None
+        for xyz, grid in zip(points, data, strict=True):
             batch = self._read(xyz, grid, False, tidal)
-            if target.rows is not None:
-                # A mesh particle has a phase-dependent self potential. Use
-                # the actual discrete diagonal, including both assignment
-                # windows, before restoring the analytic regular lattice part.
-                match = target.rows >= 0
-                if match.any():
-                    m = self.gravity.mass[target.rows[match]]
-                    own = self._read(xyz[match], response, True, tidal)
-                    if self.potential_only:
-                        # A derivative of the gather weights does not have
-                        # odd pair symmetry. Subtract all components of the
-                        # diagonal including its subcell force and shear.
-                        own[:, 0] -= self.self_phi
-                        if tidal:
-                            own[:, (4, 7, 9)] -= self.self_tidal
-                        batch[match] -= m[:, None] * own
-                    elif tidal:
-                        for j, k in enumerate((0, 3, 5)):
-                            batch[match, k] += m * (self.self_tidal - own[:, j])
-                    else:
-                        batch[match, 0] += m * (self.self_phi - own[:, 0])
-            values += batch
-        values /= len(data)
+            if diagonal is not None:
+                # Remove both assignment windows at this subcell phase
+                # before restoring the analytic regular lattice part.
+                match, m = diagonal
+                own = self._read(xyz[match], response, True, tidal)
+                if self.potential_only:
+                    # A derivative of the gather weights does not have
+                    # odd pair symmetry. Subtract all components of the
+                    # diagonal including its subcell force and shear.
+                    own[:, 0] -= self.self_phi
+                    if tidal:
+                        own[:, (4, 7, 9)] -= self.self_tidal
+                    batch[match] -= m[:, None] * own
+                elif tidal:
+                    for j, k in enumerate((0, 3, 5)):
+                        batch[match, k] += m * (self.self_tidal - own[:, j])
+                else:
+                    batch[match, 0] += m * (self.self_phi - own[:, 0])
+            if values is None:
+                values = batch
+            else:
+                values += batch
+        assert values is not None
+        if len(data) > 1:
+            values /= len(data)
         return values
 
     def evaluate(
@@ -330,18 +347,30 @@ class Mesh:
             raise ValueError("Pure PM cannot apply target_softening. Use a split solver.")
         if tidal:
             diagnostics["mesh_peak_estimate"] = self._bytes(True)
-        data = self._sample(self.fields, self.response, targets, tidal and self.potential_only)
-        tensor = np.empty((len(targets.points) if tidal else 0, 3, 3))
-        if tidal:
-            if self.potential_only:
-                components = data[:, 4:]
-            else:
-                diagnostics["mesh_channels_used"] = 10
-                with self._lock:
-                    if self._tides is None:
-                        self._tides = self._build(True)
-                    tides = self._tides
-                components = self._sample(*tides, targets, True)
-            for j, (a, b) in enumerate(_PAIRS):
-                tensor[:, a, b] = tensor[:, b, a] = components[:, j]
-        return data[:, 0], data[:, 1:4], tensor
+        tides = None
+        if tidal and not self.potential_only:
+            diagnostics["mesh_channels_used"] = 10
+            with self._lock:
+                if self._tides is None:
+                    self._tides = self._build(True)
+                tides = self._tides
+
+        # Only bound the gather scratch. Keep the caller's target batch
+        # intact for symmetric and dual-tree short-range interactions.
+        n = len(targets.points)
+        phi = np.empty(n)
+        acc = np.empty((n, 3))
+        tensor = np.empty((n if tidal else 0, 3, 3))
+        for rows in grid_slices(n):
+            # Reuse the same reduced phases and matched rows for all
+            # channels, including the half-cell interlaced grid.
+            xyz = self._points(targets.points[rows], 0.0)
+            points = tuple(xyz if not shift else xyz - shift for shift in self.shifts)
+            diagonal = self._matched(None if targets.rows is None else targets.rows[rows])
+            data = self._sample(self.fields, self.response, points, diagonal, tidal and self.potential_only)
+            phi[rows], acc[rows] = data[:, 0], data[:, 1:4]
+            if tidal:
+                components = data[:, 4:] if tides is None else self._sample(*tides, points, diagonal, True)
+                for j, (a, b) in enumerate(_PAIRS):
+                    tensor[rows, a, b] = tensor[rows, b, a] = components[:, j]
+        return phi, acc, tensor

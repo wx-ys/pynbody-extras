@@ -230,6 +230,12 @@ length unit. A snapshot also accepts a scalar acceleration SimArray.
 
 ## Plan memory and verify
 
+Grid assignment, sampling and mesh self corrections work in bounded
+row batches. Each pass reuses target positions and matched indices
+across interlaced grids and tidal components. Internal grid batches
+leave the receiver tree intact, so a full FMM-PM self walk still uses
+symmetric opening. To split the entire solver, use `block_size`.
+
 `block_size` bounds temporary target batches. It does not shrink the
 result or the source cache. `max_mesh_bytes` defaults to 2 GiB and guards
 estimated field and FFT storage, including lazy tidal fields, padding

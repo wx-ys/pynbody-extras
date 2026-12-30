@@ -101,7 +101,9 @@ for phase in ("cold", "warm", "self"):
 
 ## Measured costs at a fixed accuracy
 
-The following synthetic runs used a Core i7-1360P on Windows, MSVC 14.44,
+Unless indicated, the scaling data use solver revision `c34b7cff`,
+before batching mesh gathers. The independent sample study is recorded
+in `7ea2738e`. The following synthetic runs used a Core i7-1360P on Windows, MSVC 14.44,
 Python 3.11.15, NumPy 2.3.5 and SciPy 1.16.3. The CPU was shared.
 Timing noise can reorder nearby points. Check the raw repetitions
 before choosing a configuration on another workload.
@@ -256,6 +258,29 @@ the full evaluations took 0.098 and 1.22 s, with process peaks of 200 and
 from point Ewald were 0.612 and 1.87. Mesh smoothing suppresses close
 pairs. Use [resolved Fourier modes](../tests/test_gravity_mesh.py) to
 check the Poisson operator independently of this resolution effect.
+
+A second experiment holds the mesh model fixed and changes the temporary
+storage for sampling. Repeat this with and without `--tidal`, using
+a fresh output name for each run.
+
+```shell
+uv run --no-sync python benchmarks/compare/gravity_solvers.py --sizes 1000000 --methods pm --mesh 64 --kernel No --assignment pcs --interlace --tidal --threads 4 --queries 64 --repeats 5 --full-limit 1000000 --output .cache/pm-tidal.jsonl
+```
+
+| Outputs | Through full evaluation, MiB | Including net force, MiB | Full evaluation, s |
+|---|---:|---:|---:|
+| Potential and force | 343 → 221 | 343 → 237 | 1.41 → 1.09 |
+| Also tidal tensor | 443 → 317 | 443 → 328 | 3.82 → 3.03 |
+
+The left values use `1eaf9fe3`. The right values use bounded grid batches
+with the same complete receiver set. The same policy keeps the
+receivers together in FMM-PM.
+Probe and sampled self error statistics agreed exactly. Changing the row stride
+from 32 to 24 bytes changed the net force fraction from 1.60 to 3.96
+times $10^{-17}$ in the final dot product. Repacking **identical**
+accelerations reproduced both residuals. The sampled self p99
+relative force difference from point Ewald was 2.29 for these coarse mesh forces.
+This comparison measures storage at fixed resolution.
 
 ### Sparse receivers and source storage
 

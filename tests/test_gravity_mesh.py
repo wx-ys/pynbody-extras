@@ -218,3 +218,46 @@ def test_grid_keeps_its_offset_when_only_the_particles_and_probes_are_distant():
     shifted = query(2.0**50)
     for name in ALL:
         np.testing.assert_array_equal(getattr(ref, name), getattr(shifted, name))
+
+
+@pytest.mark.parametrize("gradient", ["spectral", "potential"])
+def test_mesh_gather_batches_preserve_full_fmm_receivers_and_matched_diagonals(monkeypatch, gradient):
+    from pynbodyext.gravity import _mesh
+
+    rng = np.random.default_rng(3205)
+    g = Gravity(rng.random((1031, 3)), rng.lognormal(size=1031))
+    field = g.prepare(
+        "fmmpm",
+        box_size=1,
+        origin=[0.9, -0.05, 0.12],
+        mesh=32,
+        gradient=gradient,
+        assignment="pcs",
+        interlace=True,
+        threads=2,
+        leaf_capacity=4,
+    )
+    rows = np.r_[np.arange(44), -np.ones(7, dtype=np.int64)]
+    q = np.vstack([g.pos[:44], rng.random((7, 3))])
+
+    def query():
+        return field.evaluate(quantities=ALL), field.evaluate(q, source_indices=rows, quantities=ALL)
+
+    before = query()
+    sizes = []
+    chunks = _mesh.grid_slices
+    gather = _native.gravity_sample
+
+    def observed(x, *args):
+        sizes.append(len(x))
+        return gather(x, *args)
+
+    monkeypatch.setattr(_mesh, "grid_slices", lambda n: chunks(n, batch=29))
+    monkeypatch.setattr(_native, "gravity_sample", observed)
+    after = query()
+    assert max(sizes) == 29
+    assert after[0].diagnostics["symmetric_walk"]
+    for expected, actual in zip(before, after, strict=True):
+        assert actual.diagnostics == expected.diagnostics
+        for name in ALL:
+            np.testing.assert_array_equal(getattr(actual, name), getattr(expected, name))

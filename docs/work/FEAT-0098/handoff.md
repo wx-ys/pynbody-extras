@@ -991,3 +991,22 @@
 - Files: short_range.cpp, _mesh.py, three gravity test modules, ADR-088,
   solver guides, both specifications and catalog.
 - Env: MSVC 14.44, Python 3.11, Windows, hosted Linux, Windows and macOS.
+
+## 2026-12-30 — Codex, bounded grid sampling
+
+- State: in-progress
+- Done: share grid batches across all gathers. Reuse coordinates and
+  matched rows across the two grid phases and tensor channels. Keep the
+  receiver tree intact. Fixed the scratch growth for full or mixed queries.
+  The preceding precision increment passed 253 focused cases after rebuild.
+- Next: exercise both particle references and the PM wave in the example.
+- Commands: the million-source interlaced PCS 64 comparison in the
+  benchmark guide. Peak MiB through the self pass fell from 343 to 221
+  and from 443 to 317 with tides. Hashes of all three complete arrays
+  matched. Repacking those accelerations at row strides 32 and 24 bytes
+  reproduced the respective net force fractions 1.60e-17 and 3.96e-17.
+- Failing tests: both gather-cap tests exceeded the cap before the fix.
+  Retain the full and partial matches and both grid gradient policies.
+- Blockers: final suites and native scientific review.
+- Files: _mesh.py, test_gravity_mesh.py, solver and benchmark guides.
+- Env: Windows, MSVC, Python 3.11, four workers for the measurements.
