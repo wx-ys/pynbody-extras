@@ -73,7 +73,8 @@ class Draw:
     -----
     Training records have no status. A failed fit or unavailable statistic
     prevents selection. The winner records the highest improvement even
-    when the fitted statistic does not exceed the threshold.
+    when the fitted statistic does not exceed the threshold. The reference
+    records the best member of the group without the tested component.
 
     Examples
     --------
@@ -101,6 +102,7 @@ class Draw:
     failed_starts: dict[str, int]
     flags: dict[str, tuple[str, ...]]
     status: str | None = None
+    reference: str | None = None
 
 
 @dataclass(frozen=True)
@@ -220,7 +222,7 @@ class Calibration:
     level: float
     seed: int
     fit_seed: int
-    reference: str
+    reference: str | tuple[str, ...]
     statistic: str
     alternative_source: str | None
 
@@ -289,26 +291,36 @@ def _gain(reference: PhotometricFit, candidate: PhotometricFit, statistic: Stati
 @dataclass(frozen=True)
 class _Search:
     experiment: Experiment
-    reference: str
+    references: tuple[str, ...]
     statistic: Statistic
     accept: Callable[[PhotometricFit], bool] | None
+
+    def _best(
+        self, fits: dict[str, PhotometricFit], anchor: str, labels: Sequence[str]
+    ) -> tuple[float | None, str | None]:
+        """Rank one side against a common anchor, breaking ties by label."""
+        best = winner = None
+        for label in labels:
+            gain = 0.0 if label == anchor else _gain(fits[anchor], fits[label], self.statistic)
+            if gain is None:
+                return None, None
+            if best is None or gain > best:
+                best, winner = gain, label
+        return best, winner
 
     def measure(self, image: Images) -> tuple[Draw, dict[str, PhotometricFit]]:
         fits = self.experiment.fits(image)
         failed = tuple(k for k, f in fits.items() if not accepted(f, self.accept))
         starts = {k: sum(not t["success"] for t in f.trials) for k, f in fits.items()}
         flags = {k: f.flags for k, f in fits.items()}
-        if failed:
-            return Draw(None, None, failed, starts, flags), fits
-        scores: dict[str, float] = {}
-        for label, fit in fits.items():
-            if label != self.reference:
-                value = _gain(fits[self.reference], fit, self.statistic)
-                if value is None:
-                    return Draw(None, None, (), starts, flags), fits
-                scores[label] = value
-        winner = max(sorted(scores), key=scores.__getitem__)
-        return Draw(scores[winner], winner, (), starts, flags), fits
+        reference = gain = winner = None
+        # An unsuccessful alternative still permits a fitted null mean.
+        # An incomplete reference search does not.
+        if not set(failed).intersection(self.references):
+            _, reference = self._best(fits, self.references[0], self.references)
+        if not failed and reference is not None:
+            gain, winner = self._best(fits, reference, sorted(fits.keys() - self.references))
+        return Draw(gain, winner, failed, starts, flags, reference=reference), fits
 
 
 def _errors(
@@ -423,7 +435,7 @@ def calibrate(
     image: Images,
     models: Mapping[str, Model],
     *,
-    reference: str = "null",
+    reference: str | Sequence[str] = "null",
     null: Source | None = None,
     validation_null: Source | None = None,
     alternative: Source | None = None,
@@ -450,8 +462,9 @@ def calibrate(
     models : mapping
         Named candidate recipes, including the reference. Use the original
         starting values, constraints, geometry searches and solver budgets.
-    reference : str, optional
-        Name of the model without the component being tested.
+    reference : str or sequence of str, optional
+        Model or group of models without the tested component. Re-select
+        the best reference and best alternative on every realization.
     null, alternative : image, Injection, callable or sequence, optional
         Noiseless detector means including PSF and sky, optionally with
         projected truth in Injection. A callable receives an independent
@@ -480,6 +493,9 @@ def calibrate(
         before applying the penalty. A callable takes two matching
         fits (reference, candidate) and returns a larger-is-better scalar.
         A custom residual shared by the entire search requires a callable statistic.
+        With multiple references the gain must induce the same ordering
+        for any baseline. Rank references against the first label in
+        lexical order and alternatives against the winning reference.
     accept : callable, optional
         Additional quality rule on every converged fit. A single failed or
         rejected candidate makes that search inconclusive.
@@ -534,16 +550,25 @@ def calibrate(
     if callable(settings.get("objective")) and not callable(statistic):
         raise ValueError("A custom objective requires an explicit callable statistic.")
     experiment = Experiment(image, models, options, settings, fit_seed, noise)
-    if len(models) < 2 or reference not in models:
-        raise ValueError("Include a named reference and at least one alternative.")
+    if not isinstance(reference, Sequence):
+        raise ValueError("Supply a reference label or a sequence of labels.")
+    labels = (reference,) if isinstance(reference, str) else tuple(reference)
+    if (
+        not labels
+        or any(not isinstance(label, str) or label not in models for label in labels)
+        or len(set(labels)) != len(labels)
+        or len(labels) == len(models)
+    ):
+        raise ValueError("Include distinct named references and at least one alternative.")
+    references = tuple(sorted(labels))
     if isinstance(null, Sequence) and null is validation_null:
         raise ValueError("Use distinct control sequences or omit validation_null to split the sample.")
-    search = _Search(experiment, reference, statistic, accept)
+    search = _Search(experiment, references, statistic, accept)
     observed, fits = search.measure(image)
     trials = _Trials(search, seed, workers, confidence, level)
     source = "plug_in" if null is None else _source(null)
-    if null is None and reference not in observed.failed:
-        null = prediction(fits[reference])
+    if null is None and observed.reference is not None:
+        null = prediction(fits[observed.reference])
     if null is None:
         source = "unavailable"
         training: tuple[Draw, ...] = ()
@@ -574,7 +599,7 @@ def calibrate(
         level=level,
         seed=seed,
         fit_seed=fit_seed,
-        reference=reference,
+        reference=reference if isinstance(reference, str) else references,
         statistic="custom" if callable(statistic) else statistic,
         alternative_source=None if alternative is None else _source(alternative),
     )

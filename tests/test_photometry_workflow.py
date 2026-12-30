@@ -340,6 +340,32 @@ def test_calibration_on_named_inputs_freezes_recipes_and_preserves_fits(tmp_path
         PhotometricCalibration(models, options={"null": {"backend": lambda f, x: x}})
 
 
+def test_multiple_host_recipes_round_trip_in_a_pipeline():
+    from pynbodyext.calculate import PhotometricCalibration
+
+    snap, grid = particles()
+    image = grid["mass.sum"].image
+    models = {"disk": "disk", "same": "disk", "sky": "disk"}
+    fixed = {"disk.x0": 0, "disk.y0": 0, "disk.q": 0.62, "disk.pa": 17, "disk.h": 3.0}
+    settings = {
+        "settings": {"variance": 0.25, "fixed": fixed},
+        "options": {"sky": {"sky": True}},
+        "train": 4,
+        "draws": 2,
+    }
+    pipeline = Pipeline({"observed": image})
+    job = PhotometricCalibration(models, reference=("disk", "same"), **settings)(pipeline)
+    other = PhotometricCalibration(models, reference="disk", **settings)(pipeline)
+    assert job.signature_key != other.signature_key
+    replay = CalculatorBase.from_key(job.signature_key)
+    assert replay.signature_key == job.signature_key
+    value = replay(snap)
+    assert value["reference"] == ("disk", "same")
+    assert value["observed"]["reference"] == "disk"
+    assert {d["reference"] for d in value["training"]} == {"disk"}
+    assert {d["winner"] for d in value["training"]} == {"sky"}
+
+
 def test_calibration_study_offline_control_reuse(tmp_path, monkeypatch):
     pytest.importorskip("sqlalchemy")
     from test_database import write_snapshot

@@ -46,6 +46,19 @@ threshold. The latter corresponds to a 95% interval of about 0.86–1.00.
 Inspect residual structure and the fraction assigned to the injected
 template too. A high detection rate can coexist with biased light fractions.
 
+If the host profile is also selected from the data, include **all** its
+choices on both sides. For example, let `models` contain `disk`,
+`broken`, `disk_bar` and `broken_bar` and pass
+`reference=("disk", "broken")` to `calibrate` or `PhotometricCalibration`.
+Every search refits all four. For the score the gain is the smallest
+no-bar score minus the smallest with-bar score. Each draw records
+`reference` and `winner` separately. Ties use the first label in lexical
+order. A custom gain must preserve the ranking for any baseline, as a
+difference in loss does. The first reference label anchors the comparison
+within the reference group. Its winner anchors the alternatives.
+A missing reference fit prevents a fitted-null simulation. A missing
+alternative still allows a fitted null but leaves the decision open.
+
 For a conditional analysis with a fitted null, omit both input populations.
 
 ```python

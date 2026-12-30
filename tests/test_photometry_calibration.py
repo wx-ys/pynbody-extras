@@ -56,6 +56,82 @@ def test_search_rank_calibration_matches_independent_control_order_and_ties():
     assert report.to_dict()["null"]["draws"][2]["status"] == "not_detected"
 
 
+def host_search():
+    models, _ = hypotheses()
+    candidates, options = {}, {}
+    for label, x in (("left", 0.5), ("right", 1.5)):
+        fixed = {"host.x0": x, "host.y0": 0.5}
+        candidates[label] = models["null"]
+        candidates[label + "_ring"] = models["r"]
+        options[label] = {"fixed": fixed}
+        options[label + "_ring"] = {"fixed": {**fixed, "ring.x0": 2.5, "ring.y0": 0.5}}
+    return candidates, {"variance": 1.0, "reference": ("right", "left"), "options": options}
+
+
+@pytest.mark.parametrize("statistic,penalty", [("score", 0), ("bic", np.log(5)), (lambda a, b: a.score - b.score, 0)])
+def test_hosts_are_reselected_on_both_sides_of_each_search(statistic, penalty):
+    models, settings = host_search()
+
+    def image(i):
+        host = (8.0, 2.0) if i % 2 else (1.0, 10.0)
+        return ImageData(np.array([[*host, float(i), 0.0, 0.0]]))
+
+    controls = [image(i) for i in range(6)]
+    injected = [image(6), image(7)]
+    report = calibrate(
+        image(5),
+        models,
+        null=controls,
+        alternative=injected,
+        statistic=statistic,
+        train=4,
+        draws=2,
+        alpha=0.2,
+        **settings,
+    )
+    # After fitting the best of the two hosts, only the third pixel contributes.
+    assert report.threshold == pytest.approx(9 - penalty)
+    assert report.observed.reference == "left" and report.decision == "detected"
+    for i, draw in enumerate(report.training + report.null.draws + report.alternative.draws):
+        assert draw.reference == ("left" if i % 2 else "right")
+        assert draw.winner == draw.reference + "_ring"
+        assert draw.statistic == pytest.approx(i**2 - penalty)
+        assert set(draw.failed_starts) == set(models)
+    assert report.to_dict()["training"][0]["reference"] == "right"
+
+
+def test_fitted_host_and_failed_reference_group():
+    models, settings = host_search()
+    seen = []
+
+    def noise(mean, rng):
+        seen.append(mean.data.copy())
+        return mean
+
+    kwargs = dict(settings, train=4, draws=2, alpha=0.2, noise=noise)
+    # Equal scores break ties by label, even with reverse input order.
+    tied = calibrate(detector(100), models, **kwargs)
+    assert tied.observed.reference == "left"
+    seen.clear()
+    report = calibrate(detector(130), models, **kwargs)
+    assert report.observed.reference == "right" and len(seen) == 6
+    for mean in seen:
+        np.testing.assert_allclose(mean, report.fits["right"].model.data)
+    seen.clear()
+
+    def reject_left(f):
+        return "ring.flux" in f.params or f.fixed["host.x0"] != 0.5
+
+    # Rejecting the worse null must also disable its group's plug-in.
+    failed = calibrate(detector(130), models, accept=reject_left, **kwargs)
+    assert failed.observed.failed == ("left",)
+    assert failed.observed.reference is None and failed.null_source == "unavailable"
+    assert failed.decision == "inconclusive" and not seen
+    external = calibrate(detector(130), models, null=detector(), accept=reject_left, **kwargs)
+    assert external.training_failures == 4 and external.fpr.inconclusive == 2
+    assert all(set(draw.flags) == set(models) for draw in external.training)
+
+
 def test_failure_uncertainty_and_unresolved_training_thresholds():
     models, settings = hypotheses()
     controls = [detector(f) for f in [-1, 1, 2, 3, 4, 5, 6, 7, 8, -1, 7.5, 9, 5]]
@@ -262,6 +338,12 @@ def test_bootstrap_linear_case_matches_analytic_errors_and_original_nan_mask():
         {"draws": True},
         {"workers": 0},
         {"reference": "missing"},
+        {"reference": ()},
+        {"reference": ("null", "missing")},
+        {"reference": ("null", "null")},
+        {"reference": ("null", "b", "r")},
+        {"reference": ["null", 1]},
+        {"reference": 1},
         {"statistic": "unknown"},
         {"options": {"bad": {}}},
         {"options": {"null": {"variance": 9.0}}},

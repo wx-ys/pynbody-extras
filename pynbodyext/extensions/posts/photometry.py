@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from copy import deepcopy
 from dataclasses import KW_ONLY, dataclass, field
 from typing import Any
@@ -103,8 +103,8 @@ class PhotometricCalibration(Post[Mapping[str, Any], dict[str, Any]], name="phot
     ----------
     models : mapping
         Candidate names mapped to model specifications for fit.
-    reference : str, optional
-        Label of the hypothesis without the component.
+    reference : str or sequence of str, optional
+        Labels without the component. Re-select among these on every image.
     settings : mapping, optional
         Shared detector and fit settings, including the known noise and PSF.
     options : mapping, optional
@@ -155,7 +155,7 @@ class PhotometricCalibration(Post[Mapping[str, Any], dict[str, Any]], name="phot
 
     models: dict[str, Any]
     _: KW_ONLY
-    reference: str = "null"
+    reference: str | Sequence[str] = "null"
     settings: dict[str, Any] = field(default_factory=dict)
     options: dict[str, dict[str, Any]] | None = None
     train: int = 199
@@ -169,6 +169,8 @@ class PhotometricCalibration(Post[Mapping[str, Any], dict[str, Any]], name="phot
     truth: dict[str, float] | None = None
 
     def __post_init__(self) -> None:
+        if not isinstance(self.reference, str):
+            object.__setattr__(self, "reference", tuple(self.reference))
         if not isinstance(self.statistic, str):
             raise TypeError("Use a named statistic in a replayable calibration.")
         for options in (self.options or {}).values():

@@ -22,6 +22,8 @@ Check the pure-disk denominator separately from the injected bulge. Inspect
   starts, geometry search, constraints, optimizer, acceptance and scoring rules
   on every noisy image. Include disk, bar and ring hypotheses, true nulls,
   supplied controls, approximate fitted nulls and custom draws and statistics.
+  Re-select among multiple host laws on both sides of the contrast. Test
+  this on a mixed population and check each host separately.
 - [ ] Separate training from held-out null and injection streams. Report raw
   three-way decisions, failures, empirical false-positive rate, completeness,
   threshold, interval estimates, parameter bias, coverage and conservative

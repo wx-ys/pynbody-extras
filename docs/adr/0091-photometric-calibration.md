@@ -24,6 +24,14 @@ search, including initial estimates, all starts, discrete templates, equality
 constraints, limits, solver budget and quality rules. A failure of any
 required fit can conceal a better solution. Keep it as an unknown outcome.
 
+If each hypothesis allows several hosts, minimize the same loss within
+each group on each image. Record the selected reference separately from
+the alternative. This permits a discrete nuisance search without fixing
+the observed host for the controls. The fitted-null generator uses the
+best observed reference only to generate a mean. Training and evaluation
+repeat the reference selection. For mixed hosts report rates by input
+host as well as over the full population.
+
 Use independent seed streams for the noise and each population recipe
 within training controls, held-out controls, injections and refit intervals.
 Use a fixed optimizer seed for replay. The finite-sample upper tail includes
