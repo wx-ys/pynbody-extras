@@ -29,6 +29,10 @@ void accelerations_at_points_into(const Octree& tree, Vec3View points, double th
 void potentials_at_points_into(const Octree& tree, Vec3View points, double theta, double* out,
                                ParticleTargets particles = {});
 
+// Joint potential and acceleration using the same opening decisions.
+void tree_field(const Octree& tree, std::optional<Vec3View> points, double theta,
+                double* phi, double* acceleration, ParticleTargets particles = {});
+
 namespace detail {
 
 // Hot-path argument bundles passed through the treewalk.

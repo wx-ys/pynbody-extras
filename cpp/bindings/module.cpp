@@ -306,6 +306,8 @@ PYBIND11_MODULE(_native, m) {
         .def("build_mass", &PyOctree::build_mass, py::arg("masses") = py::none())
         .def("set_softenings", &PyOctree::set_softenings, py::arg("softenings") = py::none())
         .def("set_kernel", &PyOctree::set_kernel, py::arg("kernel") = py::none())
+        .def("field", &paired_tree, py::arg("points"), py::arg("theta"), py::arg("threads") = 0,
+             py::arg("source_indices") = py::none(), py::arg("target_softening") = py::none())
         .def("compute_accelerations", &PyOctree::compute<true>, py::arg("theta"),
              py::arg("threads") = 0)
         .def("compute_potentials", &PyOctree::compute<false>, py::arg("theta"),

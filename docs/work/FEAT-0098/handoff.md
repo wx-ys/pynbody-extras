@@ -621,3 +621,28 @@
 - Blockers: human native review pending.
 - Files: shared routes and generated documentation, upstream orbit library.
 - Env: Windows, Python 3.11, editable native build.
+
+## 2026-12-30 — Codex, joint isolated tree queries
+
+- State: in-progress
+- Done: moved the joint direct accumulator to the shared native field
+  interface. A prepared isolated tree now computes potential and force
+  in one walk. Single observables use the same compile-time selection.
+  Reuse leaf ordering for large self queries and the existing target
+  scheduling limit for sparse, expensive queries. Preserve input row
+  order. Keep the tidal walk separate.
+- Next: check tracer initial conditions with orbit superposition.
+- Commands: OpenMP and serial C++17 suites passed. 288 Python tests
+  passed across direct, tree, targets, particle layouts and snapshot
+  adapters. Timed an alternating native pilot with identical outputs.
+  On 32,768 uniform particles, four workers and order five, median
+  full times were 1.41 s for two walks, 0.883 s for one in input order
+  and 0.747 s for a joint walk in leaf groups. On 128 targets among
+  131,072 sources, the same three timings were 32.6, 18.7 and 5.39 ms
+  with the last case distributing the external queries over workers.
+- Failing tests: none in this group. Earlier performance measurements
+  of the two-walk joint interface require replacement.
+- Blockers: human native review pending.
+- Files: shared pair accumulator and traversal, native adapter, hierarchy,
+  joint tests, ASV, solver guides and decision.
+- Env: Windows, MSVC 14.44, Python 3.11. Synthetic pilot, shared CPU.

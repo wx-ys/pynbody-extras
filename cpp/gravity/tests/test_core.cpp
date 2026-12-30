@@ -626,6 +626,13 @@ static void test_dual_tree() {
     }
     auto tree = Octree::build(x,masses.data(),4,5);
     std::vector<double> phi(x.size()), acc(3*x.size());
+    std::vector<double> joint_phi(x.size()), joint_acc(3*x.size());
+    compute_potentials_into(tree,0.55,phi.data());
+    compute_accelerations_into(tree,0.55,acc.data());
+    tree_field(tree,std::nullopt,0.55,joint_phi.data(),joint_acc.data());
+    CHECK(phi == joint_phi && acc == joint_acc);
+    tree_field(tree,x,0.55,joint_phi.data(),joint_acc.data(),{rows.data()});
+    CHECK(phi == joint_phi && acc == joint_acc);
     const auto counts = multipole_walk(tree,x,{rows.data()},WalkOptions{}, {phi.data(),acc.data(),nullptr},true);
     CHECK(counts.far > 0 && counts.pairs > 0);
     CHECK(counts.shifts > 0 && counts.evaluated == x.size());

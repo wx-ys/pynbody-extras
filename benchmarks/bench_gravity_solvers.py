@@ -42,3 +42,7 @@ class TimePreparedGravity:
 
     def time_cached_points(self, method, particles):
         self.field.evaluate(self.points)
+
+    def time_cached_points_separate(self, method, particles):
+        self.field.evaluate(self.points, quantities="potential")
+        self.field.evaluate(self.points, quantities="acceleration")

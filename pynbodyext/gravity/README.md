@@ -128,7 +128,9 @@ on relative error at a force zero. Inspect absolute errors there.
 ### Trees and multipoles
 
 With `tree`, vary nonnegative `theta` (default 0.7, capped at 1), `leaf_capacity` (8)
-and `multipole_order` (3). Order 0 or 1 uses a monopole. The legacy walk
+and `multipole_order` (3). Asking for potential and force together uses
+one tree walk with the same pair factors and source order as separate calls.
+Order 0 or 1 uses a monopole. The legacy walk
 opens a cell within 0.6 widths of its geometric centre along every axis
 and tests the larger of its width and source radius. It retains the Plummer
 length and a mass-weighted correction for mixed lengths. This includes

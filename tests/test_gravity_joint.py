@@ -1,4 +1,4 @@
-"""The joint direct loop shares legacy pair laws, order and target metadata."""
+"""The joint direct and isolated tree walks share legacy pair laws, order and target metadata."""
 
 import numpy as np
 import pytest
@@ -80,3 +80,47 @@ def test_worker_ceiling_is_applied_before_openmp_or_fft_allocation(monkeypatch):
     assert r.diagnostics["threads"] == r.diagnostics["fft_workers"] == 2
     assert r.diagnostics["requested_threads"] == 500
     assert g.prepare().diagnostics["threads"] == 0
+
+
+@pytest.mark.parametrize("order", [0, 1, 2, 3, 4, 5])
+@pytest.mark.parametrize("law", list(KernelKind))
+def test_joint_tree_shares_acceptance_and_preserves_original_rows(order, law):
+    rng = np.random.default_rng(813)
+    n = 1153
+    x = rng.normal(size=(n, 3))
+    x[::4] *= 0.05
+    m = rng.lognormal(0, 2, n)
+    m[4::7] = 0
+    h = None if law == KernelKind.No else rng.uniform(0.001, 0.045, n)
+    g = Gravity(x, m, h, law, leaf_capacity=6, multipole_order=order)
+    f = g.prepare("tree", theta=0.61, threads=3)
+    solo = g.prepare("tree", theta=0.61, threads=1)
+    ids = np.r_[np.arange(12, 57), 19, 12, -np.ones(71, dtype=np.int64)]
+    q = rng.normal(size=(len(ids), 3))
+    q[ids >= 0] = x[ids[ids >= 0]]
+    lengths = None if h is None else rng.uniform(0.01, 0.04, len(ids))[::-1]
+    for request in ({}, {"positions": q[::-1], "source_indices": ids[::-1], "target_softening": lengths}):
+        ref = {name: getattr(solo.evaluate(**request, quantities=name), name) for name in ("potential", "acceleration")}
+        for result in (f.evaluate(**request, quantities=("acceleration", "potential")), solo.evaluate(**request)):
+            for name, expected in ref.items():
+                np.testing.assert_array_equal(getattr(result, name), expected)
+    full = f.evaluate()
+    chunks = g.prepare("tree", theta=0.61, threads=2, block_size=129).evaluate()
+    for name in ("potential", "acceleration"):
+        np.testing.assert_array_equal(getattr(chunks, name), getattr(full, name))
+
+
+def test_joint_tree_requires_valid_metadata_and_does_not_change_its_tidal_walk():
+    g = Gravity(np.eye(3), [1.0, 2.0, 0.0], [0.1, 0.02, 0.3], KernelKind.Plummer)
+    tree = g.tree
+    with pytest.raises(ValueError, match="explicit positions"):
+        tree.field(None, 0.5, target_softening=np.ones(3))
+    with pytest.raises(ValueError, match="match target"):
+        tree.field(g.pos[::-1], 0.5, source_indices=np.arange(3, dtype=np.int64))
+    with pytest.raises(ValueError, match="theta"):
+        tree.field(None, np.nan)
+    f = g.prepare()
+    full = f.evaluate(quantities=("tidal", "potential", "acceleration"))
+    np.testing.assert_array_equal(f.evaluate(quantities="tidal").tidal, full.tidal)
+    np.testing.assert_array_equal(f.evaluate(quantities="potential").potential, full.potential)
+    np.testing.assert_array_equal(f.evaluate(quantities="acceleration").acceleration, full.acceleration)

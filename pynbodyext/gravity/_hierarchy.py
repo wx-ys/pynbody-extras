@@ -80,6 +80,31 @@ class Hierarchy:
                 acceptance="bounded" if bounded else "local_force" if rtol or atol else "geometric",
             )
 
+    def isolated(self, targets: Targets, names: tuple[str, ...], diagnostics: dict[str, Any]) -> dict[str, np.ndarray]:
+        """Use one legacy walk for force and potential, plus independent analytic tides."""
+        assert self.tree is not None
+        result = {}
+        if "tidal" in names:
+            # The Cartesian walk opens across changes in pair softening
+            # and supplies derivatives through degree p-2.
+            result["tidal"] = self.evaluate(targets, True, diagnostics)[2]
+        pair = [name for name in names if name != "tidal"]
+        if len(pair) == 2:
+            if targets.internal:
+                fields = self.tree.field(None, self.theta, self.threads)
+            else:
+                fields = self.tree.field(targets.points, self.theta, self.threads, targets.rows, targets.lengths)
+            result["potential"], result["acceleration"], _ = fields
+        elif pair:
+            name = pair[0]
+            if targets.internal:
+                result[name] = getattr(self.tree, "compute_" + name + "s")(self.theta, self.threads)
+            else:
+                result[name] = getattr(self.tree, name + "s_at_points")(
+                    targets.points, self.theta, self.threads, targets.rows, targets.lengths
+                )
+        return result
+
     def evaluate(
         self,
         targets: Targets,

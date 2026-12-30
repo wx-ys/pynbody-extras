@@ -208,22 +208,6 @@ static void direct_into(Vec3View positions, ScalarView masses, ScalarView soften
         run(positions, masses);
 }
 
-// Keep the two ordinary sums as compact as the separate scalar walks.
-// Both directions of a symmetric pair share a single radius.
-struct PotentialAndForce : PairLaw<PairFactors> {
-    PotAccumulator potential;
-    AccelAccumulator acceleration;
-    void add(const Vec3& d, double mass, const PairFactors& radial) {
-        potential.add(d,mass,radial.potential);
-        acceleration.add(d,mass,radial.acceleration);
-    }
-    void store(FieldOutput out, size_t i) const {
-        store_result(out.phi,i,potential.finish());
-        store_result(out.acceleration,i,acceleration.finish());
-    }
-    PotentialAndForce& finish() { return *this; }
-};
-
 // The direct walker uses source - target. Field uses target - source.
 template<class Sum, bool Tidal>
 struct JointAccumulator {

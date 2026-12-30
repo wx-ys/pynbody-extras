@@ -13,6 +13,23 @@ struct FieldOutput {
     double* tidal;
 };
 
+// Keep the two ordinary sums as compact as the separate scalar walks.
+// Both directions of a symmetric pair and both fields on a tree leaf
+// share a single radius.
+struct PotentialAndForce : PairLaw<PairFactors> {
+    PotAccumulator potential;
+    AccelAccumulator acceleration;
+    void add(const Vec3& d, double mass, const PairFactors& radial) {
+        potential.add(d,mass,radial.potential);
+        acceleration.add(d,mass,radial.acceleration);
+    }
+    void store(FieldOutput out, size_t i) const {
+        store_result(out.phi,i,potential.finish());
+        store_result(out.acceleration,i,acceleration.finish());
+    }
+    PotentialAndForce& finish() { return *this; }
+};
+
 // For the positive Green function g, store g, Dg and D²g with D = (1/r) d/dr.
 // With x = target - source the physical signs are -g, grad(g), Hessian(g).
 struct Radial {

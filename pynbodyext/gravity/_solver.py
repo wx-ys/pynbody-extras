@@ -246,15 +246,11 @@ class GravityField:
         if self.backend is not None:
             outputs = self.backend.evaluate(targets, "tidal" in names, diagnostics)
             return {k: v for k, v in zip(_SHAPES, outputs, strict=True) if k in names}
+        if self.hierarchy is not None:
+            return self.hierarchy.isolated(targets, names, diagnostics)
         g = self.gravity
         p, rows, h = targets.points, targets.rows, targets.lengths
-        result = {}
-        if "tidal" in names and self.hierarchy is not None:
-            # Keep the legacy potential and force approximations unchanged.
-            # The joint Cartesian walk supplies the analytic tensor through
-            # degree p-2 and opens across variable pair softening lengths.
-            result["tidal"] = self.hierarchy.evaluate(targets, True, diagnostics)[2]
-        elif self.tree is None and ("tidal" in names or len(names) > 1 or self.compensated):
+        if "tidal" in names or len(names) > 1 or self.compensated:
             phi, acc, tensor = _native.particle_field(
                 g.pos,
                 g.mass,
@@ -271,19 +267,8 @@ class GravityField:
                 self.compensated,
             )
             return {k: v for k, v in zip(_SHAPES, (phi, acc, tensor), strict=True) if k in names}
-        for name in names:
-            if name == "tidal":
-                continue
-            key = name + "s"
-            if self.tree is not None:
-                if targets.internal:
-                    result[name] = getattr(self.tree, "compute_" + key)(self.theta, self.threads)
-                else:
-                    result[name] = getattr(self.tree, key + "_at_points")(p, self.theta, self.threads, rows, h)
-            else:
-                direct = getattr(g, "direct_" + key)
-                if targets.internal and self.box is None:
-                    result[name] = direct(threads=self.threads)
-                else:
-                    result[name] = direct(p, self.threads, source_indices=rows, target_softening=h, box_size=self.box)
-        return result
+        name = names[0]
+        direct = getattr(g, "direct_" + name + "s")
+        if targets.internal and self.box is None:
+            return {name: direct(threads=self.threads)}
+        return {name: direct(p, self.threads, source_indices=rows, target_softening=h, box_size=self.box)}

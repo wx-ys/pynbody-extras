@@ -25,8 +25,11 @@ particle's central interaction. Use the maximum of both softening lengths.
 Reject unsupported combinations and report the effective numerical choices.
 A prepared snapshot field must retain the original sources, units and
 conversion context. Do not silently drop a mask or an imaginary part.
-Joint direct evaluation must preserve pair laws and the individual sums’
-accumulation order. Treat explicit worker counts as upper limits.
+Joint direct and isolated tree evaluation must preserve pair laws and the
+individual sums’ accumulation order. Share accepted cells, moments and
+radial factors. Reorder independent targets only. Treat explicit worker
+counts as upper limits. Check the new orbit library on a prepared field,
+including launch identity and the effect of splitting tracer batches.
 Convert local patch geometry at both the snapshot and orbit boundaries.
 Support the existing unit-string convention for scalar lengths.
 
