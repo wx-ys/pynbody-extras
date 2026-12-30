@@ -833,3 +833,20 @@
 - Files: cylindrical kernel, potential analysis and recipe, guides, tests,
   generated indexes and ADR-088.
 - Env: Python 3.11, MSVC 14.44, Windows.
+
+## 2026-12-30 — Codex, sample the adaptive particle reference once
+
+- State: in-progress
+- Done: share each partition's source and one joint solve for the
+  candidate field and validation probes. Keep independent shell sums,
+  calibration and validation membership separate.
+- Next: publish the scaling configurations. Run all gates on a fixed tree.
+- Commands: Ruff and 95 scoped tests passed. With 50,000 synthetic sources,
+  variable spline lengths, 1,024 probes and four threads, medians from
+  eight alternating repeats changed from 183 to 103 ms for direct sums
+  and from 140 to 84 ms at order 5 with opening 0.4. Both observables
+  matched separate calls exactly. These are local timings.
+- Failing tests: none in the scoped checks.
+- Blockers: native design review pending.
+- Files: analysis/_potential_sources.py and test_gravity_analysis.py.
+- Env: Python 3.11, MSVC 14.44, Windows.

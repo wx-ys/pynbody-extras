@@ -229,13 +229,11 @@ def _sample_field(
 ) -> tuple[np.ndarray, np.ndarray]:
     phi, force = np.zeros(len(points)), np.zeros_like(points)
     for part in parts.values():
-        solver = part.solver_for(order)
-        if theta:
-            phi += solver.tree_potentials(points, theta=theta, threads=threads)
-            force += solver.tree_accelerations(points, theta=theta, threads=threads)
-        else:
-            phi += solver.direct_potentials(points, threads=threads)
-            force += solver.direct_accelerations(points, threads=threads)
+        result = part.solver_for(order).solve(
+            points, method="tree" if theta else "direct", theta=theta, multipole_order=order, threads=threads
+        )
+        phi += result.potential
+        force += result.acceleration
     phi *= GRAVITY
     force *= GRAVITY
     return phi, force

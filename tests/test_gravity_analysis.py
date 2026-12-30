@@ -356,3 +356,39 @@ def test_disk_tree_and_fmm_zero_angle_survives_recipe_defaults():
         opened = _replay(CylindricalExpansion(*args, method=method, theta=0))
         assert default.theta == 0.5 and opened.theta == 0
         assert default.signature_key != opened.signature_key
+
+
+@pytest.mark.parametrize("theta, order", [(0.0, 3), (0.4, 3), (0.4, 5)])
+def test_adaptive_reference_shares_one_walk_per_source_partition(monkeypatch, theta, order):
+    from pynbodyext.analysis._potential_sources import Partition, _sample_field
+    from pynbodyext.kernels.orbit_units import GRAVITY
+
+    rng = np.random.default_rng(2801)
+    points = rng.normal(size=(37, 3))
+    parts = {}
+    expected_phi = np.zeros(len(points))
+    expected_acc = np.zeros_like(points)
+    for kernel in ("spline", "plummer"):
+        parts[kernel] = Partition(
+            rng.normal(size=(850, 3)), rng.random(850), rng.uniform(0.002, 0.05, 850), kernel, None, {}
+        )
+        g = parts[kernel].solver_for(order)
+        if theta:
+            expected_phi += g.tree_potentials(points, theta=theta, threads=2)
+            expected_acc += g.tree_accelerations(points, theta=theta, threads=2)
+        else:
+            expected_phi += g.direct_potentials(points, threads=2)
+            expected_acc += g.direct_accelerations(points, threads=2)
+
+    calls = []
+    solve = Gravity.solve
+
+    def counted(self, x, **options):
+        calls.append((self, options["method"]))
+        return solve(self, x, **options)
+
+    monkeypatch.setattr(Gravity, "solve", counted)
+    phi, acceleration = _sample_field(parts, points, theta, order, 2)
+    assert calls == [(p.solver, "tree" if theta else "direct") for p in parts.values()]
+    np.testing.assert_array_equal(phi, expected_phi * GRAVITY)
+    np.testing.assert_array_equal(acceleration, expected_acc * GRAVITY)
