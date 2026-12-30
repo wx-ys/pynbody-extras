@@ -11,7 +11,8 @@
   through self queries. Never infer a periodic boundary from a catalogue.
 - Work in the smallest numerical owner. [Hierarchy](_hierarchy.py) wraps
   the existing octree. [Coordinates](_coordinates.py) shares periodic
-  charts with [Ewald](_ewald.py) and local patches.
+  charts with [Ewald](_ewald.py) and local patches. Compensated phases
+  and torque levers use [periodic_offset](../kernels/neighbourhood.py).
   [Screening](_screening.py) shares radial coefficients, means and short
   pairs between levels. [Mesh](_mesh.py) owns transfer
   functions and diagonal removal. [Splitting](_split.py) coordinates one

@@ -8,8 +8,9 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from pynbodyext import _native
+from pynbodyext.kernels.neighbourhood import periodic_offset
 
-from ._coordinates import fundamental, relative_phase
+from ._coordinates import fundamental
 from ._screening import Background, radial_integral
 from ._validation import scalar
 
@@ -208,7 +209,7 @@ class PairSpectrum(ModeLattice):
         for i, p in enumerate(fundamental(np.asarray(target.points, dtype=float), self.box)):
             # Signed reduction preserves the exact odd symmetry of
             # representable opposite displacements at cancellation.
-            delta = relative_phase(p, self.points, self.box)
+            delta = periodic_offset(p, self.points, self.box)
             h = 0.0 if not self.plummer or target.lengths is None else target.lengths[i]
             terms = self._terms(delta, h, bool(len(tidal)))
             v = np.array([fsum(column) for column in terms.T])

@@ -13,6 +13,7 @@
 #include "gravity/vec3.hpp"
 #include "gravity/common.hpp"
 #include "gravity/kernel.hpp"
+#include "gravity/field.hpp"
 #include "gravity/periodic.hpp"
 #include "gravity/mesh.hpp"
 #include "gravity/fmm.hpp"
@@ -682,7 +683,21 @@ static void test_mesh_curve() {
     for (int i = 0; i < 10; ++i) CHECK(std::abs(values[i]-ref[i]) < 1e-12);
 }
 
+static void test_boundary_roundoff() {
+    using gravity::closest_delta;
+    for (const double p : {-1.5,-0.5,0.5,1.5}) {
+        CHECK(closest_delta(p,0.0,1.0) == std::copysign(0.5,-p));
+        // All four differences round to exactly the same value as p.
+        CHECK(closest_delta(p,1.0e-17,1.0) == 0.5);
+        CHECK(closest_delta(p,-1.0e-17,1.0) == -0.5);
+        CHECK(closest_delta(1.0e-17,p,1.0) == -0.5);
+        CHECK(closest_delta(-1.0e-17,p,1.0) == 0.5);
+    }
+    CHECK(closest_delta(2.0e-17,1.0,1.0) == 2.0e-17);
+}
+
 int main() {
+    test_boundary_roundoff();
     test_mesh_curve();
     test_dual_tree();
     test_cartesian_translations();

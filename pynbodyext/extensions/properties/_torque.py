@@ -15,7 +15,7 @@ from pynbodyext.analysis.torque import TORQUE, _errors
 from pynbodyext.calculate.store.measurements import Measurement
 from pynbodyext.kernels._orbit_units import ACCELERATION, GRAVITY, SPEED, physical, vectors
 from pynbodyext.kernels.gravity_options import FMM, MESH, PERIODIC
-from pynbodyext.kernels.neighbourhood import minimum_image
+from pynbodyext.kernels.neighbourhood import periodic_offset
 from pynbodyext.util._particle_fields import stored_field
 from pynbodyext.util.arrays import box_length, integer_ids, scalar_in_units
 from pynbodyext.util.camera import _unit_vector
@@ -177,7 +177,7 @@ class Selection:
                 raise ValueError("Repeated particle rows cannot define a unique interaction.")
         period, compact = self._coordinates(sim, used, any(smooth))
         periodic = params.method in PERIODIC
-        self.period = period if periodic or not compact else None
+        self.period = period if periodic or params.method == "direct" else None
         self.reference = "ewald" if periodic else "direct"
         self.settings: dict[str, Any] = {
             "threads": params.threads,
@@ -193,8 +193,10 @@ class Selection:
                 params.split_scale, "kpc", "split_scale", **sim.conversion_context()
             )
         self.solver_info: dict[str, Any] = {}
-        self.r = self.levers[self.rows]
-        self.m = self.mass[self.rows]
+        selection = slice(None) if len(self.rows) == len(sim) else self.rows
+        self.r = self.levers[selection]
+        self.probes = self.field_positions[selection]
+        self.m = self.mass[selection]
         self.groups = [np.searchsorted(self.rows, rows) for rows in self.targets.values()]
         self.sample = np.sort(
             np.random.default_rng(0).choice(len(self.rows), min(len(self.rows), params.check), replace=False)
@@ -248,19 +250,26 @@ class Selection:
         self.xyz = vectors(sim["pos"], "kpc", "pos", ctx)
         if self.xyz.shape != (len(sim), 3):
             raise ValueError("Supply a position per particle.")
-        self.levers = self.xyz - self.center
+        # The torque origin sets levers only. Translating field coordinates
+        # would move the mesh phase and could round two particles together.
+        self.field_positions = self.xyz
         self.h = _lengths(sim, self.options.softening)
         if self.options.box_size is None:
             if self.options.method in PERIODIC:
                 raise ValueError("A periodic solver requires an explicit box_size.")
+            self.levers = self.xyz - self.center
             return None, True
         if smooth:
             raise ValueError("Unwrap before fitting and evaluating smooth fields. Omit box_size.")
         period = box_length(scalar_in_units(self.options.box_size, "kpc", "box_size", **ctx))
-        self.levers = minimum_image(self.levers, period)
+        self.levers = periodic_offset(self.xyz, self.center, period)
         compact = not len(used) or bool(np.all(np.ptp(self.levers[used], axis=0) < period / 2))
-        if not compact and self.options.method in ("tree", "fmm"):
-            raise ValueError("Tree gravity needs a compact common chart. Use direct for minimum images.")
+        if self.options.method in ("tree", "fmm") and len(used):
+            if not compact:
+                raise ValueError("Tree gravity needs a compact common chart. Use direct for minimum images.")
+            # A common compact chart guarantees that the shortest displacement
+            # from one selected row puts every row in the same unwrapped box.
+            self.field_positions = periodic_offset(self.xyz, self.xyz[used[0]], period)
         return period, compact
 
     def reciprocal_rows(self) -> np.ndarray | None:
@@ -301,10 +310,12 @@ class Selection:
             lookup[group] = -1
             lookup[positive] = np.arange(len(positive))
         skip = lookup[self.rows]
-        solver = _particle_solver(self.levers[positive], self.mass[positive], self.h[positive], self.options.kernel)
+        solver = _particle_solver(
+            self.field_positions[positive], self.mass[positive], self.h[positive], self.options.kernel
+        )
         targets: dict[str, Any] = {}
         if self.options.method not in FMM or not np.array_equal(self.rows, positive):
-            targets.update(positions=self.r, source_indices=skip, target_softening=self.h[self.rows])
+            targets.update(positions=self.probes, source_indices=skip, target_softening=self.h[self.rows])
         solution = solver.solve(method=self.options.method, quantities="acceleration", **self.settings, **targets)
         self.solver_info[name] = solution.diagnostics
         a = GRAVITY * solution.acceleration
@@ -318,7 +329,7 @@ class Selection:
                 reference = (
                     GRAVITY
                     * solver.solve(
-                        self.r[i],
+                        self.probes[i],
                         method=self.reference,
                         tolerance=1e-14 if self.reference == "ewald" else None,
                         quantities="acceleration",

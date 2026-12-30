@@ -172,7 +172,7 @@ class GravitationalTorque(_TorqueBase[TorqueResult]):
     """
 
     signature_name = "pynbodyext.properties.GravitationalTorque"
-    signature_version = 1
+    signature_version = 2
 
     target: Param[Any] = Param(default="all", kw_only=True)
     id_field: str | None = Param.static(default=None, kw_only=True)
@@ -299,7 +299,7 @@ class TorqueMatrix(_TorqueBase[Measurement]):
     """
 
     signature_name = "pynbodyext.properties.TorqueMatrix"
-    signature_version = 1
+    signature_version = 2
     targets: Param[Any] = Param(default=None, kw_only=True)
 
     def calculate(self, sim: SimSnap, params: Any = None) -> Measurement:
@@ -344,5 +344,5 @@ class TorqueMatrix(_TorqueBase[Measurement]):
             complete=data.complete,
             reciprocal_rows=rows,
             force_defect=force_defect,
-            conservation_expected=bool(rows is not None and data.complete and exact and data.period is None),
+            conservation_expected=bool(rows is not None and data.complete and exact and data.info["compact"]),
         )

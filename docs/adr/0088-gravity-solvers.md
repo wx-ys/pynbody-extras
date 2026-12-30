@@ -46,6 +46,14 @@ representatives for reciprocal phases. For a refinement, the fine grid
 has its own padded coordinates, while short pairs retain the parent period
 and original positions.
 
+The torque origin defines the levers. Compute periodic particle forces
+and their references in the snapshot's physical chart. Translating
+particles to the torque origin would change their grid phase, tree
+partition and close separations. A compact isolated tree in a box
+still needs one common unwrapped chart. Anchor it to a selected row
+independently of the torque origin. Test the low subtraction bits
+before treating a half-period displacement as exactly tied.
+
 ## Boundary and gauge
 
 An isolated potential tends to zero at infinity. A box passed to the original

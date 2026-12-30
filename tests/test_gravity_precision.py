@@ -134,3 +134,20 @@ def test_compensated_phase_resolves_weak_softened_force_across_a_seam(x, q, box)
     # The force vanishes at coincidence. The finite first-order change
     # must include the reciprocal field as well as the screened pairs.
     np.testing.assert_allclose(out.acceleration[0, 0], dx * out.tidal[0, 0, 0], rtol=3e-10, atol=0.0)
+
+
+@pytest.mark.parametrize("origin", [-1.0e-17, 1.0e-17])
+def test_a_rounded_half_period_is_not_an_exact_nearest_image_tie(origin):
+    g = Gravity([[origin, 0.0, 0.0]], [1.0])
+    p = np.zeros((4, 3))
+    p[:, 0] = [-1.5, -0.5, 0.5, 1.5]
+    expected = -4.0 * np.sign(origin)
+    np.testing.assert_array_equal(g.direct_accelerations(p, box_size=1.0)[:, 0], expected)
+    field = g.solve(p, method="direct", box_size=1.0, quantities=ALL)
+    np.testing.assert_array_equal(field.acceleration[:, 0], expected)
+    np.testing.assert_array_equal(field.potential, -2.0)
+    np.testing.assert_array_equal(field.tidal[:, 0, 0], 16.0)
+    # Reversing the very same pair must reverse the acceleration.
+    sources = Gravity(p, np.ones(4))
+    reverse = sources.solve(g.pos, method="direct", box_size=1.0)
+    np.testing.assert_array_equal(reverse.acceleration[:, 0], -4 * expected)

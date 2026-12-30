@@ -291,3 +291,36 @@ def test_orbit_library_replays_fixed_receiver_geometry_across_tracer_batches():
     left, right = serial.replay(), multi.replay()
     for key in ("position", "velocity"):
         np.testing.assert_allclose(left[key], right[key], rtol=3e-14, atol=2e-14)
+
+
+@pytest.mark.parametrize("method", ["direct", "ewald", "tree_ewald", "fmm_ewald", "pm", "p3m", "treepm", "fmmpm"])
+def test_a_torque_origin_change_preserves_the_periodic_field(method):
+    s = _snapshot(61)
+    options = {"method": method, "box_size": 10.0, "threads": 1, "check": 4}
+    if method in {"pm", "p3m", "treepm", "fmmpm"}:
+        options.update(mesh=36, assignment="pcs")
+    first = GravitationalTorque(["dm"], **options)(s)
+    centre = np.array([2.37, 1.85, -3.1])
+    second = GravitationalTorque(["dm"], center=centre, **options)(s)
+    np.testing.assert_array_equal(first.acceleration, second.acceleration)
+    np.testing.assert_array_equal(first.errors["dm"].acceleration.absolute, second.errors["dm"].acceleration.absolute)
+    assert second.solver_info["dm"]["boundary"] == second.boundary
+    levers = np.asarray(s["pos"]) - centre
+    levers -= 10 * np.rint(levers / 10)
+    np.testing.assert_allclose(second.specific[0], np.cross(levers, first.acceleration[0]), atol=3e-12)
+
+
+@pytest.mark.parametrize(
+    "method", ["direct", "tree", "fmm", "ewald", "tree_ewald", "fmm_ewald", "p3m", "treepm", "fmmpm"]
+)
+def test_torque_origin_cannot_merge_distinct_very_close_particles(method):
+    s = _snapshot(2)
+    h = 2.0e-17
+    s["pos"][:] = [[h, 0, 0], [1.0, 0, 0]]
+    options = {"method": method, "box_size": 1.0, "threads": 1, "center": [0.2, 0.3, 0.0]}
+    result = GravitationalTorque(**options)(s)
+    assert result.compact
+    g = units.G.in_units("kpc km^2 s^-2 Msol^-1")
+    forces = g * np.asarray(s["mass"])[::-1] * np.array([-1, 1]) / h**2
+    np.testing.assert_allclose(result.acceleration[0, :, 0], forces, rtol=3e-14)
+    np.testing.assert_allclose(result.specific[0, :, 2], 0.3 * forces, rtol=3e-14)

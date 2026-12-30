@@ -147,6 +147,12 @@ np.testing.assert_allclose(rings.mass.sum(), t.mass.sum())
   the cubic period on each axis. `direct` can use pairwise nearest images
   for wider selections. The half-box tie is conventional and pair
   displacements can differ from the difference of the two levers.
+- Keep the force field fixed when changing `center`. The periodic solver
+  and its reference use the original snapshot axes and physical positions.
+  Only the levers change, possibly switching image. The mesh phase stays
+  fixed. A compact isolated tree with a box unwraps around the first
+  selected row. Recompute earlier torque measurements to use this
+  convention. Both torque recipes carry signature version 2.
 - For a periodic lattice select `ewald`, `tree_ewald`, `fmm_ewald`,
   `pm`, `p3m`, `treepm` or `fmmpm` with an explicit `box_size`.
   Even a compact source group then includes all its images. A selection

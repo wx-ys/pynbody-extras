@@ -9,6 +9,7 @@
   保留有限镜像贡献。不能从目录猜测周期边界。
 - 按职责修改内核。[层级遍历](_hierarchy.py)包装已有八叉树。
   [坐标处理](_coordinates.py)与周期参考解和局部细化共用坐标区间。
+  补偿求和的相位与力臂共用 [periodic_offset](../kernels/neighbourhood.py)。
   [Ewald](_ewald.py)管理参考模式。[屏蔽核](_screening.py)共用径向系数、
   均值及各层的短程配对。[网格](_mesh.py)管理传递函数和
   对角修正。[分裂](_split.py)只组合一份长程和一份短程场。

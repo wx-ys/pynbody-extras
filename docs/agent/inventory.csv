@@ -3257,6 +3257,7 @@ pynbodyext.kernels.moments.grouped_velocity_moments,candidate,function,,pynbodye
 pynbodyext.kernels.moments.merge_moments,candidate,function,,pynbodyext/kernels/moments.py,,total mean m2 incoming velocity variance,,,one-line,Merge weighted local distributions into an accumulator in place.
 pynbodyext.kernels.neighbourhood,source,module,,pynbodyext/kernels/neighbourhood.py,,,,,one-line,Shared geometry of the selected particles in the current frame.
 pynbodyext.kernels.neighbourhood.minimum_image,candidate,function,,pynbodyext/kernels/neighbourhood.py,,delta box_size,,,multi-line,Wrap Cartesian displacements in the same units as the supplied sides.
+pynbodyext.kernels.neighbourhood.periodic_offset,candidate,function,,pynbodyext/kernels/neighbourhood.py,,points origin box_size,,,multi-line,Form precise minimum-image displacements between two sets of coordinates.
 pynbodyext.kernels.observation,source,module,,pynbodyext/kernels/observation.py,,,,,one-line,Flat-universe survey paths and flux measurements for a present-day observer.
 pynbodyext.kernels.orbit_occupation,source,module,,pynbodyext/kernels/orbit_occupation.py,,,,,one-line,Time quadrature and dimensionless coverage diagnostics for finite orbit samples.
 pynbodyext.kernels.orbit_occupation.coverage,candidate,function,,pynbodyext/kernels/orbit_occupation.py,,q v dwell,,,multi-line,"Measure full-clock radius, rotation and a half-crossing duration proxy."

@@ -764,3 +764,32 @@
 - Files: native displacements, periodic coordinates, screening,
   refinement, reference tests and paired guides.
 - Env: Windows, MSVC 14.44, Python 3.11, synthetic double precision.
+
+## 2026-12-30 — Codex, torque origin and image ties
+
+- State: in-progress
+- Done: keep periodic positions and mesh phase independent of the torque
+  origin. Compute accurate levers with the same minimum-image subtraction
+  as compensated phases. A compact tree with a box uses a selected row as
+  its anchor. Direct diagnostics report the image boundary even for a
+  compact sample. Advance both torque signatures to 2. Check exact ties
+  separately from values rounded to half a box in native nearest images.
+- Next: rebuild the locked package and repeat the repository gates against
+  one fixed revision. The previous fast process had imported modules before
+  the shared periodic-offset routine was introduced.
+- Commands: both serial and OpenMP C++ tests passed. A temporary optimized
+  extension passed 686 gravity, analysis, package, kernel and guide cases.
+  Checked 40,960 array displacements and 21,840 native queries against
+  exact rational reductions, including opposite faces, ties and many turns.
+  Disclosure and documentation checks passed. A fresh process verified
+  the preceding locked build on both local data checks and the examples.
+- Failing tests: moving only the torque origin shifted a 36-cells-per-axis
+  mesh, changing PM accelerations by 2.22% in L2 on 72 synthetic rows. It
+  could also merge distinct coordinates. A displacement just below half
+  a period chose the opposite force direction when it rounded onto a tie.
+  Added regressions for both signs, swapped pairs, torque and conservation.
+  Exact ties retain the established conventions. The in-flight broad run
+  reported failures in Ewald callers. Investigate its full log and rerun.
+- Blockers: native design review pending.
+- Files: field displacements, neighbourhood, Ewald, torque, tests and guides.
+- Env: Windows, MSVC 14.44 and Python 3.11.

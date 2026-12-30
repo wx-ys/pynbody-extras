@@ -145,8 +145,9 @@ inline Vec3 image_displacement(Vec3 a, Vec3 b, Vec3 shift) {
 }
 
 inline double closest_delta(double a, double b, double box) {
-    double d = a-b;
-    if (std::abs(d) < box/2) return d;
+    const double original = a-b;
+    if (std::abs(original) < box/2) return original;
+    double d = original;
     double turns = std::round(d/box);
     if (std::abs(turns) >= 0x1p52) {
         // A quotient this large has no fractional bits. Reduce the two
@@ -159,7 +160,13 @@ inline double closest_delta(double a, double b, double box) {
     const double tail = difference_tail(a,b,d);
     const double main = std::abs(turns) <= 1 ? d-turns*box : std::fma(-turns,box,d);
     const double r = main+tail;
-    // Rounding d/box can select the adjacent image near a half turn.
+    // Compare the low part too. A displacement just short of half a
+    // period can round onto the tie from either direction. Only a true
+    // tie follows std::round (image index rounded away from zero).
+    if (std::abs(r) == box/2) {
+        const double low = difference_tail(main,-tail,r);
+        return std::copysign(box/2,low == 0.0 ? -original : -low);
+    }
     return std::abs(r) > box/2 ? r-std::copysign(box,r) : r;
 }
 
