@@ -8,33 +8,65 @@ from pynbody import units
 from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
-from pynbodyext.util.arrays import scaled_values
+from pynbodyext.util.arrays import array_unit_source, scaled_values
 
-from ._solver import GravityResult, MeshRefinement
+from ._solver import GravityField, GravityResult, MeshRefinement
 from .base import Gravity, KernelKind, TreeOptions
 
 
-def _source_lengths(values: SimArray, sim: SimSnap) -> np.ndarray:
-    """Pass native units through and promote before rescaling close target coordinates."""
-    unit = sim["pos"].units
-    context = {**values.conversion_context(), **sim.conversion_context()}
-    return scaled_values(np.asarray(values), values.units.ratio(unit, **context))
+class _Units:
+    """The source unit system at preparation, independent of subsequent frame changes."""
 
+    def __init__(self, sim: SimSnap):
+        self.length = sim["pos"].units
+        self.gm = units.G * sim["mass"].units
+        self.context = dict(sim.conversion_context())
 
-def _coerce_softening(
-    sim: SimSnap, softening: NDArray[np.float64] | SimArray | float | None
-) -> NDArray[np.float64] | float | None:
-    if softening is None:
-        return None
-    if isinstance(softening, SimArray):
-        # Convert to same length units as positions, then drop units for C++ backend.
-        arr = _source_lengths(softening, sim)
-        if arr.ndim == 0:
-            return float(arr)
-        return arr
-    if isinstance(softening, (float, int, np.floating, np.integer)):
-        return float(softening)
-    return np.asarray(softening)
+    def value(self, values: Any, *, acceleration: bool = False) -> Any:
+        if values is None:
+            return None
+        if np.ma.is_masked(values):
+            raise ValueError("Gravity arguments cannot contain masked values.")
+        source = array_unit_source(values)
+        if not isinstance(source, SimArray) and not units.has_unit(source):
+            return source
+        target = self.gm / self.length**2 if acceleration else self.length
+        context = {**source.conversion_context(), **self.context}
+        converted = scaled_values(np.asarray(source), source.units.ratio(target, **context))
+        if converted.ndim and acceleration:
+            raise ValueError("atol must be a scalar acceleration.")
+        if converted.ndim:
+            return converted
+        return converted.item()
+
+    def settings(self, options: dict[str, Any]) -> None:
+        for key in ("box_size", "split_scale", "origin", "cutoff", "atol"):
+            if key in options:
+                options[key] = self.value(options[key], acceleration=key == "atol")
+        patch = options.get("refinement")
+        if isinstance(patch, MeshRefinement):
+            width = self.value(patch.width)
+            if np.ndim(width) != 0:
+                raise ValueError("refinement width must be a scalar length.")
+            options["refinement"] = MeshRefinement(self.value(patch.centre), width, patch.mesh)
+
+    def physical(self, result: GravityResult, sim: SimSnap | None = None) -> GravityResult:
+        def convert(values: np.ndarray | None, power: int, unit: str) -> SimArray | None:
+            if values is None:
+                return None
+            scale = (self.gm / self.length**power).ratio(unit, **self.context)
+            values *= scale
+            arr = SimArray(values, unit, copy=False)
+            if sim is not None:
+                arr.sim = sim
+            return arr
+
+        return GravityResult(
+            convert(result.potential, 1, "km**2 s**-2"),
+            convert(result.acceleration, 2, "km s**-2"),
+            convert(result.tidal, 3, "s**-2"),
+            result.diagnostics,
+        )
 
 
 def _prepare_gravity(
@@ -43,24 +75,141 @@ def _prepare_gravity(
     softening: NDArray[np.float64] | SimArray | float | None,
     kernel: KernelKind,
     options: dict[str, Any],
+    *,
+    system: _Units | None = None,
+    borrow: bool = True,
 ) -> tuple[Gravity, NDArray[np.float64] | SimArray | None]:
-    """Build the solver and express all lengths in the source snapshot's position units."""
+    """Build the one source owner, borrowing only within a single call."""
     unknown = options.keys() - {"theta", "leaf_capacity", "multipole_order"}
     if unknown:
         raise TypeError(f"Unknown gravity options: {', '.join(sorted(unknown))}")
-    soft = _coerce_softening(sim, softening)
+    system = system or _Units(sim)
     solver = Gravity(
         sim["pos"],
         sim["mass"],
-        softening=soft,
-        _borrow=True,
+        softening=system.value(softening),
+        _borrow=borrow,
         kernel=kernel,
         leaf_capacity=options.get("leaf_capacity", TreeOptions.leaf_capacity),
         multipole_order=options.get("multipole_order", TreeOptions.multipole_order),
     )
-    if isinstance(positions, SimArray):
-        positions = _source_lengths(positions, sim)
-    return solver, positions
+    return solver, system.value(positions)
+
+
+class SnapshotGravityField:
+    """Fixed-source queries with snapshot length inputs and physical results.
+
+    Use prepare_gravity to copy the source arrays and retain the units
+    and conversion context of the original snapshot. Results are detached
+    SimArrays. Rebuild to use a different epoch or coordinate frame.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> from pynbodyext.gravity import prepare_gravity
+    >>> sim = pynbody.new(dm=1)
+    >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
+    >>> sim["mass"][:] = 1e9
+    >>> field = prepare_gravity(sim, method="tree")
+    >>> assert field.evaluate([[1.0, 0, 0]]).potential[0] < 0
+    """
+
+    def __init__(self, field: GravityField, system: _Units, owner: SimSnap | None):
+        self._field = field
+        self._units = system
+        self._owner = owner
+
+    def evaluate(
+        self,
+        positions: NDArray[np.float64] | SimArray | None = None,
+        *,
+        source_indices: Any = None,
+        target_softening: Any = None,
+        quantities: tuple[str, ...] | str = ("potential", "acceleration"),
+    ) -> GravityResult:
+        """Evaluate particles or targets in the stored source frame.
+
+        Bare lengths use the original snapshot position unit. Omit
+        positions for all original particles. Use source_indices and
+        target_softening exactly as for calculate_gravity.
+        """
+        result = self._field.evaluate(
+            self._units.value(positions),
+            quantities=quantities,
+            source_indices=source_indices,
+            target_softening=self._units.value(target_softening),
+        )
+        return self._units.physical(result, self._owner)
+
+
+def _snapshot_field(
+    sim: SimSnap,
+    softening: Any,
+    method: str,
+    threads: int,
+    kernel: KernelKind,
+    options: dict[str, Any],
+    *,
+    borrow: bool,
+) -> SnapshotGravityField:
+    system = _Units(sim)
+    tree = {key: options.pop(key) for key in ("leaf_capacity", "multipole_order") if key in options}
+    gravity, _ = _prepare_gravity(sim, None, softening, kernel, tree, system=system, borrow=borrow)
+    system.settings(options)
+    return SnapshotGravityField(gravity.prepare(method, threads=threads, **options), system, sim if borrow else None)
+
+
+def prepare_gravity(
+    sim: SimSnap,
+    softening: NDArray[np.float64] | SimArray | float | None = None,
+    method: str = "tree",
+    threads: int = 0,
+    *,
+    kernel: KernelKind = KernelKind.No,
+    **kwargs: Any,
+) -> SnapshotGravityField:
+    """Keep a fixed field and its unit conversion for repeated target queries.
+
+    Parameters
+    ----------
+    sim : SimSnap
+        Source positions, masses and conversion context.
+    softening : float or array-like, optional
+        Source lengths in snapshot coordinates or a length SimArray.
+    method : str, optional
+        Solver for the fixed field, defaulting to the isolated tree.
+    threads : int, optional
+        Native workers. Zero inherits the runtime setting.
+    kernel : KernelKind, optional
+        Softening law. Choose one when supplying source lengths.
+    **kwargs
+        Solver settings as for calculate_gravity, including a box_size
+        for periodic fields. Supply targets to evaluate.
+
+    Returns
+    -------
+    SnapshotGravityField
+        A reusable field returning physical, detached SimArrays.
+
+    Notes
+    -----
+    Source rows, units and cosmological factors are fixed at preparation.
+    The original snapshot can be edited or released. Diagnostics use
+    source units, including the box, split length and acceleration bound.
+
+    Examples
+    --------
+    >>> import pynbody
+    >>> from pynbody.array import SimArray
+    >>> from pynbodyext.gravity import prepare_gravity
+    >>> sim = pynbody.new(dm=1)
+    >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
+    >>> sim["mass"][:] = 1e9
+    >>> field = prepare_gravity(sim, method="ewald", box_size=SimArray(8.0, "kpc"))
+    >>> assert field.evaluate(SimArray([[500.0, 0, 0]], "pc")).acceleration[0, 0] < 0
+    >>> assert field.evaluate(quantities="tidal").tidal.shape == (1, 3, 3)
+    """
+    return _snapshot_field(sim, softening, method, threads, kernel, kwargs, borrow=False)
 
 
 def calculate_gravity(
@@ -125,52 +274,9 @@ def calculate_gravity(
     >>> result = calculate_gravity(sim, [[1.0, 0.0, 0.0]], method="direct")
     >>> assert result.acceleration[0, 0] < 0
     """
-    tree = {key: kwargs.pop(key) for key in ("leaf_capacity", "multipole_order") if key in kwargs}
-    gravity, points = _prepare_gravity(sim, positions, softening, kernel, tree)
-    for key in ("box_size", "split_scale", "origin", "cutoff"):
-        if isinstance(kwargs.get(key), SimArray):
-            kwargs[key] = _coerce_softening(sim, kwargs[key])
-    patch = kwargs.get("refinement")
-    if isinstance(patch, MeshRefinement):
-        centre = patch.centre
-        width = patch.width
-        if isinstance(centre, SimArray):
-            centre = _source_lengths(centre, sim)
-        if isinstance(width, SimArray):
-            if width.ndim != 0:
-                raise ValueError("refinement width must be a scalar length.")
-            width = float(_source_lengths(width, sim))
-        kwargs["refinement"] = MeshRefinement(centre, width, patch.mesh)
-    if isinstance(kwargs.get("atol"), SimArray):
-        acceleration = units.G * sim["mass"].units / sim["pos"].units ** 2
-        value = kwargs["atol"]
-        if value.ndim != 0:
-            raise ValueError("atol must be a scalar acceleration.")
-        context = {**value.conversion_context(), **sim.conversion_context()}
-        kwargs["atol"] = float(value) * value.units.ratio(acceleration, **context)
-    result = gravity.solve(
-        points,
-        method=method,
-        threads=threads,
-        quantities=quantities,
-        source_indices=source_indices,
-        target_softening=_coerce_softening(sim, target_softening),
-        **kwargs,
-    )
-
-    def physical(values: np.ndarray | None, power: int, unit: str) -> SimArray | None:
-        if values is None:
-            return None
-        arr = SimArray(values, units.G * sim["mass"].units / sim["pos"].units ** power, copy=False)
-        arr.sim = sim
-        arr.convert_units(unit)
-        return arr
-
-    return GravityResult(
-        physical(result.potential, 1, "km**2 s**-2"),
-        physical(result.acceleration, 2, "km s**-2"),
-        physical(result.tidal, 3, "s**-2"),
-        result.diagnostics,
+    field = _snapshot_field(sim, softening, method, threads, kernel, kwargs, borrow=True)
+    return field.evaluate(
+        positions, quantities=quantities, source_indices=source_indices, target_softening=target_softening
     )
 
 
@@ -201,7 +307,7 @@ def calculate_potential(
         Supply box_size for Ewald or a mesh. Periodic methods solve for
         density minus its mean. Select boundary="isolated" for padded PM.
     threads : int, optional
-        Number of threads (0 uses all available).
+        Native worker limit. Zero inherits the runtime setting.
     kernel : KernelKind, optional
         Softening kernel kind used by the backend (default: Newtonian).
 
@@ -285,7 +391,7 @@ def calculate_acceleration(
         Supply box_size for Ewald or a mesh. Periodic methods solve for
         density minus its mean. Select boundary="isolated" for padded PM.
     threads : int, optional
-        Number of threads (0 uses all available).
+        Native worker limit. Zero inherits the runtime setting.
     kernel : KernelKind, optional
         Softening kernel kind used by the backend (default: Newtonian).
 

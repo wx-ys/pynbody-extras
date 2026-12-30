@@ -320,3 +320,24 @@
 - Files: gravity/multipole/local.cpp, fmm.cpp, walk.cpp and short_range.cpp.
 - Env: Windows OpenMP, shared host. The paired comparison uses the same
   tree and angle 0.55, including the tidal evaluation.
+
+## 2026-12-30 — Codex, prepared physical fields
+
+- State: in-progress
+- Done: add prepare_gravity for repeated snapshot queries. Share input
+  and output unit scaling with the one-shot functions, which still borrow
+  the original arrays. Fix coordinates, masses, lengths and conversion
+  context in the prepared result without retaining the parent snapshot.
+- Next: benchmark the checked build and complete the two language guides.
+- Commands: lint and gravity type checks, 120 unit, ownership, refinement
+  and fixed-field tests passed. Changed mass, positions, units and the
+  snapshot epoch after field construction. Tested source release, matched
+  rows and concurrent probes including the first tidal request.
+- Failing test: reproduced a masked source mass becoming its hidden number,
+  an imaginary coordinate being cast away, and a masked target softening
+  silently changing the physical force. Check these columns before casting.
+- Blockers: public and native review pending.
+- Files: gravity/base.py, _solver.py, _mesh.py, _validation.py,
+  pyn_gravity.py, exports, snapshot tests and both specifications.
+- Env: Windows OpenMP, all ten numerical solvers. The orbit callback
+  retains its own physical kpc and km/s convention.

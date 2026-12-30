@@ -12,7 +12,7 @@ from pynbodyext.kernels.gravity_options import EWALD, EXPANSIONS, FMM, HYBRID, M
 from pynbodyext.util.arrays import box_length
 
 from ._hierarchy import Hierarchy
-from ._validation import integer, scalar
+from ._validation import integer, real_array, scalar
 
 if TYPE_CHECKING:
     from numpy.typing import ArrayLike
@@ -106,14 +106,8 @@ def _targets(gravity: Gravity, points: ArrayLike | None, rows: ArrayLike | None,
             None if gravity.softening is None else np.require(gravity.softening, dtype=float, requirements=["C", "A"])
         )
         return Targets(gravity.pos, np.arange(len(gravity.pos), dtype=np.int64), lengths, True)
-    p = np.asarray(points)
-    if (
-        p.ndim != 2
-        or p.shape[1] != 3
-        or p.dtype.kind not in "iuf"
-        or not np.all(np.isfinite(p))
-        or np.ma.is_masked(points)
-    ):
+    p = real_array(points, "positions")
+    if p.ndim != 2 or p.shape[1] != 3 or not np.isfinite(p).all():
         raise ValueError("positions must contain finite real coordinates with shape (M, 3).")
     metadata = gravity._target_options(p, rows, h)
     matched = metadata.get("source_indices")

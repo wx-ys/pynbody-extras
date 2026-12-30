@@ -63,6 +63,7 @@ except ImportError as exc:  # pragma: no cover
 from pynbodyext.log import logger
 
 from ._solver import GravityField, GravityResult
+from ._validation import real_array
 
 if TYPE_CHECKING:
     from numpy.typing import ArrayLike, NDArray
@@ -238,7 +239,8 @@ class Gravity:
         *,
         _borrow: bool = False,
     ) -> None:
-        pos, mass = map(np.asarray, (positions, masses))
+        pos = real_array(positions, "positions")
+        mass = real_array(masses, "masses")
         if pos.ndim != 2 or pos.shape[1] != 3:
             raise ValueError("positions must be a float64 array of shape (N, 3)")
         if mass.shape != (pos.shape[0],):
@@ -246,18 +248,20 @@ class Gravity:
         soft_arr: NDArray[np.float64] | None
         if softening is None:
             soft_arr = None
-        elif isinstance(softening, (int, float, np.integer, np.floating)):
-            soft_arr = (
-                np.broadcast_to(float(softening), pos.shape[0])
-                if _borrow
-                else np.full(int(pos.shape[0]), float(softening), dtype=np.float64)
-            )
         else:
-            soft_arr = np.asarray(softening) if _borrow else np.array(softening, dtype=np.float64, copy=True)
-            if soft_arr.shape != (pos.shape[0],):
+            lengths = real_array(softening, "softening")
+            if lengths.ndim == 0:
+                soft_arr = (
+                    np.broadcast_to(float(lengths), pos.shape[0])
+                    if _borrow
+                    else np.full(int(pos.shape[0]), float(lengths), dtype=np.float64)
+                )
+            elif lengths.shape == (pos.shape[0],):
+                soft_arr = lengths if _borrow else lengths.astype(np.float64)
+            else:
                 raise ValueError("softening must be a float64 array of shape (N,)")
 
-        # Only the snapshot adapter creates a solver scoped to a single call.
+        # Internal callers may already own a fixed source copy or borrow it for one call.
         # A reusable Gravity must stay independent of later source edits.
         self.pos = pos if _borrow else pos.astype(np.float64)
         self.mass = mass if _borrow else mass.astype(np.float64)
@@ -401,7 +405,7 @@ class Gravity:
         options = _particle_targets(positions, k, source_indices, target_softening, box_size)
         if positions is None:
             return _direct_potentials_py(self.pos, self.mass, threads, self.softening, k.value)
-        pos = np.asarray(positions)
+        pos = real_array(positions, "positions")
         return _direct_potentials_at_points_py(self.pos, pos, self.mass, threads, self.softening, k.value, **options)
 
     def direct_accelerations(
@@ -465,7 +469,7 @@ class Gravity:
         options = _particle_targets(positions, k, source_indices, target_softening, box_size)
         if positions is None:
             return _direct_accelerations_py(self.pos, self.mass, threads, self.softening, k.value)
-        pos = np.asarray(positions)
+        pos = real_array(positions, "positions")
         return _direct_accelerations_at_points_py(self.pos, pos, self.mass, threads, self.softening, k.value, **options)
 
     def tree_potentials(
@@ -541,7 +545,7 @@ class Gravity:
         tree = self.get_tree(leaf_capacity=leaf_capacity, multipole_order=multipole_order, kernel=kernel)
         if positions is None:
             return tree.compute_potentials(theta, threads)
-        pos = np.asarray(positions)
+        pos = real_array(positions, "positions")
         return tree.potentials_at_points(pos, theta, threads, **options)
 
     def tree_accelerations(
@@ -617,5 +621,5 @@ class Gravity:
         tree = self.get_tree(leaf_capacity=leaf_capacity, multipole_order=multipole_order, kernel=kernel)
         if positions is None:
             return tree.compute_accelerations(theta, threads)
-        pos = np.asarray(positions)
+        pos = real_array(positions, "positions")
         return tree.accelerations_at_points(pos, theta, threads, **options)

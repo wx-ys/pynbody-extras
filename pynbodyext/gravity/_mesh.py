@@ -13,7 +13,7 @@ from pynbodyext import _native
 from pynbodyext.kernels.cosmic_web import _frequencies
 from pynbodyext.kernels.grids import _BATCH
 
-from ._validation import integer
+from ._validation import integer, real_array
 
 if TYPE_CHECKING:
     from ._solver import Targets
@@ -138,7 +138,7 @@ class Mesh:
         self.isolated = isolated
         self.n = 2 * (self.mesh + 5) if isolated else self.mesh
         self.shape = (self.n,) * 3
-        self.origin = np.asarray(origin, dtype=float) if origin is not None else np.zeros(3)
+        self.origin = real_array(origin, "origin").astype(float, copy=False) if origin is not None else np.zeros(3)
         if self.origin.shape != (3,) or not np.isfinite(self.origin).all():
             raise ValueError("origin must be a finite 3-vector in source units.")
         self.origin = self.origin.copy()

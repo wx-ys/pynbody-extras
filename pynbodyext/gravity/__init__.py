@@ -24,7 +24,13 @@ __all__ = ["GRAVITY_NATIVE_AVAILABLE"]
 if GRAVITY_NATIVE_AVAILABLE:
     from ._solver import GravityField, GravityResult, MeshRefinement
     from .base import Gravity, KernelKind
-    from .pyn_gravity import calculate_acceleration, calculate_gravity, calculate_potential
+    from .pyn_gravity import (
+        SnapshotGravityField,
+        calculate_acceleration,
+        calculate_gravity,
+        calculate_potential,
+        prepare_gravity,
+    )
 
     __all__ += [
         "Gravity",
@@ -32,6 +38,8 @@ if GRAVITY_NATIVE_AVAILABLE:
         "GravityResult",
         "KernelKind",
         "MeshRefinement",
+        "SnapshotGravityField",
+        "prepare_gravity",
         "calculate_gravity",
         "calculate_potential",
         "calculate_acceleration",

@@ -23,6 +23,8 @@ the supplied distribution, including intentionally modelled components.
 Never infer the missing mass of a cutout. Exclude only the identified
 particle's central interaction. Use the maximum of both softening lengths.
 Reject unsupported combinations and report the effective numerical choices.
+A prepared snapshot field must retain the original sources, units and
+conversion context. Do not silently drop a mask or an imaginary part.
 
 ## Non-goals
 
