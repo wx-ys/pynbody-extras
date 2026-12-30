@@ -19,3 +19,14 @@
 - Blockers: no implementation blocker. Human review of the science and API decision remains open.
 - Files: `analysis/schwarzschild`, orbit kernels, product blocks, the postprocessor, visualization helpers, examples, guides, benchmark and corresponding tests.
 - Env: Windows x64, CPython 3.11.15, headless plotting. Retain only synthetic inputs and results in the public record.
+
+## 2026-12-30 — Codex
+
+- State: review
+- Done: submitted [PR #182](https://github.com/wx-ys/pynbody-extras/pull/182) on an independent branch from dcd09fde. Updated the category inventory and installed catalogue. Verified the sampling, projection, fitting, replay, persistence, graph and display paths. Added an independent first-order check after the iterative optimizers and measured the cost of the rotating potential, PSF and frequency evidence. The diff adds 4,378 package lines and removes 70, excluding generated files and including docstrings. A local trace of the 70 new tests reached 1,325 distinct Python lines in 41 unchanged package files below the new modules. That count excludes native code and unexecuted paths.
+- Next: review ADR-085, the rotating velocity convention, objective and constraints, storage and public entry points. Confirm the PR checks before merging. Close the work record after merge and verification.
+- Commands: ran the Makefile equivalents for check and test-all, both documentation checks including retention against origin/main, the catalogue audit, 19 module doctests, all 10 guide snippets, both examples and the benchmark commands in the cost guide. The full local run with optional pandas passed 9,753 tests with four existing warnings. Focused tests passed 70 cases with compiled extensions. On the Python 3.14 portable path, 68 passed and two native-only cases skipped.
+- Failing test: six regression cases reproduced premature termination when a high-precision measurement hid a weaker row. A separate enumeration exposed an overly strict check on a zero weight. After correction all 2,048 small comparison fits passed. The first rotating benchmark failed the coverage check at the original leapfrog step. Both guides retain the poor drift outcomes with commands to reproduce them. The earlier quick-suite failures are resolved.
+- Blockers: human review remains open. A feasible fixed-field fit alone cannot establish uniqueness, gravitational self-consistency or live stability.
+- Files: the paired Schwarzschild guides and ADR-085, orbit analysis, kernels, product blocks, postprocessor, existing figure adapters, benchmark, examples and eight test files.
+- Env: Windows x64, CPython 3.11.15 with native kernels, headless plotting, CPython 3.14 portable checks. CPU load varied during timing. Use a fresh output directory for each example.
