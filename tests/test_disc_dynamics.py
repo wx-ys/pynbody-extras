@@ -57,6 +57,71 @@ def test_native_midpoint_excludes_ties_before_physical_conversion(unit, center):
         np.testing.assert_array_equal(calc(sim)["enclosed_mass"], [1.0])
 
 
+@pytest.mark.parametrize("nphi", [5, 8, 32])
+def test_midplane_azimuth_sampling_matches_signed_force_and_column_replay(nphi):
+    require_native()
+    # At R=1 the four cardinal probes all feel outward forces. Between them
+    # gravity points inward, so both clipping and averaging speeds would bias the result.
+    xyz = np.array([[0, 0, 0], [1.2, 0, 0], [0, 1.2, 0], [-1.2, 0, 0], [0, -1.2, 0]])
+    m = np.array([1e10, 1e9, 1e9, 1e9, 1e9])
+    sim = pynbody.new(dm=len(m))
+    sim["pos"] = SimArray(xyz * 1000, "pc")
+    sim["mass"] = SimArray(m, "Msol")
+    grid = Bin1D("rxy", edges=[0, 2000, 4000, 6000])
+    base = {"method": "midplane", "softening": "100 pc"}
+    curve = RotationCurve(grid, nphi=nphi, **base)
+    column = grid.queries.rotation_curve(nphi=nphi, **base).v_circ
+    default = RotationCurve(grid, **base)
+    assert default.signature_key == RotationCurve(grid, nphi=4, **base).signature_key
+    assert curve.signature_key != default.signature_key
+    assert column != grid.queries.rotation_curve(**base).v_circ
+    phi = np.linspace(0, 2 * np.pi, nphi, endpoint=False)
+    directions = np.column_stack((np.cos(phi), np.sin(phi), np.zeros_like(phi)))
+    expected = []
+    for r in (1, 3, 5):
+        dx = r * directions[:, None, :] - xyz[None, :, :]
+        inward = np.sum(dx * directions[:, None, :], axis=2)
+        force = G * np.sum(m * inward / (np.sum(dx**2, axis=2) + 0.1**2) ** 1.5, axis=1)
+        if r == 1:
+            assert force.min() < 0 < force.mean()
+        expected.append(np.sqrt(r * force.mean()))
+    result = CalculatorBase.from_key(curve.signature_key)(sim)
+    np.testing.assert_allclose(result["v_circ"], expected, rtol=2e-12)
+    np.testing.assert_allclose(CalculatorBase.from_key(grid[column].signature_key)(sim), expected, rtol=2e-12)
+    shared = Pipeline({"sparse": default, "dense": curve, "column": grid[column]})(sim)
+    np.testing.assert_allclose(shared["dense"]["v_circ"], expected, rtol=2e-12)
+    np.testing.assert_allclose(shared["column"], expected, rtol=2e-12)
+    assert np.isnan(shared["sparse"]["v_circ"][0])
+    if nphi == 8:
+        # A 45-degree rotation permutes these eight directions.
+        sim["pos"][:] = np.asarray(sim["pos"]) @ (np.array([[1, 1, 0], [-1, 1, 0], [0, 0, np.sqrt(2)]]) / np.sqrt(2))
+        np.testing.assert_allclose(curve(sim)["v_circ"], expected, rtol=2e-12)
+        assert default(sim)["v_circ"][0] > 0
+
+
+def test_midplane_azimuth_sampling_rejects_only_sampled_coincidences():
+    require_native()
+    sim = pynbody.new(dm=2)
+    sim["pos"] = SimArray([[0, 0, 0], [19 / np.sqrt(2), 19 / np.sqrt(2), 0]], "pc")
+    sim["mass"] = SimArray([1e10, 1e8], "Msol")
+    axis = Bin1D("rxy", edges=[18, 20])
+    with pytest.raises(ValueError, match="softening"):
+        RotationCurve(axis, method="midplane", nphi=8)(sim)
+    for count in (4, 7):
+        data = RotationCurve(axis, method="midplane", nphi=count)(sim)
+        assert np.isfinite(data["v_circ"]).all()
+
+
+@pytest.mark.parametrize("count", [True, 3, 4.5, None])
+def test_midplane_azimuth_sampling_validation_is_shared(count):
+    grid = rings()
+    for make in (lambda **kw: RotationCurve(grid, **kw), grid.queries.rotation_curve):
+        with pytest.raises((TypeError, ValueError), match="nphi"):
+            make(method="midplane", nphi=count)
+        with pytest.raises(ValueError, match="midplane"):
+            make(method="spherical", nphi=8)
+
+
 def test_unsoftened_midplane_detects_particle_at_native_sample():
     require_native()
     sim = pynbody.new(star=2)

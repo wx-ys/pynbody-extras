@@ -95,6 +95,28 @@ def test_endpoint_matrix_matches_original_ids_after_bins_mix(coordinate):
     np.testing.assert_array_equal([2, 2] @ direct, [2, 2] @ product)
 
 
+@pytest.mark.parametrize("coordinate", ["radius", "guiding_radius"])
+def test_cross_bin_mass_averaged_over_edge_positions(coordinate):
+    left = stars([0, 1, 2, 3, 4], [0.25, 1.75, 4, 5, 3], [1, 3, 5, 7, 11])
+    right = stars([2, 4, 1, 0, 3], [4, 2.25, 2.25, 1.25, 7.75], [9, 4, 5, 2, 1])
+    step = measure(left, right).compare(2, 4)
+
+    # Quarter-kpc radii make the eight midpoint shifts an exact quadrature
+    # for a 2 kpc lattice. The offset by half a cell avoids all boundary ties.
+    masses = []
+    for shift in np.arange(0.125, 2, 0.25):
+        cells = step.matrix(coordinate, edges=np.r_[0, np.arange(shift, 8, 2), 8])
+        assert cells.outside.count == cells.invalid.count == 0
+        masses.append([np.sum(a) - np.trace(a) for a in (cells.count, cells.mass_before, cells.mass_after)])
+
+    # Expected fraction of shifts with at least one boundary between endpoints,
+    # in the order of the five shared IDs at the later epoch.
+    probability = np.array([0, 0.375, 0.25, 0.5, 1])
+    expected = [probability.sum(), probability @ [5, 11, 3, 1, 7], probability @ [9, 4, 5, 2, 1]]
+    np.testing.assert_allclose(np.mean(masses, axis=0), expected)
+    assert np.ptp(np.asarray(masses)[:, 1]) > 0
+
+
 def test_matching_births_counterrotation_matrices_and_extensive_budgets(pair):
     step = pair.intervals[0]
     assert step.shared_ids.dtype == np.uint64

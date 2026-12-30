@@ -159,6 +159,28 @@ print(cut.count[0, 1], cut.count[1, 0], net_out)
 
 `step.exchange()` 将匹配恒星的总角动量变化分为 $m_0(\ell_1-\ell_0)+(m_1-m_0)\ell_1$，其中 $\ell$ 是单位质量的 $L_z$。再加上新进入和新生恒星在末期的角动量，减去缺失恒星在初期的角动量。`loss` 已包含该负号。应以两端角动量绝对值的总量为尺度检查 `residual`。没有形成日期时，所有新出现的恒星均计入新进入。缺席可能源于筛选或数据缺失，无法据此判定恒星消失。
 
+矩阵非对角线上的占比依赖箱边位置。[Olsen 等（2026，预印本）](https://arxiv.org/abs/2611.33326)研究了分箱对重建恒星形成史的影响。可对迁移矩阵做一项独立检验。固定成员和权重，在覆盖全部样本的固定内外边界之间，将等间距的内部箱边平移一个箱宽 $w$。若首末半径相距 $d$，则两者分属不同箱的平移比例为 $\min(d/w,1)$。短于箱宽的区间覆盖长度为 $d$ 的平移范围，长度至少为 $w$ 的区间总能跨过一条箱边。
+
+```python
+width = 2.0
+d = np.abs(np.asarray(step.delta("guiding_radius").in_units("kpc")))
+m = np.asarray(step.mass_before.in_units("Msol"))
+use = np.isfinite(d) & (m > 0)
+predicted = np.average(np.minimum(d[use] / width, 1.0), weights=m[use])
+shifts = width * (np.arange(32) + 0.5) / 32
+fractions = []
+for start in shifts:
+    edges = np.r_[0, np.arange(start, 15, width), 15]
+    cells = step.matrix("guiding_radius", edges=edges)
+    assert cells.outside.count == 0
+    mass = np.asarray(cells.mass_before)
+    fractions.append(1 - np.trace(mass) / mass.sum())
+assert abs(np.mean(fractions) - predicted) <= 1 / len(shifts) + 1e-12
+print(min(fractions), predicted, max(fractions))
+```
+
+应取总权重为正的共同有效样本。每一对半径在模 $w$ 的平移范围内只贡献一段区间，取 $N$ 个等间距平移量时，平均比例的误差至多为 $1/N$。自适应箱宽不满足这个恒等式。宜同时报告位移分布和跨箱比例。
+
 ```python
 age = h.cohorts("age", [0, 1, 2, 4], at=11)
 for ids in age.groups:

@@ -262,6 +262,27 @@ np.testing.assert_allclose(areas, target, rtol=0.001)
 
 `valid`、`circularity_valid` 与 `local_valid` 分别对应三项测量。即使等能量匹配明确，导引半径仍可能分辨不足。在有限势核中，圆轨道能量可能已舍入成同一个值，此时角动量曲线仍可能分辨导引半径。划分星族请参阅[恒星分解](stellar_decomposition.zh-CN.md)，跨时刻比较请参阅[径向迁移](migration.zh-CN.md)。
 
+### 从粒子测量盘面圆速度
+
+实测曲线已经固定了平面、粒子选择和采样。反解导引半径前，在[测量曲线](fields_and_dynamics.zh-CN.md)时设置 `nphi`。引力源和示踪粒子须位于同一已定心参考系，盘面位于 xy 平面。下例使用编译好的引力求解器和上文可复现的粒子球。
+
+```python
+from examples.adaptive_potential import sources
+from pynbodyext.calculate import Bin1D, Pipeline
+
+rings = Bin1D("rxy", edges=np.linspace(0, 12, 49).tolist())
+config = dict(method="midplane", softening="200 pc", nphi=32)
+curve = p.RotationCurve(rings, **config)
+speed = rings[rings.queries.rotation_curve(**config).v_circ]
+test = p.GuidingCentre([[2, 0, 0], [7, 0, 1]], [[0, 80, 0], [0, -60, 5]], source=curve)
+out = Pipeline({"curve": curve, "speed": speed, "guide": test})(sources())
+np.testing.assert_allclose(out["curve"]["v_circ"], out["speed"])
+assert out["guide"].valid.all() and not out["guide"].circularity_valid.any()
+print(out["guide"].guiding_radius)
+```
+
+固定半径、引力求解器和软化长度，从坐标轴的四个方向开始，逐次加倍方位采样数。四重对称结构在四点采样下可能看起来恒定。只在共同有效的行上比较半径，另行统计新增和丢失的解。分别检查径向间距和求解器设置。在强棒系统中，这样的方位平均定义了一条参考曲线，不能证明示踪粒子沿圆轨道运动。
+
 ### 用轨道库比较不同相位
 
 在静止轴对称势中，$L_z$ 守恒。可以将初始的 `epsilon` 与[轨道库](schwarzschild.zh-CN.md)中的 $\langle L_z\rangle/J_c(E)$ 比较。

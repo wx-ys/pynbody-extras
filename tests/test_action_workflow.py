@@ -120,13 +120,14 @@ def test_fixed_particle_queries_recover_kepler_phases_in_batches(method, options
         np.testing.assert_allclose(one[name], many[name][-1:], rtol=1e-9, atol=1e-9)
 
 
-def test_midplane_solver_survives_guiding_recipe_replay():
+@pytest.mark.parametrize("nphi", [4, 13])
+def test_midplane_solver_survives_guiding_recipe_replay(nphi):
     require_native()
     sim = pynbody.new(dm=1)
     sim["pos"] = SimArray(np.zeros((1, 3)), "kpc")
     sim["mass"] = SimArray([1e11], "Msol")
     rings = Bin1D("rxy", edges=[0, 2, 4, 6, 8, 10])
-    curve = p.RotationCurve(rings, method="midplane", solver="fmm", theta=0, multipole_order=5, threads=1)
+    curve = p.RotationCurve(rings, method="midplane", solver="fmm", theta=0, multipole_order=5, threads=1, nphi=nphi)
     x = np.outer([3, 5, 7], [1.0, 0, 0])
     acc = np.asarray(p.isochrone_potential(1e11, 0).acceleration(x))
     signs = np.array([-1, 1, -1])

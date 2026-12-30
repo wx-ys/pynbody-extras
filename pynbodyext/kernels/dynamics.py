@@ -19,6 +19,38 @@ def _array(values: Any, unit: str) -> np.ndarray:
     return raw.astype(float, copy=False)
 
 
+def midplane_directions(nphi: int) -> np.ndarray:
+    """Unit radial vectors in increasing azimuth, keeping cardinal directions exact."""
+    index = np.arange(nphi)
+    angle = (2 * np.pi / nphi) * index
+    basis = np.column_stack((np.cos(angle), np.sin(angle), np.zeros(nphi)))
+    cardinal = (4 * index) % nphi == 0
+    basis[cardinal] = np.rint(basis[cardinal]) + 0.0
+    return basis
+
+
+def hits_midplane_sample(xyz: np.ndarray, radius: np.ndarray, basis: np.ndarray) -> bool:
+    """Find unsoftened coincidences without forming all source–sample differences."""
+    nphi = len(basis)
+    if nphi == 4:
+        on_axis = (xyz[:, 2] == 0) & ((xyz[:, 0] == 0) | (xyz[:, 1] == 0))
+        return bool(np.isin(np.abs(xyz[on_axis, :2]).sum(axis=1), radius).any())
+    xy = xyz[xyz[:, 2] == 0, :2]
+    if not len(xy) or not len(radius):
+        return False
+    # Test the nearest azimuth and the two bracketing radii. Allow rounding
+    # in trigonometric representations of the same non-cardinal direction.
+    angle = np.arctan2(xy[:, 1], xy[:, 0])
+    directions = basis[np.rint(angle * (nphi / (2 * np.pi))).astype(np.intp) % nphi, :2]
+    right = np.searchsorted(radius, np.hypot(xy[:, 0], xy[:, 1]))
+    for index in (right, right - 1):
+        r = radius[index.clip(0, len(radius) - 1)]
+        d = xy - directions * r[:, None]
+        if np.any(np.hypot(d[:, 0], d[:, 1]) <= 8 * np.finfo(float).eps * r):
+            return True
+    return False
+
+
 def circular_frequencies(radius: np.ndarray, speed: np.ndarray, gaps: np.ndarray | None = None) -> dict[str, SimArray]:
     """Return circular and epicyclic rates on connected radial segments, in physical units."""
     if not radius.size or np.any(radius <= 0) or np.any(np.diff(radius) <= 0) or not np.isfinite(radius).all():

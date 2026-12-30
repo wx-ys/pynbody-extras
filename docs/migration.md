@@ -159,6 +159,28 @@ In the controlled example one star moves outside and none move inside by guiding
 
 For shared stars, `step.exchange()` splits the extensive angular momentum change as $m_0(\ell_1-\ell_0)+(m_1-m_0)\ell_1$ with $\ell=L_z$ per unit mass. Add the final momenta of entrants and births, then subtract the initial momenta of missing stars. The signed `loss` includes that subtraction. Check `residual` against the scale of the absolute endpoint momenta. Without formation dates, all arrivals are entrants. Absence can reflect a cut or missing data. It does not diagnose destruction.
 
+The fraction outside the diagonal depends on where the edges fall. [Olsen et al. (2026, preprint)](https://arxiv.org/abs/2611.33326) study how binning affects reconstructed star formation histories. For a separate check on a migration matrix, freeze the cohort and weights and slide uniformly spaced interior edges through one bin width $w$. Keep the outer limits fixed and beyond the sample. For two radii a distance $d$ apart, the fraction of shifts placing a boundary between them is $\min(d/w,1)$. A shorter interval covers a length $d$ of possible offsets, and an interval at least $w$ long always contains an edge.
+
+```python
+width = 2.0
+d = np.abs(np.asarray(step.delta("guiding_radius").in_units("kpc")))
+m = np.asarray(step.mass_before.in_units("Msol"))
+use = np.isfinite(d) & (m > 0)
+predicted = np.average(np.minimum(d[use] / width, 1.0), weights=m[use])
+shifts = width * (np.arange(32) + 0.5) / 32
+fractions = []
+for start in shifts:
+    edges = np.r_[0, np.arange(start, 15, width), 15]
+    cells = step.matrix("guiding_radius", edges=edges)
+    assert cells.outside.count == 0
+    mass = np.asarray(cells.mass_before)
+    fractions.append(1 - np.trace(mass) / mass.sum())
+assert abs(np.mean(fractions) - predicted) <= 1 / len(shifts) + 1e-12
+print(min(fractions), predicted, max(fractions))
+```
+
+Use positive total weight on a common valid sample. With $N$ evenly spaced shifts the error in this average is at most $1/N$ because each pair contributes a single interval modulo $w$. The identity does not apply to adaptive widths. Report the displacement distribution alongside the cross-bin fraction.
+
 ```python
 age = h.cohorts("age", [0, 1, 2, 4], at=11)
 for ids in age.groups:

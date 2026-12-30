@@ -262,6 +262,27 @@ Check `momentum_floor` before interpreting low spin. It includes the largest of 
 
 The three masks `valid`, `circularity_valid` and `local_valid` address different measurements. A clear equal-energy match does not guarantee a resolved guiding radius. In a finite core the momentum curve may resolve a guiding radius even when circular energies round to the same value. Use the [stellar decomposition guide](stellar_decomposition.md) for population assignments and the [migration guide](migration.md) for cross-epoch comparisons.
 
+### Measure the disc-plane curve from particles
+
+A curve already fixes the plane, selection and sampling. Set `nphi` on [the measurement](fields_and_dynamics.md) before solving for guiding radii. Use the same centred frame for sources and tracers, with the disc in the xy plane. This example uses the compiled gravity solver and the reproducible particle sphere above.
+
+```python
+from examples.adaptive_potential import sources
+from pynbodyext.calculate import Bin1D, Pipeline
+
+rings = Bin1D("rxy", edges=np.linspace(0, 12, 49).tolist())
+config = dict(method="midplane", softening="200 pc", nphi=32)
+curve = p.RotationCurve(rings, **config)
+speed = rings[rings.queries.rotation_curve(**config).v_circ]
+test = p.GuidingCentre([[2, 0, 0], [7, 0, 1]], [[0, 80, 0], [0, -60, 5]], source=curve)
+out = Pipeline({"curve": curve, "speed": speed, "guide": test})(sources())
+np.testing.assert_allclose(out["curve"]["v_circ"], out["speed"])
+assert out["guide"].valid.all() and not out["guide"].circularity_valid.any()
+print(out["guide"].guiding_radius)
+```
+
+Start with the four cardinal directions and double the number of samples at fixed radii, force solver and softening. A fourfold pattern can appear constant at four probes. Compare radii on the intersection of valid rows and count gained and lost roots separately. Check radial spacing and solver settings independently. For a strong bar this azimuthal average defines a reference curve. It cannot establish that a tracer follows a circular orbit.
+
 ### Compare phases in an orbit library
 
 In a static axisymmetric model, $L_z$ is constant. Compare the initial `epsilon` with the [orbit library](schwarzschild.md) value $\langle L_z\rangle/J_c(E)$.

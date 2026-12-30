@@ -16,6 +16,8 @@ Starting from main 34a3f2fb, follow the same stars in physical coordinates and a
 - [x] Allow a fixed or adaptive expansion to impose axial and equatorial reflection symmetry before selection. Preserve odd zonal terms in ordinary axial fits, retain only even zonal terms under the explicit restriction and include the restriction in work estimates, archives and recipes. Skip unused modes for an all-even axial search and check the resulting moments against the full projection with and without resampling. Use disjoint force checks on measured mass samples to verify the distinction between a validation budget and action stability.
 - [x] Check the independent area of well-sampled meridional sections on integrated tracks. Give a runnable example with exact controls and regressions for closed orbits, incomplete coverage and loops displaced from the midplane. Distinguish the local area of an island from the ordinary oscillation action.
 - [x] Use a single-valued field throughout action quadrature. Diagnose prepared particle fields with shared receiver expansions. Compare individual and batched point-mass orbits with analytic actions and check guiding radii through a saved midplane curve recipe.
+- [x] Separate midplane sampling error from force solver error. Let the circular speed measurement and grid columns share a configurable number of equally spaced azimuths. Retain the four-direction default and previous recipes. Check the effect on guiding radii on common support.
+- [x] Check how the fraction crossing bins depends on bin width and edge placement at fixed membership and mass. Verify the phase average against an independent identity for both radial coordinates.
 
 ## Design and scope
 

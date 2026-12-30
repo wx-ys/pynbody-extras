@@ -14,7 +14,7 @@ For [adaptive fields](0089-adaptive-expansion.md), keep the original budget and 
 
 An axial fit keeps odd zonal terms and can exert a vertical force on its equator. When reflection symmetry is part of the experiment, allow `symmetry="axisymmetric_even"` at fit time. Apply the constraint before selection to measure the error of the same field used for the orbits. Preserve the general axial fit and the default candidate search. Use a two-sided coverage mask to compare only matched IDs meeting a specified force budget in both fields. No geometric screen can establish small action errors near an orbital transition.
 
-An action integral needs one value of the potential at each position. A prepared [particle field](0088-gravity-solvers.md) reports when shared local expansions can depend on other receiver points. Reject this configuration before quadrature. Independent probes still require a smooth field with the declared symmetry. A discrete midplane speed curve can support guiding radii separately.
+An action integral needs one value of the potential at each position. A prepared [particle field](0088-gravity-solvers.md) reports when shared local expansions can depend on other receiver points. Reject this configuration before quadrature. Independent probes still require a smooth field with the declared symmetry. A discrete midplane speed curve can support guiding radii separately. Share the number of azimuths between the measurement and its grid columns, keeping the four cardinal directions as the default. Refining the force solver alone cannot remove angular aliasing. Vary the sampling with the solver fixed and track changes in root availability.
 
 ## Consequences
 
