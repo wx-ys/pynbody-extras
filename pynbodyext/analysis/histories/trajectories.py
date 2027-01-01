@@ -89,13 +89,13 @@ class ParticleTrajectories:
         for a position-only sample.
     fields : dict
         Additional scalar arrays with their requested physical units.
-    single_scales : tuple of dict
-        Per-snapshot multipliers from original float32 units to each stored
-        field's unit. Older tracks can omit this precision information.
     reasons : tuple
         Missing-frame status or None per snapshot.
     refs : tuple
         Saved result reference or None per snapshot.
+    single_scales : tuple of dict
+        Per-snapshot multipliers from original float32 units to each stored
+        field's unit. Older tracks can omit this precision information.
 
     See Also
     --------
