@@ -123,7 +123,8 @@ class SpectroscopicTemperature(PropertyBase[dict[str, Any]]):
     min_temperature: Param[Any] = Param(target_units="K", kw_only=True)
     max_temperature: Param[Any] = Param(default=None, target_units="K", kw_only=True)
     radial_edges: Param[Any] = Param(default=None, kw_only=True)
-    temperature_cuts: Param[Any] = Param(default=(), target_units="K", kw_only=True)
+    # Defer unit conversion until the frozen axis precision is available.
+    temperature_cuts: Param[Any] = Param(default=(), kw_only=True)
     los_axis: str | None = Param.static(default=None, kw_only=True)
     electron_field: Param[str | SimArray] = Param(default="ne", kw_only=True)
     hydrogen_field: Param[str | SimArray] = Param(default="nH", kw_only=True)

@@ -21,7 +21,7 @@ def resolve_shell_params(
             radial = name in ("radial_edges", "rmin", "rmax")
             resolve_sequence(runtime, values, name, runtime.sim["pos"].units, deferred="native" if radial else None)
     if "temperature_cuts" in values:
-        resolve_sequence(runtime, values, "temperature_cuts", "K")
+        resolve_sequence(runtime, values, "temperature_cuts", "K", deferred="native")
     return values
 
 

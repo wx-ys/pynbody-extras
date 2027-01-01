@@ -24,3 +24,11 @@
 - 578 combined cases passed on the rebuilt kernel. Both implementations agreed with an independent rational reference on 1,920 rays over six axis orders, four translations, two directions and perturbed corners. Separate optional pandas checks passed 101 cases.
 - The input sweep also caught loss of calibration for long frozen axes and masked bin selectors. Added short and long replay controls and tests of both selection entry points.
 - Limits include floating-point input coordinates, the original native semantics for historical frames and the need to declare custom spatial vectors. No separate human approval is recorded. Next run the branch checks and submit the combined change for review.
+
+## 2027-01-01 — Integration findings
+
+- Stage 2 is ready for review. The initial full run found three historical address checks and two float32 phase-count failures. The affected tests stayed in the suite.
+- Recreated the unversioned interval and rotation declarations in the historical fixtures. The three original digests are unchanged. Strict recipe loading rejects incompatible versions. The existing study still returns its pinned particle selection after a database reopen.
+- Defer spectroscopic phase conversion to the sequence resolver. The 1 kpc and 10 million K boundary particles stay in their upper shells and phases on both sides of the inline limit. A focused rerun of all five failures and neighbouring cases passed 90 tests.
+- Independently compared 7,840 intervals and coordinates against Python integer comparisons. The generated open-work index matched an isolated retention run. The 17 unrelated expired items remain outside this change.
+- Review the field role defaults, version boundary and close-crossing arithmetic in ADR-096. Exact comparison cannot recover precision already lost in caller-supplied coordinates. No external PostgreSQL service was used.

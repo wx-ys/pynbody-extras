@@ -165,17 +165,27 @@ def test_reconstructed_weight_and_unweighted_extrema():
         view.std("v")
 
 
-def test_recipe_identity_and_portable_storage(tmp_path):
+def test_recipe_identity_and_portable_storage(tmp_path, monkeypatch):
     cam = viz.Camera([0, 0, 0], [0, 0, 1], 1, 2, 1)
-    x, y, z = (Bin1D(k, edges=[-1, 0, 1]) for k in "xyz")
-    source = (x @ y @ z)["mass.sum.density"].volume
-    original = viz.view(cam).integral().mean().coverage()(source)
-    # ADR-067 changed only the BinND and Bin1D type paths in this fixed example.
-    assert "core.calculate." not in original.signature_key
-    assert CalculatorBase.from_key(original.signature_key).signature_key == original.signature_key
-    assert hashlib.sha256(original.signature_key.encode()).hexdigest() == (
+
+    def volume():
+        x, y, z = (Bin1D(k, edges=[-1, 0, 1]) for k in "xyz")
+        return (x @ y @ z)["mass.sum.density"].volume
+
+    # Keep the post-ADR-067, pre-ADR-096 address as a historical control.
+    with monkeypatch.context() as previous:
+        previous.setattr(Bin1D, "signature_version", 0)
+        original = viz.view(cam).integral().mean().coverage()(volume()).signature_key
+        assert CalculatorBase.from_key(original).signature_key == original
+    assert hashlib.sha256(original.encode()).hexdigest() == (
         "e63bc782539ffe5f181ae1f768c0482841dffade72272a2291a7ce20a32fe453"
     )
+    source = volume()
+    current = viz.view(cam).integral().mean().coverage()(source).signature_key
+    assert "core.calculate." not in current and current != original
+    assert CalculatorBase.from_key(current).signature_key == current
+    with pytest.raises(ValueError, match="Bin1D.*signature version 0 differs from current"):
+        CalculatorBase.from_key(original)
     sim = pynbody.new(gas=2)
     sim["pos"] = SimArray([[0.2, 0.2, -0.5], [0.2, 0.2, 0.5]], "kpc")
     sim["mass"] = SimArray([1.0, 5.0], "Msol")

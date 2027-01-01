@@ -19,3 +19,7 @@ Changes to calculation keys distinguish new measurements from previously cached 
 Wrap a periodic coordinate only outside the half-open fundamental interval. Cartesian ray segments are ordered by crossings. In a close comparison Python uses rational values of the supplied floats, while the native traversal compares cross-products with their rounding residuals and walks between faces. The comparison threshold only selects precision. Even a single representable step between distinct faces can carry flux. Construct inclined orthographic rays relative to the camera centre where translating the edges preserves separate cells and the periodic span.
 
 For emission tables compare converted input endpoints in their source units. The exact source equivalent counts as the table endpoint. A true exterior sample follows the requested bounds policy. Apply dimensionless redshift before integrating a band.
+
+## Existing measurements
+
+Strict replay checks the recorded algorithm version. An older Bin1D or AlignVec recipe must be rebuilt under the current rules before a fresh calculation. For a published study, read the pinned value or its recorded selection frame. Recomputing with new rules creates a separate result. The original recipe digests stay in the upgrade tests.
