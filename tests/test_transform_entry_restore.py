@@ -44,6 +44,8 @@ def test_large_temporary_shift_preserves_aperture_membership(errors, cache):
         result = measure.run(sim, errors="raise" if errors == "success" else errors, cache=cache)
         assert result.ok == (errors == "success")
         assert result.value["before"] == result.value["after"] == 1
+        if errors == "success":
+            assert float(result.value["during"].in_units("kpc")) == -222000.0
     assert sim.current_transformation() is None
     np.testing.assert_array_equal(sim["pos"], original)
     assert mass(sim) == 1
@@ -55,8 +57,18 @@ def test_restore_only_rows_in_the_view(field, transform):
     original = sim[field].copy()
     view = sim[[1, 2]]
     shift = transform(np.array([74000.0, 0.0, 0.0]), move_all=False)
-    result = Pipeline({"during": ParamSum("x" if field == "pos" else "vx").transform(shift)}).run(view)
-    assert result.value["during"] < -100000
+
+    @PropertyBase.dataclass
+    class During(PropertyBase):
+        def calculate(self, sim, params=None):
+            return sim[field].copy(), sim.ancestor[field][[0, 3]].copy()
+
+    result = Pipeline({"during": During().transform(shift)}).run(view)
+    inside, outside = result.value["during"]
+    expected = original[[1, 2]].copy()
+    expected[:, 0] -= 74000.0
+    np.testing.assert_array_equal(inside, expected)
+    np.testing.assert_array_equal(outside, original[[0, 3]])
     np.testing.assert_array_equal(sim[field], original)
     assert view.current_transformation() is None
 
@@ -159,7 +171,26 @@ def test_rotation_restores_loaded_vectors_and_inverts_later_fields():
         np.testing.assert_array_equal(current, expected)
 
 
-def test_measurement_field_edits_survive_native_reversal():
+def test_temporary_chain_restores_exact_entry_with_outer_handle():
+    sim = particles()
+    outer = sim.translate([0.5, 0.0, 0.0])
+    entry = sim["pos"].copy()
+    try:
+        first = ShiftPosTo(np.array([74000.0, 0.0, 0.0]))
+        second = ShiftPosTo(np.array([2.0, 0.0, 0.0]))
+        during = ParamSum("x").transform(first.then(second))(sim)
+        expected = np.asarray(entry[:, 0]).copy()
+        expected -= 74000.0
+        expected -= 2.0
+        assert float(during.in_units("kpc")) == float(expected.sum())
+        assert sim.current_transformation() is outer
+        np.testing.assert_array_equal(sim["pos"], entry)
+    finally:
+        outer.revert()
+
+
+@pytest.mark.parametrize("chain", [False, True])
+def test_measurement_field_edits_survive_native_reversal(chain):
     @PropertyBase.dataclass
     class Edit(PropertyBase):
         def calculate(self, sim, params=None):
@@ -167,8 +198,11 @@ def test_measurement_field_edits_survive_native_reversal():
             return sim["x"][0]
 
     sim = particles()
-    Edit().transform(ShiftPosTo(np.array([1.0, 0.0, 0.0])))(sim)
-    assert sim["x"][0] == 4.0
+    first = ShiftPosTo(np.array([1.0, 0.0, 0.0]))
+    transform = first.then(ShiftPosTo(np.array([2.0, 0.0, 0.0]))) if chain else first
+    Edit().transform(transform)(sim)
+    assert sim["x"][0] == (6.0 if chain else 4.0)
+    assert sim.current_transformation() is None
 
 
 def test_inverse_failure_after_deregistration_restores_rows_and_stops_siblings(monkeypatch):

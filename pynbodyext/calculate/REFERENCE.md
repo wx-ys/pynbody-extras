@@ -1,6 +1,6 @@
 # Calculator contracts
 
-[Sample recovery in Chinese](REFERENCE.zh-CN.md) · [Overview](README.md) · [Maintenance](AGENTS.md) · [Shared vocabulary](../../CONTEXT.md)
+[Measurement frames and sample recovery in Chinese](REFERENCE.zh-CN.md) · [Overview](README.md) · [Maintenance](AGENTS.md) · [Shared vocabulary](../../CONTEXT.md)
 
 See [FEAT-0044](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0044/en.md) for typed bin queries, value operations and the migration from particle properties. The [bin guide](bins/README.md) includes examples for plugin authors. The [property inventory](bins/MIGRATION.md) maps the public exports to bin queries, postprocessors and specialized measurements.
 
@@ -11,8 +11,10 @@ Use these terms exactly. Don't drift to synonyms.
 - **Calculator DAG** — the composed execution graph (`CalculatorBase` +
   mixins, `PropertyBase`, `PostprocessorBase`, `FilterBase`, `TransformBase`, `Pipeline`). Each node
   produces a `ResultNode`; the graph is resolved and executed by `EvalEngine`.
-- **Pipeline transform scope** — a default reversible transform bound to a
-  `Pipeline` stays active across its named outputs. Each output restores its own
+- **Pipeline transform scope** — standalone measurements and individual
+  outputs restore default transforms after their values are materialized.
+  A transform bound to the enclosing `Pipeline` spans all its named outputs.
+  Each output restores its own
   reversible transforms before its sibling runs. On exit the Pipeline restores
   its caller's frame, including a native transform handle already active on
   entry. Borrowed numerical arrays retain their measured values and units.

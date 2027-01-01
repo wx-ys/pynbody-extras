@@ -31,3 +31,10 @@
 - Done: Separate a reversible step from its retained predecessor. Keep the target and live views of fully retained standalone scopes. Check frame validity before lookup and after execution, including inside extensions. Unwind failed direct delivery against the original error and record cleanup diagnostics. Updated the transform API documentation.
 - Verification: 392 targeted tests passed with one optional pandas skip. All 101 tests in the six pandas modules passed separately. On 100,000 synthetic float32 particles, three repeats each of translation, rotation and their chain restored positions and velocities exactly and preserved the next independent position sum. This control does not establish a production memory bound.
 - Next: Verify the revised commit on the hosted matrix and check all remaining review threads before integration.
+
+## 2027-01-01 — Review of native chain ownership
+
+- State: review
+- Decision: Keep each temporary native step on its own stack entry. The review's compound predecessor path occurs on direct delivery failure. A normal managed chain has no such predecessor link. Preserve edits through the native inverse and restore unchanged rows exactly. A failed fully tracked direct compound handoff rolls back to its entry values.
+- Evidence: Verified each managed step consumes only its own backup, the outer handle stays active after a large float32 translation, and an edited field survives a two-step inverse. Added during-measurement assertions for the translation, the two target rows and both unaffected rows. Clarified enclosing Pipeline and output lifetimes in both languages. All 69 focused exit and restoration tests passed.
+- Review boundary: The project owner delegated the decision. The checks above are automated and no independent human approval is claimed.
