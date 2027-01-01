@@ -21,7 +21,7 @@ missing-value conventions.
 
 | Calculation | Implementation |
 | --- | --- |
-| Vector directions, annuli and orbital frequencies | [Vectors](vectors.py), [dynamics](dynamics.py), [radial mass](radial.py) |
+| Vector directions, radial projections, annuli and orbital frequencies | [Vectors](vectors.py), [dynamics](dynamics.py), [radial mass](radial.py) |
 | Expansion accuracy | [Nested plans](expansion.py), [paired statistics](_mode_statistics.py), [force diagnostics](field_diagnostics.py) and [independent kernel sum](force_reference.py) |
 | Smooth fields and test particles | [Physical units](orbit_units.py), [spherical expansion](_scf.py), [disk splines](_cylindrical.py), [integration](_orbits.py), [spectral lines](frequencies.py) |
 | Stellar kinematics | [Circular reference](circularity.py), [ring harmonics](bars.py), [membership](stellar_classification.py), [reflection](_stellar_histograms.py), [mixtures](_stellar_mixture.py) and [Gaussian EM](_gaussian_em.py) |
@@ -33,7 +33,7 @@ missing-value conventions.
 | Connected regions, boundary surfaces and particle geometry | [Clump catalogues](clump_catalogue.py), [surfaces](surfaces.py), [neighbourhoods](neighbourhood.py) |
 | Local density estimates and particle support | [Neighbour densities](environment.py), [SPH sampling](sampling.py) |
 | Six-dimensional metrics and phase volumes | [Entropy partition, smoothing and excess mass](_phase_space.py) |
-| Velocity moments and aperture mixing | [Moments](moments.py), [kinematics](kinematics.py) |
+| Grouped sums, velocity moments and aperture mixing | [Moments](moments.py), [kinematics](kinematics.py) |
 | Bar detection and abundance gradients | [Bars](bars.py), [abundance](abundance.py), [line fits](fitting.py) |
 | Gas, gravitational instability and annular lensing | [Gas](gas.py), [Jeans scales](jeans.py), [lensing](lensing.py) |
 | Gas thermochemistry | [Hydrogen balance and partition](thermochemistry.py), [ion grids and interpolation](ionization.py) |

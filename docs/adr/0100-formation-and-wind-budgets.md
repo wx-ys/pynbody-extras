@@ -12,7 +12,7 @@ A recent rate divides the birth mass inside the inclusive window by its full dur
 
 ### Direction and wind samples
 
-Evaluate the radial dot product in double precision. Bound cancellation using the sum of the absolute component products, the precision of both inputs and a three-term dot-product rounding bound. Include the expansion term when requested. A direction within that numerical bound is unresolved and contributes zero signed radial speed. WindProfile reports the affected positive-mass count and mass by shell and zone before the user's speed cut. A small unambiguous projection remains eligible. This diagnostic describes rounding in the supplied frame. It does not model velocity or centre uncertainty.
+Evaluate the radial dot product in double precision. Bound cancellation using the sum of the absolute component products, the precision of both inputs and a three-term dot-product rounding bound. The expansion term depends on the position precision alone. A direction within that numerical bound is unresolved and contributes zero signed radial speed. WindProfile reports the affected positive-mass count and mass by shell and zone before the user's speed cut. A small unambiguous projection remains eligible. This diagnostic describes rounding in the supplied frame. It does not model velocity or centre uncertainty.
 
 Sum equal-speed weights before measuring a percentile, independently for each angle, shell, projection and weighting. The default inverted_cdf selects the first speed reaching the requested fraction of positive weight. The interpolated option uses the library's shifted cumulative interpolation on distinct speeds. For speeds 1, 2, 4 with flux weights 1, 2, 4 the two medians are 4 and 2.5. Keep the method in both the recipe and the returned definition. The two conventions need separate comparisons.
 
@@ -20,7 +20,7 @@ Sum equal-speed weights before measuring a percentile, independently for each an
 
 Form signed products in native units and sum with compensated precision before dividing by width and converting rates. Reduce the combined net directly, even when reporting separate inflow, outflow or planar sides. Rounded partial rates can lose a small residual. Rounding that already occurred in individual products cannot be recovered.
 
-Tracer masses may be transported separately. When also reporting a metal mass or a total-gas metal fraction, an alternate parent column must agree row by row with total particle mass in common units. A field name alone is insufficient. Verify the scientific meaning of the metal field separately.
+Tracer masses may be transported separately. When also reporting a metal mass or a total-gas metal fraction, an alternate parent column must agree row by row with total particle mass in common units. Allow half a machine epsilon for each stored floating column plus four double-precision epsilons for unit conversion, with no absolute floor. A field name alone is insufficient. Verify the scientific meaning of the metal field separately.
 
 MassLoading takes an outward transport and a scalar nonnegative stellar rate. Normalize all mass rates in solar masses per year, preserve undefined ratios at a zero denominator and own independent copies of the arrays used to report the ratios. Verify family, spatial selection and clock before interpreting a loading factor.
 

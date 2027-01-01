@@ -1,6 +1,28 @@
 """Grouped weighted moments for sampled velocities and detached distributions."""
 
+from math import fsum
+
 import numpy as np
+
+
+def group_totals(group: np.ndarray, values: np.ndarray, size: int) -> np.ndarray:
+    """Sum aligned signed values per integer group in [0, size), leaving empty groups at zero."""
+    if np.ma.is_masked(group) or np.ma.is_masked(values):
+        raise ValueError("Group labels and values must be complete.")
+    if group.ndim != 1 or values.shape != group.shape or group.dtype.kind not in "iu":
+        raise ValueError("Supply one integer group per value.")
+    if np.any(group < 0) or np.any(group >= size):
+        raise ValueError("Group labels must be in [0, size).")
+    order = np.argsort(group, kind="stable")
+    offsets = np.searchsorted(group[order], np.arange(size + 1))
+    result = np.zeros(size)
+    ordered = values[order]
+    counts = np.diff(offsets)
+    single = np.flatnonzero(counts == 1)
+    result[single] = ordered[offsets[single]]
+    for key in np.flatnonzero(counts > 1):
+        result[key] = fsum(ordered[offsets[key] : offsets[key + 1]])
+    return result
 
 
 def effective_count(index: np.ndarray, w: np.ndarray, size: int) -> np.ndarray:

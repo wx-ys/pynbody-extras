@@ -13,11 +13,11 @@ from pynbodyext.calculate.nodes.sequences import freeze_axis
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
 from pynbodyext.extensions._shared.species import check_gas_input
-from pynbodyext.extensions.properties._axes import group_totals
 from pynbodyext.extensions.properties._flows import _check_direction, _crossings
 from pynbodyext.extensions.properties._gas import resolve_shell_params, shell_axis
 from pynbodyext.filters.filt import ValueLike
-from pynbodyext.util._particle_fields import gas_scalar
+from pynbodyext.kernels.moments import group_totals
+from pynbodyext.util._particle_fields import gas_scalar, particle_field
 
 __all__ = ["PlanarTransport", "RadialMassFlux", "RadialTransport"]
 
@@ -282,9 +282,14 @@ def _transport(sim: SimSnap, params: Any, *, planar: bool) -> dict[str, SimArray
     )
     if params.metal_fraction_field is not None or params.metal_mass_field is not None:
         if not isinstance(params.mass_field, str) or params.mass_field != "mass":
-            parent = gas_scalar(sim, "mass", "Msol")
-            selected = gas_scalar(sim, params.mass_field, "Msol", role="mass_field")
-            if not np.allclose(selected, parent, rtol=4 * np.finfo(float).eps, atol=0.0):
+            total = particle_field(sim, "mass")
+            field = params.mass_field
+            other = particle_field(sim, field) if isinstance(field, str) else field
+            parent = gas_scalar(sim, total, "Msol", role="mass")
+            selected = gas_scalar(sim, other, "Msol", role="mass_field")
+            # Each column may have been independently rounded before conversion.
+            stored = sum(np.finfo(x.dtype).eps / 2 for x in (total, other) if x.dtype.kind == "f")
+            if not np.allclose(selected, parent, rtol=stored + 4 * np.finfo(float).eps, atol=0.0):
                 raise ValueError("Metal transport requires total gas mass. Measure a tracer independently.")
     flow = _crossings(sim, params, edges[0], edges[-1], planar=planar)
     shells, _ = axis.assign(flow.coordinates)

@@ -2481,7 +2481,7 @@ pynbodyext.extensions.profile_posts.stellar.AbundanceGradient.process,member,met
 pynbodyext.extensions.profile_posts.stellar.SpinAngle,export,post,pynbodyext.calculate.SpinAngle,pynbodyext/extensions/profile_posts/stellar.py,,reference,reference,Parameters|Returns|See Also|Notes|Examples,multi-line,Compare binned angular momentum with a fixed reference direction.
 pynbodyext.extensions.profile_posts.stellar.SpinAngle.process,member,method,,pynbodyext/extensions/profile_posts/stellar.py,,value,,,one-line,Measure each bin's angular momentum angle to the reference direction in degrees.
 pynbodyext.extensions.properties,source,module,,pynbodyext/extensions/properties/__init__.py,,,,,one-line,Independent particle measurements. Import a calculator from its defining module.
-pynbodyext.extensions.properties._axes,private,module,,pynbodyext/extensions/properties/_axes.py,,,,,one-line,Build physical intervals and reduce their particle memberships.
+pynbodyext.extensions.properties._axes,private,module,,pynbodyext/extensions/properties/_axes.py,,,,,one-line,Build physical intervals and validate their reference frames.
 pynbodyext.extensions.properties._cgm,private,module,,pynbodyext/extensions/properties/_cgm.py,,,,,one-line,Gas phase budgets and thermodynamics in concentric spherical shells.
 pynbodyext.extensions.properties._dehnen_result,private,module,,pynbodyext/extensions/properties/_dehnen_result.py,,,,,one-line,Detached pattern-speed measurement and its uncertainties.
 pynbodyext.extensions.properties._dehnen_result.DehnenResult,export,result,pynbodyext.properties.DehnenResult,pynbodyext/extensions/properties/_dehnen_result.py,,?,detected method version selection reason mode count R0 Rm R1 angle angle_error pattern_speed pattern_speed_error angle_speed_correlation disc moments,Attributes|See Also|Notes|Examples,multi-line,"Report a windowed harmonic's orientation, rate and sampling uncertainty."
@@ -3480,6 +3480,7 @@ pynbodyext.kernels.moments,source,module,,pynbodyext/kernels/moments.py,,,,,one-
 pynbodyext.kernels.moments.effective_count,candidate,function,,pynbodyext/kernels/moments.py,,index w size,,,one-line,Compute (sum w)^2 / sum(w^2) for each group of nonnegative weights.
 pynbodyext.kernels.moments.gaussian_effective_count,candidate,function,,pynbodyext/kernels/moments.py,,index w flux sigma,,,one-line,Compute the effective number of particles after reflected detector smoothing.
 pynbodyext.kernels.moments.gaussian_moments,candidate,function,,pynbodyext/kernels/moments.py,,weight mean dispersion sigma,,,one-line,Pool moment maps with the reflected separable four-sigma Gaussian.
+pynbodyext.kernels.moments.group_totals,candidate,function,,pynbodyext/kernels/moments.py,,group values size,,,one-line,"Sum aligned signed values per integer group in [0, size), leaving empty groups at zero."
 pynbodyext.kernels.moments.grouped_dispersion,candidate,function,,pynbodyext/kernels/moments.py,,values bins weights nbins,,,one-line,Compute per-bin population dispersions from centred residuals with optional weights.
 pynbodyext.kernels.moments.grouped_mean,candidate,function,,pynbodyext/kernels/moments.py,,values bins weights nbins,,,one-line,Return one weighted mean per group and NaN for zero denominators.
 pynbodyext.kernels.moments.grouped_velocity_moments,candidate,function,,pynbodyext/kernels/moments.py,,values bins weights nbins,,,one-line,Measure line-of-sight means and dispersions without losing a small gradient.
@@ -3516,7 +3517,8 @@ pynbodyext.kernels.photometry.validate,candidate,function,,pynbodyext/kernels/ph
 pynbodyext.kernels.ppv,source,module,,pynbodyext/kernels/ppv.py,,,,,one-line,Value-only spectral reductions for detached PPV cubes.
 pynbodyext.kernels.ppv.position_velocity,export,function,pynbodyext.properties.position_velocity,pynbodyext/kernels/ppv.py,,result axis mask,,Parameters|Returns|See Also|Notes|Examples,multi-line,Keep the named spatial axis (default first) and velocity inside an optional slit mask.
 pynbodyext.kernels.ppv.ppv_spectrum,export,function,pynbodyext.properties.ppv_spectrum,pynbodyext/kernels/ppv.py,,result mask,,Parameters|Returns|See Also|Notes|Examples,multi-line,Sum per-channel weights in the whole image or in pixels where mask is True.
-pynbodyext.kernels.radial,source,module,,pynbodyext/kernels/radial.py,,,,,one-line,Enclosed masses at specified radii in a particle sample.
+pynbodyext.kernels.radial,source,module,,pynbodyext/kernels/radial.py,,,,,one-line,Radial projections and enclosed masses for particle samples.
+pynbodyext.kernels.radial.radial_projection,candidate,function,,pynbodyext/kernels/radial.py,,pos vel radius hubble,,,multi-line,"Project a finite (N, 3) sample onto its outward radial direction."
 pynbodyext.kernels.radial.validate_annuli,candidate,function,,pynbodyext/kernels/radial.py,,lo hi,,,one-line,Apply identical radial checks to live geometry and detached profiles.
 pynbodyext.kernels.sampling,source,module,,pynbodyext/kernels/sampling.py,,,,,one-line,Sample several particle fields with a common neighbourhood search.
 pynbodyext.kernels.spectra,source,module,,pynbodyext/kernels/spectra.py,,,,,one-line,Integrate spectral channels on explicit velocity and weight arrays.

@@ -25,3 +25,7 @@ Reproduce with `uv run --no-sync python -m pytest tests/test_stellar_window_inpu
 The corrected rate in the boundary example stays at 1 Msol/yr. Both wind weightings return 10 km/s for all three requested quantiles in the tied sample under the new default. The loading is one. Review the method and version table in [ADR-100](../../adr/0100-formation-and-wind-budgets.md) before comparing results. Large numbers of distinct epochs cost more to convert. Check the physical sample and formation window separately.
 
 All 50 new controls and 700 focused checks passed, including graph replay and portable output. Full suite with local data and slow tests passed 10972 cases. All six modules with the 11 optional skips passed separately with pandas. External PostgreSQL was not exercised. See the [handoff](handoff.md).
+
+## PR review
+
+In mixed precision, count the position rounding in both the radial projection and expansion, and the velocity rounding only in the projection. Compare alternate parent masses with the precision of both stored columns in a common unit. Keep zero mass exact and reject resolved tracer differences. Put the standalone projection and grouped sum in the radial and moments kernels. Exercise both directly and through the scientific providers.

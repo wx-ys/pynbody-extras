@@ -211,3 +211,72 @@ def test_loading_rejects_hidden_contributions(key):
         sfr = np.ma.array(sfr, mask=True)
     with pytest.raises(ValueError, match="mask"):
         loading().process({"outflow": {"mass_flux": mass}, "sfr": sfr})
+
+
+@pytest.mark.parametrize("residual", [-9e-8, -3e-8, 3e-8, 9e-8])
+def test_expansion_uses_position_precision_independently_of_peculiar_velocity(residual):
+    sim = gas([1.0], [-1.0], unit="kpc Gyr^-1")
+    del sim["vel"]
+    sim["vel"] = SimArray(np.array([[-1.0, 0.0, 0.0]], dtype=np.float32), "kpc Gyr^-1")
+    assert sim["pos"].dtype == np.float64 and sim["vel"].dtype == np.float32
+    result = WindProfile([0, 2], hubble_rate=1 + residual)(sim)
+    # A float32 velocity permits about 6e-8 error. The expansion uses float64 position.
+    unresolved = abs(residual) < np.finfo(np.float32).eps / 2
+    assert result["uncertain_count"][0, 1] == int(unresolved)
+    flux = result["mass_flux"].in_units("Msol Gyr^-1")[0, 1]
+    assert float(flux) == pytest.approx(0.0 if unresolved else residual / 2, abs=3e-16)
+
+
+@pytest.mark.parametrize("model", [PlanarTransport, RadialTransport])
+@pytest.mark.parametrize("single", ["mass", "alias"])
+@pytest.mark.parametrize("metal", [{"metal_mass_field": "metals"}, {"metal_fraction_field": "Z"}])
+def test_parent_comparison_uses_precision_of_both_stored_columns(model, single, metal):
+    sim = gas([1.1, 0.0], [1.0, 1.0])
+    sim["pos"][:] = [0, 0, 1]
+    sim["vel"][:] = [0, 0, 1]
+    sim["alias"] = sim["mass"].copy()
+    rounded = sim[single].astype(np.float32)
+    del sim[single]
+    sim[single] = rounded
+    assert sim[single].dtype == np.float32
+    sim["Z"] = SimArray([0.25, 0.25], "1")
+    sim["metals"] = SimArray([0.275, 0.0], "Msol")
+    total = model([0, 2], mass_field="alias", **metal)(sim)
+    np.testing.assert_allclose(total["metal_mass_flux"], 0.25 * total["mass_flux"], rtol=6e-8, atol=0.0)
+    sim["alias"][0] *= 1 - 2e-6
+    with pytest.raises(ValueError, match="total gas mass"):
+        model([0, 2], mass_field="alias", **metal)(sim)
+    sim["alias"][0] = 1.1
+    sim["alias"][1] = 1e-28
+    with pytest.raises(ValueError, match="total gas mass"):
+        model([0, 2], mass_field="alias", **metal)(sim)
+
+
+def test_transport_kernels_on_unoccupied_groups_and_resolved_motion():
+    from pynbodyext.kernels.moments import group_totals
+    from pynbodyext.kernels.radial import radial_projection
+
+    data = np.array([1e16, 1.0, -1e16, 2.0])
+    np.testing.assert_array_equal(group_totals(np.array([2, 2, 2, 0]), data, 3), [2.0, 0.0, 1.0])
+    np.testing.assert_array_equal(group_totals(np.array([], int), data[:0], 2), [0.0, 0.0])
+    pos = np.array([[1.0, 0.0, 0.0], [1.0, 0.0, 0.0]])
+    vel = np.array([[-1.0, 0.0, 0.0], [1.0, 0.0, 0.0]], dtype=np.float32)
+    speed, unresolved = radial_projection(pos, vel, np.ones(2), 1.0)
+    np.testing.assert_array_equal(speed, [0.0, 2.0])
+    np.testing.assert_array_equal(unresolved, [True, False])
+    v, mask = radial_projection(pos[:0], vel[:0], np.empty(0), 0.0)
+    assert v.size == mask.size == 0
+
+
+def test_transport_kernels_reject_missing_and_unassigned_inputs():
+    from pynbodyext.kernels.moments import group_totals
+    from pynbodyext.kernels.radial import radial_projection
+
+    with pytest.raises(ValueError, match="complete"):
+        group_totals(np.array([0]), np.ma.array([1.0], mask=True), 1)
+    with pytest.raises(ValueError, match="Group labels"):
+        group_totals(np.array([-1]), np.array([1.0]), 1)
+    with pytest.raises(ValueError, match="complete"):
+        radial_projection(np.ones((1, 3)), np.ma.array([[1.0, 0.0, 0.0]], mask=True), np.ones(1), 0.0)
+    with pytest.raises(ValueError, match="positive radii"):
+        radial_projection(np.zeros((1, 3)), np.ones((1, 3)), np.zeros(1), 0.0)

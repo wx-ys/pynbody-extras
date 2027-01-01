@@ -14,3 +14,9 @@
 - All 604 test modules including slow and local data tests ran in four disjoint pytest groups. a-d 2325 passed, e-o 3032 passed, p-r 2164 passed, s-z 3451 passed. Total 10972 passed and 11 optional skips. All six affected modules passed separately with pandas (101 tests). External PostgreSQL was disabled.
 - Preserve the selected percentile method, time convention and sample in any comparison. Historical pins remain available. Recompute with the original inputs before comparing the affected recipes. Stellar epoch conversion can be costly for a large set of distinct scale factors. Numerical sign diagnostics cannot bound physical velocity or centering errors. Metal input semantics and wind versus stellar selection remain caller responsibilities.
 - Next step is review of the [version and recomputation table](../../adr/0100-formation-and-wind-budgets.md) and hosted checks. No local blockers.
+
+## 2027-01-02 — Codex, PR #195 follow-up
+
+- Reproduced the lost expansion sign on either side of a cancellation and false parent-mass failures in both geometries. The original bound counted velocity rounding in both terms. Expansion now includes only position input uncertainty. Keep velocity and position precision for the dot product. Compare the original mass representations with each column's rounding allowance and no absolute floor.
+- Moved the two array routines to kernels.radial and kernels.moments under the existing package boundaries. Test both direct calls and live measurements, including unoccupied groups and invalid or masked samples.
+- Before edits 11 checks failed including the missing kernel imports. All 64 new controls and all 767 focused checks now pass. Full suite 10986 passed, 11 optional pandas skips. All six pandas modules passed separately (101 tests). Both typing passes, Ruff, import and documentation checks and the 410-tool audit passed. External PostgreSQL was not run. No further version bump within this unreleased change.

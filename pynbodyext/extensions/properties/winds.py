@@ -13,10 +13,10 @@ from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.nodes.sequences import freeze_axis
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
-from pynbodyext.extensions.properties._axes import group_totals
 from pynbodyext.extensions.properties._flows import _crossings
 from pynbodyext.extensions.properties._gas import resolve_shell_params, shell_axis
 from pynbodyext.filters.filt import ValueLike
+from pynbodyext.kernels.moments import group_totals
 from pynbodyext.kernels.vectors import _unit_vector
 from pynbodyext.kernels.weighted_quantiles import weighted_percentiles
 from pynbodyext.util.arrays import increasing_edges as _boundaries, required_array

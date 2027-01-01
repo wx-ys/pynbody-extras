@@ -19,7 +19,7 @@ np.testing.assert_allclose(epicyclic_frequency([1, 2, 4], [10, 20, 40]), [20, 20
 
 | 计算内容 | 实现 |
 | --- | --- |
-| 向量方向、环带与轨道频率 | [向量](vectors.py)、[动力学](dynamics.py)、[径向质量](radial.py) |
+| 向量方向、径向投影、环带与轨道频率 | [向量](vectors.py)、[动力学](dynamics.py)、[径向质量](radial.py) |
 | 展开精度 | [嵌套方案](expansion.py)、[成对统计](_mode_statistics.py)、[受力诊断](field_diagnostics.py)和[独立核求和](force_reference.py) |
 | 平滑势和测试粒子 | [球谐展开](_scf.py)、[物理单位](orbit_units.py)、[盘样条](_cylindrical.py)、[积分](_orbits.py)、[谱线](frequencies.py) |
 | 恒星运动学 | [圆轨道参考](circularity.py)、[环带谐波](bars.py)、[归属](stellar_classification.py)、[镜像](_stellar_histograms.py)、[混合模型](_stellar_mixture.py)和[高斯 EM](_gaussian_em.py) |
@@ -31,7 +31,7 @@ np.testing.assert_allclose(epicyclic_frequency([1, 2, 4], [10, 20, 40]), [20, 20
 | 连通区域、边界表面与粒子几何 | [团块目录](clump_catalogue.py)、[表面](surfaces.py)、[邻域](neighbourhood.py) |
 | 局部密度估计与粒子支撑域 | [邻域密度](environment.py)、[SPH 采样](sampling.py) |
 | 六维度量和相体积 | [熵划分、平滑与超额质量](_phase_space.py) |
-| 速度矩与孔径内混合 | [统计矩](moments.py)、[运动学](kinematics.py) |
+| 分组求和、速度矩与孔径内混合 | [统计矩](moments.py)、[运动学](kinematics.py) |
 | 棒结构检测与丰度梯度 | [棒结构](bars.py)、[丰度](abundance.py)、[直线拟合](fitting.py) |
 | 气体、引力不稳定性与环带透镜效应 | [气体](gas.py)、[金斯尺度](jeans.py)、[引力透镜](lensing.py) |
 | 气体热化学 | [氢平衡与分配](thermochemistry.py)、[离子表与插值](ionization.py) |

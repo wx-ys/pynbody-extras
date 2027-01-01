@@ -14,8 +14,9 @@ from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.nodes.sequences import freeze_axis, resolve_sequence
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
-from pynbodyext.extensions.properties._axes import _same_frame, group_totals, stellar_axis
+from pynbodyext.extensions.properties._axes import _same_frame, stellar_axis
 from pynbodyext.kernels.formation import _recent
+from pynbodyext.kernels.moments import group_totals
 from pynbodyext.kernels.weighted_quantiles import grouped_percentiles
 from pynbodyext.util._particle_fields import _ratio, check_field_names as _check_names, gas_scalar, profile_radii
 from pynbodyext.util._stellar_inputs import _population
