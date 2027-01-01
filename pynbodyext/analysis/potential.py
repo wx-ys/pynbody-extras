@@ -13,7 +13,7 @@ from pynbody import units
 from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
-from pynbodyext.analysis.orbits import OrbitTrack, integrate_orbit
+from pynbodyext.analysis.orbits import OrbitTrack, PreparedOrbitField, integrate_orbit
 from pynbodyext.calculate.store.codec import ValueCodec
 from pynbodyext.calculate.store.measurements import Measurement
 from pynbodyext.kernels import _cylindrical, _scf
@@ -307,10 +307,11 @@ class PotentialModel(Measurement):
         callable
             Accepts the same positions and returns the same potential and
             acceleration as evaluate. Prepared weights are independent of
-            later edits to the source arrays.
+            later edits to the source arrays. Integration preserves the
+            checked fit and the sample envelope. For action quadrature
+            specify the numerical method explicitly.
         """
-        field = self._field(backend)
-        return lambda positions: self._evaluate(field, positions)
+        return _CompiledPotential(self, backend=backend)
 
     def evaluate(self, positions: Any) -> tuple[SimArray, SimArray]:
         """Return potential and acceleration at Cartesian positions of shape (..., 3) in kpc.
@@ -532,6 +533,22 @@ class PotentialModel(Measurement):
             model["quality"] = _decode_quality(payload)
             model.check_quality()
         return model
+
+
+class _CompiledPotential(PreparedOrbitField):
+    """Unit-aware callable with the model's checked fit and support at compilation."""
+
+    def __init__(self, model: PotentialModel, *, backend: str) -> None:
+        self._model = deepcopy(model)
+        super().__init__(self._model, backend=backend)
+
+    def source_model(self) -> PotentialModel:
+        """Return independent coefficients for symmetry and domain checks."""
+        return deepcopy(self._model)
+
+    def __call__(self, positions: Any) -> tuple[SimArray, SimArray]:
+        """Evaluate specific potential and acceleration in the frozen model's frame."""
+        return PotentialModel._evaluate(self.evaluate, positions)
 
 
 def isochrone_potential(mass: Any, scale_radius: Any, *, vertical_scale: Any = None) -> PotentialModel:

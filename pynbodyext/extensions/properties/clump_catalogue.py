@@ -75,6 +75,7 @@ class ClumpCatalogue(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.ClumpCatalogue"
+    signature_version = 1
     source: Param[Any]
     jeans: Param[Any] = Param(default=None, kw_only=True)
     temperature_field: str | None = Param.static(default="temp", kw_only=True)

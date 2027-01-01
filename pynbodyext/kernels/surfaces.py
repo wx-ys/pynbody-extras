@@ -14,6 +14,7 @@ from pynbodyext.kernels.grids import sample_grid
 from pynbodyext.util._integers import check_integer
 from pynbodyext.util.arrays import (
     array_unit_context,
+    boundary_values,
     increasing_edges as _boundaries,
     lengths_in_kpc as _lengths,
     scalar_in_units as _scalar,
@@ -180,7 +181,7 @@ def clump_tree(result: Mapping[str, Any]) -> ClumpTree:
     >>> tree = clump_tree(groups)
     >>> assert tree.roots == (1,) and tree.children(1) == (2,)
     """
-    keys, levels, labels = (np.asarray(result[key]) for key in ("parent", "level", "labels"))
+    keys, levels, labels = (np.asarray(boundary_values(result[key], key)) for key in ("parent", "level", "labels"))
     if (
         any(array.dtype.kind not in "iu" for array in (keys, levels, labels))
         or keys.ndim != 1

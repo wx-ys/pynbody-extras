@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 import numpy as np
 from pynbody import units
 
-from pynbodyext.util._particle_fields import gas_scalar, stored_field
+from pynbodyext.util._particle_fields import gas_scalar, particle_field, stored_field
+from pynbodyext.util.arrays import quantity_scale
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -42,7 +43,19 @@ def _birth_times(stars: SimSnap, field: str) -> np.ndarray:
     return time
 
 
-def _population(stars: SimSnap, now: Any, time_field: str, mass_field: str) -> tuple[float, np.ndarray, np.ndarray]:
+class _Population(NamedTuple):
+    now: float
+    birth: np.ndarray
+    formed: np.ndarray
+    msol_per_unit: float
+
+    def in_msol(self) -> tuple[float, np.ndarray, np.ndarray]:
+        """Convert individual masses for measurements defined per particle."""
+        return self.now, self.birth, self.formed * self.msol_per_unit
+
+
+def _population(stars: SimSnap, now: Any, time_field: str, mass_field: str) -> _Population:
+    """Keep the common mass scale available for grouped reductions."""
     if now is None:
         stamp = stars.properties.get("time")
         if not (units.has_units(stamp) or units.is_unit(stamp)):
@@ -50,12 +63,16 @@ def _population(stars: SimSnap, now: Any, time_field: str, mass_field: str) -> t
         now = stamp.in_units("Gyr", **stars.conversion_context())
     now = _time(now, "Observation time")
     if not len(stars):
-        return now, np.empty(0), np.empty(0)
+        return _Population(now, np.empty(0), np.empty(0), 1.0)
     birth = _birth_times(stars, time_field)
     if np.any(birth > np.nextafter(now, np.inf)):
         raise ValueError(f"{time_field} exceeds the observation time.")
-    formed = gas_scalar(stars, mass_field, "Msol")
-    return now, np.minimum(birth, now), formed
+    source = particle_field(stars, mass_field)
+    factor = quantity_scale(source, "Msol", **stars.conversion_context())
+    formed = gas_scalar(stars, source, None, role=mass_field)
+    if not np.isfinite(formed.max() * factor):
+        raise ValueError(f"{mass_field} values must be finite.")
+    return _Population(now, np.minimum(birth, now), formed, factor)
 
 
 def band_columns(sim: SimSnap, fields: tuple[str, ...], magnitudes: bool) -> tuple[Iterator[np.ndarray], Any]:

@@ -248,16 +248,25 @@ class PhotometricFit:
             k: getattr(self, k) for k in ("success", "kind", "objective", "score", "dof", "aic", "aicc", "bic", "flags")
         }
         row.update(rank=self.rank, condition=self.condition, at_bound=self.at_bound, unidentified=self.unidentified)
-        row.update(self.params)
-        row.update({f"scatter.{k}": v for k, v in self.start_scatter.items()})
-        row.update({f"error.{k}": v for k, v in self.stderr.items()})
+
+        def add(fields: Mapping[str, Any]) -> None:
+            for name, value in fields.items():
+                if name in row:
+                    raise ValueError(
+                        f"Ambiguous catalogue column {name!r}. Use the structured fit or rename a component."
+                    )
+                row[name] = value
+
+        add(self.params)
+        add({f"scatter.{k}": v for k, v in self.start_scatter.items()})
+        add({f"error.{k}": v for k, v in self.stderr.items()})
         for band, record in self.bands.items():
-            row.update({by_band(k, band): v for k, v in record.ratios.items()})
-            row.update({by_band(f"coverage.{k}", band): v for k, v in record.coverage.items()})
-            row.update({by_band(f"flags.{k}", band): v for k, v in record.component_flags.items()})
-            row.update({by_band(f"aperture.{k}", band): v for k, v in record.aperture_ratios.items()})
-            row.update({by_band(f"error.{k}", band): v for k, v in record.ratio_stderr.items()})
-            row.update({by_band(f"error.aperture.{k}", band): v for k, v in record.aperture_ratio_stderr.items()})
+            add({by_band(k, band): v for k, v in record.ratios.items()})
+            add({by_band(f"coverage.{k}", band): v for k, v in record.coverage.items()})
+            add({by_band(f"flags.{k}", band): v for k, v in record.component_flags.items()})
+            add({by_band(f"aperture.{k}", band): v for k, v in record.aperture_ratios.items()})
+            add({by_band(f"error.{k}", band): v for k, v in record.ratio_stderr.items()})
+            add({by_band(f"error.aperture.{k}", band): v for k, v in record.aperture_ratio_stderr.items()})
         return row
 
     def to_dict(self) -> dict[str, Any]:

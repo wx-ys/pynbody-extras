@@ -1,6 +1,7 @@
 """Connected image segments and density hierarchies of particle groups."""
 
 from collections.abc import Callable, Iterator
+from math import fsum
 from typing import Any
 
 import numpy as np
@@ -161,7 +162,7 @@ class ParticleClumps(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.ParticleClumps"
-    signature_version = 1
+    signature_version = 2
 
     linking_length: Param[ValueLike] = Param(field_name="pos")
     density_thresholds: Param[Any] = Param(default=(), target_units=_DENSITY, kw_only=True)
@@ -233,7 +234,7 @@ class ParticleClumps(PropertyBase[dict[str, Any]]):
                 row[members] = len(parents)
                 counts.append(len(members))
                 levels.append(level)
-                masses.append(float(mass[members].sum()))
+                masses.append(fsum(mass[members]))
                 if budget is not None:
                     result = budget(sim[np.sort(members)])
                     for key, column in energies.items():

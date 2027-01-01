@@ -155,7 +155,7 @@ Both action estimates and guiding radii are numerically valid. The second estima
 
 | Flag | What must fit inside the sampled radial and height extrema |
 | --- | --- |
-| `in_sample_bounds` | The current point, or all saved points for an integrated track |
+| `in_sample_bounds` | The current point, or the start, completed steps and saved samples for an integrated track |
 | `guiding_in_sample_bounds` | The whole circle at the inferred guiding radius |
 | `circle_in_sample_bounds` | The whole circle at the same energy |
 | `local_circle_in_sample_bounds` | The whole circle at the current cylindrical radius |

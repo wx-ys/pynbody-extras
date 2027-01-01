@@ -205,6 +205,7 @@ class ObservationPlan(BoundPost[Observation]):
     """
 
     signature_name = "pynbodyext.calculate.ObservationPlan"
+    signature_version = 1
     # Serialized View records bind fields by name, including nested camera settings.
     _nested_keyword_settings = True
 
@@ -277,6 +278,7 @@ class RenderPlan(ObservationPlan):
     """
 
     signature_name = "pynbodyext.calculate.RenderPlan"
+    signature_version = 1
 
 
 @dataclass(frozen=True)

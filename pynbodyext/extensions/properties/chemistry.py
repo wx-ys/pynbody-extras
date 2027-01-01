@@ -185,7 +185,7 @@ class ChemicalEvolution(PropertyBase[dict[str, Any]]):
         result: dict[str, Any] = {"radial_edges": SimArray(radial.edges, "kpc")}
         if params.age_edges is not None:
             age = stellar_axis("age_edges", params.age_edges)
-            now, birth, mass = _population(pop, params.now, params.time_field, params.mass_field)
+            now, birth, mass = _population(pop, params.now, params.time_field, params.mass_field).in_msol()
             inside &= birth >= 0
             # Compare in formation time. Subtracting two late cosmic times
             # can shift a young age by many ULPs at a histogram edge.

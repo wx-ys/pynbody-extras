@@ -15,6 +15,7 @@ from pynbodyext.analysis.histories.timeline import timeline_values
 from pynbodyext.analysis.histories.trajectories import ParticleTrajectories
 from pynbodyext.analysis.orbital_frame import basis
 from pynbodyext.analysis.potential import PotentialModel
+from pynbodyext.analysis.stellar_features import formation_coordinates
 from pynbodyext.calculate.store.measurements import Measurement
 from pynbodyext.calculate.study.table import SavedResultRef, StudyTable
 from pynbodyext.kernels.catalogue import column_values
@@ -239,7 +240,7 @@ class RadialMigration(Measurement):
         if values is None and ids is None and by == "age":
             if sample["formation"] is None or sample["formation_kind"] != "time":
                 raise ValueError("Ages need physical formation times or a supplied ID and age catalogue.")
-            data = np.maximum(0, sample["time_gyr"] - np.asarray(sample["formation"].in_units("Gyr"), float))
+            data = np.maximum(0, sample["time_gyr"] - formation_coordinates(sample))
         else:
             if ids is None or values is None:
                 raise ValueError("Supply both ids and values for the requested cohorts.")

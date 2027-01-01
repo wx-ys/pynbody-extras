@@ -9,7 +9,7 @@ from pynbody.array import SimArray
 from pynbodyext.analysis.frequencies import meridional_resonance
 from pynbodyext.analysis.orbital_frame import cylindrical, symmetry, tracers
 from pynbodyext.analysis.orbits import PreparedOrbitField
-from pynbodyext.analysis.potential import PotentialModel
+from pynbodyext.analysis.potential import PotentialModel, _CompiledPotential
 from pynbodyext.calculate.store.measurements import Measurement
 from pynbodyext.kernels import circularity as circ, spherical_actions as sphere
 from pynbodyext.kernels.axisymmetric_actions import MeridionalField, crosses_axis, cylindrical_motion, prolate_motion
@@ -131,6 +131,7 @@ class _Plan:
     scale: float
     components: Components = ()
     quality: dict[str, Any] | None = None
+    reference: PotentialModel | None = None
 
 
 def action_options(
@@ -176,14 +177,27 @@ def _plan(model: Any, method: str, focal: float | None, frame: np.ndarray, avera
                 "Action quadrature requires a field independent of the query batch. "
                 "For particle_field with FMM use block_size=1 or theta=0."
             )
+        source = None
+        limits = (np.inf, -np.inf, np.inf)
+        if isinstance(model, _CompiledPotential):
+            source = model.source_model()
+            aligned = symmetry(source, frame[2])
+            if aligned not in ("spherical", "axisymmetric"):
+                raise ValueError(f"Field is {aligned}. Supply a symmetric reference.")
+            if method == "spherical" and aligned != "spherical":
+                raise ValueError("Spherical quadrature requires a spherical field.")
+            limits = circ.domain(source.components)
+        prepared = PreparedOrbitField(model)
         return _Plan(
             method,
             method in ("spherical", "cylindrical"),
-            PreparedOrbitField(model).evaluate,
-            (np.inf, -np.inf, np.inf),
+            prepared.evaluate,
+            limits,
             focal,
             0,
             0,
+            quality=prepared.potential_quality,
+            reference=source,
         )
     if not isinstance(model, PotentialModel):
         raise TypeError("Supply a frozen potential model, stellar features or a force callable.")
@@ -224,6 +238,7 @@ def _plan(model: Any, method: str, focal: float | None, frame: np.ndarray, avera
         if exact and method == "staeckel"
         else (),
         prepared.potential_quality,
+        reference=model,
     )
 
 
@@ -307,7 +322,7 @@ def _solve(
 
 
 def _selection(
-    plan: _Plan, model: Any, p: np.ndarray, v: np.ndarray, j: np.ndarray, weak: bool
+    plan: _Plan, p: np.ndarray, v: np.ndarray, j: np.ndarray, weak: bool
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, bool]:
     """Check field support, coordinate singularities, escape and focal length per row."""
     n = len(p)
@@ -323,7 +338,7 @@ def _selection(
         crossing = covered & (radius > 0) & (lz == 0)
         if crossing.any():
             singular[crossing] = ~crosses_axis(plan.field, radius[crossing], vr[crossing])
-    if isinstance(model, PotentialModel) and circ.point_mass(model.components):
+    if plan.reference is not None and circ.point_mass(plan.reference.components):
         singular |= (j == 0).all(axis=1)
     reason[singular] = 4
     reason[~covered] = 1
@@ -332,7 +347,7 @@ def _selection(
     if measured.any():
         phi[measured] = plan.field(p[measured])[0]
     energy = phi + np.sum(v * v, axis=1) * 0.5
-    if not callable(model):
+    if plan.reference is not None:
         reason[energy >= 0] = 2
     if weak:
         reason[:] = 3
@@ -508,7 +523,7 @@ def orbital_actions(
     model, q, u, frame, ids, weak = tracers(source, position, velocity, axis)
     p, v = q @ frame.T, u @ frame.T
     plan = _plan(model, method, focal, frame, symmetrize)
-    if callable(model):
+    if plan.reference is None:
         _check_external(plan.field, p, plan.method == "spherical")
     n = len(p)
     # Rotating a radial line can leave a spurious orbital pole at the
@@ -516,7 +531,7 @@ def orbital_actions(
     # column, but use the reflected radial limit for spherical motion.
     j = np.cross(p, v)
     j[circ.angular_lengths(j, p, v, rtol=8 * np.finfo(float).eps) == 0] = 0
-    reason, phi, energy, lz, focus, polar = _selection(plan, model, p, v, j, weak)
+    reason, phi, energy, lz, focus, polar = _selection(plan, p, v, j, weak)
     bounds = np.full((n, 2), np.nan)
     height = np.full(n, np.nan)
     harmonic = np.zeros((n, 2), bool)

@@ -74,9 +74,12 @@ def test_comparison_is_label_change_only_and_undated_entries_are_not_births():
 
 def test_gap_stops_comparison_but_keeps_later_observations():
     a, b = examples()
-    h = component_history(
-        {1: a, 2: None, 3: a, 6: b, 7: b}, times_gyr={1: 0.5, 3: 1.0, 6: 2.0, 7: 3.0}, max_snapshot_gap=1
-    )
+    frames = {1: a, 2: None, 3: a, 6: b, 7: b}
+    # A gap prevents a transition measurement, but an ID already present at
+    # 0.5 Gyr cannot be assigned a birth at 1 Gyr on reappearance.
+    with pytest.raises(ValueError, match="earlier observation"):
+        component_history(frames, times_gyr={1: 0.5, 3: 1.0, 6: 2.0, 7: 3.0}, max_snapshot_gap=1)
+    h = component_history(frames, times_gyr={1: 1.0, 3: 1.5, 6: 2.0, 7: 3.0}, max_snapshot_gap=1)
     assert h.reasons == (None, "missing", None, "snapshot_gap", None)
     assert h.intervals[:3] == (None, None, None)
     assert h.intervals[3].count.sum() == len(b.ids)

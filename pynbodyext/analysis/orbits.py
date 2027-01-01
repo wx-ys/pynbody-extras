@@ -10,7 +10,6 @@ from pynbody.snapshot import SimSnap
 from pynbodyext.analysis.frequencies import FrequencyMap, frequency_map
 from pynbodyext.calculate.store.measurements import Measurement
 from pynbodyext.kernels import _orbits
-from pynbodyext.kernels.field_diagnostics import inside_sample
 from pynbodyext.kernels.orbit_units import ENERGY, FREQUENCY, KPC_PER_MYR, MOMENTUM, SPEED, TIME, physical, vectors
 from pynbodyext.util.arrays import scalar_in_units
 
@@ -113,8 +112,9 @@ class OrbitTrack(Measurement):
     error or respond to inaccuracies of the field.
 
     For an adaptive field, potential_quality preserves the fit decision.
-    The optional in_sample_bounds flag is true per orbit only if all saved
-    positions stay inside the coarse tested radial and height envelope.
+    The optional in_sample_bounds flag checks the initial point, completed
+    steps and saved samples against the tested radial and height envelope.
+    Excursions between those points can still go undetected.
 
     Examples
     --------
@@ -268,11 +268,11 @@ def integrate_orbit(
     delta, count, skip, omega, angle, _ = config
     q, v = phase_points(position, velocity, allow_empty=False)
     field = PreparedOrbitField(potential)
-    data = _orbits.advance(field.evaluate, q, v, method, *config, accuracy)
-    if field.potential_quality is not None:
-        summary = field.potential_quality
+    summary = field.potential_quality
+    bounds = None if summary is None else summary["sample_bounds_kpc"]
+    data = _orbits.advance(field.evaluate, q, v, method, *config, accuracy, sample_bounds=bounds)
+    if summary is not None:
         data["potential_quality"] = summary.copy()
-        data["in_sample_bounds"] = inside_sample(data["position"], summary["sample_bounds_kpc"]).all(axis=0)
     for name, unit in (
         ("time", TIME),
         ("position", "kpc"),

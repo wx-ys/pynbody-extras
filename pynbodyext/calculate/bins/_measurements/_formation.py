@@ -65,7 +65,7 @@ def measure(
         result[prefix + "depletion_time"] = SimArray(_ratio(mass, rate) * 1e-9, "Gyr")
 
     if stellar:
-        now, birth, formed = _population(bins.star.sim, params.now, params.time_field, params.mass_field)
+        now, birth, formed = _population(bins.star.sim, params.now, params.time_field, params.mass_field).in_msol()
         recent = _recent(now, birth, formed, params.window)
         result["window"] = SimArray(params.window, "Gyr")
         result["now"] = SimArray(now, "Gyr")

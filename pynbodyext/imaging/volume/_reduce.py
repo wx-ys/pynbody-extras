@@ -4,6 +4,8 @@ from collections.abc import Mapping, Sequence  # noqa: TC003 - runtime annotatio
 
 import numpy as np
 
+from pynbodyext.util.rays import ray_sum
+
 from . import transfer
 from ._distribution import distribution
 
@@ -99,7 +101,7 @@ def _terms(column: _Column, lengths: np.ndarray, cartesian: bool) -> tuple[np.nd
 
 
 def _reference_ray(column: _Column, lengths: np.ndarray, distance: float, cartesian: bool) -> float:
-    """Replay a cancelling or overflowing sum using the original projection's NumPy order."""
+    """Replay a cancelling or overflowing sum on the original segments."""
     mode, x, weight = column
     if mode == "coverage":
         fraction = lengths[np.isfinite(x)].sum() / distance
@@ -108,11 +110,11 @@ def _reference_ray(column: _Column, lengths: np.ndarray, distance: float, cartes
         finite = np.isfinite(x)
         values, path = x[finite].astype(float, copy=False), lengths[finite]
         if mode == "integral":
-            return float(path @ values) if values.size else np.nan
+            return ray_sum(path, values)
         if weight is not None:
             path *= weight[finite]
         valid = (path > 0) & np.isfinite(path)
-        return float(np.average(values[valid], weights=path[valid])) if valid.any() else np.nan
+        return ray_sum(path[valid], values[valid], mean=True)
     num, path = _terms(column, lengths, cartesian)
     total = np.add.reduceat(path, [0])[0]
     if not total > 0:
@@ -305,6 +307,7 @@ def _moments(
     columns: tuple[_Column, ...], lengths: np.ndarray, offsets: np.ndarray, distances: np.ndarray, cartesian: bool
 ) -> np.ndarray:
     """Keep the original native and reference paths for integrals, means and coverage."""
+
     # A finite mean can survive an overflowing numerator or a product
     # smaller than the least subnormal. Keep three factors and a reduction
     # of up to intp.max entries within range on the ordinary fused path.
@@ -316,7 +319,8 @@ def _moments(
 
     wide_lengths = any(mode == "mean" for mode, _, _ in columns) and extreme(lengths)
     normalized = [
-        i for i, (mode, values, weight) in enumerate(columns)
+        i
+        for i, (mode, values, weight) in enumerate(columns)
         if mode == "mean" and (wide_lengths or extreme(values) or (weight is not None and extreme(weight)))
     ]
     if normalized:

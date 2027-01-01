@@ -1,0 +1,20 @@
+{
+  "id": "BUG-0034",
+  "type": "bug",
+  "status": "review",
+  "title_en": "Preserve scientific decisions across sampling, ordering and execution backends",
+  "title_zh": "保持采样、行序与计算后端变化下的科学判定一致",
+  "owner": "codex",
+  "issue": 0,
+  "created": "2027-01-02",
+  "updated": "2027-01-02",
+  "completed": null,
+  "promoted": null,
+  "resolution": null,
+  "pr": null,
+  "related": ["BUG-0032", "BUG-0033"],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

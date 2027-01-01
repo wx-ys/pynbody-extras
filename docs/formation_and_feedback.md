@@ -69,7 +69,9 @@ gives the same number.
 - Numeric times are Gyr. The observation time is `now` or the snapshot time.
   The histogram includes its last edge. `t10`, `t50`, and `t90` are the first
   formation times that reach the corresponding fraction of the mass inside
-  the time bins. `burstiness` is the duration-weighted standard deviation
+  the time bins. The calculation compares the original masses before
+  converting bin totals to solar masses. The order of stars with the same
+  formation time does not break a tie. `burstiness` is the duration-weighted standard deviation
   of the binned SFR divided by its duration-weighted mean.
 - The default recent windows of 10, 50, 100 and 500 Myr use their full
   durations independently of the histogram. Both endpoints are included.

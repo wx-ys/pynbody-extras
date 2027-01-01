@@ -320,8 +320,9 @@ decision and solver status. Changing its limits leaves the stored result intact.
 and tides carry `potential_quality` and `in_sample_bounds`. The latter is a
 coarse spatial envelope. Inspect the full path, the duration, sampling and step
 convergence. A failed fit keeps raw lines and circularities, suppresses family
-labels, and adds `potential_budget_failed` to stellar warnings. Tracks with
-saved positions outside the envelope also lose family and stability labels.
+labels, and adds `potential_budget_failed` to stellar warnings. An excursion at the start, a completed step or a saved sample also
+suppresses family and stability labels. Reducing output frequency cannot
+hide a completed step. Motion between checks can still leave the envelope.
 Stellar features distinguish `potential_outside_sample` at measured positions
 from `potential_circle_outside_sample` along valid matched circles. Read
 `circle_in_sample_bounds` per star. For tides check
@@ -333,10 +334,9 @@ for its direction. Repeat measurements must use matching declared frames.
 A stable commensurability alone cannot establish resonance trapping or chaos.
 
 For [orbit libraries](schwarzschild.md), pass the model to `build_library`
-or reduce its measured track with `OrbitOccupations`. A bare callback
-has no stored fit decision. The batched path prepares the model once.
-Both paths check all saved positions before reducing the occupation
-sample. A failed fit or an uncovered orbit withholds its family label.
+or reduce its measured track with `OrbitOccupations`. The callable from `model.compile()`
+keeps the fit decision. An external callback has no stored decision.
+Both library paths keep the integration checks before subsampling. A failed fit or an uncovered orbit withholds its family label.
 Use `lib.valid & lib.in_sample_bounds & lib.potential_quality["passed"]`
 to require both numerical validity and this scientific screen. The
 unfiltered occupation columns remain available. A library integrated

@@ -359,6 +359,9 @@ def test_restore_explicit_float32_birth_unit_after_particle_sample_promotion(nam
     frame = {"potential": isochrone_potential(1e11, 2), "axis": [0, 0, 1], "center": [0] * 3, "bulk_velocity": [0] * 3}
     clocks = {1: early, 2: late}
     options = {"times_gyr": clocks, "scale_factors": clocks, "edges": [0, 8], "track_frames": {1: frame, 2: frame}}
+    automatic = radial_migration(tr, **options)
+    assert automatic.intervals[0].entered_ids.tolist() == [2]
+    assert automatic.intervals[0].birth_ids.tolist() == [3]
     frame["formation_single_unit"] = unit
     h = radial_migration(tr, **options)
     step = h.intervals[0]

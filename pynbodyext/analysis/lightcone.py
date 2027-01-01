@@ -17,7 +17,7 @@ from pynbodyext.util._cosmology import _background
 from pynbodyext.util._integers import is_integer
 from pynbodyext.util.arrays import increasing_edges as _boundaries, scalar_in_units as _scalar
 from pynbodyext.util.camera import _sky
-from pynbodyext.util.rays import _Chords, _chords, _point, _prepare
+from pynbodyext.util.rays import _Chords, _chords, _point, _prepare, ray_sum
 
 __all__ = ["lightcone_projection", "lightcone_shells"]
 
@@ -240,7 +240,9 @@ def _project_shell(
         values = data[tuple(c.indices.T)].astype(float, copy=False)
         ok = np.isfinite(values)
         length = c.length * scale
-        geometric[i, j], valid[i, j], integral[i, j] = length.sum(), length[ok].sum(), length[ok] @ values[ok]
+        geometric[i, j], valid[i, j] = length.sum(), length[ok].sum()
+        if ok.any():
+            integral[i, j] = ray_sum(length[ok], values[ok])
         if rows is not None:
             rows.append(_record(c, grid, snap, i * dirs.shape[1] + j, lo, length, values))
 

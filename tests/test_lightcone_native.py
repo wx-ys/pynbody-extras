@@ -1,5 +1,7 @@
 """Projection of regular light-cone shells with and without detailed chords."""
 
+from math import fsum
+
 import numpy as np
 import pytest
 from native_helpers import require_native
@@ -102,5 +104,8 @@ def test_signed_shell_replays_with_the_proper_length_scale():
 
     reference = project(True)
     actual = project(False)
+    chords = reference["segments"]
+    expected = fsum(np.asarray(chords["length"]) * np.asarray(chords["values"]))
+    np.testing.assert_array_equal(reference["shell_integral"], expected)
     for key in ("shell_integral", "integral", "shell_valid_length", "valid_length"):
         np.testing.assert_array_equal(actual[key], reference[key])

@@ -161,7 +161,7 @@ class RadialTransport(PropertyBase[dict[str, SimArray]]):
     """
 
     signature_name = "pynbodyext.properties.RadialTransport"
-    signature_version = 2
+    signature_version = 3
 
     radial_edges: Param[Any]
     temperature_cuts: Param[Any] = Param(default=(), target_units="K", kw_only=True)
@@ -243,7 +243,7 @@ class PlanarTransport(PropertyBase[dict[str, SimArray]]):
     """
 
     signature_name = "pynbodyext.properties.PlanarTransport"
-    signature_version = 1
+    signature_version = 2
 
     height_edges: Param[Any] = Param(field_name="pos")
     temperature_cuts: Param[Any] = Param(default=(), target_units="K", kw_only=True)
@@ -312,5 +312,11 @@ def _transport(sim: SimSnap, params: Any, *, planar: bool) -> dict[str, SimArray
     elif params.metal_mass_field is not None:
         mass = sim[params.mass_field] if isinstance(params.mass_field, str) else params.mass_field
         metals = gas_scalar(sim, params.metal_mass_field, mass.units, role="metal_mass_field")
-        rate("metal_mass_flux", metals[flow.rows], flow.rate_units, "Msol yr^-1")
+        parent = np.asarray(mass, dtype=float)
+        # A unit round trip can move equality by a few ulps. No absolute
+        # floor is allowed, including for particles with zero total mass.
+        excess = metals > parent
+        if np.any(excess & ~np.isclose(metals, parent, rtol=4 * np.finfo(float).eps, atol=0.0)):
+            raise ValueError("metal_mass_field cannot exceed the corresponding particle mass.")
+        rate("metal_mass_flux", np.minimum(metals, parent)[flow.rows], flow.rate_units, "Msol yr^-1")
     return data

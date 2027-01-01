@@ -268,7 +268,9 @@ band name. Use an initial `flux={"g": 1200, "i": 2400}` or constrain the
 individual `bulge.flux@g` and `bulge.flux@i`. The first band in alphabetical
 order sets the common length unit. All bands must have the same physical
 pixel edges. Inspect `result.bands["i"]` and use `result.summary()` for a
-catalogue row. Shared geometry can bias the result when the morphology
+catalogue row. If a parameter name collides with a diagnostic column,
+`summary()` raises `ValueError`. Read `result.params` and `result.bands`
+separately to keep both values. Shared geometry can bias the result when the morphology
 changes with wavelength.
 
 ```python

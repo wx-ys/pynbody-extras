@@ -59,7 +59,7 @@ class GridRay(PostprocessorBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.GridRay"
-    signature_version = 1
+    signature_version = 2
     start: Any
     end: Any
     field: str = "values"
@@ -128,7 +128,7 @@ class OffAxisProjection(PostprocessorBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.OffAxisProjection"
-    signature_version = 1
+    signature_version = 2
     center: Any
     normal: Any
     width: Any

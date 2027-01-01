@@ -55,8 +55,8 @@ class FrequencyMap(Measurement):
         Per-orbit invariant drift and finite threshold test if diagnostics
         were supplied. Excluded orbits keep their measured lines.
     potential_quality, in_sample_bounds : dict and ndarray, optional
-        Adaptive field decision and coarse per-orbit coverage of saved samples.
-        A failed fit or a saved point outside the tested envelope withholds
+        Adaptive field decision and coarse per-orbit coverage of integration checks.
+        A failed fit or a checked position outside the tested envelope withholds
         the family label while retaining spectral diagnostics.
     family, circulation_axis : ndarray, optional
         Candidate family and tube axis per orbit. Empty axis for other families.

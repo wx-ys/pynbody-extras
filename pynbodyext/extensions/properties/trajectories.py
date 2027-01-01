@@ -45,6 +45,8 @@ class ParticleSample(PropertyBase[dict[str, Any]]):
         Both calc(sim) and calc.run(sim).value give ids, id_field, a present
         mask per query, position in kpc and velocity in km/s of shape (N, 3),
         plus extra fields of length N. Missing rows have NaN values.
+        single_scales records the multiplier from the original float32
+        unit to the requested unit for each single-precision scalar field.
         The velocity entry is None if omitted.
 
     See Also
@@ -70,6 +72,7 @@ class ParticleSample(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.ParticleSample"
+    signature_version = 1
 
     ids: ArrayLike
     id_field: str = Param.static(default="iord", kw_only=True)
@@ -100,6 +103,7 @@ class ParticleSample(PropertyBase[dict[str, Any]]):
         present = np.zeros(len(params.ids), dtype=bool)
         present[rows] = True
         context = sim.conversion_context()
+        single_scales: dict[str, float] = {}
 
         def sample(name: str, target: str, shape: tuple[int, ...] = ()) -> SimArray:
             field = particle_field(sim, name)
@@ -107,8 +111,10 @@ class ParticleSample(PropertyBase[dict[str, Any]]):
             if raw.shape != (len(sim), *shape) or raw.dtype.kind not in "iuf":
                 raise ValueError(f"Expected a real {'vector' if shape else 'scalar'} per particle in {name!r}.")
             selected = raw[source].astype(float, copy=False)
-            if target != "1" or units.has_unit(field):
-                selected *= field.units.ratio(target, **context)
+            factor = float(field.units.ratio(target, **context)) if target != "1" or units.has_unit(field) else 1.0
+            if not shape and raw.dtype.kind == "f" and raw.dtype.itemsize == 4:
+                single_scales[name] = factor
+            selected *= factor
             if not np.isfinite(selected).all():
                 raise ValueError(f"Sampled {name!r} must be finite.")
             values = np.full((len(present), *shape), np.nan)
@@ -122,4 +128,5 @@ class ParticleSample(PropertyBase[dict[str, Any]]):
             "position": sample("pos", "kpc", (3,)),
             "velocity": sample("vel", "km s^-1", (3,)) if params.include_velocity else None,
             "fields": {key: sample(key, unit) for key, unit in (params.fields or {}).items()},
+            "single_scales": single_scales,
         }

@@ -14,6 +14,7 @@ from pynbodyext.calculate.nodes.postprocessors import PostprocessorBase
 from pynbodyext.calculate.params.fields import Param  # noqa: F401 - inherited source annotation
 from pynbodyext.kernels.catalogue import column_values, edge_values, quantity_value
 from pynbodyext.kernels.catalogue_groups import sample_axis
+from pynbodyext.kernels.weighted_quantiles import grouped_percentiles
 
 __all__ = ["SightlineAbsorption", "absorption_line", "column_density_distribution", "sightline_absorption"]
 
@@ -38,24 +39,40 @@ def _channel(values: ArrayLike, name: str, unit: str, edges: np.ndarray) -> np.n
 
 
 def _measure(
-    edges: np.ndarray, depth: np.ndarray, tau: np.ndarray, rest_widths: np.ndarray, stretch: float, weight: str
+    edges: np.ndarray,
+    depth: np.ndarray,
+    tau: np.ndarray,
+    widths: np.ndarray,
+    rest_scale: float,
+    stretch: float,
+    weight: str,
 ) -> dict[str, SimArray]:
     if weight not in ("depth", "optical_depth"):
         raise ValueError("weight must be depth or optical_depth.")
     if weight == "optical_depth" and not np.isfinite(tau).all():
         raise ValueError("Optical-depth weighting of saturated pixels requires a finite optical depth.")
-    ew = math.fsum(depth * rest_widths)
+    ew = math.fsum(depth * (widths * rest_scale))
     density = tau if weight == "optical_depth" else depth
     active = np.flatnonzero(density > 0)
     velocity = np.full(3, np.nan)
     if active.size:
         # A constant per-channel density gives a linear CDF inside each
         # channel. Drop empty bins to avoid interpolating across gaps.
-        areas = (density[active] / density[active].max()) * np.diff(edges)[active]
-        cumulative = np.cumsum(areas)
-        targets = np.array([0.05, 0.50, 0.95]) * cumulative[-1]
-        k = np.searchsorted(cumulative, targets)
-        fraction = (targets - np.r_[0.0, cumulative][k]) / areas[k]
+        # A change of spectral coordinate is linear. Accumulate in the
+        # original coordinate to avoid subtracting rounded velocity edges.
+        # Rescale by an exact power of two to avoid introducing new ties.
+        exponent = int(np.frexp(density[active].max())[1])
+        areas = np.ldexp(density[active], -exponent) * widths[active]
+        levels = (5, 50, 95)
+        k = np.array(
+            grouped_percentiles(
+                np.arange(len(active)), np.zeros(len(active), dtype=int), areas, 1, [(level, True) for level in levels]
+            ),
+            dtype=int,
+        ).ravel()
+        targets = np.array(levels) * (math.fsum(areas) / 100)
+        before = np.array([math.fsum(areas[:i]) for i in k])
+        fraction = np.clip((targets - before) / areas[k], 0, 1)
         begin = active[k]
         velocity = edges[begin] + np.diff(edges)[begin] * fraction
     return {
@@ -141,7 +158,7 @@ def absorption_line(
         depth = -np.expm1(-tau)
     center = wave * stretch
     velocity = (edges - center) * (_C / center)
-    result = _measure(velocity, depth, tau, np.diff(edges) / stretch, stretch, weight)
+    result = _measure(velocity, depth, tau, np.diff(edges), 1 / stretch, stretch, weight)
     if flux is not None:
         result["normalized_flux"] = SimArray(transmission.copy(), "1")
     return result
@@ -209,7 +226,7 @@ def sightline_absorption(
     tau = column * strength / widths
     if not np.isfinite(tau).all():
         raise ValueError("Expected a finite channel optical depth.")
-    return _measure(edges, -np.expm1(-tau), tau, widths * (wave / _C), stretch, weight)
+    return _measure(edges, -np.expm1(-tau), tau, widths, wave / _C, stretch, weight)
 
 
 @PostprocessorBase.dataclass
@@ -261,6 +278,7 @@ class SightlineAbsorption(PostprocessorBase[dict[str, SimArray]]):
     """
 
     signature_name = "pynbodyext.properties.SightlineAbsorption"
+    signature_version = 1
 
     rest_wavelength: Any
     integrated_cross_section: Any

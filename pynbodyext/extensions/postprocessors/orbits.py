@@ -73,6 +73,7 @@ class OrbitIntegration(PostprocessorBase[OrbitTrack]):
     """
 
     signature_name = "pynbodyext.properties.OrbitIntegration"
+    signature_version = 1
 
     position: Any
     velocity: Any
