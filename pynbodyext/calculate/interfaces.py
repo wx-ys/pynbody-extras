@@ -515,12 +515,18 @@ def register_signature_type(cls: type) -> None:
         raise TypeError(
             f"signature name {name!r} is already taken by {'.'.join(declared_by)}; {class_path(cls)} cannot claim it"
         )
-    current = _SIGNATURE_TYPES.get(name)
+    # A provider's own types must not escape a failed discovery. Independently
+    # imported calculator classes belong to their original module.
+    registry = (
+        _assembly.declarations(_SIGNATURE_TYPES)
+        if _assembly.current_provider() == cls.__module__ else _SIGNATURE_TYPES
+    )
+    current = registry.get(name)
     if current is not None and current is not cls and not same_declaration(current, cls):
         raise TypeError(
             f"signature name {name!r} is already taken by {class_path(current)}; {class_path(cls)} cannot claim it"
         )
-    _SIGNATURE_TYPES[name] = cls
+    registry[name] = cls
 
 
 def registered_signature_type(name: str) -> type | None:

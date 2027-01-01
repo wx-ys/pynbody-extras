@@ -23,7 +23,6 @@ from pynbodyext.calculate.interfaces import (
     signature_type_version,
 )
 from pynbodyext.calculate.result._encoding import (
-    _COMMUTATIVE_PROPERTY_OPS,
     _encode_init_entries,
     _Encoded,
     _Encoder,
@@ -33,6 +32,7 @@ from pynbodyext.calculate.result._encoding import (
     _sort_encoded_commutative,
 )
 from pynbodyext.calculate.result.enums import BuiltinKinds, RevertPolicy
+from pynbodyext.calculate.result.exceptions import CycleError
 from pynbodyext.calculate.result.signature import CalculatorSignature, _decode_value, _pipeline_output_values
 
 if TYPE_CHECKING:
@@ -132,11 +132,6 @@ def _encode_dataclass(calculator: Any, path: str, inline_bytes: int) -> _Encoded
     payload: dict[str, Any] = {"node": "dataclass", **_class_identity(calculator)}
     if init_payload:
         payload["init"] = init_payload
-    # Both dynamic coordinates and eager queries can borrow particle frames.
-    if calculator.kind == BuiltinKinds.BINND:
-        version = getattr(calculator, "_bin_query_version", None)
-        if version is not None:
-            payload["bin_query_version"] = version
     if ts is not None:
         payload["transform"] = ts
     return _merge_encoded(payload, children)
@@ -164,21 +159,19 @@ def _encode_outputs(
     return _merge_encoded(entries, children)
 
 
+_ORDERED_METHODS = frozenset({"add", "mul", "clip", "eq", "ne"})
+
+
 def _encode_operation(calculator: Any, path: str, inline_bytes: int) -> _Encoded:
     operands = [
         _Encoder.encode_calculator_value(op, f"{path}.operands[{i}]", inline_bytes)
         for i, op in enumerate(calculator.operands)
     ]
-    if calculator.op_name in _COMMUTATIVE_PROPERTY_OPS:
-        operands = _sort_encoded_commutative(operands)
     operation: dict[str, Any] = {
         "node": "op_property",
         "op_name": calculator.op_name,
         "operands": [e.value for e in operands],
     }
-    if calculator.op_name in ("add", "mul", "clip"):
-        # Historical arithmetic sorted operands and clip discarded units on bounds.
-        operation["arithmetic_version"] = 1
     return _merge_encoded(operation, operands)
 
 
@@ -228,7 +221,7 @@ def _encode_special(calculator: Any, path: str, inline_bytes: int) -> _Encoded |
         pipeline_payload = {"node": "pipeline", **_class_identity(calculator), "outputs": outputs.value}
         encoded = _merge_encoded(pipeline_payload, [outputs])
 
-    elif isinstance(calculator, CombinedCalculator):
+    elif type(calculator) is CombinedCalculator:
         items = [
             _Encoder.encode_calculator_value(item, f"{path}.items[{i}]", inline_bytes)
             for i, item in enumerate(calculator.items)
@@ -250,23 +243,26 @@ def _encode_special(calculator: Any, path: str, inline_bytes: int) -> _Encoded |
             payload["transform"] = ts
         encoded = _merge_encoded(payload, [*ts_children, *transforms])
 
-    elif isinstance(calculator, (AndFilter, OrFilter)):
+    elif type(calculator) in (AndFilter, OrFilter):
         op = "and" if isinstance(calculator, AndFilter) else "or"
         encoded = _encode_binary_filter(calculator, op, path, inline_bytes)
 
-    elif isinstance(calculator, NotFilter):
+    elif type(calculator) is NotFilter:
         child = _Encoder.encode_calculator_value(calculator.child, f"{path}.child", inline_bytes)
         encoded = _merge_encoded({"node": "filter_op", "op": "not", "child": child.value}, [child])
 
     elif type(calculator) is ConstantProperty:
         v = _Encoder.encode_value(calculator._value, f"{path}.value", inline_bytes, owner=calculator)
-        encoded = _merge_encoded({"node": "constant_property", "value": v.value}, [v])
+        constant = {"node": "constant_property", "value": v.value}
+        if type(v.value) in (int, float):
+            constant["number_type"] = type(v.value).__name__
+        encoded = _merge_encoded(constant, [v])
 
-    elif isinstance(calculator, CalculatorValueProperty):
+    elif type(calculator) is CalculatorValueProperty:
         nested = _Encoder.encode_calculator_value(calculator.calculator, f"{path}.calculator", inline_bytes)
         encoded = _merge_encoded({"node": "calculator_value_property", "calculator": nested.value}, [nested])
 
-    elif isinstance(calculator, OpProperty):
+    elif type(calculator) is OpProperty:
         encoded = _encode_operation(calculator, path, inline_bytes)
 
     elif isinstance(calculator, LambdaProperty):
@@ -345,11 +341,28 @@ def encode_calculator(
         previous = memo.get((id(calculator), inline_array_bytes))
         if previous is not None:
             _, prefix, item = previous
+            if item is None:
+                raise CycleError(f"Cycle in calculator signature from {path} to {prefix}")
             # Payloads belong to nodes, diagnostics belong to each occurrence.
             paths = tuple(path + p[len(prefix) :] for p in item.paths)
             unstable = tuple(path + p[len(prefix) :] for p in item.unstable)
             return item.value, item.constructible, paths, unstable
 
+    key = (id(calculator), inline_array_bytes)
+    if memo is not None:
+        memo[key] = calculator, path, None
+    try:
+        encoded = _encode_node(calculator, path, inline_array_bytes)
+    except BaseException:
+        if memo is not None:
+            memo.pop(key, None)
+        raise
+    if memo is not None:
+        memo[key] = calculator, path, encoded
+    return encoded.value, encoded.constructible, encoded.paths, encoded.unstable
+
+
+def _encode_node(calculator: Any, path: str, inline_array_bytes: int) -> _Encoded:
     encoded = _encode_special(calculator, path, inline_array_bytes)
     if encoded is None:
         if is_dataclass(calculator):
@@ -360,10 +373,7 @@ def encode_calculator(
     # The output-scope lifetime changes what descendants measure. Version it
     # independently of the recipe class's own signature_version, including
     # Pipeline subclasses encoded through custom constructors or payload hooks.
-    if calculator._manages_output_scopes:
-        encoded.value["branch_scope_version"] = 1
-    if calculator._owns_transform_inputs():
-        encoded.value["measurement_scope_version"] = 1
+    encoded.value.update(_method_versions(encoded.value["node"], calculator))
 
     # A non-empty scope on a calculator must be part of its identity so a scoped
     # clone gets a different cache key than the unscoped one.
@@ -372,13 +382,9 @@ def encode_calculator(
         scope_e = _encode_scope(scope_spec, f"{path}.scope", inline_array_bytes)
         encoded = _merge_encoded({"node": "scoped", "base": encoded.value, "scope": scope_e.value}, [encoded, scope_e])
         # Version execution, leaving the declared scope searchable across versions.
-        if scope_spec.should_revert and any(step._requires_frame() for step in scope_spec.transforms):
-            encoded.value["measurement_scope_version"] = 1
+        encoded.value.update(_method_versions("scoped", calculator))
 
-    if memo is not None:
-        # Keep temporary nodes returned by custom hooks alive for this check.
-        memo[id(calculator), inline_array_bytes] = calculator, path, encoded
-    return encoded.value, encoded.constructible, encoded.paths, encoded.unstable
+    return encoded
 
 
 # ---------------------------------------------------------------------------
@@ -485,7 +491,10 @@ def _decode_filter_op(payload: dict[str, Any]) -> Any:
 def _decode_constant_property(payload: dict[str, Any]) -> Any:
     from .expr import ConstantProperty
 
-    return ConstantProperty(_decode_value(payload["value"]))
+    value = _decode_value(payload["value"])
+    if "number_type" in payload and (type(value) not in (int, float) or payload["number_type"] != type(value).__name__):
+        raise ValueError("constant number_type disagrees with its value")
+    return ConstantProperty(value)
 
 
 def _decode_calculator_value_property(payload: dict[str, Any]) -> Any:
@@ -539,6 +548,43 @@ _SPECIAL_DECODERS: dict[str, Any] = {
 }
 
 
+def _method_versions(kind: str, node: Any) -> dict[str, int]:
+    """Declare execution methods once for both signing and replay."""
+    expected: dict[str, Any] = {}
+    if kind == "scoped":
+        if node.scope.should_revert and any(step._requires_frame() for step in node.scope.transforms):
+            expected["measurement_scope_version"] = 1
+    else:
+        if kind == "op_property" and node.op_name in _ORDERED_METHODS:
+            expected["arithmetic_version"] = 1
+        if kind == "dataclass" and node.kind == BuiltinKinds.BINND:
+            version = getattr(node, "_bin_query_version", None)
+            if version is not None:
+                expected["bin_query_version"] = version
+        if node._manages_output_scopes:
+            expected["branch_scope_version"] = 1
+        if node._owns_transform_inputs():
+            expected["measurement_scope_version"] = 1
+    return expected
+
+
+def _check_methods(payload: dict[str, Any], node: Any) -> None:
+    """Expose a method change even for reconstruction outside the strict recipe API."""
+    kind = payload["node"]
+    expected = _method_versions(kind, node)
+    for name in ("arithmetic_version", "branch_scope_version", "measurement_scope_version", "bin_query_version"):
+        if name in payload:
+            recorded = payload[name]
+            if type(recorded) is not int or recorded != expected.get(name):
+                raise ValueError(f"unsupported {name} {recorded!r} for {kind}, current version is {expected.get(name)}")
+        elif name in expected:
+            warnings.warn(
+                f"Historical {kind} lacks {name}. Rebuilding with current version {expected[name]} can change results.",
+                UserWarning,
+                stacklevel=4,
+            )
+
+
 def decode_calculator(payload: dict[str, Any]) -> Any:
     """Rebuild a calculator from its signature payload."""
     kind = payload["node"]
@@ -547,7 +593,9 @@ def decode_calculator(payload: dict[str, Any]) -> Any:
     handler = _SPECIAL_DECODERS.get(kind)
     if handler is None:
         raise ValueError(f"unsupported special calculator node: {kind!r}")
-    return handler(payload)
+    node = handler(payload)
+    _check_methods(payload, node)
+    return node
 
 
 _register_builtin_calculator_layer(encode=encode_calculator, decode=decode_calculator)

@@ -71,7 +71,9 @@ class _Encoded:
     unstable: tuple[str, ...] = ()
 
 
-_encodings: ContextVar[dict[tuple[int, int], tuple[Any, str, _Encoded]] | None] = ContextVar("_encodings", default=None)
+_encodings: ContextVar[dict[tuple[int, int], tuple[Any, str, _Encoded | None]] | None] = ContextVar(
+    "_encodings", default=None
+)
 
 
 @contextmanager
@@ -185,9 +187,9 @@ def _scalar_from_array(array: np.ndarray) -> Any:
 
 def _extended_scalar(value: Any) -> dict[str, Any]:
     """Avoid platform-specific padding and float64 narrowing of long doubles."""
-    parts = [str(value.real)]
+    parts = [np.format_float_scientific(value.real, unique=True, trim="-")]
     if np.iscomplexobj(value):
-        parts.append(str(value.imag))
+        parts.append(np.format_float_scientific(value.imag, unique=True, trim="-"))
     return {"parts": parts, "precision": int(np.finfo(value.dtype).nmant)}
 
 
@@ -218,22 +220,21 @@ def _canonical_payload(value: Any) -> str:
 
 
 def _canonical_identity(value: Any) -> Any:
-    """Return *value* with every integral float replaced by the int it equals.
+    """Normalize integral floats for ordinary parameters while retaining typed constants.
 
-    ``30`` and ``30.0`` (and ``-0.0`` and ``0``) are the same number to every
-    calculator parameter that accepts both, so they must not split a key.  Booleans
-    stay booleans, and non-integral or non-finite floats are kept as they are.
+    A radius of 30 and 30.0 can share a key. Exponents with those values
+    can select different NumPy operations. Preserve booleans in either case.
     """
     if isinstance(value, float) and value.is_integer():
         return int(value)
     if isinstance(value, dict):
+        if value.get("node") == "constant_property" and "number_type" in value:
+            # An arithmetic constant determines NumPy promotion and integer overflow.
+            return dict(value)
         return {key: _canonical_identity(item) for key, item in value.items()}
     if isinstance(value, (list, tuple)):
         return [_canonical_identity(item) for item in value]
     return value
-
-
-_COMMUTATIVE_PROPERTY_OPS = {"eq", "ne"}
 
 
 def _short_class_name(path: str) -> str:
@@ -357,6 +358,8 @@ class _Encoder:
                 base["conversion_version"] = 1
         buf = io.BytesIO()
         try:
+            if getattr(type(value), "_needs_grid_identity", False):
+                raise ValueError("a grid field requires axes and calibration to reconstruct its measurement")
             if dtype_has_metadata(array.dtype):
                 raise ValueError("array dtype metadata cannot be saved losslessly")
             if array.dtype.hasobject:
@@ -435,8 +438,8 @@ class _Encoder:
         if isinstance(value, dict) or (output_names is not None and isinstance(value, Mapping)):
             pairs: list[dict[str, Any]] = []
             children: list[_Encoded] = []
-            entries = value.items() if output_names is not None else sorted(value.items(), key=lambda p: repr(p[0]))
-            for i, (k, v) in enumerate(entries):
+            # A consumer may treat the first entry as the reference field.
+            for i, (k, v) in enumerate(value.items()):
                 ke = encode_child(k, f"{path}.key[{i}]")
                 ve = encode_child(v, f"{path}[{repr(k)}]")
                 pairs.append({"key": ke.value, "value": ve.value})

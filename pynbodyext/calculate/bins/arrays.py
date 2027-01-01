@@ -150,6 +150,7 @@ class BinsArray(_ArrayBase):
     """
 
     __slots__ = ["_bins", "_name", "_field", "_mode", "_shape_bins", "_axis_aliases", "_provenance"]
+    _needs_grid_identity = True
 
     _bins: Any  # set by __new__; kept Any for numpy __array_finalize__ quirks
     _name: str | None

@@ -176,6 +176,27 @@ def resolve_post(operation: str) -> type[Any]:
     return _hosts.lookup(operation)
 
 
+def _publish(group: str, pending: dict[int, ChainMap[Any, Any]]) -> None:
+    """Commit a family under the discovery lock and undo even an interrupted update."""
+    published = []
+    try:
+        for overlay in pending.values():
+            changes, committed = overlay.maps
+            previous = {key: committed[key] for key in changes if key in committed}
+            published.append((committed, changes, previous))
+            committed.update(changes)
+        _ready.add(group)
+    except BaseException:
+        _ready.discard(group)
+        for table, changes, previous in reversed(published):
+            for key in changes:
+                if key in previous:
+                    table[key] = previous[key]
+                else:
+                    table.pop(key, None)
+        raise
+
+
 def ensure(group: str) -> None:
     """Import public leaf modules once. Reject use of a partially loaded family."""
     if group in _ready:
@@ -202,6 +223,10 @@ def ensure(group: str) -> None:
                 for item in pkgutil.iter_modules(package.__path__)
                 if not item.ispkg and item.name.isidentifier() and not item.name.startswith("_")
             )
+            # pkgutil can suppress a directory read error and yield no providers.
+            # Every shipped host has at least one provider.
+            if not modules:
+                raise RuntimeError(f"No providers discovered in {source}")
             for leaf in modules:
                 source = f"{package.__name__}.{leaf}"
                 token = _source.set(source)
@@ -215,13 +240,12 @@ def ensure(group: str) -> None:
                     _source.reset(token)
             if group == "bin_derived" and _hosts.publish is not None:
                 _hosts.publish()
-            for overlay in pending.values():
-                changes, committed = overlay.maps
-                committed.update(changes)
-            _ready.add(group)
-        except Exception as exc:
+            _publish(group, pending)
+        except BaseException as exc:
             message = f"Could not load {source}: {exc}. Restart after correcting the provider."
             _failed[group] = message
+            if not isinstance(exc, Exception):
+                raise
             raise RuntimeError(message) from exc
         finally:
             _pending.reset(transaction)

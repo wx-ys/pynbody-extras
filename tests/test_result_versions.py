@@ -54,13 +54,15 @@ def test_identical_saves_have_distinct_receipts(store):
 
 
 def test_each_read_parses_the_stored_signature_once(store, monkeypatch):
-    from pynbodyext.calculate import ConstantProperty
+    from pynbodyext.filters import Sphere
 
-    stored = ConstantProperty(2)
+    # A radius still treats 2 and 2.0 as the same request. Arithmetic
+    # constants preserve their type because it affects NumPy promotion.
+    stored = ParamSum("mass").filter(Sphere(2))
     ref = save(store, 6, stored)
     stored_text = stored.to_signature().to_json()
     # The lookup key agrees, but reconstruction must use the stored integer.
-    requested = ConstantProperty(2.0)
+    requested = ParamSum("mass").filter(Sphere(2.0))
     signature = requested.to_signature()
     text = signature.to_json()
     lookup = {"sim_signature": IDENTITY, "calculator_signature": signature}
