@@ -1,14 +1,16 @@
 """Cartesian cell chords and projection statistics shared by measurements and rendering."""
 
 import re
+from bisect import bisect_right
 from collections.abc import Callable, Mapping, Sequence
+from fractions import Fraction
 from typing import Any, NamedTuple
 
 import numpy as np
 from pynbody import units
 from pynbody.array import SimArray
 
-from .arrays import has_negative_weight, increasing_edges as _boundaries, lengths_in_kpc as _lengths
+from .arrays import has_negative_weight, increasing_edges as _boundaries, lengths_in_kpc as _lengths, wrap_axis
 from .camera import Camera
 
 _Grid = Mapping[str, Any]
@@ -143,25 +145,64 @@ class _Chords(NamedTuple):
     distance: float
 
 
-def _intersections(edge: np.ndarray, a: float, b: float, periodic: bool) -> np.ndarray:
+def _faces(edge: np.ndarray, a: float, b: float, periodic: bool) -> np.ndarray:
     if a == b:
         return np.empty(0)
+    edge = np.asarray(edge)
     if periodic:
         width = edge[-1] - edge[0]
         low = int(np.floor((min(a, b) - edge[0]) / width))
         high = int(np.floor((max(a, b) - edge[0]) / width))
         # Include the left face of each periodic image exactly once.
         edge = (edge[:-1] + width * np.arange(low, high + 1)[:, None]).ravel()
-    t = (edge - a) / (b - a)
-    return t[(t > 0) & (t < 1)]
+    return edge[(edge > min(a, b)) & (edge < max(a, b))]
 
 
 def _bin_axis(x: np.ndarray, e: np.ndarray, periodic: bool, right: bool, keep: np.ndarray) -> np.ndarray:
     if periodic:
-        x = e[0] + (x - e[0]) % (e[-1] - e[0])
+        wrap_axis(x, e)
     else:
         keep &= (x >= e[0]) & ((x <= e[-1]) if right else (x < e[-1]))
     return np.minimum(np.searchsorted(e, x, side="right") - 1, len(e) - 2)
+
+
+def _exact_chords(
+    grid: _Grid, start: np.ndarray, end: np.ndarray, order: list[int], faces: list[np.ndarray], distance: float
+) -> _Chords:
+    """Resolve uncertain intersections from the input doubles, including the midpoint cell."""
+    origin = [Fraction(float(x)) for x in start]
+    delta = [Fraction(float(x)) - a for x, a in zip(end, origin, strict=True)]
+    cuts = {Fraction(0), Fraction(1)}
+    for values, i in zip(faces, order, strict=True):
+        cuts.update((Fraction(float(x)) - origin[i]) / delta[i] for x in values)
+    edges = [list(map(float, axis)) for axis in grid["edges"]]
+    ordered = sorted(cuts)
+    rows, entries, exits, depths, lengths = [], [], [], [], []
+    for left, right in zip(ordered[:-1], ordered[1:], strict=True):
+        mid = (left + right) / 2
+        cell = []
+        for axis, i, closed in zip(edges, order, grid["include_rightmost"], strict=True):
+            x = origin[i] + mid * delta[i]
+            if grid["periodic"]:
+                lo = Fraction(axis[0])
+                x = lo + (x - lo) % (Fraction(axis[-1]) - lo)
+            elif x < axis[0] or x > axis[-1] or (x == axis[-1] and not closed):
+                break
+            cell.append(min(bisect_right(axis, x) - 1, len(axis) - 2))
+        else:
+            rows.append(cell)
+            entries.append([float(a + left * d) for a, d in zip(origin, delta, strict=True)])
+            exits.append([float(a + right * d) for a, d in zip(origin, delta, strict=True)])
+            depths.append(float(mid) * distance)
+            lengths.append(float(right - left) * distance)
+    return _Chords(
+        np.asarray(rows, dtype=np.intp).reshape(-1, 3),
+        np.asarray(entries).reshape(-1, 3),
+        np.asarray(exits).reshape(-1, 3),
+        np.asarray(depths),
+        np.asarray(lengths),
+        distance,
+    )
 
 
 def _chords(grid: _Grid, start: np.ndarray, end: np.ndarray) -> _Chords:
@@ -172,9 +213,13 @@ def _chords(grid: _Grid, start: np.ndarray, end: np.ndarray) -> _Chords:
     order = ["xyz".index(a) for a in grid["axes"]]
     edges = grid["edges"]
     periodic = grid["periodic"]
-    cuts = [_intersections(e, start[i], end[i], periodic) for e, i in zip(edges, order, strict=True)]
-    # Only identical intersections are guaranteed to have zero path length.
-    t = np.unique(np.concatenate(([0.0, 1.0], *cuts)))
+    faces = [_faces(e, start[i], end[i], periodic) for e, i in zip(edges, order, strict=True)]
+    cuts = [(f - start[i]) / delta[i] for f, i in zip(faces, order, strict=True) if len(f)]
+    t = np.sort(np.concatenate(([0.0, 1.0], *cuts)))
+    # Avoid losing over half the significant bits of a short chord when
+    # subtracting rounded times. Never merge events by their proximity.
+    if np.any(np.diff(t) <= np.sqrt(np.finfo(float).eps)):
+        return _exact_chords(grid, start, end, order, faces, distance)
     mid = (t[:-1] + t[1:]) / 2
     points = start + t[:, None] * delta
     keep = np.ones(len(mid), dtype=bool)
@@ -196,6 +241,24 @@ def _chords(grid: _Grid, start: np.ndarray, end: np.ndarray) -> _Chords:
         np.diff(t)[keep] * distance,
         distance,
     )
+
+
+def grid_camera_frame(source: _Grid, camera: Camera) -> tuple[_Grid, Camera]:
+    """Construct inclined slab rays relative to the centre before rounding endpoints."""
+    if camera.projection != "orthographic" or np.count_nonzero(camera.normal) <= 1 or not np.any(camera.center):
+        return source, camera
+    edges = []
+    for name, axis in zip(source["axes"], source["edges"], strict=True):
+        centre = camera.center["xyz".index(name)]
+        relative = np.asarray(axis) - centre
+        # Do not lose a thin cell or change a periodic span by translating it.
+        if not np.isfinite(relative).all() or np.any(relative[1:] <= relative[:-1]):
+            return source, camera
+        if source["periodic"] and relative[-1] - relative[0] != axis[-1] - axis[0]:
+            return source, camera
+        edges.append(relative)
+    local = Camera.from_dict({**camera.to_dict(), "center": (0.0, 0.0, 0.0)})
+    return {**source, "edges": tuple(edges)}, local
 
 
 def _segments(
@@ -419,13 +482,14 @@ def _project_grid(
     trace: Callable[[_Grid, np.ndarray, np.ndarray], _Chords] = _chords,
 ) -> dict[str, Any]:
     source, data, weight = _sources(grid, field, weight_field)
+    source, local = grid_camera_frame(source, camera)
     shape = camera.resolution
     u = _units(data, weight)
     count = shape[0] * shape[1]
     maps = {k: np.empty(count) for k in u} if count > batch_size else {}
     for first in range(0, count, batch_size):
         stop = min(first + batch_size, count)
-        start, end = camera.rays(first, stop)
+        start, end = local.rays(first, stop)
         if not maps:
             maps = _image_batch(source, data, weight, start, end, kernel=kernel, trace=trace)
             break

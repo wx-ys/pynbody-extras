@@ -11,6 +11,12 @@ finite values at execution. A count supplied by a calculator or callable is chec
 then too. To inspect queries without running a measurement, replace a bare
 `Bin1D("r")` with `Bin1D("r", nbins=1).queries` and use its `names()` or `describe()`.
 
+Masked coordinates do not contribute to inferred limits, quantiles or cell
+membership. `equaln` and `quantile` use the same final endpoint convention as
+assignment. An unknown boolean particle or bin selection raises an error.
+Resolve missing decisions explicitly before selecting rows.
+See [ADR-096](../../../docs/adr/0096-measurement-boundaries.md).
+
 An axis preview reports its first lower and last upper bounds. Inspect
 `axis.mins` and `axis.maxs` to check gaps. A saved grid previews a few stored
 columns. Use `saved.keys()` for the full list.

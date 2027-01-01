@@ -41,8 +41,11 @@ def freeze_axis(
         edges = values.copy()
         edges.flags.writeable = False
     elif isinstance(values, SimArray) and units.has_unit(values):
-        scalars = np.asarray(values) if preserve_unit_dtype else map(float, values)
-        edges = tuple(SimArray(x, values.units) for x in scalars)
+        # Scalar indexing drops the unit owner. Take zero-dimensional views
+        # of a private copy so long axes retain the same epoch as short ones.
+        axis = values.copy() if preserve_unit_dtype else values.astype(float, copy=True)
+        axis.flags.writeable = False
+        edges = tuple(axis[i : i + 1].reshape(()) for i in range(len(axis)))
     else:
         edges = tuple(map(float, values))
     setattr(calculator, name, edges)

@@ -3998,6 +3998,7 @@ pynbodyext.util.arrays.scalar_in_units,unlisted,function,,pynbodyext/util/arrays
 pynbodyext.util.arrays.scaled_values,unlisted,function,,pynbodyext/util/arrays.py,,values scale,,,one-line,Borrow unchanged values and promote before multiplication for physical units.
 pynbodyext.util.arrays.split_cosmological_unit,unlisted,function,,pynbodyext/util/arrays.py,,source,,,one-line,Return the physical unit and the original rational powers of a and h.
 pynbodyext.util.arrays.unit_label_for_storage,unlisted,function,,pynbodyext/util/arrays.py,,unit,,,one-line,Retain readable unit labels and the exact numeric scale on re-parsing.
+pynbodyext.util.arrays.wrap_axis,unlisted,function,,pynbodyext/util/arrays.py,,values edges,,,one-line,"Wrap only exterior coordinates in place, preserving interior face ownership."
 pynbodyext.util.camera,source,module,,pynbodyext/util/camera.py,,,,,one-line,Camera geometry shared by scientific projections and volume displays.
 pynbodyext.util.camera.Camera,export,record,pynbodyext.imaging.volume.Camera pynbodyext.plot.volume.Camera pynbodyext.properties.Camera pynbodyext.util.camera.Camera pynbodyext.viz.Camera,pynbodyext/util/camera.py,,center normal width depth resolution north,axes edges center normal horizontal vertical depth near projection,Parameters|Returns|See Also|Notes|Examples,multi-line,Orthographic view of a slab centered on a physical xyz position.
 pynbodyext.util.camera.Camera.fisheye,member,method,,pynbodyext/util/camera.py,,observer normal depth resolution fov north near,,,multi-line,Use an equisolid-angle lens with a circular aperture of unit radius.
@@ -4039,6 +4040,7 @@ pynbodyext.util.perf.ProfileInfo.rss_used,member,property,,pynbodyext/util/perf.
 pynbodyext.util.perf.StatsTool,candidate,class,,pynbodyext/util/perf.py,,,,,one-line,Base class for formatting time and memory statistics.
 pynbodyext.util.perf.profile_block,candidate,function,,pynbodyext/util/perf.py,,measure_time measure_memory tracemalloc_nframe,,Parameters|Yields|Examples,multi-line,Context manager for profiling execution time and memory usage.
 pynbodyext.util.rays,source,module,,pynbodyext/util/rays.py,,,,,one-line,Cartesian cell chords and projection statistics shared by measurements and rendering.
+pynbodyext.util.rays.grid_camera_frame,candidate,function,,pynbodyext/util/rays.py,,source camera,,,one-line,Construct inclined slab rays relative to the centre before rounding endpoints.
 pynbodyext.util.rays.project_grid,export,function,pynbodyext.properties.project_grid,pynbodyext/util/rays.py,,grid camera field weight_field,,Parameters|Returns|See Also|Notes|Examples,multi-line,"Compute the finite-ray statistics of one scalar field in horizontal, vertical order."
 pynbodyext.util.rays.projection_fields,candidate,function,,pynbodyext/util/rays.py,,projections vectors extras,,,one-line,Resolve selected camera components to physical input columns in first-use order.
 pynbodyext.util.rays.projection_statistic,candidate,function,,pynbodyext/util/rays.py,,token weight,,,one-line,Validate a public projection and normalize its reduction token.

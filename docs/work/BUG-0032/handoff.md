@@ -15,3 +15,12 @@
 - Reproduced 16 failures in interval ordering, quantile membership, missing coordinates and unknown filter decisions. Measured masses now distinguish exact IDs around 2^53. The bin and selection sweep passed 577 tests.
 - Reproduced the change of hydrogen fraction from 0.75 to 0.01 on both warm and lazy AREPO reads. ADR-096 records the named vector policy. Native rotation keeps the pynbody stack. Selection replay now includes the actual field names.
 - 322 focused tests passed together, including restoration, selection replay in a reopened database, family fields, package contracts and the previous input controls. Next verify periodic grids, ray lengths and tabulated support.
+
+## 2027-01-01 — Geometry and table support
+
+- Reproduced a periodic interior mass moving to the wrong cell, a reversed corner ray acquiring a peak of 100 instead of 1, and equal hydrogen densities changing table support. A separate live gas test reproduced the endpoint rejection in XRayBands.
+- Preserve interior coordinates, use the source unit to compare table endpoints and retain a positive segment for real thin cells. Build inclined orthographic rays relative to the camera centre when the axes permit it. The native walker resolves close crossings by compensated cross-products. The Python path compares fractions of the supplied binary values.
+- A first fallback sent ordinary native batches to Python. Kept native traversal and added independent controls for cell order, positive lengths and transfer. A translated-coordinate sweep then exposed cancellation even when the order was clear. Rebuilt the kernel after extending the precision check to cover length subtraction.
+- 578 combined cases passed on the rebuilt kernel. Both implementations agreed with an independent rational reference on 1,920 rays over six axis orders, four translations, two directions and perturbed corners. Separate optional pandas checks passed 101 cases.
+- The input sweep also caught loss of calibration for long frozen axes and masked bin selectors. Added short and long replay controls and tests of both selection entry points.
+- Limits include floating-point input coordinates, the original native semantics for historical frames and the need to declare custom spatial vectors. No separate human approval is recorded. Next run the branch checks and submit the combined change for review.

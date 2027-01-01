@@ -12,6 +12,7 @@ from pynbodyext.calculate.bins._projection import _edges_kpc
 from pynbodyext.calculate.bins._sph.geometry import SPATIAL
 from pynbodyext.kernels.grids import _BATCH, _accumulate, _kernel_pairs, _mean, _Pairs, _scale, _stencil
 from pynbodyext.util._particle_fields import _read, gas_scalar
+from pynbodyext.util.arrays import wrap_axis
 from pynbodyext.util.deps import _native_symbol
 
 if TYPE_CHECKING:
@@ -65,7 +66,7 @@ def _positions(
     points = np.stack([col[selection] for col in columns], axis=1, dtype=float)
     if periodic:
         for col, edge in zip(points.T, edges, strict=True):
-            col[:] = (col - edge[0]) % (edge[-1] - edge[0]) + edge[0]
+            wrap_axis(col, edge)
     return points
 
 

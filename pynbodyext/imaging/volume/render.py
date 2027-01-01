@@ -10,7 +10,7 @@ from pynbody.array import SimArray
 from pynbodyext.imaging.image import ImageData
 from pynbodyext.util._integers import is_integer
 from pynbodyext.util.camera import Camera
-from pynbodyext.util.rays import _geometry, _prepare, _segments
+from pynbodyext.util.rays import _geometry, _prepare, _segments, grid_camera_frame
 
 from . import transfer as _transfer
 from .multiband import MultibandImage, _rgb_names, _to_rgb
@@ -276,6 +276,7 @@ def render(
 
 def _grid_trace(source: Mapping[str, Any], camera: Camera) -> Callable[[int, int], _Segments]:
     """Select the ordered Cartesian traversal once for a camera."""
+    source, camera = grid_camera_frame(source, camera)
     # Parallel, axis-aligned rays share depth crossings. Keep the broadcast
     # path in that case, and use the native projector's traversal otherwise.
     parallel = camera.projection == "orthographic" and np.count_nonzero(camera.normal) == 1

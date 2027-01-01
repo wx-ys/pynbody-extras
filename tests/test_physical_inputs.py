@@ -168,6 +168,18 @@ def test_detached_kinematics_freezes_physical_values_and_known_labels():
             KinematicsPost(**{key: np.ma.array(data, mask=True)})
 
 
+@pytest.mark.parametrize("size", [2, 33])
+def test_aperture_epoch_survives_axis_freezing_and_replay(size):
+    source, target = particles(), particles()
+    source.properties["a"], target.properties["a"] = 0.5, 1.0
+    radii = SimArray(np.arange(1, size + 1.0), "kpc a", sim=source)
+    area = Bin1D("x", edges=[-2, 2]) @ Bin1D("y", edges=[-2, 2])
+    calc = p.ProjectedKinematics(area, apertures=radii)
+    radii[:] = -1
+    for recipe in (calc, CalculatorBase.from_key(calc.signature_key)):
+        np.testing.assert_allclose(recipe(target)["apertures"]["radius"], np.arange(1, size + 1.0) * 0.5)
+
+
 def test_binding_energy_and_catalogue_cut_share_physical_parameters():
     require_native()
     sim = particles()

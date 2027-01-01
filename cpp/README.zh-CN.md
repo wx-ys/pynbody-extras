@@ -26,7 +26,7 @@ Python 负责粒子选择、单位换算和配方定义，C++ 处理数值数组
 | 选择二维 SPH 粒子图像并融合加总 | [事件索引](image/scatter_index.hpp)、[归约](image/scatter_sums.hpp) | [行块调度](../pynbodyext/calculate/bins/sph_render.py) | [索引](../tests/test_scatter_index.py)、[累加](../tests/test_scatter_sums.py)、[渲染](../tests/test_sph_centre.py) |
 | 求普通分箱的分位数 | [measurements/percentile.cpp](measurements/percentile.cpp) | [_query_engines.py](../pynbodyext/calculate/bins/_query_engines.py) | [分位数](../tests/test_bin_native_percentiles.py) |
 | 选择椭球壳成员 | [measurements/ellipsoid.cpp](measurements/ellipsoid.cpp) | [shape.py](../pynbodyext/extensions/properties/shape.py) | [壳层成员](../tests/test_ellipsoid_native.py) |
-| 投影笛卡尔网格和光锥壳层 | [measurements/grid_projection.cpp](measurements/grid_projection.cpp) | [grid_rays.py](../pynbodyext/util/camera.py) | [射线](../tests/test_grid_projection_native.py)、[光锥](../tests/test_lightcone_native.py) |
+| 投影笛卡尔网格和光锥壳层 | [measurements/grid_projection.cpp](measurements/grid_projection.cpp) | [有序弦长](../pynbodyext/util/rays.py) | [射线](../tests/test_grid_projection_native.py)、[角点与薄层](../tests/test_scientific_boundaries.py)、[光锥](../tests/test_lightcone_native.py) |
 | 追踪笛卡尔单元与有序合成发射量 | [穿格](measurements/grid_projection.cpp)、[合成](measurements/volume.cpp) | [渲染](../pynbodyext/imaging/volume/render.py)、[传递](../pynbodyext/imaging/volume/transfer.py) | [原生结果对照](../tests/test_volume_native.py) |
 | 按相机射线顺序追踪自适应叶单元 | [穿越叶网格](measurements/grid_projection.cpp) | [叶网格体数据](../pynbodyext/viz/leaves.py) | [周期与有限路径](../tests/test_leaf_native.py) |
 | 平滑笛卡尔场并沿物理轴求导 | [可分离高斯与有限差分](measurements/volume_ops.cpp) | [体操作](../pynbodyext/calculate/bins/_volume_ops.py) | [参考实现对照](../tests/test_volume_grid_ops.py)、[原生输入](../tests/test_volume_grid_ops_native.py) |

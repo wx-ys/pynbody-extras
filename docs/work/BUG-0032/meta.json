@@ -1,7 +1,7 @@
 {
   "id": "BUG-0032",
   "type": "bug",
-  "status": "in-progress",
+  "status": "review",
   "title_en": "Preserve physical inputs and exact membership at measurement boundaries",
   "title_zh": "保留物理输入并核准测量边界上的成员",
   "owner": "codex",

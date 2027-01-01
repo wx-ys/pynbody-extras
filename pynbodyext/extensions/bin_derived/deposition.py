@@ -181,7 +181,7 @@ def _register(member: str) -> None:
 
     @derived(
         name="deposit_" + name,
-        version=1,
+        version=2,
         coordinates=_COORDINATES,
         condition=_continuous,
         particles=("pos",),

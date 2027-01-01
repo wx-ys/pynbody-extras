@@ -88,3 +88,15 @@ def test_unknown_membership_cannot_filter_particles(hidden):
     with pytest.raises(ValueError, match="mask"):
         ParamSum("mass").filter(selected)(sim)
     assert ParamSum("mass").filter(Membership(hidden, False))(sim) == (4 if hidden else 1)
+
+
+@pytest.mark.parametrize("hidden", [False, True])
+def test_particle_and_bin_membership_need_known_selectors(hidden):
+    sim = sample([1, 3, 5])
+    sim["x"][:] = [0.5, 0.8, 1.5]
+    grid = Bin1D("x", edges=[0.0, 1.0, 2.0])(sim)
+    with pytest.raises(ValueError, match="mask"):
+        grid.particles_at_bin[np.ma.array([True, hidden], mask=[False, True])]
+    with pytest.raises(ValueError, match="mask"):
+        grid[np.ma.array([True, hidden, False], mask=[False, True, False])]
+    np.testing.assert_array_equal(grid.particles_at_bin[np.ma.array([True, False], mask=False)]["mass"], [1, 3])

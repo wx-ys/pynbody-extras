@@ -20,6 +20,8 @@ def is_int_sequence(value: Any) -> bool:
 
 
 def is_bool_array(value: Any) -> bool:
+    if np.ma.is_masked(value):
+        raise ValueError("A particle or bin selector cannot contain masked entries.")
     arr = np.asarray(value)
     return arr.ndim == 1 and arr.dtype == np.dtype(np.bool_)
 

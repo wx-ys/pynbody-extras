@@ -138,7 +138,6 @@ class ResolvedAxisSource:
     alias: str
     values: Any
     values_arr: np.ndarray
-
     unit_source: Any
 
 

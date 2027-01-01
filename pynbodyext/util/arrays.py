@@ -414,6 +414,17 @@ def match_ids(reference: ArrayLike, query: ArrayLike) -> tuple[_IndexArray, _Ind
     return order[positions[found]], rows[found]
 
 
+def wrap_axis(values: np.ndarray, edges: np.ndarray) -> None:
+    """Wrap only exterior coordinates in place, preserving interior face ownership."""
+    import numpy as np
+
+    lo, hi = edges[0], edges[-1]
+    outside = (values < lo) | (values >= hi)
+    if np.any(outside):
+        wrapped = (values[outside] - lo) % (hi - lo) + lo
+        values[outside] = np.where(wrapped == hi, np.nextafter(hi, lo), wrapped)
+
+
 def lengths_in_kpc(values: Any) -> np.ndarray:
     """Check finite physical lengths and return plain kpc values."""
     import numpy as np
@@ -428,13 +439,15 @@ def lengths_in_kpc(values: Any) -> np.ndarray:
     else:
         values = array_unit_source(values)
     if units.has_unit(values):
-        # Converting in float32 can move a distant particle by more than a kernel radius.
+        context = values.conversion_context() if hasattr(values, "conversion_context") else {}
+        scale = float(values.units.ratio("kpc", **context))
         raw = np.asarray(values)
-        if raw.dtype.kind == "f" and raw.dtype.itemsize < 8:
-            context = values.conversion_context() if hasattr(values, "conversion_context") else {}
-            values = raw.astype(float) * values.units.ratio("kpc", **context)
+        # Dividing by the exact count of subunits rounds only once. For
+        # example 700 / 1000 agrees with 0.7, while 700 * 0.001 does not.
+        if 2**-53 <= scale < 1 and (1 / scale).is_integer() and raw.dtype.kind in "iuf":
+            values = np.divide(raw, 1 / scale, dtype=np.result_type(raw.dtype, np.float64))
         else:
-            values = values.in_units("kpc")
+            values = scaled_values(raw, scale)
     if np.asarray(values).dtype.kind not in "iuf" or not np.isfinite(values).all():
         raise ValueError("Positions and grid edges must be finite real lengths.")
     return np.asarray(values, dtype=float)

@@ -11,7 +11,7 @@ from pynbody import units
 from pynbody.array import SimArray
 
 from pynbodyext.kernels.neighbourhood import minimum_image
-from pynbodyext.util.arrays import array_unit_source, lengths_in_kpc as _lengths
+from pynbodyext.util.arrays import array_unit_source, lengths_in_kpc as _lengths, wrap_axis
 
 if TYPE_CHECKING:
     from numpy.typing import ArrayLike
@@ -289,7 +289,7 @@ def sample_grid(result: Mapping[str, Any], points: Any, field: str = "values", *
     inside = np.ones(len(q), dtype=bool)
     for coord, edge, right in zip(q.T, edges, include, strict=True):
         if periodic:
-            coord[:] = (coord - edge[0]) % (edge[-1] - edge[0]) + edge[0]
+            wrap_axis(coord, edge)
         else:
             inside &= (coord >= edge[0]) & ((coord <= edge[-1]) if right else (coord < edge[-1]))
     tail = raw.shape[dim:]

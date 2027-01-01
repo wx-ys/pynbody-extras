@@ -36,6 +36,17 @@ def table(**kwargs):
     )
 
 
+def test_live_hydrogen_endpoint_matches_physical_table_after_replay(gas):
+    model = xray_band_table([1e6, 1e8], [0.5, 2, 8], np.ones((2, 2, 2)), hydrogen_density=[1e-4, 0.1])
+    gas["nH_test"] = SimArray([1e5, 1e5], "m^-3")
+    calc = XRayBands(model, hydrogen_field="nH_test")
+    for recipe in (calc, CalculatorBase.from_key(calc.signature_key)):
+        assert recipe(gas)["bands"]["soft"]["luminosity"] == pytest.approx(0.75)
+    gas["nH_test"][0] = np.nextafter(1e5, np.inf)
+    with pytest.raises(ValueError, match="hydrogen density"):
+        calc(gas)
+
+
 def test_redshift_clips_partial_bins_and_integrates_photons(gas):
     data = XRayBands(table(redshift=1))(gas)
     soft, hard = data["bands"]["soft"], data["bands"]["hard"]
