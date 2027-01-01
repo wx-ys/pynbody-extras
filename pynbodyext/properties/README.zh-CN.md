@@ -129,7 +129,8 @@ from pynbodyext.extensions.postprocessors.inertia import PrincipalAxes
 | `star_formation` | [properties/star_formation.py](../extensions/properties/star_formation.py) | 恒星形成史、近期形成率、气体与恒星形成面密度 | `StarFormationHistory`、`StarFormationLaw`、`StarFormationRate` |
 | `abundance` | [properties/abundance.py](../extensions/properties/abundance.py) | 元素质量、数目比、相对丰度和径向梯度 | `AbundanceProfile` |
 | `chemistry` | [properties/chemistry.py](../extensions/properties/chemistry.py) | 金属收支、丰度梯度和恒星年龄分布 | `ChemicalEvolution` |
-| `accretion` | [properties/accretion.py](../extensions/properties/accretion.py) | 黑洞吸积、爱丁顿比和反馈功率 | `BlackHoleAccretion`、`black_hole_accretion` |
+| `accretion` | [properties/accretion.py](../extensions/properties/accretion.py) | 黑洞吸积、爱丁顿比和反馈功率 | `BlackHoleAccretion` |
+| `accretion` | [kernels/accretion.py](../kernels/accretion.py) | 由数组计算黑洞光度和反馈状态 | `black_hole_accretion` |
 | `equilibrium` | [properties/equilibrium.py](../extensions/properties/equilibrium.py) | 重子保留率、静水平衡质量与冷却 | `HaloEquilibrium` |
 | `freefall` | [properties/freefall.py](../extensions/properties/freefall.py) | 自由落体和冷却时间 | `FreeFallProfile` |
 | `jeans` | [properties/jeans.py](../extensions/properties/jeans.py) | 评估粒子样本中引力坍缩的分辨率 | `JeansAnalysis` |

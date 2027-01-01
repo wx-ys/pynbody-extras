@@ -125,6 +125,10 @@ assert cycle.duration_bounds_gyr == (2, 4)
 轨迹按快照号升序、查询 ID 原有顺序排列，保留重复查询。用 `present` 标识每帧实际找到的粒子，
 用 `reasons` 和 `refs` 查看每帧的缺测原因和结果回执。
 
+若粒子宿主随时间变化，可使用 `ParticleSample(ids, key_fields=("ParentID",))`。逐帧关联宿主目录时，只读取 `tracks.present` 为真的 `tracks.keys["ParentID"]`。零也可能是有效标识。跨帧仍用相同的粒子或示踪 ID。
+
+通过 `tracks.aperture_membership(radius_kpc)` 核对逐帧孔径、`inside` 和 `boundary` 掩码。首次落入和循环均把球面及无法数值分辨的样本视作球外。移动孔径可以产生几何循环，物质未必回落。解释时请记录定心、周期处理、孔径演化和实际时刻。详见[ADR-101](adr/0101-crossings-and-feedback.zh-CN.md)。
+
 ## 比较并合前后的标量测量
 
 假设 `tree` 是已指定根节点且绑定了目录的 `StoredTree`，在数据库打开时执行下例。

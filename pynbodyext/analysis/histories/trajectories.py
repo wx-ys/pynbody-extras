@@ -1,7 +1,7 @@
 """Particle tracks and observed crossings of a spherical aperture."""
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field as dataclass_field
 from itertools import pairwise
 from typing import Any
 
@@ -10,8 +10,10 @@ from pynbody import units
 from pynbody.array import SimArray
 
 from pynbodyext.calculate.study.table import SavedResultRef, StudyTable
+from pynbodyext.kernels.catalogue import quantity_value
+from pynbodyext.kernels.radial import spherical_membership
 from pynbodyext.util._integers import is_integer
-from pynbodyext.util.arrays import integer_ids, scaled_values
+from pynbodyext.util.arrays import array_unit_source, integer_ids, scaled_values, storage_roundoff
 
 from .timeline import clock_gyr, coverage_breaks, lengths_kpc, timeline_values
 
@@ -96,6 +98,11 @@ class ParticleTrajectories:
     single_scales : tuple of dict
         Per-snapshot multipliers from original float32 units to each stored
         field's unit. Older tracks can omit this precision information.
+    keys : dict
+        Auxiliary integer columns by frame and query, valid only where present.
+    position_error : tuple of float
+        Per-frame relative error from position precision and unit conversion.
+        Older samples without this metadata use the available position dtype.
 
     See Also
     --------
@@ -129,6 +136,56 @@ class ParticleTrajectories:
     reasons: tuple[str | None, ...]
     refs: tuple[SavedResultRef | None, ...]
     single_scales: tuple[dict[str, float], ...] = ()
+
+    keys: dict[str, np.ndarray] = dataclass_field(default_factory=dict)
+    position_error: tuple[float, ...] = ()
+
+    def aperture_membership(
+        self, radius_kpc: float | Mapping[int, float], *, inner_fraction: float | None = None
+    ) -> dict[str, np.ndarray]:
+        """Report sampled sphere membership and the numerical boundary.
+
+        Parameters
+        ----------
+        radius_kpc : float or mapping
+            Positive physical aperture, fixed or by snapshot. Bare values use kpc.
+        inner_fraction : float, optional
+            Also evaluate this fraction of the outer radius, strictly between zero and one.
+
+        Returns
+        -------
+        dict
+            radius_kpc by frame and inside and boundary masks by frame and
+            query. Equality and unresolved points count as outside. Absent
+            samples have both flags false. Requesting an inner aperture adds
+            inner_inside and inner_boundary.
+        """
+        validate_tracks(self)
+        radii = lengths_kpc(self.snapshots, self.reasons, radius_kpc, "radius_kpc")
+        scale = units.kpc.ratio(self.position.units)
+        errors = np.zeros(len(radii))
+        if self.position_error:
+            errors[:] = self.position_error
+        np.maximum(errors, storage_roundoff(self.position), out=errors)
+        conversion = 4 * np.finfo(float).eps
+        if scale != 1:
+            errors += conversion
+        for i, snap in enumerate(self.snapshots):
+            if not np.isfinite(radii[i]):
+                continue
+            value = radius_kpc[snap] if isinstance(radius_kpc, Mapping) else radius_kpc
+            source = array_unit_source(value)
+            errors[i] += storage_roundoff(source)
+            if (
+                isinstance(source, str)
+                or units.is_unit(source)
+                or (units.has_unit(source) and source.units != units.kpc)
+            ):
+                errors[i] += conversion
+        fraction = None if inner_fraction is None else quantity_value(inner_fraction, "1", "inner_fraction")
+        result = spherical_membership(self.position, self.present, radii * scale, errors, fraction)
+        result["radius_kpc"] = SimArray(radii, "kpc")
+        return result
 
     def recycling_events(
         self,
@@ -164,7 +221,9 @@ class ParticleTrajectories:
         Center all measurements on the same physical system before sampling.
 
         Radius can be constant or supplied by snapshot. A position on the
-        boundary is outside. Moving the boundary can itself cause a crossing.
+        boundary or numerically indistinguishable from it is outside.
+        Moving the boundary can itself cause a crossing. Inspect the
+        aperture_membership masks before interpreting a marginal cycle.
         Missing frames and absent particles break continuity. Times and radii
         may be omitted for frames without a sample. By default only
         consecutive snapshot numbers are compared. Set max_snapshot_gap to
@@ -185,12 +244,10 @@ class ParticleTrajectories:
         >>> bounds = (times[3] - times[2], times[4] - times[1])
         >>> assert np.allclose(event.duration_bounds_gyr, bounds)
         """
-        validate_tracks(self)
+        inside = self.aperture_membership(radius_kpc)["inside"]
         snaps = self.snapshots
-        distance, radii = aperture_distances(self, radius_kpc)
         times = None if times_gyr is None else clock_gyr(snaps, self.reasons, times_gyr)
         breaks = coverage_breaks(snaps, self.reasons, max_snapshot_gap)
-        inside = distance < radii[:, None]
         events = []
         for row, particle_id in enumerate(self.ids):
             start = None
@@ -264,6 +321,25 @@ def validate_tracks(t: ParticleTrajectories, *, unique: bool = False, require_ma
         ):
             raise ValueError(f"Expected unmasked real {name} samples with shape {expected}.")
 
+    if not isinstance(t.keys, Mapping) or any(
+        not isinstance(k, str) or not k.strip() or k == t.id_field or k in t.fields for k in t.keys
+    ):
+        raise ValueError("Auxiliary keys must be separate from identity and fields.")
+    for name, key in t.keys.items():
+        check_array(name, key, shape)
+        if key.dtype.kind not in "iu":
+            raise ValueError("Auxiliary keys must be integer arrays.")
+    if t.position_error:
+        if np.ma.is_masked(t.position_error):
+            raise ValueError("Position precision cannot be masked.")
+        precision = np.asarray(t.position_error)
+        if (
+            precision.shape != (shape[0],)
+            or precision.dtype.kind not in "iuf"
+            or not np.isfinite(precision).all()
+            or np.any((precision < 0) | (precision >= 1))
+        ):
+            raise ValueError("Supply one finite relative position precision per frame.")
     if t.single_scales:
         if len(t.single_scales) != shape[0]:
             raise ValueError("Expected one precision mapping per snapshot.")
@@ -275,18 +351,6 @@ def validate_tracks(t: ParticleTrajectories, *, unique: bool = False, require_ma
     if t.velocity is not None:
         check_array("velocity", t.velocity, (*shape, 3))
     return ids
-
-
-def aperture_distances(
-    tracks: ParticleTrajectories, radius_kpc: float | Mapping[int, float]
-) -> tuple[np.ndarray, np.ndarray]:
-    """Compare in native position units to keep a point on a converted boundary outside."""
-    radii = lengths_kpc(tracks.snapshots, tracks.reasons, radius_kpc, "radius_kpc")
-    radii *= units.kpc.ratio(tracks.position.units)
-    distance = np.hypot.reduce(np.asarray(tracks.position, dtype=float), axis=-1)
-    if not np.isfinite(distance[tracks.present]).all():
-        raise ValueError("Observed distances must be finite.")
-    return distance, radii
 
 
 def particle_trajectories(
@@ -347,6 +411,30 @@ def _check_scales(scales: Mapping[str, float], fields: Mapping[str, SimArray]) -
         raise ValueError("Invalid float32 field conversion scales.")
 
 
+def _key_buffers(frames: Mapping[int, dict[str, Any]], shape: tuple[int, int]) -> dict[str, np.ndarray]:
+    """Allocate exact auxiliary columns without NumPy's signed/unsigned float promotion."""
+    first = frames[min(frames)]
+    keys: dict[str, np.ndarray] = {}
+    for name in first.get("keys", {}):
+        if not isinstance(name, str) or not name.strip() or name in first["fields"] or name == first["id_field"]:
+            raise ValueError("Auxiliary keys must be separate from identity and fields.")
+        columns = [integer_ids(f.get("keys", {}).get(name), name) for f in frames.values()]
+        dtype = np.result_type(*(c.dtype for c in columns))
+        if dtype.kind not in "iu" or any(len(c) != shape[1] for c in columns):
+            raise ValueError(f"Use aligned integer columns of compatible signedness for {name}.")
+        keys[name] = np.zeros(shape, dtype=dtype)
+    return keys
+
+
+def _position_error(frame: dict[str, Any], value: SimArray, scale: float) -> float:
+    """Account for old frame dtypes and any extra conversion to the common unit."""
+    error = quantity_value(frame.get("position_error", 0.0), "1", "position_error")
+    if not 0 <= error < 1:
+        raise ValueError("Invalid position_error.")
+    error = max(error, storage_roundoff(value))
+    return error + (4 * np.finfo(float).eps if scale != 1 else 0.0)
+
+
 def assemble_tracks(
     frames: Mapping[int, dict[str, Any]], reasons: Mapping[int, str], refs: Mapping[int, SavedResultRef | None]
 ) -> ParticleTrajectories:
@@ -355,7 +443,8 @@ def assemble_tracks(
     for snap, frame in frames.items():
         if (
             not isinstance(frame, dict)
-            or set(frame) - {"single_scales"} != required
+            or set(frame) - {"single_scales", "keys", "position_error"} != required
+            or not isinstance(frame.get("keys", {}), dict)
             or not isinstance(frame["id_field"], str)
             or not frame["id_field"]
             or not isinstance(frame["fields"], dict)
@@ -371,6 +460,8 @@ def assemble_tracks(
     position = SimArray(np.full((*shape, 3), np.nan), "kpc")
     velocity = None if first["velocity"] is None else SimArray(np.full((*shape, 3), np.nan), "km s^-1")
     fields = {name: SimArray(np.full(shape, np.nan), array.units) for name, array in first["fields"].items()}
+    keys = _key_buffers(frames, shape)
+    errors = [0.0] * len(snapshots)
     scales: list[dict[str, float]] = [{} for _ in snapshots]
     for i, snap in enumerate(snapshots):
         if snap not in frames:
@@ -380,12 +471,15 @@ def assemble_tracks(
             frame["id_field"] != id_field
             or (frame is not first and tuple(map(int, integer_ids(frame["ids"], "ids"))) != ids)
             or frame["fields"].keys() != fields.keys()
+            or frame.get("keys", {}).keys() != keys.keys()
         ):
             raise ValueError(f"Inconsistent ParticleSample IDs or fields at snapshot {snap}.")
         mask = np.asarray(frame["present"])
         if np.ma.is_masked(frame["present"]) or mask.shape != (len(ids),) or mask.dtype.kind != "b":
             raise ValueError(f"Invalid particle presence mask at snapshot {snap}.")
         present[i] = mask
+        for name, output_keys in keys.items():
+            output_keys[i, mask] = frame["keys"][name][mask]
         if (frame["velocity"] is None) != (velocity is None):
             raise ValueError(f"Inconsistent particle velocity sampling at snapshot {snap}.")
         pairs = [(position, frame["position"])]
@@ -401,7 +495,10 @@ def assemble_tracks(
         for output, value in pairs:
             if not isinstance(value, SimArray) or value.shape != output.shape[1:] or value.dtype.kind not in "iuf":
                 raise ValueError(f"Invalid particle measurement at snapshot {snap}.")
-            observed = scaled_values(np.asarray(value)[mask], value.units.ratio(output.units))
+            scale = value.units.ratio(output.units)
+            if output is position:
+                errors[i] = _position_error(frame, value, scale)
+            observed = scaled_values(np.asarray(value)[mask], scale)
             if not np.isfinite(observed).all():
                 raise ValueError(f"Particle measurements must be finite at snapshot {snap}.")
             np.asarray(output)[i, mask] = observed
@@ -416,4 +513,6 @@ def assemble_tracks(
         tuple(reasons.get(s) for s in snapshots),
         tuple(refs.get(s) for s in snapshots),
         tuple(scales),
+        keys,
+        tuple(errors),
     )

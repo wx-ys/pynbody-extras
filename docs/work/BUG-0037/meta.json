@@ -1,0 +1,20 @@
+{
+  "id": "BUG-0037",
+  "type": "bug",
+  "status": "review",
+  "title_en": "Stabilize particle crossings, abundance budgets and black hole feedback decisions",
+  "title_zh": "稳定粒子穿越判定、元素丰度收支与黑洞反馈状态",
+  "owner": "codex",
+  "issue": 0,
+  "created": "2027-01-02",
+  "updated": "2027-01-02",
+  "completed": null,
+  "promoted": null,
+  "resolution": null,
+  "pr": null,
+  "related": ["BUG-0033", "BUG-0036"],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

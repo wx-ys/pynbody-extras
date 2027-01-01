@@ -1,6 +1,61 @@
 """Radial projections and enclosed masses for particle samples."""
 
+from math import hypot
+
 import numpy as np
+
+
+def spherical_membership(
+    position: np.ndarray,
+    present: np.ndarray,
+    radius: np.ndarray,
+    relative_error: np.ndarray,
+    inner_fraction: float | None = None,
+) -> dict[str, np.ndarray]:
+    """Classify sampled positions relative to one outer radius per frame.
+
+    Use common length units. The mask has shape (frames, queries), with
+    positions appending three coordinates. Unavailable rows have no membership.
+    Treat unresolved equality as outside and retain a separate boundary flag.
+    """
+    if any(np.ma.is_masked(x) for x in (position, present, radius, relative_error)):
+        raise ValueError("Use explicit sample presence for missing positions.")
+    if (
+        present.ndim != 2
+        or present.dtype.kind != "b"
+        or position.shape != (*present.shape, 3)
+        or radius.shape != (len(present),)
+        or relative_error.shape != radius.shape
+    ):
+        raise ValueError("Misaligned position, presence, radius or precision arrays.")
+    observed = present.any(axis=1)
+    if np.any(~np.isfinite(radius[observed]) | (radius[observed] <= 0)) or not np.all(
+        np.isfinite(relative_error) & (relative_error >= 0)
+    ):
+        raise ValueError("Require positive observed radii and finite nonnegative precision.")
+    if inner_fraction is not None and not 0 < inner_fraction < 1:
+        raise ValueError("inner_fraction must lie in (0, 1).")
+    xyz = np.asarray(position, dtype=float)
+    distance = np.hypot.reduce(xyz, axis=-1)
+    if not np.isfinite(distance[present]).all():
+        raise ValueError("Observed distances must be finite.")
+    result = {}
+
+    def classify(prefix: str, limits: np.ndarray, error: np.ndarray) -> None:
+        edge = limits[:, None]
+        # Re-evaluate only near the cut with a single stable 3D norm. The
+        # refinement band never widens membership for exact native inputs.
+        near = present & (np.abs(distance - edge) <= 4 * np.finfo(float).eps * edge)
+        if near.any():
+            distance[near] = np.fromiter((hypot(*row) for row in xyz[near]), dtype=float, count=int(near.sum()))
+        boundary = present & (np.abs(distance - edge) <= error[:, None] * edge)
+        result[prefix + "boundary"] = boundary
+        result[prefix + "inside"] = present & ~boundary & (distance < edge)
+
+    classify("", radius, relative_error)
+    if inner_fraction is not None:
+        classify("inner_", radius * inner_fraction, relative_error + np.finfo(float).eps)
+    return result
 
 
 def radial_projection(

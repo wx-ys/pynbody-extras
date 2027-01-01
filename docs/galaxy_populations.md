@@ -98,6 +98,8 @@ np.testing.assert_array_equal(stack.counts, [1, 1, 1])
 
 Omit `bins` for an integrated measurement. The slope is an unweighted linear fit to finite bin centres within `fit_range_kpc` and needs two distinct radii. With `source_fields=("O_II", "O_Ia")`, each field is the mass of oxygen from that source divided by total particle mass. `source_mass` and `source_fraction` report each channel's mass and share of all oxygen. Partial coverage is allowed. The total is checked per particle. Read the outward-positive oxygen flux from `RadialTransport` under `metal_mass_flux`.
 
+Both atomic masses must be present. For `ChemicalEvolution` use disjoint elemental fractions of one parent mass. Each particle must satisfy Fe + O ≤ Z and H + Z ≤ 1 when total metallicity Z is provided. Without Z, check H + Fe + O ≤ 1. Unmeasured elements may fill the remainder. The mass-weighted mean of particle logarithms can differ from the logarithm of the integrated number ratio even with the same solar reference. See [ADR-101](adr/0101-crossings-and-feedback.md).
+
 ## Stacking profiles by mass
 
 Use `stack_profiles(table, "mass.sum", label="profile", mass="M", log_edges=[9, 10, 11])` on a reloaded Study. The dimensions are percentile, mass bin, radial bin and any remaining components. `mass_counts` includes eligible objects with missing profiles. `counts` includes only valid entries at each position. `refs` retains row order. Objects have equal weight. For an iterable of measurements supply linear masses in place of the mass label and `None` for missing profiles.

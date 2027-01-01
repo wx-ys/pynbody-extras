@@ -11,7 +11,7 @@ from pynbodyext.calculate.nodes.sequences import freeze_axis, resolve_sequence
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
 from pynbodyext.extensions.properties._axes import stellar_axis
-from pynbodyext.kernels.abundance import ATOMIC_MASSES
+from pynbodyext.kernels.abundance import ATOMIC_MASSES, check_composition
 from pynbodyext.util._particle_fields import _ratio, check_field_names as _check_names, gas_scalar, profile_radii
 from pynbodyext.util._stellar_inputs import _population
 
@@ -104,7 +104,9 @@ class ChemicalEvolution(PropertyBase[dict[str, Any]]):
     spherical radii. Bare radial_edges are kpc. Both radial_edges and the
     optional age_edges (Gyr) include their final right edge.
 
-    Supply H, Fe, O and optionally a total metallicity as mass fractions.
+    Supply disjoint H, Fe and O mass fractions of the same parent mass.
+    With total metallicity Z require Fe + O <= Z and H + Z <= 1 on each
+    particle. Otherwise require H + Fe + O <= 1. Unmeasured metals are allowed.
     The default solar *mass* ratios use log epsilon(H, Fe, O) = (12, 7.50,
     8.69) and atomic masses (1.008, 55.845, 15.999). Each bracket abundance
     is log10 of a particle mass ratio relative to its solar mass ratio.
@@ -135,7 +137,7 @@ class ChemicalEvolution(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.ChemicalEvolution"
-    signature_version = 3
+    signature_version = 4
 
     radial_edges: Param[Any]
     family: str = Param.static(default="star", kw_only=True)
@@ -166,7 +168,12 @@ class ChemicalEvolution(PropertyBase[dict[str, Any]]):
         if self.metallicity_field is not None:
             _check_names(self.metallicity_field)
         for ratio in (self.solar_fe_h, self.solar_o_fe):
-            if np.ndim(ratio) or np.asarray(ratio).dtype.kind not in "iuf" or not 0 < ratio < np.inf:
+            if (
+                np.ma.is_masked(ratio)
+                or np.ndim(ratio)
+                or np.asarray(ratio).dtype.kind not in "iuf"
+                or not 0 < ratio < np.inf
+            ):
                 raise ValueError("Solar mass ratios must be finite and positive.")
 
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
@@ -196,20 +203,21 @@ class ChemicalEvolution(PropertyBase[dict[str, Any]]):
         else:
             mass = gas_scalar(pop, params.mass_field, "Msol") if len(pop) else np.empty(0)
 
-        def fraction(field: str) -> np.ndarray:
-            values = gas_scalar(pop, field, "1") if len(pop) else np.empty(0)
-            if np.any(values > 1):
-                raise ValueError(f"{field} must be a mass fraction in [0, 1].")
-            return values[inside]
-
-        radius, mass = radius[inside], mass[inside]
-        fractions = {
-            "hydrogen": fraction(params.hydrogen_field),
-            "iron": fraction(params.iron_field),
-            "oxygen": fraction(params.oxygen_field),
-        }
+        names = {"hydrogen": params.hydrogen_field, "iron": params.iron_field, "oxygen": params.oxygen_field}
         if params.metallicity_field is not None:
-            fractions["metal"] = fraction(params.metallicity_field)
+            names["metal"] = params.metallicity_field
+        fractions = {}
+        precision = {}
+        for key, name in names.items():
+            values = gas_scalar(pop, name, "1") if len(pop) else np.empty(0)
+            if np.any(values > 1):
+                raise ValueError(f"{name} must be a mass fraction in [0, 1].")
+            fractions[key] = values
+            dtype = pop[name].dtype if len(pop) else values.dtype
+            precision[key] = float(np.finfo(dtype).eps / 2) if dtype.kind == "f" else 0.0
+        check_composition(fractions, precision)
+        fractions = {key: values[inside] for key, values in fractions.items()}
+        radius, mass = radius[inside], mass[inside]
         logs = {key: np.log10(x, where=x > 0, out=np.full_like(x, np.nan)) for key, x in fractions.items()}
         abundances = {
             "fe_h": logs["iron"] - logs["hydrogen"] - np.log10(params.solar_fe_h),

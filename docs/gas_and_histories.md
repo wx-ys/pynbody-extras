@@ -143,6 +143,10 @@ A branch table with a sample column can be read offline with
 order, then requested ID order, including repeats. Use `present` to mask
 missing particles and `reasons` and `refs` to inspect individual frames.
 
+For a changing parent key, use `ParticleSample(ids, key_fields=("ParentID",))`. Join `tracks.keys["ParentID"]` to the host catalogue at each snapshot only where `tracks.present` is true. Zero is also a valid ID. Keep the same particle or tracer ID across the timeline.
+
+Use `tracks.aperture_membership(radius_kpc)` to inspect the aperture history and the `inside` and `boundary` masks. The same outside-on-equality rule applies to `first_infall` and recycling. Unresolved samples count as outside. Moving apertures can produce a geometric cycle without any material returning. Record the centre, periodic treatment, aperture evolution and actual times when interpreting a cycle. See [ADR-101](adr/0101-crossings-and-feedback.md).
+
 ## Compare scalar measurements around mergers
 
 Given a registered `StoredTree` called `tree` with a root and catalogues,

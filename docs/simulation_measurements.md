@@ -115,6 +115,8 @@ Correlation assumes a complete periodic cube and separations through half the bo
 
 ## Accretion power, absorption lines and column densities
 
+For a two-state feedback calculation, compare `selection_ratio` with `threshold`. `at_transition` marks numerically indistinguishable values, which follow the inclusive high-state rule. Check `high_state` before comparing the power between calibrations. The Bondi selector can differ from `eddington_ratio`, which always uses the measured inflow. See [ADR-101](adr/0101-crossings-and-feedback.md).
+
 ```python
 import numpy as np
 from pynbodyext.properties import (

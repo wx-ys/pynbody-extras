@@ -44,6 +44,20 @@ else:
 __all__ = ["get_array", "has_array", "match_ids"]
 
 
+def storage_roundoff(values: Any) -> float:
+    """Relative half-spacing for data promoted from lower precision than float64.
+
+    Model the extra rounding of a stored floating column. Consumers budget
+    double-precision arithmetic and unit conversion separately.
+    """
+    import numpy as np
+
+    dtype = np.asarray(values).dtype
+    if dtype.kind == "f" and dtype.itemsize < np.dtype(float).itemsize:
+        return float(np.finfo(dtype).eps / 2)
+    return 0.0
+
+
 def array_unit_source(values: Any) -> Any:
     """Find the owner of a column's units before NumPy strips metadata.
 
