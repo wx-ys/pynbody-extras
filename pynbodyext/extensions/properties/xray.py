@@ -19,7 +19,7 @@ from pynbodyext.extensions._shared.species import check_gas_input
 from pynbodyext.extensions.properties._axes import _same_frame
 from pynbodyext.util._integers import is_integer
 from pynbodyext.util._particle_fields import gas_scalar, gas_volume, particle_field
-from pynbodyext.util.arrays import array_unit_source, required_array, scalar_in_units
+from pynbodyext.util.arrays import array_unit_source, quantity_scale, required_array, scalar_in_units
 
 __all__ = ["XRayBands", "apec_band_table", "xray_band_table", "xray_emissivity"]
 
@@ -36,7 +36,7 @@ def _values(field: Any, target: str, name: str) -> np.ndarray:
         raise ValueError(f"{name} must have real numeric entries.")
     values = array.astype(float, copy=False)
     if units.has_unit(field):
-        values = values * field.units.ratio(target)
+        values = values * quantity_scale(field, target)
     if not np.isfinite(values).all() or np.any(values < 0):
         raise ValueError(f"{name} must have finite nonnegative entries.")
     return values
@@ -56,6 +56,10 @@ def _support(field: Any, target: str, grid: np.ndarray | None, **context: float)
     source = array_unit_source(field)
     if not units.has_unit(source) or source.units == units.Unit(target):
         return None
+    # Table axes are physical. Convert back with the calibration of the raw
+    # column, taking only missing cosmological factors from the live frame.
+    if hasattr(source, "conversion_context"):
+        context.update(source.conversion_context())
     return grid[[0, -1]] * units.Unit(target).ratio(source.units, **context)
 
 
@@ -336,7 +340,7 @@ def _column(field: Any, target: str) -> tuple[np.ndarray, float]:
         raise ValueError("Supply real scalar or array values.")
     if np.ma.is_masked(field):
         data = np.ma.asarray(field, dtype=float).filled(np.nan)
-    scale = source.units.ratio(target) if units.has_unit(source) else 1.0
+    scale = quantity_scale(source, target) if units.has_unit(source) else 1.0
     return data, float(scale)
 
 

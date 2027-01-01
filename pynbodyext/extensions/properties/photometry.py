@@ -111,7 +111,7 @@ class StellarPhotometry(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.StellarPhotometry"
-    signature_version = 1
+    signature_version = 2
 
     fields: tuple[str, ...] = Param.static()
     radial_edges: Param[Any]

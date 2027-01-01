@@ -444,6 +444,7 @@ class VelocityStructureFunction(PropertyBase[dict[str, np.ndarray]]):
     """
 
     signature_name = "pynbodyext.properties.VelocityStructureFunction"
+    signature_version = 1
 
     separation_edges: Param[Any] = Param(field_name="pos")
     order: int = Param.static(default=2, kw_only=True)

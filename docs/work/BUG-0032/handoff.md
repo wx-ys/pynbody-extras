@@ -32,3 +32,9 @@
 - Defer spectroscopic phase conversion to the sequence resolver. The 1 kpc and 10 million K boundary particles stay in their upper shells and phases on both sides of the inline limit. A focused rerun of all five failures and neighbouring cases passed 90 tests.
 - Independently compared 7,840 intervals and coordinates against Python integer comparisons. The generated open-work index matched an isolated retention run. The 17 unrelated expired items remain outside this change.
 - Review the field role defaults, version boundary and close-crossing arithmetic in ADR-096. Exact comparison cannot recover precision already lost in caller-supplied coordinates. No external PostgreSQL service was used.
+
+## 2027-01-01 — Review of PR #191
+
+- Reproduced an ordinary PPV call hitting a pre-change cache entry, and a supported temperature at a different epoch failing its table bounds check. Advanced the affected recipe versions. Kept the masked and calibrated payload checks for other inputs.
+- A previous pinned PPV result stays readable and a second current call hits the new entry. Direct, reconstructed and detached X-ray measurements use the source calibration for values and support. One step outside the density table remains outside. The focused physical-input and X-ray suites passed 30 tests.
+- The maintainer accepted this direction and delegated technical review and merge after green checks. See ADR-096 for the decision and its scope. No independent GitHub approval is implied.

@@ -128,7 +128,7 @@ class DirectionalCGM(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.DirectionalCGM"
-    signature_version = 1
+    signature_version = 2
 
     radial_edges: Param[Any]
     directions: Any = Param.static()

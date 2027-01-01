@@ -85,7 +85,7 @@ class CGMProfile(PropertyBase[dict[str, np.ndarray]]):
     """
 
     signature_name = "pynbodyext.properties.CGMProfile"
-    signature_version = 1
+    signature_version = 2
 
     radial_edges: Param[Any]
     temperature_cuts: Param[Any] = Param(default=(), target_units="K", kw_only=True)

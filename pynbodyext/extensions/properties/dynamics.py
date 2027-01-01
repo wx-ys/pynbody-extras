@@ -170,6 +170,7 @@ class ToomreQ(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.ToomreQ"
+    signature_version = 1
 
     bins: Param[BinNDResult]
     family: str = Param.static(default="star", kw_only=True)

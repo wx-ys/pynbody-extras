@@ -70,6 +70,7 @@ class StarFormationRate(PropertyBase[SimArray]):
     """
 
     signature_name = "pynbodyext.properties.StarFormationRate"
+    signature_version = 1
 
     window: Param[Any] = Param(default="100 Myr", target_units="Gyr")
     mass_field: str = Param.static(default="massform", kw_only=True)
@@ -168,7 +169,7 @@ class StarFormationHistory(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.StarFormationHistory"
-    signature_version = 1
+    signature_version = 2
 
     time_edges: Param[Any] = Param(target_units="Gyr")
     windows: Param[Any] = Param(default=("10 Myr", "50 Myr", "100 Myr", "500 Myr"), target_units="Gyr", kw_only=True)

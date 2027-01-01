@@ -117,7 +117,7 @@ class SpectroscopicTemperature(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.SpectroscopicTemperature"
-    signature_version = 1
+    signature_version = 2
 
     bins: Param[BinNDResult | None] = Param(default=None)
     min_temperature: Param[Any] = Param(target_units="K", kw_only=True)

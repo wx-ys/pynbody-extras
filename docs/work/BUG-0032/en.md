@@ -14,4 +14,4 @@ Stage 2 of the architecture review. Use one branch for related corrections and i
 - [x] Field roles. Rotate physical vectors while leaving element fractions and identity columns unchanged. Exercise loaded and deferred access, and check the input after exit.
 - [x] Geometry. Verify grid deposit and sampling on both sides of periodic boundaries, ray corner order and nonzero thin intervals, and physical endpoints of tabulated emission. Compare members, weights, support and outputs with independent controls.
 
-Keep pinned measurements readable. Separate revised calculations from historical cache entries. The evidence covers the tested paths, with further domain-specific review items tracked separately.
+Keep pinned measurements readable. Separate revised calculations from historical cache entries even with unchanged plain parameters. Compare live and detached X-ray samples at a different epoch against physical endpoints, including the adjacent exterior value. The evidence covers the tested paths, with further domain-specific review items tracked separately.

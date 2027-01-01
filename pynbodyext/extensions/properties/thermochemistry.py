@@ -584,7 +584,7 @@ class SpeciesBudget(PropertyBase[dict[str, SimArray]]):
     """
 
     signature_name = "pynbodyext.properties.SpeciesBudget"
-    signature_version = 1
+    signature_version = 2
 
     species: Param[dict[str, np.ndarray]]
     radial_edges: Param[Any] = Param(default=None)

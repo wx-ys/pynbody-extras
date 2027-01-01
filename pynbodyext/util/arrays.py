@@ -73,19 +73,22 @@ def required_array(value: Any, name: str) -> Any:
     return array_unit_source(value)
 
 
-def quantity_values(value: Any, target: Any, **context: float) -> np.ndarray:
-    """Scale a validated quantity from its own epoch into the target frame."""
-    import numpy as np
-
+def quantity_scale(value: Any, target: Any, **context: float) -> float:
+    """Use the source epoch before applying any target frame factors."""
     source = value.conversion_context() if hasattr(value, "conversion_context") else {}
     if any(key in context and context[key] != factor for key, factor in source.items()):
         # A ratio of two comoving labels would cancel a/h before applying
         # their different calibrations. Convert via the source physical unit.
         physical = physical_unit(value.units)
-        scale = value.units.ratio(physical, **(context | source)) * physical.ratio(target, **context)
-    else:
-        scale = value.units.ratio(target, **(context | source))
-    return scaled_values(np.asarray(value), scale)
+        return value.units.ratio(physical, **(context | source)) * physical.ratio(target, **context)
+    return value.units.ratio(target, **(context | source))
+
+
+def quantity_values(value: Any, target: Any, **context: float) -> np.ndarray:
+    """Scale a validated quantity from its own epoch into the target frame."""
+    import numpy as np
+
+    return scaled_values(np.asarray(value), quantity_scale(value, target, **context))
 
 
 def scaled_values(values: np.ndarray, scale: float) -> np.ndarray:

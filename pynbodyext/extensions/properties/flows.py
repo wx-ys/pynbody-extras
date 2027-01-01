@@ -65,7 +65,7 @@ class RadialMassFlux(PropertyBase[SimArray]):
     """
 
     signature_name = "pynbodyext.properties.RadialMassFlux"
-    signature_version = 1
+    signature_version = 2
 
     rmin: Param[ValueLike]
     rmax: Param[ValueLike]
@@ -161,7 +161,7 @@ class RadialTransport(PropertyBase[dict[str, SimArray]]):
     """
 
     signature_name = "pynbodyext.properties.RadialTransport"
-    signature_version = 1
+    signature_version = 2
 
     radial_edges: Param[Any]
     temperature_cuts: Param[Any] = Param(default=(), target_units="K", kw_only=True)
@@ -243,6 +243,7 @@ class PlanarTransport(PropertyBase[dict[str, SimArray]]):
     """
 
     signature_name = "pynbodyext.properties.PlanarTransport"
+    signature_version = 1
 
     height_edges: Param[Any] = Param(field_name="pos")
     temperature_cuts: Param[Any] = Param(default=(), target_units="K", kw_only=True)

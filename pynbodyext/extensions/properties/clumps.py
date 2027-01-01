@@ -161,6 +161,7 @@ class ParticleClumps(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.ParticleClumps"
+    signature_version = 1
 
     linking_length: Param[ValueLike] = Param(field_name="pos")
     density_thresholds: Param[Any] = Param(default=(), target_units=_DENSITY, kw_only=True)

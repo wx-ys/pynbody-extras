@@ -82,6 +82,7 @@ class ProjectedKinematics(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.ProjectedKinematics"
+    signature_version = 1
 
     bins: Param[BinNDResult]
     weight_field: str = Param.static(default="mass", kw_only=True)

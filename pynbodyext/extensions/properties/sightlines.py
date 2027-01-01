@@ -135,7 +135,7 @@ class Sightline(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.Sightline"
-    signature_version = 1
+    signature_version = 2
 
     start: Param[Any] = Param(target_units="kpc")
     end: Param[Any] = Param(target_units="kpc")

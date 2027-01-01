@@ -23,3 +23,9 @@ For emission tables compare converted input endpoints in their source units. The
 ## Existing measurements
 
 Strict replay checks the recorded algorithm version. An older Bin1D or AlignVec recipe must be rebuilt under the current rules before a fresh calculation. For a published study, read the pinned value or its recorded selection frame. Recomputing with new rules creates a separate result. The original recipe digests stay in the upgrade tests.
+
+## Review of the upgrade boundary
+
+The maintainer accepted the direction of PR #191 and delegated the disposition of review comments and the merge after successful checks. The decision covers the calculator identities, named vector replay and native geometry above. This records the maintainer's direction, without claiming a separate GitHub approval.
+
+Advance the method versions of consumers of the revised axes, shell and stellar time parameters even for ordinary numbers. The array encoding alone cannot protect those requests. For X-ray emission, both the forward conversion and the inverse support check use the field's epoch. The live frame supplies missing factors.

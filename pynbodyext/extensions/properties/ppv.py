@@ -86,6 +86,7 @@ class PPVCube(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.PPVCube"
+    signature_version = 1
 
     bins: Param[BinNDResult]
     velocity_edges: Param[Any] = Param(target_units=_SPEED)

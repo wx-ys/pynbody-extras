@@ -259,7 +259,7 @@ class DiscMagneticField(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.DiscMagneticField"
-    signature_version = 1
+    signature_version = 2
     normal: Any = Param.static()
     center: Any = Param.static()
     radial_edges: Param[Any] = Param(default=None, kw_only=True)

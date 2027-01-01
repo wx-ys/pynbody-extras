@@ -81,7 +81,7 @@ class FreeFallProfile(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.FreeFallProfile"
-    signature_version = 1
+    signature_version = 2
 
     radial_edges: Param[Any] = Param(default=None)
     boundary: Literal["strict", "inclusive"] = Param.static(default="strict", kw_only=True)

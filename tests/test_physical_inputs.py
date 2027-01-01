@@ -59,6 +59,17 @@ def test_velocity_and_radius_preserve_units_through_resolution(kind):
         assert CalculatorBase.from_key(selected.signature_key)(sim) == 1
 
 
+def test_plain_parameters_cannot_reuse_the_previous_ppv_measurement(monkeypatch):
+    sim, store = particles(), InMemoryResultStore()
+    with monkeypatch.context() as previous:
+        previous.setattr(p.PPVCube, "signature_version", 0)
+        old = cube().run(sim, store=store)
+    new = cube().run(sim, store=store)
+    assert not new.from_store and old.store_ref != new.store_ref
+    assert cube().run(sim, store=store).from_store
+    assert store.fetch(old.store_ref).value["systemic_velocity"] == 0
+
+
 def test_duration_and_observation_time_replay_in_gyr():
     stars = pynbody.new(star=2)
     stars["massform"] = SimArray([1e8, 2e8], "Msol")

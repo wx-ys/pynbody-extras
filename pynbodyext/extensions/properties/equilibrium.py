@@ -91,7 +91,7 @@ class HaloEquilibrium(PropertyBase[dict[str, np.ndarray]]):
     """
 
     signature_name = "pynbodyext.properties.HaloEquilibrium"
-    signature_version = 1
+    signature_version = 2
 
     radial_edges: Param[Any]
     cosmic_baryon_fraction: float = Param.static(kw_only=True)
