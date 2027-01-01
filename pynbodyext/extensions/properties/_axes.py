@@ -1,10 +1,27 @@
-"""Validate stellar bins and the particle frame of an upstream bin plan."""
+"""Build physical intervals and reduce their particle memberships."""
 
+from math import fsum
 from typing import Any
+
+import numpy as np
 
 from pynbodyext.calculate.bins.axes import BinAxis
 from pynbodyext.calculate.nodes.base import CalculatorBase
 from pynbodyext.util.arrays import increasing_edges
+
+
+def group_totals(group: np.ndarray, values: np.ndarray, size: int) -> np.ndarray:
+    """Sum each occupied group before rounding or converting its net amount."""
+    order = np.argsort(group, kind="stable")
+    offsets = np.searchsorted(group[order], np.arange(size + 1))
+    result = np.zeros(size)
+    ordered = values[order]
+    counts = np.diff(offsets)
+    single = np.flatnonzero(counts == 1)
+    result[single] = ordered[offsets[single]]
+    for key in np.flatnonzero(counts > 1):
+        result[key] = fsum(ordered[offsets[key] : offsets[key + 1]])
+    return result
 
 
 def stellar_axis(name: str, values: Any) -> BinAxis:

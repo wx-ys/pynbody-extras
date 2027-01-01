@@ -18,10 +18,35 @@ class _Crossings(NamedTuple):
     rows: np.ndarray
     coordinates: np.ndarray
     normal_speed: np.ndarray
+    uncertain: np.ndarray
     mass: np.ndarray
     velocity: np.ndarray
     rate_units: units.UnitBase
     velocity_units: units.UnitBase
+
+
+def _radial_projection(
+    pos: np.ndarray, vel: np.ndarray, radius: np.ndarray, hubble: float
+) -> tuple[np.ndarray, np.ndarray]:
+    """Resolve the sign relative to the rounding scale of the actual projection."""
+    # Per-term input rounding and a three-term dot product in double precision.
+    # An absolute speed floor would also erase a small, well-resolved radial flow.
+    u = np.finfo(float).eps / 2
+    gamma = 3 * u / (1 - 3 * u)
+    input_error = sum(np.finfo(x.dtype).eps / 2 for x in (pos, vel) if x.dtype.kind == "f")
+    dot = np.einsum("ij,ij->i", pos, vel, dtype=float)
+    magnitude = np.einsum(
+        "ij,ij->i", np.abs(pos.astype(float, copy=False)), np.abs(vel.astype(float, copy=False)), dtype=float
+    )
+    speed = dot / radius
+    bound = (input_error + gamma) * (magnitude / radius)
+    if hubble:
+        expansion = hubble * radius
+        speed += expansion
+        bound += (input_error + gamma) * np.abs(expansion)
+    uncertain = (bound > 0) & (np.abs(speed) <= bound)
+    speed[uncertain] = 0.0
+    return speed, uncertain
 
 
 def _crossings(
@@ -53,10 +78,9 @@ def _crossings(
     rows = np.flatnonzero((coordinate > 0) & (coordinate >= rmin) & (coordinate < rmax))
     if planar:
         vr = np.sign(xyz[rows, 2]) * velocity[rows, 2].astype(float)
+        uncertain = np.zeros(len(rows), dtype=bool)
     else:
-        vr = np.einsum("ij,ij->i", xyz, velocity, dtype=float)[rows] / norm[rows]
-        if hubble:
-            vr += hubble * norm[rows]
+        vr, uncertain = _radial_projection(xyz[rows], velocity[rows], norm[rows], hubble)
     if params.direction == "inflow":
         keep = vr <= -vmin
     elif params.direction == "outflow":
@@ -65,5 +89,12 @@ def _crossings(
         keep = np.abs(vr) >= vmin
     rows = rows[keep]
     return _Crossings(
-        rows, coordinate[rows], vr[keep], weights[rows], velocity, mass.units * vel.units / pos.units, vel.units
+        rows,
+        coordinate[rows],
+        vr[keep],
+        uncertain[keep],
+        weights[rows],
+        velocity,
+        mass.units * vel.units / pos.units,
+        vel.units,
     )

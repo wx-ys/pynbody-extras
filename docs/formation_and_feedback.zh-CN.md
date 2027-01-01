@@ -61,7 +61,8 @@ np.testing.assert_allclose(results["loading"]["outflow_metallicity"], [[0.014]])
 - `StarFormationRate` 与 `StarFormationHistory` 默认使用 `massform`。
   若快照的初始质量字段叫 `InitialMass`，需指定 `mass_field="InitialMass"`。
   要用当前存活质量加权时，显式选择 `"mass"`。负形成时间不参与计算。
-  若缺少默认的 `tform`，则用 Pynbody 宇宙学函数换算正的 `aform`。
+  若缺少默认的 `tform`，按快照宇宙学对每个不同的正 `aform` 调用 pynbody 标量年龄计算。
+  不同历元很多时会比插值耗时。直接提供物理形成时间可免去这一开销。
 - 时间数值以 Gyr 为单位。观测时间由 `now` 或快照时间给出。时间箱包含最后一个右端点。
   `t10`、`t50` 和 `t90` 是时间箱范围内的累积形成质量首次达到相应比例的实际形成时刻。
   比较时沿用原始质量单位，汇总后再换算为太阳质量。同龄星的排列顺序不影响临界点判定。
@@ -77,6 +78,10 @@ np.testing.assert_allclose(results["loading"]["outflow_metallicity"], [[0.014]])
   通量数组按高度区间和温度相排列。后缀 `_by_side` 表示最后一维依次为下侧、上侧。
   质量负载的输入可以是平面或球壳输运，必须指定 `direction="outflow"`。
   零分母对应的比值未定义。计算不推断盘风的传播时延。
+- 有向净流请读取直接合计。上下两侧或流入流出先各自舍入再相加，可能丢失微小余量。
+  示踪质量可单独输运。若同时输出金属输运，母体质量必须逐粒子与总质量一致。
+- `MassLoading` 相除前把各个质量率统一至 Msol/yr，结果中的外流数组与上游相互独立。
+  受影响的配方版本见 [ADR-100](adr/0100-formation-and-wind-budgets.zh-CN.md)。
 
 ## 投影中的不同成分各占多少？
 

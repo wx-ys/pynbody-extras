@@ -135,7 +135,7 @@ class ChemicalEvolution(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.ChemicalEvolution"
-    signature_version = 2
+    signature_version = 3
 
     radial_edges: Param[Any]
     family: str = Param.static(default="star", kw_only=True)

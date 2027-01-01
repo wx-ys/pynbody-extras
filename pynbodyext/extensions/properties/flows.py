@@ -1,5 +1,6 @@
 """Instantaneous flow measurements in the current particle frame."""
 
+from math import fsum
 from typing import Any, Literal
 
 import numpy as np
@@ -12,6 +13,7 @@ from pynbodyext.calculate.nodes.sequences import freeze_axis
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
 from pynbodyext.extensions._shared.species import check_gas_input
+from pynbodyext.extensions.properties._axes import group_totals
 from pynbodyext.extensions.properties._flows import _check_direction, _crossings
 from pynbodyext.extensions.properties._gas import resolve_shell_params, shell_axis
 from pynbodyext.filters.filt import ValueLike
@@ -65,7 +67,7 @@ class RadialMassFlux(PropertyBase[SimArray]):
     """
 
     signature_name = "pynbodyext.properties.RadialMassFlux"
-    signature_version = 2
+    signature_version = 3
 
     rmin: Param[ValueLike]
     rmax: Param[ValueLike]
@@ -87,7 +89,7 @@ class RadialMassFlux(PropertyBase[SimArray]):
         if not 0 <= rmin < rmax < np.inf:
             raise ValueError("Shell bounds must be finite and satisfy 0 <= rmin < rmax.")
         flow = _crossings(sim, params, rmin, rmax)
-        rate = np.sum(flow.mass * flow.normal_speed) / (rmax - rmin)
+        rate = fsum(flow.mass * flow.normal_speed) / (rmax - rmin)
         return SimArray(rate, flow.rate_units, sim=sim.ancestor).in_units("Msol yr^-1")
 
 
@@ -128,7 +130,8 @@ class RadialTransport(PropertyBase[dict[str, SimArray]]):
     vmin : float, unit-like or calculator, default 0
         Minimum absolute radial speed, inclusive. Numbers use velocity units.
     mass_field : str or GasSpeciesField, default "mass"
-        Nonnegative particle masses.
+        Nonnegative particle masses. Metal measurements require the same
+        total gas mass as the snapshot on each particle.
 
     Returns
     -------
@@ -161,7 +164,7 @@ class RadialTransport(PropertyBase[dict[str, SimArray]]):
     """
 
     signature_name = "pynbodyext.properties.RadialTransport"
-    signature_version = 3
+    signature_version = 4
 
     radial_edges: Param[Any]
     temperature_cuts: Param[Any] = Param(default=(), target_units="K", kw_only=True)
@@ -207,7 +210,8 @@ class PlanarTransport(PropertyBase[dict[str, SimArray]]):
     vmin : speed or calculator, keyword-only, default 0.0
         Inclusive absolute normal speed cut in velocity units.
     mass_field : str or GasSpeciesField, keyword-only, default mass
-        Particle mass field in physical mass units.
+        Particle mass field in physical mass units. Metal measurements
+        require the same total gas mass as the snapshot on each particle.
 
     Returns
     -------
@@ -243,7 +247,7 @@ class PlanarTransport(PropertyBase[dict[str, SimArray]]):
     """
 
     signature_name = "pynbodyext.properties.PlanarTransport"
-    signature_version = 2
+    signature_version = 3
 
     height_edges: Param[Any] = Param(field_name="pos")
     temperature_cuts: Param[Any] = Param(default=(), target_units="K", kw_only=True)
@@ -276,6 +280,12 @@ def _transport(sim: SimSnap, params: Any, *, planar: bool) -> dict[str, SimArray
     temperature = (
         gas_scalar(sim, params.temperature_field, "K", role="temperature_field", readonly=True) if cuts.size else None
     )
+    if params.metal_fraction_field is not None or params.metal_mass_field is not None:
+        if not isinstance(params.mass_field, str) or params.mass_field != "mass":
+            parent = gas_scalar(sim, "mass", "Msol")
+            selected = gas_scalar(sim, params.mass_field, "Msol", role="mass_field")
+            if not np.allclose(selected, parent, rtol=4 * np.finfo(float).eps, atol=0.0):
+                raise ValueError("Metal transport requires total gas mass. Measure a tracer independently.")
     flow = _crossings(sim, params, edges[0], edges[-1], planar=planar)
     shells, _ = axis.assign(flow.coordinates)
     phases = cuts.size + 1
@@ -284,22 +294,21 @@ def _transport(sim: SimSnap, params: Any, *, planar: bool) -> dict[str, SimArray
         group += np.searchsorted(cuts, temperature[flow.rows], side="right")
 
     shape = (axis.nbins, phases)
-    if planar:
-        # Last index enumerates lower (-z) and upper (+z) faces.
-        group = 2 * group + (np.asarray(sim["z"])[flow.rows] > 0)
-    sides = 2 if planar else 1
+    size = axis.nbins * phases
+    # Sum both sides directly too. Their individual rounded rates may cancel.
+    side = 2 * group + (np.asarray(sim["z"])[flow.rows] > 0) if planar else None
     data = {
         spatial_key: SimArray(edges, sim["pos"].units, sim=sim.ancestor).in_units("kpc"),
         "temperature_cuts": SimArray(cuts.copy(), "K"),
     }
 
     def rate(name: str, transported: np.ndarray, source: units.UnitBase, target: str) -> None:
-        totals = np.bincount(group, weights=transported * flow.normal_speed, minlength=axis.nbins * phases * sides)
-        rates = totals.reshape(*shape, sides) / axis.widths[:, None, None]
-        converted = SimArray(rates, source, sim=sim.ancestor).in_units(target)
-        if planar:
-            data[name + "_by_side"] = converted
-        data[name] = converted.sum(axis=2)
+        signed = transported * flow.normal_speed
+        rates = group_totals(group, signed, size).reshape(shape) / axis.widths[:, None]
+        data[name] = SimArray(rates, source, sim=sim.ancestor).in_units(target)
+        if side is not None:
+            by_side = group_totals(side, signed, size * 2).reshape(*shape, 2) / axis.widths[:, None, None]
+            data[name + "_by_side"] = SimArray(by_side, source, sim=sim.ancestor).in_units(target)
 
     speed2 = np.einsum("ij,ij->i", flow.velocity, flow.velocity, dtype=float)[flow.rows]
     rate("mass_flux", flow.mass, flow.rate_units, "Msol yr^-1")

@@ -1,0 +1,20 @@
+{
+  "id": "BUG-0036",
+  "type": "bug",
+  "status": "review",
+  "title_en": "Keep stellar formation windows and wind budgets independent of batching and row order",
+  "title_zh": "保证成星时间窗与星系风收支不随批量大小和行序变化",
+  "owner": "codex",
+  "issue": 0,
+  "created": "2027-01-02",
+  "updated": "2027-01-02",
+  "completed": null,
+  "promoted": null,
+  "resolution": null,
+  "pr": null,
+  "related": ["BUG-0034", "BUG-0035"],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}
