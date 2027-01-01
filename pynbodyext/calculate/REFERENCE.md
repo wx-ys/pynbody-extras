@@ -74,14 +74,22 @@ Use these terms exactly. Don't drift to synonyms.
   on failure or success without persistence. Optional `store_name` labels the
   owning backend; filtering and exports retain it without automatically locating
   or querying a backend. JSON schema `pynbodyext.sample.table/v2` preserves and
-  validates pinned refs against typed row identity and column signature; v1
-  remains readable with empty refs. DataFrame metadata keys identities and refs
+  validates pinned refs against typed row identity and column signature. Loading
+  requires the current schema. DataFrame metadata keys identities and refs
   by `sim_identity_key`, with ordered `identity_keys` alongside possibly duplicate
   display names. Name-only lookup requires one matching row. Supplied names and
   objects must have equal counts before computation. Numeric columns retain
   complex values and use NaN for missing cells. Loading restores values and references.
-  Call `store.fetch(row.refs[label])` to read a historical version. Successful `None`
-  still shares the existing missing-cell sentinel. See ADR-011.
+  Call `store.fetch(row.refs[label])` to read a historical version. See ADR-011.
+
+  `missing()` and `fill_from_store()` cover labels absent from `row.values` and
+  null cells with a matching `row.errors` entry. `row.get(label, default)` returns
+  the default for these cells. A successful `None` is a measured value, even
+  without a store. Preserve any existing null without a recorded failure,
+  including historical entries whose origin is unknown. A failed run clears
+  the previous value and receipt and records the diagnostic before applying
+  `errors="raise"` or `errors="record"`. This includes errors collected by a
+  calculator. Use `add(obj, reuse=False)` to recompute a row explicitly.
 - **Repr style** — how a calculator object renders in a notebook, set by
   `display.set_repr_style` (session-wide) or `display.repr_style` (a `with`
   block): `rich` (cards, `<details>`, badges, inlined CSS) or `simple`

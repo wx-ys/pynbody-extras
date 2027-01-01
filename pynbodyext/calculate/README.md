@@ -149,6 +149,10 @@ Use a [Database study](../../docs/database.md) to pin versions and inspect each
 cell's status. Its `table.column("M", units="Msol")` preserves the mask even
 when the calculation succeeded. A measured NaN remains unmasked.
 
+Use `sample.missing()` to find unmeasured or failed cells. A successful `None`
+stays in the table with its original receipt when `sample.fill_from_store()`
+looks for missing values. Use `sample.add(sim, reuse=False)` to recompute the row.
+
 Convert quantities that depend on `a` or `h` while each snapshot is attached.
 A detached table stores units but may lack the corresponding conversion context.
 For offline comparisons, save a measurement already converted to physical units.

@@ -28,6 +28,47 @@ def counts(db):
                      for model in (SelectionOrigin, SelectionUse, OutputObservation, ResultSummary))
 
 
+@pytest.mark.parametrize("fault", ["conflicting_recipe", "failed_root"])
+def test_invalid_manual_save_precedes_registration_and_member_staging(tmp_path, fault):
+    from pynbodyext.calculate.result.enums import NodeStatus
+
+    sim = write_snapshot(tmp_path / "particles")
+    with pe.Database(tmp_path / "db") as db:
+        first = pipeline().run(sim).save(db, name="mass")
+        snap = db.snapshots["particles"]
+        assert counts(db) == (1, 2, 2, 1)
+        sim["mass"] *= 2
+        candidate = pipeline().run(sim)
+        assert candidate.value["one"] == pytest.approx(20)
+        if fault == "conflicting_recipe":
+            other = Pipeline({"one": ParamSum("x"), "two": ParamSum("x")}).filter(FamilyFilter("dm"))
+            candidate._save_signature = other.to_signature().to_json()
+        else:
+            candidate.root.status = NodeStatus.ERROR
+            assert not candidate.errors
+
+        # A rejection at the payload store alone would leave staged metadata behind.
+        writes = []
+
+        def capture_writes(conn, cursor, statement, parameters, context, executemany):
+            if context.isinsert or context.isupdate or context.isdelete:
+                writes.append(statement)
+
+        event.listen(db._engine, "before_cursor_execute", capture_writes)
+        try:
+            with pytest.raises(ValueError):
+                candidate.save(db, name="rejected")
+        finally:
+            event.remove(db._engine, "before_cursor_execute", capture_writes)
+        assert writes == []
+        assert candidate.store_ref is None
+        assert db.versions(first) == [first]
+        assert snap.results["mass"].store_ref == first
+        assert db.fetch(first).value["one"] == pytest.approx(10)
+        assert counts(db) == (1, 2, 2, 1)
+        assert {hit.ref.record_ref for hit in snap.members["dm"].used_by} == {first}
+
+
 def test_no_receipt_cannot_be_repaired_from_current_cache(tmp_path, monkeypatch):
     sim = write_snapshot(tmp_path / "particles")
     with pe.Database(tmp_path / "db") as db:

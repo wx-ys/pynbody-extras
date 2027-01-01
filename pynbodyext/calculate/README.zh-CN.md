@@ -136,6 +136,10 @@ rows = sample.to_records(units={"M": "Msol"})
 [数据库研究](../../docs/database.zh-CN.md)。即使计算成功，研究表的
 `table.column("M", units="Msol")` 也会保留测量掩膜。实际测得的 NaN 仍不带掩膜。
 
+用 `sample.missing()` 查找尚未测量或测量失败的单元格。`sample.fill_from_store()`
+补缺时会保留成功返回的 `None` 及其原始回执。要重新计算整行，调用
+`sample.add(sim, reuse=False)`。
+
 含 `a` 或 `h` 的量请在各自快照仍可用时换算。离线表格保留单位，但可能缺少逐行换算所需的
 宇宙学参数。要离线比较，请先把测量值换算到物理单位再保存。
 

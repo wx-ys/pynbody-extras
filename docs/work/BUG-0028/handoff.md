@@ -1,0 +1,24 @@
+## 2027-01-01 — Codex
+
+- State: draft
+- Done: created the work item
+- Next: fill in the acceptance criteria
+- Commands:
+- Failing test: none
+- Blockers: none
+- Files:
+- Env:
+
+## 2027-01-01 — Stage 0 and 1A
+
+- State: review
+- Done: Added regression controls for R06, R07 and W05 on top of e0a29a25. The result record and database check publication before codec or registration side effects. Sample recovery protects measured nulls, including after a refresh and JSON round trip. Full recording retains named nulls. Earlier versions remain readable.
+- Failing tests: Before changes, 19 write cases, two database cases and eight sample cases failed. Review then reproduced a substituted provenance object for a different root and for a different input, plus a dropped named null on both backends. The earlier bin history test published a current run as a historic recipe. It now seeds an actual old-format record directly and asserts that new conflicting writes fail.
+- Verification: 827 tests passed across persistence, execution, sample, database, study and layer contracts. The worktree interpreter loaded optional pandas from an existing environment for this run. Checked the location of the package under test. Nine disclosure tests passed after refreshing the catalogue. Both mypy commands, Ruff lint, metadata synchronization, locked dependency resolution and the disclosure check passed.
+- Integration: The first fast and full attempts reported a stale packaged catalogue and a sandboxed Git clone failure. The offline full run also lacked source build dependencies. Regenerated the catalogue and verified the clone test separately. The final full run on the locked worktree passed 10,564 tests with four warnings and 11 optional pandas skips. All 101 tests in the six pandas-dependent modules passed on a separate run with pandas 3.1.2, covering every skip. Counts overlap.
+- Commands: `uv run --no-sync python -m pytest -q -p no:cacheprovider --disable-warnings --tb=short -rfEs`, `uv run --no-sync python scripts/refresh_disclosure.py --check`, `uv run --no-sync python scripts/check_docs.py` and the remaining Makefile check equivalents.
+- Docs: Refreshed the active index. Ran the docs-index equivalent and retention checks in a disposable local clone. Its open queue matched the working tree. The 17 unrelated expired records were retired only in that clone.
+- Files: [store](../../../pynbodyext/calculate/store/base.py), [database](../../../pynbodyext/database/database.py), [sample](../../../pynbodyext/calculate/sample.py), tests, paired guides and generated catalogue.
+- Env: Windows, managed Python 3.11, locked workspace, local fixtures, in-memory and SQLite stores. No external database or private simulation was used.
+- Next: Review the write contract, in particular the explicit session-to-stable alias and failure handling. Keep execution cleanup (1B), interrupted publications (1C) and collisions between distinct inputs or calibrations (1D) separate.
+- Blockers: No human code review or integration recorded. This change does not repair historical payloads or independently attest a caller's alias.

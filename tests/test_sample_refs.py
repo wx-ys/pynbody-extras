@@ -108,7 +108,8 @@ def test_failed_recompute_clears_old_receipt_even_when_raising(errors):
             table.add(snapshot(-1), reuse=False, errors=errors)
     else:
         table.add(snapshot(-1), reuse=False, errors=errors)
-        assert row["mass"] is None and "mass" in row.errors
+    assert row["mass"] is None and "negative mass" in row.errors["mass"]
+    assert table.missing() == [(row.name, "mass")]
     assert row.refs == {}
 
 
