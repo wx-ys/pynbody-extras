@@ -11,11 +11,13 @@ import hashlib
 import io
 import json
 import struct
+import warnings
 from collections.abc import Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import MISSING, dataclass, fields
 from enum import Enum
+from functools import lru_cache
 from threading import RLock
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
@@ -29,7 +31,7 @@ from pynbody.family import Family
 from pynbodyext.calculate.interfaces import encode_calculator_payload, is_calculator_node
 from pynbodyext.calculate.params.fields import captured_init_value, collect_param_specs
 from pynbodyext.util._type import class_path
-from pynbodyext.util.arrays import dtype_has_metadata, unit_label_for_storage
+from pynbodyext.util.arrays import dtype_has_metadata, finite_number, split_cosmological_unit, unit_label_for_storage
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -69,9 +71,7 @@ class _Encoded:
     unstable: tuple[str, ...] = ()
 
 
-_encodings: ContextVar[dict[tuple[int, int], tuple[Any, str, _Encoded]] | None] = ContextVar(
-    "_encodings", default=None
-)
+_encodings: ContextVar[dict[tuple[int, int], tuple[Any, str, _Encoded]] | None] = ContextVar("_encodings", default=None)
 
 
 @contextmanager
@@ -97,6 +97,78 @@ def _merge_encoded(value: Any, children: list[_Encoded]) -> _Encoded:
         paths.extend(child.paths)
         unstable.extend(child.unstable)
     return _Encoded(value=value, constructible=constructible, paths=tuple(paths), unstable=tuple(unstable))
+
+
+class _CalibratedArray(SimArray):
+    """A detached SimArray with the original unit conversion factors, including on views."""
+
+    def __array_finalize__(self, obj: Any) -> None:
+        super().__array_finalize__(obj)
+        self._calibration = getattr(obj, "_calibration", {})
+
+    def conversion_context(self) -> dict[str, float]:
+        # Pynbody updates the returned dictionary with per-call overrides.
+        return self._calibration.copy() if self.sim is None else super().conversion_context()
+
+
+@lru_cache(maxsize=128)
+def _conversion_factors(label: str) -> tuple[str, ...]:
+    """Reuse the exact dimensional projection for repeated units, never the live calibration."""
+    _, a, h = split_cosmological_unit(units.Unit(label))
+    return tuple(name for name, power in (("a", a), ("h", h)) if power)
+
+
+def _calibration(factors: tuple[str, ...], context: dict[str, Any]) -> dict[str, float]:
+    """Retain only factors occurring in the reduced unit, including fractional powers."""
+    result = {}
+    for name in factors:
+        if name in context:
+            number = finite_number(context[name], f"conversion factor {name}")
+            if number <= 0:
+                raise ValueError(f"conversion factor {name} must be positive")
+            result[name] = number
+    return result
+
+
+def _array_units(value: np.ndarray) -> dict[str, Any]:
+    """Share lossless unit metadata between parameter signatures and result values."""
+    label = unit_label_for_storage(getattr(value, "units", None))
+    if label is None:
+        return {}
+    metadata: dict[str, Any] = {"units": label}
+    if factors := _conversion_factors(label):
+        # Explicitly empty is different from legacy payloads which dropped these factors.
+        context = value.conversion_context() if isinstance(value, SimArray) else {}
+        metadata["conversion_context"] = _calibration(factors, context)
+    return metadata
+
+
+def _restore_sim_array(array: np.ndarray, payload: dict[str, Any]) -> SimArray:
+    """Keep raw values and units. Never supply missing factors from another snapshot."""
+    label = payload.get("units")
+    # Historical signatures use pynbody's display token for an unlabelled
+    # SimArray. It is not a parseable unit and differs from dimensionless 1.
+    if label == str(units.NoUnit()):
+        label = None
+    factors = _conversion_factors(label) if label else ()
+    if "conversion_context" not in payload:
+        if factors:
+            message = "Legacy cosmological array lacks a recorded conversion context."
+            if payload.get("simarray"):
+                raise ValueError(message + " Rebuild the parameter with its original calibration.")
+            warnings.warn(message + " Supply the original factors for conversion.", RuntimeWarning, stacklevel=3)
+        return SimArray(array, units=label)
+    context = payload["conversion_context"]
+    if not isinstance(context, dict) or not factors:
+        raise ValueError("invalid array conversion context")
+    if not context:
+        return SimArray(array, units=label)
+    calibration = _calibration(factors, context)
+    if calibration.keys() != context.keys():
+        raise ValueError("array conversion context does not match its units")
+    restored = _CalibratedArray(array, units=label)
+    restored._calibration = calibration
+    return restored
 
 
 def _scalar_from_array(array: np.ndarray) -> Any:
@@ -227,7 +299,7 @@ def _object_array_element(value: Any, path: str, ancestors: frozenset[int]) -> A
         ]
     if isinstance(value, np.generic):
         return [class_path(value), str(value.dtype), value.tobytes().hex()]
-    if type(value) in (np.ndarray, SimArray):
+    if type(value) in (np.ndarray, SimArray, _CalibratedArray):
         return _Encoder.array_payload(value, path, 0, ancestors=ancestors).value
     raise ValueError(f"cannot identify object array element of type {class_path(value)} at {path}")
 
@@ -272,20 +344,20 @@ class _Encoder:
         array = np.asarray(value)
         base: dict[str, Any] = {
             "type": "array",
-            "class": class_path(value),
+            "class": class_path(SimArray if type(value) is _CalibratedArray else value),
             "dtype": str(array.dtype),
             "shape": list(array.shape),
             "nbytes": int(array.nbytes),
             "simarray": isinstance(value, SimArray),
         }
         if isinstance(value, SimArray):
-            base["units"] = unit_label_for_storage(value.units) or str(value.units)
+            base.update(_array_units(value) or {"units": str(value.units)})
         buf = io.BytesIO()
         try:
             if dtype_has_metadata(array.dtype):
                 raise ValueError("array dtype metadata cannot be saved losslessly")
             if array.dtype.hasobject:
-                if type(value) not in (np.ndarray, SimArray):
+                if type(value) not in (np.ndarray, SimArray, _CalibratedArray):
                     raise ValueError("object array subclass or dtype metadata")
                 digest = hashlib.sha256()
                 ancestors = ancestors | {id(value)}

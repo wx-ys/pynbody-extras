@@ -10,8 +10,8 @@ and supply their shared coordinates and fields through the BinValue hook.
 Every encoded value is tagged with a ``"__kind"`` discriminator. Numeric arrays
 use raw C-contiguous bytes, dtype and shape; object arrays use shaped, flat
 elements, and structured arrays use NPY with pickle disabled and a maximum
-header size of 1 MiB. Sim arrays also
-carry their units string. Structured object fields, dtype metadata and layouts
+header size of 1 MiB. Sim arrays carry their unit label and any scale factor
+or Hubble parameter needed to interpret it. Structured object fields, dtype metadata and layouts
 that NPY cannot represent losslessly are rejected during encoding. Other values
 that are not natively representable fall back to a pickled opaque blob, keeping
 common cases portable and diff-friendly. ExternalFileRef has an explicit
@@ -36,7 +36,13 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from pynbodyext.calculate.interfaces import make_node
-from pynbodyext.calculate.result._encoding import _extended_scalar, _restore_extended_scalar, _scalar_from_array
+from pynbodyext.calculate.result._encoding import (
+    _array_units,
+    _extended_scalar,
+    _restore_extended_scalar,
+    _restore_sim_array,
+    _scalar_from_array,
+)
 from pynbodyext.util.arrays import dtype_has_metadata, unit_label_for_storage
 
 from .external import ExternalFileRef
@@ -191,7 +197,7 @@ class ValueCodec:
     >>> from pynbody.array import SimArray
     >>> from pynbodyext.calculate import ValueCodec
     >>> codec = ValueCodec(portable_only=True)
-    >>> decoded = codec.decode(codec.encode(SimArray([1., 2.], "kpc")))
+    >>> decoded = codec.decode(codec.encode(SimArray([1.0, 2.0], "kpc")))
     >>> assert np.allclose(decoded.in_units("pc"), [1000, 2000])
     """
 
@@ -362,8 +368,8 @@ class ValueCodec:
         return self._encode_opaque(value)
 
     def _encode_array(self, value: np.ndarray) -> dict[str, Any]:
-        units = unit_label_for_storage(getattr(value, "units", None))
-        kind = "sim_array" if units is not None else "array"
+        metadata = _array_units(value)
+        kind = "sim_array" if metadata else "array"
 
         if value.dtype.fields is not None:
             if value.dtype.hasobject:
@@ -375,32 +381,30 @@ class ValueCodec:
                 _check_structured_header(buffer)
             except (TypeError, ValueError) as exc:
                 raise TypeError(f"structured array cannot be represented losslessly: {exc}") from exc
-            payload: dict[str, Any] = {"__kind": "structured_array_v1", "data_b64": _b64(buffer.getvalue())}
-            if units is not None:
-                payload["units"] = units
-            return payload
+            return {"__kind": "structured_array_v1", "data_b64": _b64(buffer.getvalue()), **metadata}
 
         if dtype_has_metadata(value.dtype):
             raise TypeError("array dtype metadata is unsupported")
         if value.dtype.kind == "O":
-            payload = {
+            return {
                 "__kind": "array_objects_v2",
                 "shape": list(value.shape),
                 "items": [self._encode(item) for item in value.flat],
+                **metadata,
             }
-            if units is not None:
-                payload["units"] = units
-            return payload
 
         raw = np.ascontiguousarray(value).tobytes()
         if self._compress_arrays and len(raw) >= 1024:
             compressed = zlib.compress(raw, level=1)
             if len(compressed) <= len(raw) * 7 // 8:
                 raw, kind = compressed, "array_zlib_v1"
-        payload = {"__kind": kind, "dtype": str(value.dtype), "shape": list(value.shape), "data_b64": _b64(raw)}
-        if units is not None:
-            payload["units"] = units
-        return payload
+        return {
+            "__kind": kind,
+            "dtype": str(value.dtype),
+            "shape": list(value.shape),
+            "data_b64": _b64(raw),
+            **metadata,
+        }
 
     def _encode_float(self, value: float) -> dict[str, Any]:
         if math.isnan(value):
@@ -496,6 +500,8 @@ class ValueCodec:
 
     def _decode(self, data: dict[str, Any]) -> Any:  # noqa: PLR0911
         kind = data.get("__kind")
+        if "conversion_context" in data and not data.get("units"):
+            raise ValueError("array conversion context requires units")
         if kind == "none":
             return None
         if kind == "bool":
@@ -582,11 +588,7 @@ class ValueCodec:
             array = np.load(buffer, allow_pickle=False, max_header_size=_MAX_NPY_HEADER_SIZE)
         if not isinstance(array, np.ndarray) or array.dtype.fields is None or array.dtype.hasobject:
             raise ValueError("invalid structured-array payload")
-        if "units" in data:
-            from pynbody.array import SimArray
-
-            return SimArray(array, units=data["units"])
-        return array
+        return _restore_sim_array(array, data) if "units" in data else array
 
     def _decode_object_array(self, data: dict[str, Any]) -> Any:
         shape = data.get("shape")
@@ -601,11 +603,7 @@ class ValueCodec:
         array = np.empty(tuple(shape), dtype=object)
         for index, item in enumerate(items):
             array.flat[index] = self._decode(item)
-        if "units" in data:
-            from pynbody.array import SimArray
-
-            return SimArray(array, units=data["units"])
-        return array
+        return _restore_sim_array(array, data) if "units" in data else array
 
     def _decode_array(self, data: dict[str, Any], *, sim: bool) -> Any:
         dtype = np.dtype(data["dtype"])
@@ -625,8 +623,4 @@ class ValueCodec:
         if len(raw) != size:
             raise ValueError("array size does not match dtype and shape")
         arr = np.frombuffer(raw, dtype=dtype).reshape(shape).copy()
-        if sim:
-            from pynbody.array import SimArray
-
-            return SimArray(arr, units=data.get("units"))
-        return arr
+        return _restore_sim_array(arr, data) if sim else arr

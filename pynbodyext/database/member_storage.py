@@ -128,7 +128,7 @@ class _ObservationArchive:
 
     def view(self, indices: tuple[int, ...]) -> tuple[DataObject, Selection]:
         if indices not in self.views:
-            signature = self.desc.root_signature + ("subset", particle_index_digest(indices))
+            signature = self.desc.root_signature + ("subset", None, particle_index_digest(indices))
             view = replace(self.desc, signature=signature, indices=indices)
             self.views[indices] = self.db._record_exact_view(self.session, self.root, view, staged=True)
         return self.views[indices]

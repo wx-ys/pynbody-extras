@@ -633,12 +633,13 @@ class Database:
     def _view_descriptor(root: DataObject, desc: SavedInput) -> tuple[str, SelectionSpec, str]:
         if desc.indices is None:
             raise ValueError("particle selection requires exact indices")
-        kind = parse_input_identity(desc.signature).kind
+        parsed = parse_input_identity(desc.signature)
+        kind = parsed.kind
         if kind not in ("halo", "subset") or particle_index_digest(desc.indices) != desc.signature[-1]:
             raise ValueError("particle selection digest conflicts with captured input")
         validate_particle_space(desc)
-        spec = SelectionSpec.indices(list(desc.indices))
-        key = descriptor_key(root.id, desc.root_count, spec, view_signature=desc.signature if kind == "halo" else None)
+        spec = SelectionSpec.indices(list(desc.indices), family=parsed.family)
+        key = descriptor_key(root.id, desc.root_count, spec, view_signature=desc.signature)
         return kind, spec, key
 
     @staticmethod
@@ -1044,6 +1045,8 @@ class Database:
     def _current_refs(self, addresses: Any) -> dict[str, _CurrentResult]:
         """Select current pinned addresses in one read snapshot, without decoding."""
         pending = {ref.cache_key: ref for ref in addresses}
+        for ref in pending.values():
+            parse_input_identity(ref.sim_signature).require_replayable()
         if not pending:
             return {}
         current, versions = self._store.pointers_table, self._store.versions_table
@@ -1089,6 +1092,8 @@ class Database:
     def _load_description(
         self, desc: SavedInput, *, location_id: int | None = None, for_frame: bool = False
     ) -> Any:
+        parsed = parse_input_identity(desc.signature)
+        parsed.require_replayable()
         root_id = self._root_id(sim_identity_key(desc.root_signature))
         cache = self._particle_cache.get()
         loaded = (
@@ -1107,8 +1112,7 @@ class Database:
             loaded.sim.physical_units(distance=desc.unit_basis[0], velocity=desc.unit_basis[1], mass=desc.unit_basis[2])
         sim = loaded.sim
         if desc.indices is not None:
-            sim = materialize_indices(loaded.sim, desc.indices)
-            parsed = parse_input_identity(desc.signature)
+            sim = materialize_indices(loaded.sim, desc.indices, family=parsed.family)
             if parsed.kind == "halo":
                 sim._halo_number = desc.signature[-2]
         if sim_identity_key(loaded.sim_identity(sim)) != sim_identity_key(desc.signature):
@@ -1141,7 +1145,9 @@ class Database:
             else session.scalar(
                 select(Selection.id).where(
                     Selection.view_input_id == data.id,
-                    Selection.definition_json == SelectionSpec.indices(list(desc.indices)).to_json(),
+                    Selection.definition_json == SelectionSpec.indices(
+                        list(desc.indices), family=parse_input_identity(desc.signature).family
+                    ).to_json(),
                 )
             )
         )

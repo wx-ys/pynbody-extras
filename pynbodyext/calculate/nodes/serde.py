@@ -182,6 +182,31 @@ def _encode_operation(calculator: Any, path: str, inline_bytes: int) -> _Encoded
     return _merge_encoded(operation, operands)
 
 
+def _can_reorder_filter(calculator: Any, payload: dict[str, Any]) -> bool:
+    """Only explicitly read-only predicates with literal parameters commute."""
+    # Require a declaration on the concrete class. A subclass can override its
+    # execution, and a scope or a dynamic argument can change the input frame.
+    return (
+        payload.get("node") == "dataclass"
+        and vars(type(calculator)).get("_static_mask_is_read_only") is True
+        and all(type(value) in (int, float, str) for value in payload.get("init", {}).values())
+    )
+
+
+def _encode_binary_filter(calculator: Any, op: str, path: str, inline_bytes: int) -> _Encoded:
+    left = _Encoder.encode_calculator_value(calculator.left, f"{path}.left", inline_bytes)
+    right = _Encoder.encode_calculator_value(calculator.right, f"{path}.right", inline_bytes)
+    operation: dict[str, Any] = {"node": "filter_op", "op": op}
+    if _can_reorder_filter(calculator.left, left.value) and _can_reorder_filter(calculator.right, right.value):
+        left, right = _sort_encoded_commutative([left, right])
+    else:
+        # Even the already-sorted order needs a new key. Its old version
+        # could hold the result of executing the operands in reverse.
+        operation["order_version"] = 1
+    operation.update(left=left.value, right=right.value)
+    return _merge_encoded(operation, [left, right])
+
+
 def _encode_special(calculator: Any, path: str, inline_bytes: int) -> _Encoded | None:
     """Encode known special calculator types; returns None for unknown types."""
     from .base import CombinedCalculator
@@ -227,12 +252,7 @@ def _encode_special(calculator: Any, path: str, inline_bytes: int) -> _Encoded |
 
     elif isinstance(calculator, (AndFilter, OrFilter)):
         op = "and" if isinstance(calculator, AndFilter) else "or"
-        left = _Encoder.encode_calculator_value(calculator.left, f"{path}.left", inline_bytes)
-        right = _Encoder.encode_calculator_value(calculator.right, f"{path}.right", inline_bytes)
-        left, right = _sort_encoded_commutative([left, right])
-        encoded = _merge_encoded(
-            {"node": "filter_op", "op": op, "left": left.value, "right": right.value}, [left, right]
-        )
+        encoded = _encode_binary_filter(calculator, op, path, inline_bytes)
 
     elif isinstance(calculator, NotFilter):
         child = _Encoder.encode_calculator_value(calculator.child, f"{path}.child", inline_bytes)
@@ -441,10 +461,22 @@ def _decode_filter_op(payload: dict[str, Any]) -> Any:
     from .filters import AndFilter, NotFilter, OrFilter
 
     op = payload["op"]
-    if op == "and":
-        return AndFilter(_decode_value(payload["left"]), _decode_value(payload["right"]))
-    if op == "or":
-        return OrFilter(_decode_value(payload["left"]), _decode_value(payload["right"]))
+    if "order_version" in payload:
+        version = payload["order_version"]
+        if op not in ("and", "or") or type(version) is not int or version != 1:
+            raise ValueError(f"unsupported Boolean filter order_version: {version!r}")
+    if op in ("and", "or"):
+        left, right = _decode_value(payload["left"]), _decode_value(payload["right"])
+        if "order_version" not in payload and not (
+            _can_reorder_filter(left, payload["left"]) and _can_reorder_filter(right, payload["right"])
+        ):
+            warnings.warn(
+                "Historical Boolean filter did not retain the original operand order. "
+                "Replaying its stored order can change the selected particles.",
+                UserWarning,
+                stacklevel=4,
+            )
+        return AndFilter(left, right) if op == "and" else OrFilter(left, right)
     if op == "not":
         return NotFilter(_decode_value(payload["child"]))
     raise ValueError(f"unsupported filter op: {op!r}")

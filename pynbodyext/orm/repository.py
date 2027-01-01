@@ -648,7 +648,7 @@ class AnalysisRepository:
                 root.id,
                 selection.expected_count,
                 spec,
-                view_signature=view_identity.signature if view.kind == "halo" else None,
+                view_signature=view_identity.signature,
             )
             != selection.descriptor_key
         ):
@@ -714,7 +714,7 @@ class AnalysisRepository:
         signature, kind = parsed.signature, parsed.kind
         if kind != "subset" or sim_identity_key(parsed.root_signature) != root.identity_key:
             raise ValueError("materialized selection has an invalid view identity")
-        key = descriptor_key(root.id, expected_count, spec)
+        key = descriptor_key(root.id, expected_count, spec, view_signature=signature)
         with self._registration() as session:
             fresh_root = self._get_input_in(session, root.id)
             if fresh_root is None or self._validate_input_metadata(fresh_root).signature != root.signature:
@@ -753,8 +753,9 @@ class AnalysisRepository:
             raise ValueError("loaded root identity/revision conflicts with selection")
         if len(loaded.sim) != selection.expected_count:
             raise ValueError("loaded root particle count differs from selection expected_count")
-        view = spec.materialize(loaded)
         parsed = parse_input_identity(selection.view_input.signature)
+        parsed.require_replayable()
+        view = spec.materialize(loaded)
         if parsed.kind == "halo":
             view._halo_number = parsed.signature[-2]
         if (

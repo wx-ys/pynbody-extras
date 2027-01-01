@@ -170,19 +170,22 @@ def test_reopen_replays_order_and_typed_identity(env, indices):
         reopened.load_input(chosen.view_input_id)
 
 
-def test_definitions_share_view_without_overwriting(env):
+def test_family_and_generic_definitions_keep_distinct_field_access(env):
     make, repo, root, _ = env
     star_indices = root.sim.star.get_index_list(root.sim).tolist()
     a = selection(env, star_indices)
     b = repo.register_selection(root, orm.SelectionSpec.family("star"))
     assert a.id != b.id and a.descriptor_key != b.descriptor_key
-    assert a.view_input_id == b.view_input_id
+    assert a.view_input_id != b.view_input_id
+    same = repo.register_selection(root, orm.SelectionSpec.indices(star_indices, family="star"))
+    assert same.view_input_id == b.view_input_id and same.id != b.id
     assert selection(env, star_indices).id == a.id
     assert json.loads(make().get_selection(a.id).definition_json)["kind"] == "indices"
     assert json.loads(make().get_selection(b.id).definition_json)["kind"] == "family"
-    for chosen in (a, b):
+    for chosen in (a, b, same):
         loaded = repo.load_selection(chosen.id)
         assert loaded.sim.get_index_list(loaded.sim.ancestor).size == len(star_indices)
+        assert loaded.sim._unifamily is (None if chosen is a else pynbody.family.star)
 
 
 def test_filter_materialized_once_and_replay_uses_signature(env):
@@ -303,10 +306,12 @@ def test_alias_cache_hit_and_refresh_keep_definitions(env):
     repo.register_input(root.input.signature, location=root.location.uri + ".alias")
     first = repo.run_selection(ParamSum("mass"), a.id, store_name="results", location_id=root.location.id)
     alias = repo.get_input(root.input.id).locations[-1]
-    hit = repo.run_selection(ParamSum("mass"), b.id, store_name="results", location_id=alias.id)
+    family = repo.run_selection(ParamSum("mass"), b.id, store_name="results", location_id=alias.id)
+    assert not family.result.from_store and family.result.store_ref != first.result.store_ref
+    hit = repo.run_selection(ParamSum("mass"), b.id, store_name="results", location_id=root.location.id)
     fresh = repo.run_selection(ParamSum("mass"), a.id, store_name="results", location_id=alias.id, reuse=False)
     assert hit.run.selection_id == b.id and first.run.selection_id == a.id
-    assert hit.result.from_store and hit.result.store_ref == first.result.store_ref
+    assert hit.result.from_store and hit.result.store_ref == family.result.store_ref
     assert fresh.result.store_ref != first.result.store_ref
     assert make().fetch_result(first.run.id).store_ref == first.result.store_ref
 

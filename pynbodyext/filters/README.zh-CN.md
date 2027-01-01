@@ -17,6 +17,10 @@ mass = ParamSum("mass").filter(stars)(sim)
 `.filter(a).filter(b)` 也表示交集。若球半径需要从恒星本身计算，先把恒星视图
 `sim.star` 传给测量，或给外层 `Pipeline` 绑定恒星筛选，给内层测量绑定球形筛选。
 
+`&` 和 `|` 都先求左侧。若左侧以 `revert=False` 保留位置变换，右侧就会读取变换后的
+坐标。配方会记录这一顺序。上例中参数固定的只读条件仍可在交换左右后复用结果。
+旧配方可能丢失了原始顺序。重建此类配方时会发出警告，固定版本的原值仍可按旧键读取。
+
 [filt.py](filt.py) 还提供圆盘、圆环、长方体和字段阈值筛选。
 `Ellipsoid(a, b, c, axes=frame)` 接收三个半轴和正交方向矩阵，也可以把
 [`PrincipalAxes` 计算器直接传给它](../../docs/environments_and_spectra.zh-CN.md)。

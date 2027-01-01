@@ -32,16 +32,25 @@ Reopening a historical version requires retaining the corresponding file.
   `1`, `"1"`, `True` and `1.0` are different; floating `-0.0` and `0.0` agree.
   Providers convert NumPy scalar IDs to built-ins explicitly; mutable values,
   arbitrary objects and non-finite floats are rejected. This is independent of
-  calculator-parameter numerical equivalence. See ADR-006: there are no existing
-  databases or caches to migrate; no legacy compatibility is required.
+  calculator-parameter numerical equivalence. See ADR-006 and
+  [ADR-095](../../../docs/adr/0095-reuse-identities.md) for the identity policy.
 - **`engine.make_sim_signature`** — the stable-identity seam. Default is
   a per-object lifetime token that survives address reuse. `snapshot_identity` is the stable provider
   for pynbody snapshots: `("sim", <abs path>)`, plus `("halo", <number>,
-  <digest>)` or `("subset", <digest>)` for a sub-snapshot, the digest hashing the
-  particle indices it selects. It falls back to a session identity for a
-  snapshot without a file or with a transformation applied outside the
+  <digest>)` or `("subset", <family name or None>, <digest>)` for a sub-snapshot.
+  The digest hashes the ordered indices including duplicates. An explicit family
+  can select different fields from a generic view over the same rows. Legacy
+  subsets remain readable by pin. Register a fresh view for managed replay.
+  Session identity applies to unverified copy-on-access snapshots, snapshots
+  without a file and those with a transformation applied outside the
   calculator. `calc.run(sim)` and persistent-store runs use it by default (ADR-020);
   explicit transient stores retain their session-default behavior.
+- **SimArray calibration** — array parameters and saved values include the scale
+  factor `a` and Hubble parameter `h` only when their units depend on them.
+  Detached values preserve these factors for `in_units`, slicing and copying.
+  Convert to physical units before arithmetic that returns ordinary SimArrays.
+  Legacy values missing calibration can be inspected with a warning. Recreate
+  ambiguous parameters from the original calibration before re-executing.
 - **`LogicalSnapshotIdentity`** (`runtime/logical_identity.py`) — explicit
   project/simulation/timestep string IDs, optional data `revision` (default None),
   and user-managed `loader_id` (default "default"). None revision means data edits
