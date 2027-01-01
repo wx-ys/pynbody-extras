@@ -205,6 +205,8 @@ class ObservationPlan(BoundPost[Observation]):
     """
 
     signature_name = "pynbodyext.calculate.ObservationPlan"
+    # Serialized View records bind fields by name, including nested camera settings.
+    _nested_keyword_settings = True
 
     def image(self, name: str) -> ImagePlan:
         """Select a requested scientific image."""

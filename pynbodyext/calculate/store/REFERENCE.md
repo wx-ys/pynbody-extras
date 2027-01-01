@@ -210,3 +210,9 @@ original = store.fetch(RecordRef.from_json(saved_reference))  # first saved resu
 assert original.store_ref == first.store_ref
 assert refreshed.store_ref != first.store_ref
 ```
+
+## Publication and replay
+
+The in-memory adapter protects the version, history and current pointer together. A standalone SQL store uses a transaction for publication even with a caller-owned SQLAlchemy autocommit engine. It restores the connection's isolation policy on pool return. An explicitly forced SQLite driver mode that prevents rollback is rejected. Do not reenter a shared in-memory SQLite connection during store access.
+
+A live calculator attached on read must match the recorded signature. Stored node IDs are local to a version. Use the output name for a known measurement and a pinned `RecordRef` for a specific saved version. See [ADR-097](../../../docs/adr/0097-execution-and-replay.md).

@@ -216,6 +216,15 @@ class SQLiteBackend(OnConflictBackend):
         """Apply or inspect the database journal mode before schema initialization."""
         open_journal(driver_for(connection), journal_mode)
 
+    def _prepare_result_write(self, connection: Connection) -> None:
+        driver = driver_for(connection)
+        if getattr(driver, "autocommit", None) is True:
+            raise ValueError("SQLite driver autocommit=True cannot publish a result transactionally")
+        if driver.isolation_level is None:
+            # SQLite's legacy driver otherwise commits each statement. The
+            # pool restores the engine's isolation level when this checkout ends.
+            connection.execution_options(isolation_level="SERIALIZABLE")
+
     def begin_registration(self, connection: Connection) -> None:
         """Start an immediate write transaction unless the SQLite driver already has a transaction."""
         if not driver_for(connection).in_transaction:

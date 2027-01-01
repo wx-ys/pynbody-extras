@@ -52,7 +52,7 @@ class CheckedGraph:
     count: int
     has_children: bool
     uncached: frozenset[int]
-    writes: bool
+    requires_execution: bool
 
 
 def _dependency_order(calculator: Any) -> list[tuple[Any, list[Any]]]:
@@ -85,10 +85,14 @@ def _checked_graph(
     """A parent hit must not skip an effect or a requested record."""
     ordered = _dependency_order(calculator)
     uncached: set[int] = set()
-    writes = False
+    requires_execution = False
     for node, children in ordered:
+        # Stored values do not carry a complete execution tree. A fresh record
+        # request is local to the call, even for the same scientific recipe.
+        if node.name is not None or node.record_policy is not None:
+            requires_execution = True
         if node.effect == EffectPolicy.MUTATING and node.kind != BuiltinKinds.TRANSFORM:
-            writes = True
+            requires_execution = True
             uncached.add(id(node))
         elif any(
             id(child) in uncached or child.name is not None or child.record_policy is not None
@@ -113,4 +117,4 @@ def _checked_graph(
                 continue
             if state is None or not hasattr(node, name) or _state(getattr(node, name)) != state:
                 return None
-    return CheckedGraph(len(ordered), bool(ordered[-1][1]), frozenset(uncached), writes)
+    return CheckedGraph(len(ordered), bool(ordered[-1][1]), frozenset(uncached), requires_execution)

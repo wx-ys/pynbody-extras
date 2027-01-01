@@ -1245,7 +1245,7 @@ pynbodyext.calculate.nodes.mixins._CalculatorSignatureMixin.signature_payload,me
 pynbodyext.calculate.nodes.mixins._CalculatorSignatureMixin.signature_text,member,method,,pynbodyext/calculate/nodes/mixins.py,,,,,one-line,Return the canonical JSON representation of this calculator.
 pynbodyext.calculate.nodes.mixins._CalculatorSignatureMixin.to_signature,member,method,,pynbodyext/calculate/nodes/mixins.py,,inline_array_bytes,,,one-line,Return a structured signature that can reconstruct this calculator when possible.
 pynbodyext.calculate.nodes.parameter_state,source,module,,pynbodyext/calculate/nodes/parameter_state.py,,,,,one-line,Detect in-place changes to declared scientific calculator parameters.
-pynbodyext.calculate.nodes.parameter_state.CheckedGraph,candidate,record,,pynbodyext/calculate/nodes/parameter_state.py,,count has_children uncached writes,count has_children uncached writes,,missing,
+pynbodyext.calculate.nodes.parameter_state.CheckedGraph,candidate,record,,pynbodyext/calculate/nodes/parameter_state.py,,count has_children uncached requires_execution,count has_children uncached requires_execution,,missing,
 pynbodyext.calculate.nodes.parameter_state.parameters_changed,candidate,function,,pynbodyext/calculate/nodes/parameter_state.py,,calculator require_portable _actual,,,one-line,"Check each dependency once, allowing opaque local inputs only for execution."
 pynbodyext.calculate.nodes.parameter_state.remember_parameters,candidate,function,,pynbodyext/calculate/nodes/parameter_state.py,,node,,,one-line,"Capture the normalized fields, after any constructor conversions."
 pynbodyext.calculate.nodes.parameter_state.update_parameter,candidate,function,,pynbodyext/calculate/nodes/parameter_state.py,,node name value,,,missing,

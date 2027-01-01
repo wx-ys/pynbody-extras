@@ -42,6 +42,7 @@ from pynbodyext.calculate.interfaces import (
     is_calculator_node,
     registered_signature_type,
 )
+from pynbodyext.util import unique_fields
 from pynbodyext.util._type import import_object
 
 from ._encoding import (
@@ -81,6 +82,8 @@ def _pipeline_output_values(payload: dict[str, Any], decode: Callable[[Any], Any
     """Resolve ordered output bindings, optionally decoding each distinct recipe once."""
     outputs: dict[str, Any] = {}
     for item in payload["outputs"]:
+        if item["key"] in outputs:
+            raise ValueError(f"duplicate pipeline output {item['key']!r}")
         if "same_as" in item:
             value = outputs[item["same_as"]]
         else:
@@ -332,7 +335,7 @@ class CalculatorSignature:
     @classmethod
     def from_json(cls, text: str) -> CalculatorSignature:
         """Decode a JSON object and validate it as a calculator signature."""
-        data = json.loads(text)
+        data = json.loads(text, object_pairs_hook=unique_fields)
         if not isinstance(data, dict):
             raise TypeError("calculator signature JSON must decode to a dictionary")
         return cls.from_dict(data)
@@ -385,6 +388,20 @@ def _decode_value(payload: Any) -> Any:
     return handler(payload)
 
 
+def _decode_mapping(payload: dict[str, Any]) -> dict[Any, Any]:
+    """Read historical item lists and reject ambiguous keys or unknown ordering rules."""
+    version = payload.get("order_version", 1)
+    if type(version) is not int or version != 1:
+        raise ValueError(f"unsupported mapping order_version: {version!r}")
+    result: dict[Any, Any] = {}
+    for item in payload["items"]:
+        key = _decode_value(item["key"])
+        if key in result:
+            raise ValueError(f"duplicate mapping key: {key!r}")
+        result[key] = _decode_value(item["value"])
+    return result
+
+
 _VALUE_DECODERS: dict[str, Callable[[dict[str, Any]], Any]] = {
     "scalar": lambda p: p.get("value"),
     "numpy_scalar": _decode_numpy_scalar,
@@ -394,7 +411,7 @@ _VALUE_DECODERS: dict[str, Callable[[dict[str, Any]], Any]] = {
     "array": _decode_array,
     "tuple": lambda p: tuple(_decode_value(item) for item in p["items"]),
     "list": lambda p: [_decode_value(item) for item in p["items"]],
-    "dict": lambda p: {_decode_value(i["key"]): _decode_value(i["value"]) for i in p["items"]},
+    "dict": _decode_mapping,
 }
 
 

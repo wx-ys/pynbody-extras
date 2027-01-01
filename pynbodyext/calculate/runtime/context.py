@@ -150,6 +150,8 @@ class ExecutionContext:
         Per-node recorded state.
     pipeline_frame_failed : bool
         Whether frame handling in a pipeline failed.
+    uncached : frozenset[int]
+        Nodes that must execute to preserve effects or requested child records in this run.
     selection_recorder : SelectionRecorder or None
         Optional observation of particle selection for replay.
 

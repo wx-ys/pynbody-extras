@@ -695,7 +695,9 @@ class _CalculatorRunMixin(_CalculatorContract, Generic[TRaw, TPublic]):
             A stored result is returned instead of computing (``result.from_store``);
             otherwise the result is stored on a clean run (see :meth:`EvalEngine.run`).
         reuse : bool, default True
-            Look the result up in *store* first.  ``False`` always computes and
+            Look the result up first for ordinary reads. Explicit node names,
+            recording policies and declared writes require execution even in
+            database auto mode. ``False`` always computes and
             appends a new version and updates the current cache. Pinned references
             continue to return their original versions.
         database : Database, optional

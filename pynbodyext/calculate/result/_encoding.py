@@ -393,7 +393,8 @@ class _Encoder:
 
     @staticmethod
     def encode_value(  # noqa: PLR0911
-        value: Any, path: str, inline_bytes: int, *, output_names: dict[int, str] | None = None, owner: Any = None
+        value: Any, path: str, inline_bytes: int, *, output_names: dict[int, str] | None = None,
+        owner: Any = None, keyword_settings: bool = False,
     ) -> _Encoded:
         """Encode an arbitrary Python value into a JSON-compatible payload."""
         if is_calculator_node(value):
@@ -425,7 +426,10 @@ class _Encoder:
             return _Encoder.array_payload(value, path, inline_bytes)
 
         def encode_child(item: Any, child_path: str) -> _Encoded:
-            return _Encoder.encode_value(item, child_path, inline_bytes, output_names=output_names, owner=owner)
+            return _Encoder.encode_value(
+                item, child_path, inline_bytes, output_names=output_names, owner=owner,
+                keyword_settings=keyword_settings and getattr(type(owner), "_nested_keyword_settings", False),
+            )
 
         if isinstance(value, (tuple, list)):
             # Repeated particle queries can contain millions of exact IDs.
@@ -438,13 +442,19 @@ class _Encoder:
         if isinstance(value, dict) or (output_names is not None and isinstance(value, Mapping)):
             pairs: list[dict[str, Any]] = []
             children: list[_Encoded] = []
-            # A consumer may treat the first entry as the reference field.
-            for i, (k, v) in enumerate(value.items()):
+            # Named Post settings (including nested camera records) are bound by
+            # field name. Ordinary mappings may use their first item as a reference.
+            entries = sorted(value.items(), key=lambda p: repr(p[0])) if keyword_settings else value.items()
+            for i, (k, v) in enumerate(entries):
                 ke = encode_child(k, f"{path}.key[{i}]")
                 ve = encode_child(v, f"{path}[{repr(k)}]")
                 pairs.append({"key": ke.value, "value": ve.value})
                 children.extend((ke, ve))
-            return _merge_encoded({"type": "dict", "items": pairs}, children)
+            mapping: dict[str, Any] = {"type": "dict", "items": pairs}
+            if len(pairs) > 1 and not keyword_settings and output_names is None:
+                # Even a sorted input could previously hit a reversed computation.
+                mapping["order_version"] = 1
+            return _merge_encoded(mapping, children)
         if callable(value):
             return _non_constructible(value, path, "callables cannot be reconstructed from signature", owner)
         return _non_constructible(value, path, "unsupported value type", owner)
@@ -480,7 +490,8 @@ def _encoded_arguments(calculator: Any, path: str, inline_array_bytes: int) -> I
             continue
         name = item.name
         encoded = _Encoder.encode_value(
-            _argument_value(calculator, name), f"{path}.init.{name}", inline_array_bytes, owner=calculator
+            _argument_value(calculator, name), f"{path}.init.{name}", inline_array_bytes, owner=calculator,
+            keyword_settings=item.metadata.get("keyword_settings", False),
         )
         if item.default is not MISSING:
             default = _Encoder.encode_value(item.default, f"{path}.init.{name}", inline_array_bytes, owner=calculator)

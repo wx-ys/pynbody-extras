@@ -1,7 +1,7 @@
 {
   "id": "BUG-0033",
   "type": "bug",
-  "status": "in-progress",
+  "status": "review",
   "title_en": "Keep graph execution, recipe replay and result publication consistent",
   "title_zh": "统一计算图执行、配方重建和结果发布的身份约束",
   "owner": "codex",

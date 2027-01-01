@@ -45,6 +45,19 @@ def test_editing_an_exported_recipe_cannot_read_or_replace_another_column(sample
     assert db.results.where(calculator=mass).one().ref.record_ref == measured.store_ref
 
 
+def test_auto_execution_preserves_requested_child_records_and_pins(sample):
+    db, obj = sample
+    m = ParamSum("mass")
+    saved = (m * 2).run(obj)
+    assert (m * 2).run(obj).from_store
+    measured = (m.keep("part") * 2).run(obj)
+    assert not measured.from_store and float(measured.get("part").in_units("Msol")) == 10
+    assert saved.store_ref.cache_key == measured.store_ref.cache_key
+    assert saved.store_ref != measured.store_ref
+    assert float(db.fetch(saved.store_ref).value.in_units("Msol")) == 20
+    assert (m * 2).run(obj).from_store
+
+
 def test_one_root_encoding_per_study_check_on_each_side_of_load(sample, monkeypatch):
     from pynbodyext.calculate.nodes import parameter_state
     from pynbodyext.database import study as study_module

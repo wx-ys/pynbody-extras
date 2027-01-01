@@ -121,6 +121,23 @@ def test_full_cache_cannot_suppress_writes_or_reuse_stale_reads(observe):
         assert not out.from_store
 
 
+def test_explicit_records_cannot_disappear_behind_a_stored_total():
+    sim, store = particles(), InMemoryResultStore()
+    m = ParamSum("mass")
+    original = (m * 2).run(sim, store=store)
+    assert (m * 2).run(sim, store=store).from_store
+    child = (m.keep("piece") * 2).run(sim, store=store)
+    assert not child.from_store and child.get("piece") == 6
+    root = (m * 2).keep("total").run(sim, store=store)
+    assert not root.from_store and root.get("total") == 12
+    named = (m.named("sample") * 2).run(sim, store=store)
+    assert not named.from_store and "sample" in named.named
+    recorded = (m.record(RecordPolicy.FULL) * 2).run(sim, store=store)
+    assert not recorded.from_store and any(node.record.stored_raw for node in recorded.nodes.values())
+    assert store.fetch(original.store_ref).value == 12
+    assert (m * 2).run(sim, store=store).from_store
+
+
 def test_postprocessor_write_is_local_and_masked_output_keeps_units():
     @PropertyBase.dataclass
     class Mass(PropertyBase):

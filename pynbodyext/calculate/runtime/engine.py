@@ -191,7 +191,8 @@ class EvalEngine:
             partial value.  A persistent store is neither read nor written when
             either half of the key is session-only; the run warns and computes.
         reuse : bool, default True
-            Look the result up in *store* before computing.  ``False`` always
+            Look the result up unless the graph requires a write or explicit
+            node records. A stored value cannot supply a live trace. ``False`` always
             recomputes, appends a new version and updates the current cache.
             Earlier versions remain available through their pinned references.
 
@@ -212,7 +213,7 @@ class EvalEngine:
         if store is not None:
             calculator_signature = node.to_signature()
             store_refusal = self._store_refusal(store, sim_signature, calculator_signature)
-            if store_refusal is None and reuse and not graph.writes:
+            if store_refusal is None and reuse and not graph.requires_execution:
                 hit = store.get(sim_signature=sim_signature, calculator_signature=calculator_signature, calculator=node)
                 if hit is not None:
                     return hit

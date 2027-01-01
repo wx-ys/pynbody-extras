@@ -181,3 +181,15 @@ The value-only batch path omits collection. [ADR-023](../../docs/adr/0023-select
   `ValueCodec` owns the array representation. A `SavedBins` cannot load
   particles or compute missing data. `Database.describe(ref)` reads the
   stored summary only. No summary becomes a cache key.
+
+## Reuse and recovery of a measurement
+
+Calling `.keep()`, `.named()` or `.record()` requests a fresh execution record. These requests bypass a saved total with both a result store and database auto mode. Ordinary reads can still reuse that measurement. The previous version remains accessible by its pinned reference.
+
+The engine checks for cycles in declared dependencies. Shared children are valid. Explicit record requests survive arithmetic and tuple composition. Read repeated local output names through the nested dictionaries in `result.value`. Only unambiguous names have a global shortcut, with top-level outputs taking priority.
+
+For declared writes, `CachePolicy.FULL` cannot skip the operation. A mutating postprocessor takes a private copy of its input, so budget for that copy. A failed extension may already have changed the snapshot. The engine invalidates earlier reads. Only managed transforms have automatic restoration.
+
+Arithmetic constants preserve the difference between integer and floating input. For example, `m ** 2` and `m ** 2.0` can select different NumPy operations. Integer arithmetic can still overflow. Comparisons preserve operand order because a unit conversion can round in one direction. Supply mapping entries in the desired order. For a portable grid measurement, supply the bin recipe or the complete saved product. A live field alone is local to the session.
+
+A missing historical method marker warns on ordinary reconstruction. Unsupported method versions stop reconstruction. Strict keys require the current identity. When a previous implementation is unavailable, read its pinned value or explicitly create a new measurement. See [ADR-097](../../docs/adr/0097-execution-and-replay.md).

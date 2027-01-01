@@ -1170,7 +1170,10 @@ class Database:
     def run_calculator(self, calculator: Any, source: Any, *, options: Any, mode: str) -> Any:
         """Coordinate lookup before IO, then delegate calculation to EvalEngine."""
         self._check()
-        signature = calculator._checked_signature()
+        graph = calculator._validate_recipe()
+        signature = calculator.to_signature()
+        if mode == "auto" and graph.requires_execution:
+            mode = "refresh"
         if mode != "manual":
             self._check_write()
         ready = None
