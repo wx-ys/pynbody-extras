@@ -199,3 +199,36 @@ def test_complete_masked_spatial_field_keeps_its_density_unit():
     field = grid(np.broadcast_to(np.array([1.0, 3.0])[:, None, None], (2, 2, 2)))
     field["density"] = np.ma.array(field["density"], mask=False)
     np.testing.assert_allclose(iso_surface(field, SimArray(2.0, DENSITY))["area"], 1)
+
+
+@pytest.mark.parametrize("cut", [np.array(2.0), SimArray(2.0, DENSITY)])
+def test_iso_level_cannot_change_after_signing(cut):
+    field = grid(np.broadcast_to(np.array([1.0, 3.0])[:, None, None], (2, 2, 2)))
+    plan = IsoSurface(cut, source=deposit())
+    key = plan.signature_key
+    cut[...] = 4.0
+    for node in (plan, CalculatorBase.from_key(key)):
+        with pytest.raises(ValueError, match="read-only"):
+            node.level[...] = 4.0
+        assert node.signature_key == key
+        np.testing.assert_allclose(node.process(field)["area"], 1.0)
+
+
+@pytest.mark.parametrize("cuts", [SimArray([2.0], DENSITY), [SimArray(2.0, DENSITY)]])
+def test_clump_quantities_are_read_only_after_signing(cuts):
+    plan = GridClumps(cuts, source=deposit())
+    key = plan.signature_key
+    for node in (plan, CalculatorBase.from_key(key)):
+        with pytest.raises(ValueError, match="read-only"):
+            node.thresholds[0][...] = 4.0
+        assert node.signature_key == key
+
+
+@pytest.mark.parametrize("reserved", [0, -1])
+def test_unassigned_cells_are_never_a_group(reserved):
+    result = grid_clumps(grid(np.array([0.0, 3.0])[:, None, None]), [1, 2])
+    tree = clump_tree(result)
+    np.testing.assert_array_equal(tree.mask(2).ravel(), [False, True])
+    for method in (tree.mask, tree.children, tree.ancestors):
+        with pytest.raises(ValueError, match="group"):
+            method(reserved)

@@ -10,7 +10,7 @@ from pynbody.array import SimArray
 
 from pynbodyext.kernels.jeans import jeans_scales
 from pynbodyext.kernels.neighbourhood import minimum_image
-from pynbodyext.kernels.surfaces import _clump_index, _geometry, check_grid_alignment, check_group_grid
+from pynbodyext.kernels.surfaces import _check_grid_alignment, _clump_index, _geometry, check_group_grid
 from pynbodyext.util._integers import check_integer
 from pynbodyext.util._particle_fields import _real_scalar
 from pynbodyext.util.arrays import (
@@ -196,7 +196,7 @@ def _sample(
     if field is None:
         return None
     if isinstance(field, Mapping):
-        check_grid_alignment(grid, edges, field)
+        _check_grid_alignment(grid, edges, field)
         field = field["values"]
     source = array_unit_source(field)
     if (

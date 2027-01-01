@@ -23,3 +23,7 @@ Reproduce with small manufactured grids, a planar cut, a triangle of unit area a
 The initial 31 controls reproduced 29 failures. The final 38 controls include replay, an independent divergence integral and translated two-shell volumes. All 597 focused checks passed. The full suite passed 10914 tests. The 11 optional pandas skips were covered by rerunning all six affected modules with pandas. No external PostgreSQL run.
 
 Review the version table in ADR-099. Keep historical pins and recompute groups before combining old labels with grids. Review coverage and sensitivity to thresholds, interpolation and resolution independently. See the [handoff](handoff.md).
+
+## PR review
+
+Keep detached array cuts read-only on both surface and clump plans, including quantities supplied as a sequence. Verify masked vertices and reserved group IDs before indexing. Document the returned layout and calibration metadata on the calculators. Distinguish private kernel implementation from shared numerical routines used by postprocessors.

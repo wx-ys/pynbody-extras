@@ -66,7 +66,8 @@ def surface_statistics(
     dict
         One record per input, with integral in field units times kpc², mean,
         dispersion, coverage, valid_area, face samples and conversion_context
-        for a detached conversion from native units.
+        for a detached conversion from native units. This mapping contains
+        the available dimensionless a and h factors and may be empty.
 
     See Also
     --------
@@ -357,7 +358,11 @@ class SurfaceStatistics(PostprocessorBase[dict[str, _Budget]]):
     -------
     dict
         .run(sim).value contains integral, mean, dispersion, coverage and valid
-        area per input name.
+        area per input name. Each record includes values of shape (faces,),
+        mean and dispersion in native field units, integral in field units
+        times kpc², valid_area in kpc² and dimensionless coverage. Its
+        conversion_context maps available dimensionless a and h factors to
+        numbers for detached unit conversion. It may be empty.
 
     See Also
     --------

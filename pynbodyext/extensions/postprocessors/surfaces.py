@@ -34,7 +34,9 @@ class GridClumps(PostprocessorBase[dict[str, Any]]):
     -------
     dict
         .run(sim).value contains labels per level, counts, volumes in cubic kpc,
-        parent IDs and leaf flags.
+        parent IDs and leaf flags. Labels have shape (levels, n0, n1, n2).
+        grid_axes gives three axis names in storage order. grid_edges gives
+        three kpc vectors of lengths n0 + 1, n1 + 1 and n2 + 1.
 
     See Also
     --------
@@ -67,7 +69,11 @@ class GridClumps(PostprocessorBase[dict[str, Any]]):
 
     def __post_init__(self) -> None:
         self.thresholds = freeze_grid_cut(self.thresholds)
-        freeze_axis(self, "thresholds")
+        if isinstance(self.thresholds, tuple):
+            # freeze_grid_cut already detached these read-only scalar arrays.
+            record_init_value(self, "thresholds", self.thresholds)
+        else:
+            freeze_axis(self, "thresholds")
 
     def process(self, value: Any) -> dict[str, Any]:
         """Label connected cells reaching each threshold in the selected three-dimensional grid field."""

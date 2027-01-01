@@ -15,3 +15,9 @@
 - Distribution versions, uv lock, Ruff, both mypy checks, tests/import_graph.py against origin/main, scripts/check_docs.py, scripts/refresh_disclosure.py --check and scripts/build_disclosure.py --audit-docs passed. The generated reference audit covered 410 tools.
 - A separate 512-shell control shuffled all faces and reversed one of the smallest shells. The outward flag changed while the sign of each supplied face was retained. The signed mass rates agreed with analytic divergence integrals within a relative error of 5e-10 for both windings.
 - Next step is review of the recipe and recomputation table. No local blockers. Pinned results are unchanged. Inspect ambiguous geometry, uncalibrated units and support outside the supplied mesh separately.
+
+## 2027-01-02 — Codex, PR #194 follow-up
+
+- Checked all five review threads. Four regression cases reproduced writable detached cuts on original or replayed plans. The signature and execution guards already detected changed values. Direct process calls still saw the changes. Levels and sequence elements now reject edits in place.
+- Existing lengths_in_kpc and check_integer guards rejected missing positions and reserved groups on the baseline. Tests now exercise both geometry entry points and all three tree queries. Updated result field documentation. Made the within-kernel alignment helper private and declared the four cross-package numerical routines at the owning kernel, with worked examples.
+- All 46 grid and surface regression cases and all 605 focused checks passed. Use the PR for full rerun totals and hosted checks. No recipe version change relative to this branch. Next step is integration after checks.

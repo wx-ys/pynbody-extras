@@ -182,3 +182,16 @@ def test_statistics_retain_each_native_scale_after_detachment():
         datum = restored[key]
         assert datum["mean"].units == columns[key].units
         np.testing.assert_allclose(datum["mean"].in_units("K", **datum["conversion_context"]), expected)
+
+
+@pytest.mark.parametrize("hidden", [0.0, 5.0])
+def test_missing_vertex_coordinates_are_rejected_before_reconstruction(hidden):
+    xyz, faces = triangle()
+    mesh = triangular_surface(xyz, faces)
+    vertices = np.ma.array(SimArray(xyz, "kpc"), mask=False)
+    vertices.data[1, 0] = hidden
+    vertices.mask[1, 0] = True
+    with pytest.raises(ValueError, match="masked"):
+        triangular_surface(vertices, faces)
+    with pytest.raises(ValueError, match="masked"):
+        surface_flux(dict(mesh, vertices=vertices), SimArray([0.0, 0.0, 1.0], "km s^-1"))

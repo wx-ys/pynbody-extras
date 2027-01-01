@@ -28,7 +28,18 @@ from pynbodyext.util.arrays import (
 )
 from pynbodyext.util.rays import _axes
 
-__all__ = ["ClumpTree", "clump_tree", "grid_clumps", "iso_surface", "triangular_surface", "surface_flux"]
+__all__ = [
+    "ClumpTree",
+    "clump_tree",
+    "grid_clumps",
+    "iso_surface",
+    "triangular_surface",
+    "surface_flux",
+    "check_group_grid",
+    "freeze_grid_cut",
+    "checked_surface",
+    "surface_orientation",
+]
 
 _XYZ = ("x", "y", "z")
 
@@ -58,7 +69,7 @@ def _same_positions(expected: np.ndarray, actual: np.ndarray, size: Any) -> bool
     return bool(np.all((distance <= 1e-12 * size) | (adjacent & (distance < size / 2))))
 
 
-def check_grid_alignment(grid: Mapping[str, Any], edges: tuple[np.ndarray, ...], other: Mapping[str, Any]) -> None:
+def _check_grid_alignment(grid: Mapping[str, Any], edges: tuple[np.ndarray, ...], other: Mapping[str, Any]) -> None:
     """Compare absolute positions with a tolerance bounded by a local cell width."""
     if _axes(grid) != _axes(other):
         raise ValueError("Both grids must use the same axis order.")
@@ -69,11 +80,24 @@ def check_grid_alignment(grid: Mapping[str, Any], edges: tuple[np.ndarray, ...],
 
 
 def check_group_grid(groups: Mapping[str, Any], grid: Mapping[str, Any]) -> None:
-    """Require the original cell layout before applying group IDs to another field."""
+    """Verify the ordered physical cells shared by a grid grouping and another field.
+
+    Raise ValueError on missing group geometry, periodic grids, a reordered axis
+    or displaced edges. The two fields may measure different quantities.
+
+    Examples
+    --------
+    Validate a one-cell grid before using its group mask.
+
+    >>> import numpy as np
+    >>> from pynbodyext.kernels.surfaces import check_group_grid, grid_clumps
+    >>> grid = {"axes": tuple("xyz"), "edges": ([0, 1],) * 3, "density": np.ones((1, 1, 1))}
+    >>> check_group_grid(grid_clumps(grid, [1]), grid)
+    """
     if "grid_axes" not in groups or "grid_edges" not in groups:
         raise ValueError("Missing grid geometry. Recompute GridClumps on the original grid.")
     geometry = {"axes": groups["grid_axes"], "edges": groups["grid_edges"]}
-    check_grid_alignment(geometry, _grid_edges(geometry), grid)
+    _check_grid_alignment(geometry, _grid_edges(geometry), grid)
 
 
 def _geometry(grid: Mapping[str, Any], field: str) -> tuple[tuple[np.ndarray, ...], np.ndarray, Any, float]:
@@ -94,7 +118,23 @@ def _geometry(grid: Mapping[str, Any], field: str) -> tuple[tuple[np.ndarray, ..
 
 
 def freeze_grid_cut(value: Any) -> Any:
-    """Resolve each supplied array at its own epoch before signing or comparing."""
+    """Resolve grid cut arrays at their own epoch before signing or comparing.
+
+    Return an independent, read-only array for each numeric array. Preserve
+    physical units and convert sequences to tuples. Bare numbers retain the
+    implicit field scale until comparison.
+
+    Examples
+    --------
+    A detached level retains its value when the original array is edited.
+
+    >>> import numpy as np
+    >>> from pynbodyext.kernels.surfaces import freeze_grid_cut
+    >>> value = np.array(2.0)
+    >>> level = freeze_grid_cut(value)
+    >>> value[...] = 3.0
+    >>> assert float(level) == 2.0 and not level.flags.writeable
+    """
     if isinstance(value, (list, tuple)):
         return tuple(freeze_grid_cut(v) for v in value)
     if not isinstance(value, np.ndarray):
@@ -104,8 +144,11 @@ def freeze_grid_cut(value: Any) -> Any:
         raise ValueError("Grid thresholds must be real.")
     if units.has_unit(source):
         unit = physical_unit(source.units)
-        return SimArray(quantity_values(source, unit).astype(float, copy=True), unit)
-    return np.array(source, dtype=float, copy=True)
+        cut = SimArray(quantity_values(source, unit).astype(float, copy=True), unit)
+    else:
+        cut = np.array(source, dtype=float, copy=True)
+    cut.flags.writeable = False
+    return cut
 
 
 def _cut(value: Any, unit: Any, scale: float, name: str) -> float:
@@ -323,6 +366,8 @@ def grid_clumps(
     -------
     dict
         Labels per level, counts, volumes in cubic kpc, parent IDs and leaf flags.
+        grid_axes lists the three axis names in storage order. grid_edges contains
+        one kpc vector of length n + 1 for each axis with n cells.
 
     See Also
     --------
@@ -456,7 +501,19 @@ def triangular_surface(vertices: Any, faces: Any) -> dict[str, Any]:
 
 
 def checked_surface(surface: Mapping[str, Any]) -> dict[str, Any]:
-    """Recompute geometry in kpc and verify any supplied derived columns before sampling."""
+    """Rebuild a surface from vertices and faces, checking any derived columns.
+
+    Return the same independent geometry as triangular_surface. Reject missing
+    vertex coordinates and inconsistent normals, centroids or areas.
+
+    Examples
+    --------
+    Rebuild the geometry of one triangle in the xy plane.
+
+    >>> from pynbodyext.kernels.surfaces import checked_surface
+    >>> surface = checked_surface({"vertices": [[0, 0, 0], [2, 0, 0], [0, 1, 0]], "faces": [[0, 1, 2]]})
+    >>> assert float(surface["area"].in_units("kpc^2")) == 1.0
+    """
     if "vertices" not in surface or "faces" not in surface:
         raise ValueError("A surface requires vertices and oriented faces.")
     mesh = triangular_surface(surface["vertices"], surface["faces"])
@@ -480,7 +537,20 @@ def checked_surface(surface: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def surface_orientation(mesh: Mapping[str, Any]) -> tuple[bool, bool, float | None]:
-    """Return closure, outward orientation on every shell and total signed volume in kpc³."""
+    """Measure closure and winding on a mesh returned by triangular_surface.
+
+    Return edge closure, outward orientation on every shell and signed volume
+    in kpc³. An open or empty surface has no volume. Use checked_surface first
+    on externally supplied geometry.
+
+    Examples
+    --------
+    A single triangular patch does not enclose a volume.
+
+    >>> from pynbodyext.kernels.surfaces import surface_orientation, triangular_surface
+    >>> mesh = triangular_surface([[0, 0, 0], [2, 0, 0], [0, 1, 0]], [[0, 1, 2]])
+    >>> assert surface_orientation(mesh) == (False, False, None)
+    """
     faces = np.asarray(mesh["faces"])
     if not len(faces):
         return False, False, None
