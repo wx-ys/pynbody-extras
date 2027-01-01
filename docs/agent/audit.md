@@ -45,21 +45,21 @@ a re-export can contribute to a different area's count.
 
 <!-- api-audit -->
 
-656 modules · 1542 export paths · 912 export records · 593 candidates · 62 unlisted · 2032 members
+656 modules · 1542 export paths · 912 export records · 593 candidates · 62 unlisted · 2033 members
 
 | Scope | Total | Exported | Missing | One line | Parameters | Returns | Attributes | Notes | Examples |
 |---|---|---|---|---|---|---|---|---|---|
 | `candidate` | 593 | 0 | 88 | 418 | 26 | 28 | 4 | 36 | 39 |
 | `export` | 856 | 856 | 0 | 0 | 574 | 565 | 189 | 805 | 856 |
-| `member` | 2032 | 0 | 0 | 1620 | 163 | 163 | 0 | 129 | 184 |
+| `member` | 2033 | 0 | 0 | 1621 | 163 | 163 | 0 | 129 | 184 |
 | `unlisted` | 62 | 0 | 5 | 47 | 2 | 2 | 0 | 0 | 0 |
-| **Σ** | 3543 | 856 | 93 | 2085 | 765 | 758 | 193 | 970 | 1079 |
+| **Σ** | 3544 | 856 | 93 | 2086 | 765 | 758 | 193 | 970 | 1079 |
 
 | Source area | Total | Exported | Missing | One line | Parameters | Returns | Attributes | Notes | Examples |
 |---|---|---|---|---|---|---|---|---|---|
 | `_disclosure` | 1 | 1 | 0 | 0 | 1 | 1 | 0 | 1 | 1 |
 | `analysis` | 284 | 129 | 0 | 103 | 100 | 100 | 52 | 141 | 137 |
-| `calculate` | 1367 | 236 | 34 | 881 | 191 | 186 | 66 | 279 | 349 |
+| `calculate` | 1368 | 236 | 34 | 882 | 191 | 186 | 66 | 279 | 349 |
 | `database` | 210 | 4 | 31 | 162 | 1 | 1 | 3 | 4 | 4 |
 | `extensions` | 575 | 187 | 9 | 347 | 201 | 211 | 2 | 217 | 218 |
 | `filters` | 43 | 11 | 0 | 32 | 11 | 11 | 0 | 11 | 11 |
@@ -76,7 +76,7 @@ a re-export can contribute to a different area's count.
 | `transforms` | 13 | 4 | 0 | 8 | 4 | 4 | 0 | 4 | 4 |
 | `util` | 61 | 13 | 0 | 29 | 14 | 16 | 3 | 13 | 14 |
 | `viz` | 173 | 65 | 0 | 80 | 55 | 51 | 13 | 68 | 68 |
-| **Σ** | 3543 | 856 | 93 | 2085 | 765 | 758 | 193 | 970 | 1079 |
+| **Σ** | 3544 | 856 | 93 | 2086 | 765 | 758 | 193 | 970 | 1079 |
 
 | Role | Total | Exported | Missing | One line | Parameters | Returns | Attributes | Notes | Examples |
 |---|---|---|---|---|---|---|---|---|---|
@@ -93,11 +93,11 @@ a re-export can contribute to a different area's count.
 | `pipeline` | 1 | 1 | 0 | 0 | 1 | 1 | 0 | 1 | 1 |
 | `post` | 35 | 27 | 0 | 0 | 33 | 35 | 0 | 35 | 35 |
 | `postprocessor` | 55 | 55 | 0 | 0 | 55 | 55 | 1 | 55 | 55 |
-| `property` | 372 | 0 | 0 | 334 | 0 | 10 | 0 | 19 | 25 |
+| `property` | 373 | 0 | 0 | 335 | 0 | 10 | 0 | 19 | 25 |
 | `record` | 213 | 148 | 11 | 50 | 12 | 6 | 124 | 143 | 150 |
 | `result` | 45 | 44 | 0 | 0 | 0 | 0 | 39 | 43 | 45 |
 | `transform` | 6 | 6 | 0 | 0 | 6 | 6 | 0 | 6 | 6 |
-| **Σ** | 3543 | 856 | 93 | 2085 | 765 | 758 | 193 | 970 | 1079 |
+| **Σ** | 3544 | 856 | 93 | 2086 | 765 | 758 | 193 | 970 | 1079 |
 
 ### Distinct definitions with a shared export name
 

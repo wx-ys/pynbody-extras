@@ -66,9 +66,12 @@ def test_pending_refresh_blocks_current_without_hiding_pins_or_triggering_a_writ
         assert pending.publication_pending and pending.value == 20
         with pytest.raises(ValueError, match="pending|unconfirmed"):
             InMemoryResultStore().store(pending, **key)
-        # Even mutating the public marker and receipt cannot relabel the pending payload.
-        pending.publication_pending = False
+        # Editing the public receipt cannot relabel an unconfirmed payload.
+        with pytest.raises(AttributeError):
+            pending.publication_pending = False
         pending.store_ref = first
+        with pytest.raises(ValueError, match="pending|unconfirmed"):
+            InMemoryResultStore().store(pending, **key)
         with pytest.raises(ValueError, match="pending|unconfirmed"):
             reader.store(pending, **key)
         assert reader.list_versions(current) == [first, ref]
@@ -136,3 +139,19 @@ def test_listing_uses_one_snapshot_for_pending_receipts_and_current_pointers(url
         assert reader.list_refs() == []
         (ref,) = interrupted
         assert reader.list_refs() == [] and reader.list_versions(ref) == [ref]
+
+
+def test_sqlite_case_insensitive_table_names_share_confirmation(tmp_path, monkeypatch):
+    sim = write_snapshot(tmp_path / "snap")
+    with Database(tmp_path / "case.sqlite") as db:
+        calc = ParamSum("mass")
+        monkeypatch.setattr(db, "_finish_save", interrupt)
+        with pytest.raises(DatabasePersistenceError) as failure:
+            calc.run(sim).save(db)
+        pin = failure.value.result_ref
+        reader = SQLAlchemyResultStore(db._engine, create=False, table_prefix="PYNBODYEXT_")
+        assert reader.pending_operation(pin) == failure.value.operation_id
+        assert reader.fetch(pin).publication_pending
+        assert not reader.list_refs()
+        with pytest.raises(RuntimeError, match="pending"):
+            reader.get(sim_signature=pin.sim_signature, calculator_signature=calc.to_signature())

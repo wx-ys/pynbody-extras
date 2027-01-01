@@ -455,7 +455,7 @@ class Result(Generic[T]):
     #: Exact saved/reused version, scoped to the run's store; None without persistence.
     store_ref: RecordRef | None = field(default=None, compare=False, repr=False)
 
-    publication_pending: bool = field(default=False, kw_only=True, compare=False)
+    _pending_operation: str | None = field(default=None, kw_only=True, compare=False, repr=False)
     # A second save updates store_ref and the bound database, never the evidence source.
     _source_ref: RecordRef | None = field(default=None, kw_only=True, compare=False, repr=False)
     _source_database_id: str | None = field(default=None, kw_only=True, compare=False, repr=False)
@@ -474,6 +474,11 @@ class Result(Generic[T]):
     # A direct engine run may lack a reload description. Keep its original
     # tuple independently of editable provenance, including across replace().
     _execution_input: tuple[Any, ...] | None = field(default=None, kw_only=True, compare=False, repr=False)
+
+    @property
+    def publication_pending(self) -> bool:
+        """Report whether this result still needs confirmation and a fresh read before publication."""
+        return self._pending_operation is not None
 
     def save(self, database: Any = None, *, name: str | None = None) -> RecordRef:
         """Save this result to an explicit, context-local or bound database.

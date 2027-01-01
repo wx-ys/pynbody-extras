@@ -169,3 +169,31 @@ def test_bind_alias_only_names_a_confirmed_recipe(pair):
     new = calc.run(sim, database=db, mode="refresh").store_ref
     snap = next(iter(reader.snapshots))
     assert snap.results["total"].store_ref == new
+
+
+def test_alias_cannot_strand_another_publication(pair):
+    sim, db, reader = pair
+    first = ParamSum("x").run(sim, database=db).store_ref
+    unconfirmed = interrupted(db, lambda: ParamSum("mass").run(sim).save(db, name="measure"))
+    with pytest.raises(ValueError, match="alias"):
+        reader.bind_alias(first, name="measure")
+    with pytest.raises(ValueError, match="alias"):
+        ParamSum("x").run(sim).save(reader, name="measure")
+    assert reader.versions(first) == [first]
+    db.recover(unconfirmed.result_ref, operation_id=unconfirmed.operation_id)
+    assert next(iter(reader.snapshots)).results["measure"].store_ref == unconfirmed.result_ref
+
+
+def test_alias_claim_rechecked_before_durable_receipt(pair):
+    sim, db, reader = pair
+    old = ParamSum("x").run(sim, database=db).store_ref
+    put = db._store._put
+
+    def intercept(record):
+        reader.bind_alias(old, name="total")
+        return put(record)
+
+    with patch.object(db._store, "_put", intercept), pytest.raises(ValueError, match="alias"):
+        ParamSum("mass").run(sim).save(db, name="total")
+    assert next(iter(reader.snapshots)).results["total"].store_ref == old
+    assert len(reader._store.list_refs()) == 1

@@ -167,9 +167,19 @@ def _check_completed(session: Any, op: SaveOperation, ref: RecordRef) -> None:
         raise ValueError("completed operation conflicts with its run or receipt")
 
 
-def _bind_alias_in(session: Any, input_id: int, name: str, key: str, *, create: bool) -> None:
+def _bind_alias_in(
+    session: Any, input_id: int, name: str, key: str, *, create: bool, publishing: bool = False
+) -> None:
     if not isinstance(name, str) or not name.strip():
         raise ValueError("result alias must be a nonempty string")
+    if not publishing:
+        # A confirmed name is immutable. Do not let a later request strand an
+        # interrupted producer that already has a receipt for this name.
+        reserved = select(SaveOperation.signature_text).where(
+            SaveOperation.input_id == input_id, SaveOperation.name == name, SaveOperation.pending_receipt()
+        )
+        if any(CalculatorSignature.from_json(text).hash != key for text in session.scalars(reserved)):
+            raise ValueError(f"result alias {name!r} is reserved by a pending save")
     alias = session.get(ResultAlias, (input_id, name))
     if alias is None:
         if create:
@@ -181,9 +191,9 @@ def _bind_alias_in(session: Any, input_id: int, name: str, key: str, *, create: 
 class _TrackedStore(SQLAlchemyResultStore):
     """Record the already-encoded receipt before the owning store commits bytes."""
 
-    def __init__(self, engine: Any, repo_session: Any, *, codec: ValueCodec | None = None) -> None:
+    def __init__(self, engine: Any, registration: Any, *, codec: ValueCodec | None = None) -> None:
         super().__init__(engine, create=False, codec=codec)
-        self._session = repo_session
+        self._registration = registration
         self.pending: ContextVar[tuple[str, ResultRecord | None] | None] = ContextVar(
             f"save_{id(self)}", default=None
         )
@@ -193,10 +203,12 @@ class _TrackedStore(SQLAlchemyResultStore):
         if pending is not None:
             operation_id, parent = pending
             unchanged = parent is not None and same_measurement(parent, record)
-            with self._session() as session, session.begin():
+            with self._registration() as session:
                 op = session.get(SaveOperation, operation_id)
                 if op is None:
                     raise ValueError("missing save operation")
+                if op.name is not None:
+                    _bind_alias_in(session, op.input_id, op.name, record.calculator_signature_hash, create=False)
                 op.ref_json = record.ref.to_json()
                 summary = json.loads(op.summary_json)
                 summary["producer_operation_id"] = operation_id
@@ -291,7 +303,7 @@ class Database:
             self._repo = AnalysisRepository(
                 self._engine, allow_path_inputs=True, loaders={"default": pynbody.load}, create=False
             )
-            self._store = _TrackedStore(self._engine, self._repo.session, codec=codec)
+            self._store = _TrackedStore(self._engine, self._repo._registration, codec=codec)
             schemas = (OrmBase.metadata, Base.metadata, self._store.metadata)
             with self._engine.begin() as connection:
                 tables = set(inspect(connection).get_table_names())
@@ -820,7 +832,7 @@ class Database:
             ref = self._store.store(result, sim_signature=desc.signature, calculator_signature=signature)
         except DatabasePersistenceError as exc:
             original.store_ref = exc.result_ref
-            original.publication_pending = True
+            original._pending_operation = exc.operation_id
             raise
         finally:
             self._store.pending.reset(token)
@@ -829,7 +841,7 @@ class Database:
         try:
             self._finish_save(op_id)
         except Exception as exc:
-            original.publication_pending = True
+            original._pending_operation = op_id
             raise DatabasePersistenceError(ref, op_id) from exc
         return ref
 
@@ -887,7 +899,6 @@ class Database:
         # finish_run validates the pinned version against the Run's store, including during recovery.
         if op.run_id is None and ref not in self._store:
             raise KeyError("saved payload is absent")
-        self._alias_check(op.input_id, op.name, key)
         version_id = ref.version_id
 
         def publish(session: Any) -> None:
@@ -913,7 +924,7 @@ class Database:
                     )
                 )
             if op.name is not None:
-                _bind_alias_in(session, op.input_id, op.name, key, create=True)
+                _bind_alias_in(session, op.input_id, op.name, key, create=True, publishing=True)
             session.flush()  # The version summary owns the foreign keys of its observations.
             if not op.reused:
                 publish_observations(self, session, op.id, version_id, description.root_signature)
@@ -983,7 +994,7 @@ class Database:
             ref = current.confirmed_ref()
         verified = self._store._require_ref(ref)
         result = verified.to_result(self._store.codec, rebuild_calculator=not scoped)
-        result.publication_pending = self._store.pending_operation(ref) is not None
+        result._pending_operation = self._store.pending_operation(ref)
         with self._repo.session() as session:
             row = session.execute(
                 select(DataObject.id, ResultSummary)

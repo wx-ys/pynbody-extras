@@ -38,7 +38,11 @@ Ordinary shared readers exclude pending producers. A pinned inspection carries
 Confirmed local copies inherit staged member and frame observations only when
 their encoded measurement and provenance match the original. Keep the original
 pin independently of the last destination. A metadata-only `bind_alias` follows
-the recipe's current pointer. Manual saves apply the [result write checks](../calculate/store/REFERENCE.md#identity-and-persistence)
+the recipe's current pointer. Check names under the same writer that records
+the receipt. Until confirmation a conflicting recipe cannot claim that name
+through another save or a direct binding. If payload durability is unknown,
+inspect the receipt before retrying. A pre-receipt failure has no name claim.
+Manual saves apply the [result write checks](../calculate/store/REFERENCE.md#identity-and-persistence)
 before registering an input, recipe, alias or member observation. A rejected
 execution or conflicting address leaves no new staged metadata. The database
 requires a file-backed stable input even for a successful calculation. Registration,

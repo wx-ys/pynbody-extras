@@ -103,7 +103,9 @@ class SQLAlchemyResultStore(ResultStore):
 
         self.engine = standalone_engine(url_or_engine)
         self._backend = backend_for(self.engine)
-        self._database_prefix = table_prefix == _DATABASE_PREFIX
+        # SQLite resolves identifiers case-insensitively for ASCII even when quoted.
+        sqlite = self.engine.dialect.name == "sqlite" and table_prefix.isascii()
+        self._database_prefix = (table_prefix.lower() if sqlite else table_prefix) == _DATABASE_PREFIX
 
         self.metadata = MetaData()
         self._versions = Table(
@@ -154,7 +156,7 @@ class SQLAlchemyResultStore(ResultStore):
         """Inspect a pinned version, flagging unconfirmed payloads, or read a confirmed current result."""
         result = super().fetch(ref)
         if ref.version_id is not None:
-            result.publication_pending = self.pending_operation(ref) is not None
+            result._pending_operation = self.pending_operation(ref)
         return result
 
     def store(
