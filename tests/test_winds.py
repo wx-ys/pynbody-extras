@@ -21,7 +21,12 @@ def gas():
 
 
 def test_bidirectional_budget_and_distinct_mass_and_flux_weights(gas):
-    calc = WindProfile([0, "2 kpc", 3], percentiles=(0, 50, 100), line_of_sight=(1, 0, 0))
+    # Retain the historical interpolation control on distinct velocities.
+    calc = WindProfile(
+        [0, "2 kpc", 3], percentiles=(0, 50, 100), line_of_sight=(1, 0, 0), percentile_method="interpolated"
+    )
+    empirical = WindProfile([0, "2 kpc", 3], percentiles=(0, 50, 100))(gas)
+    np.testing.assert_allclose(empirical["flux_velocity"].in_units("kpc Gyr^-1")[0, 0], [1, 4, 4])
     result = CalculatorBase.from_key(calc.signature_key)(gas)
     np.testing.assert_allclose(result["outflow_mass_flux"].in_units("Msol Gyr^-1"), [[3.5, 6], [0, 0]])
     np.testing.assert_allclose(result["inflow_mass_flux"].in_units("Msol Gyr^-1"), [[-1.5, 0], [0, -5]])

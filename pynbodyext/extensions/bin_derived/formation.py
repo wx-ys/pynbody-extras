@@ -176,7 +176,7 @@ def register() -> None:
             names,
             _Options,
             kernel,
-            version=1,
+            version=1 if gas else 2,
             condition=_projected,
             coordinates=(("rxy",), *CARTESIAN_PLANES),
             particles=("mass",),

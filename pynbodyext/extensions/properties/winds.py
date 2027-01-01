@@ -16,9 +16,10 @@ from pynbodyext.calculate.runtime.runtime import CalcRuntime
 from pynbodyext.extensions.properties._flows import _crossings
 from pynbodyext.extensions.properties._gas import resolve_shell_params, shell_axis
 from pynbodyext.filters.filt import ValueLike
+from pynbodyext.kernels.moments import group_totals
 from pynbodyext.kernels.vectors import _unit_vector
 from pynbodyext.kernels.weighted_quantiles import weighted_percentiles
-from pynbodyext.util.arrays import increasing_edges as _boundaries
+from pynbodyext.util.arrays import increasing_edges as _boundaries, required_array
 
 __all__ = ["WindProfile"]
 
@@ -37,16 +38,22 @@ def _speed_cut(params: Any) -> float:
 
 
 def _quantiles(
-    values: np.ndarray, weights: np.ndarray, groups: np.ndarray, count: int, percentiles: np.ndarray
+    values: np.ndarray, weights: np.ndarray, groups: np.ndarray, count: int, percentiles: np.ndarray, method: str
 ) -> SimArray:
     # Evaluate each cell independently. A large flux in one cell must not
     # affect floating-point resolution in a neighbouring low-flux cell.
     output = np.full((count, len(percentiles)), np.nan)
     order = np.argsort(groups, kind="stable")
     occupied, starts = np.unique(groups[order], return_index=True)
+    estimator = "legacy" if method == "interpolated" else method
     for i, group in enumerate(occupied):
         rows = order[starts[i] : starts[i + 1] if i + 1 < starts.size else None]
-        output[group] = [weighted_percentiles(values[rows], weights[rows], p) for p in percentiles]
+        support, first, inverse = np.unique(values[rows], return_index=True, return_inverse=True)
+        if support.size == rows.size:
+            weight = weights[rows[first]]
+        else:
+            weight = group_totals(inverse, weights[rows], len(support))
+        output[group] = [weighted_percentiles(support, weight, p, method=estimator) for p in percentiles]
     return SimArray(output.reshape(-1, 2, len(percentiles)), "km s^-1")
 
 
@@ -74,12 +81,17 @@ class WindProfile(PropertyBase[dict[str, Any]]):
         Expansion rate, Gyr^-1 for bare values.
     percentiles : sequence, keyword-only, default (10.0, 50.0, 90.0)
         Requested percentiles from 0 to 100.
+    percentile_method : {"inverted_cdf", "interpolated"}, keyword-only, default "inverted_cdf"
+        Select the first speed reaching the requested cumulative weight or
+        interpolate on the shifted cumulative weights of distinct speeds.
 
     Returns
     -------
     dict
         ``.run(sim).value`` contains mass_flux in Msol/yr and momentum rates by shell
-        and zone, with a final percentile axis on speed arrays.
+        and zone, with a final percentile axis on speed arrays. uncertain_count
+        and uncertain_mass (Msol) record directionally unresolved samples per
+        shell and zone before the speed cut.
 
     See Also
     --------
@@ -103,8 +115,11 @@ class WindProfile(PropertyBase[dict[str, Any]]):
     momentum fluxes sum m v_r² / width separately, both nonnegative.
     Only strictly outward particles contribute to mass_velocity and
     flux_velocity, radial speed percentiles in km/s weighted by m and
-    m v_r. The last axis follows percentiles using the binning library's
-    interpolated weighted convention. Supplying line_of_sight adds signed
+    m v_r. Combine the weights of equal speeds before taking percentiles.
+    The default inverse CDF selects a measured speed. The interpolated method
+    shifts the cumulative origin to the first distinct speed. A radial component
+    within the projection rounding bound contributes zero to the flow.
+    Supplying line_of_sight adds signed
     mass_los_velocity and flux_los_velocity projected along that direction
     without changing the selection or weights. Empty rates are zero and
     empty percentiles NaN.
@@ -120,7 +135,7 @@ class WindProfile(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.WindProfile"
-    signature_version = 2
+    signature_version = 3
 
     radial_edges: Param[Any]
     axis: Param[Any] = Param(default=(0.0, 0.0, 1.0), kw_only=True)
@@ -131,16 +146,22 @@ class WindProfile(PropertyBase[dict[str, Any]]):
     line_of_sight: Param[Any] = Param(default=None, kw_only=True)
     hubble_rate: Param[ValueLike] = Param(default=0.0, target_units="Gyr^-1", kw_only=True)
     percentiles: tuple[float, ...] = Param.static(default=(10.0, 50.0, 90.0), kw_only=True)
+    percentile_method: str = Param.static(default="inverted_cdf", kw_only=True)
 
     def __post_init__(self) -> None:
         freeze_axis(self, "radial_edges", preserve_unit_dtype=True)
         if not 0 < self.polar_angle_deg < 90 or not 0 <= self.min_v200 < np.inf:
             raise ValueError("Require 0 < polar_angle_deg < 90 and a finite nonnegative min_v200.")
-        p = _boundaries(self.percentiles, "percentiles")
+        if self.percentile_method not in ("inverted_cdf", "interpolated"):
+            raise ValueError("Choose inverted_cdf or interpolated for percentile_method.")
+        p = _boundaries(required_array(self.percentiles, "percentiles"), "percentiles")
         if p.size == 0 or p[0] < 0 or p[-1] > 100:
             raise ValueError("percentiles must be nonempty and lie in [0, 100].")
-        for value in (self.axis, self.line_of_sight):
-            if isinstance(value, CalculatorBase) and value.scope.transforms:
+        for name in ("axis", "line_of_sight"):
+            value = getattr(self, name)
+            if not isinstance(value, CalculatorBase):
+                required_array(value, name)
+            elif value.scope.transforms:
                 raise ValueError("Apply transforms to WindProfile instead of a direction.")
 
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
@@ -163,23 +184,33 @@ class WindProfile(PropertyBase[dict[str, Any]]):
         cut = _speed_cut(params)
         keep = (np.abs(radial) >= cut) & (radial != 0) & (flow.mass > 0)
         velocity = radial[keep] * kms
-        shell, _ = shells.assign(flow.coordinates[keep])
+        shell, _ = shells.assign(flow.coordinates)
         rows = flow.rows[keep]
-        mass = flow.mass[keep].astype(float) * msol
-        xyz = np.asarray(sim["pos"], float)[rows]
-        axis = _unit_vector(params.axis)
+        mass = flow.mass[keep].astype(float)
+        xyz = np.asarray(sim["pos"], float)[flow.rows]
+        axis = _unit_vector(required_array(params.axis, "axis"))
         # atan2 includes diagonal particles exactly on a 45-degree cone.
         angles = np.arctan2(np.linalg.norm(np.cross(axis, xyz), axis=1), np.abs(xyz @ axis))
         belt = angles > np.deg2rad(params.polar_angle_deg)
-        groups = 2 * shell + belt
+        zones = 2 * shell + belt
+        groups = zones[keep]
         count = 2 * shells.nbins
-        width = shells.widths * kpc
-        rates = mass * velocity / width[shell] * units.Unit("km s^-1 kpc^-1").ratio("yr^-1")
+        ambiguous = flow.uncertain & (flow.mass > 0)
+        uncertain_mass = group_totals(zones[ambiguous], flow.mass[ambiguous], count)
+        # Keep signed native products until reduction. Each group has one width.
+        carried = mass * radial[keep]
+        factor = flow.rate_units.ratio("Msol yr^-1", **context)
+
+        def mass_rate(index: np.ndarray, products: np.ndarray) -> np.ndarray:
+            totals = group_totals(index, products, count)
+            return totals.reshape(-1, 2) / shells.widths[:, None] * factor
+
         pct = np.asarray(params.percentiles, float)
         result: dict[str, Any] = {
             "profile_definition": {
                 "polar_angle_deg": params.polar_angle_deg,
                 "percentiles": tuple(map(float, pct)),
+                "percentile_method": params.percentile_method,
                 "vmin_kms": float(params.vmin) * kms,
                 "min_v200": params.min_v200,
                 "hubble_rate": float(params.hubble_rate),
@@ -190,22 +221,24 @@ class WindProfile(PropertyBase[dict[str, Any]]):
             "axis": axis,
             "polar_angle_deg": params.polar_angle_deg,
             "speed_cut": SimArray(cut * kms, "km s^-1"),
+            "uncertain_count": np.bincount(zones[ambiguous], minlength=count).reshape(-1, 2),
+            "uncertain_mass": SimArray(uncertain_mass.reshape(-1, 2) * msol, "Msol"),
         }
         outward = velocity > 0
         for name, mask in (("inflow", ~outward), ("outflow", outward)):
-            for key, weight, unit in (
-                ("mass", rates, "Msol yr^-1"),
-                ("momentum", rates * velocity, "Msol km s^-1 yr^-1"),
-            ):
-                summed = np.bincount(groups[mask], weights=weight[mask], minlength=count)
-                result[f"{name}_{key}_flux"] = SimArray(summed.reshape(-1, 2), unit)
-        result["mass_flux"] = result["outflow_mass_flux"] + result["inflow_mass_flux"]
+            result[f"{name}_mass_flux"] = SimArray(mass_rate(groups[mask], carried[mask]), "Msol yr^-1")
+            result[f"{name}_momentum_flux"] = SimArray(
+                mass_rate(groups[mask], carried[mask] * velocity[mask]), "Msol km s^-1 yr^-1"
+            )
+        result["mass_flux"] = SimArray(mass_rate(groups, carried), "Msol yr^-1")
         speeds = {"velocity": velocity[outward]}
         if params.line_of_sight is not None:
-            los = _unit_vector(params.line_of_sight)
+            los = _unit_vector(required_array(params.line_of_sight, "line_of_sight"))
             result["line_of_sight"] = los
-            speeds["los_velocity"] = (flow.velocity[rows[outward]] + hubble * xyz[outward]) @ los * kms
+            speeds["los_velocity"] = (flow.velocity[rows[outward]] + hubble * xyz[keep][outward]) @ los * kms
         for name, value in speeds.items():
-            for kind, weights in (("mass", mass), ("flux", rates)):
-                result[f"{kind}_{name}"] = _quantiles(value, weights[outward], groups[outward], count, pct)
+            for kind, weights in (("mass", mass), ("flux", carried)):
+                result[f"{kind}_{name}"] = _quantiles(
+                    value, weights[outward], groups[outward], count, pct, params.percentile_method
+                )
         return result

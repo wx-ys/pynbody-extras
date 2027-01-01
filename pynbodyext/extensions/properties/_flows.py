@@ -6,6 +6,7 @@ import numpy as np
 from pynbody import units
 from pynbody.snapshot import SimSnap
 
+from pynbodyext.kernels.radial import radial_projection
 from pynbodyext.util._particle_fields import shell_radii
 
 
@@ -18,6 +19,7 @@ class _Crossings(NamedTuple):
     rows: np.ndarray
     coordinates: np.ndarray
     normal_speed: np.ndarray
+    uncertain: np.ndarray
     mass: np.ndarray
     velocity: np.ndarray
     rate_units: units.UnitBase
@@ -53,10 +55,9 @@ def _crossings(
     rows = np.flatnonzero((coordinate > 0) & (coordinate >= rmin) & (coordinate < rmax))
     if planar:
         vr = np.sign(xyz[rows, 2]) * velocity[rows, 2].astype(float)
+        uncertain = np.zeros(len(rows), dtype=bool)
     else:
-        vr = np.einsum("ij,ij->i", xyz, velocity, dtype=float)[rows] / norm[rows]
-        if hubble:
-            vr += hubble * norm[rows]
+        vr, uncertain = radial_projection(xyz[rows], velocity[rows], norm[rows], hubble)
     if params.direction == "inflow":
         keep = vr <= -vmin
     elif params.direction == "outflow":
@@ -65,5 +66,12 @@ def _crossings(
         keep = np.abs(vr) >= vmin
     rows = rows[keep]
     return _Crossings(
-        rows, coordinate[rows], vr[keep], weights[rows], velocity, mass.units * vel.units / pos.units, vel.units
+        rows,
+        coordinate[rows],
+        vr[keep],
+        uncertain[keep],
+        weights[rows],
+        velocity,
+        mass.units * vel.units / pos.units,
+        vel.units,
     )

@@ -8,7 +8,7 @@ import numpy as np
 from pynbody import units
 
 from pynbodyext.util._particle_fields import gas_scalar, particle_field, stored_field
-from pynbodyext.util.arrays import quantity_scale
+from pynbodyext.util.arrays import quantity_scale, required_array
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -37,7 +37,13 @@ def _birth_times(stars: SimSnap, field: str) -> np.ndarray:
     if valid.any():
         from pynbody.analysis import cosmology
 
-        time[valid] = cosmology.age(stars, 1.0 / scale[valid] - 1.0, unit="Gyr")
+        # Pynbody may interpolate long redshift arrays. One scalar call
+        # per distinct epoch keeps membership independent of sample size.
+        epochs, inverse = np.unique(scale[valid], return_inverse=True)
+        ages = np.fromiter(
+            (cosmology.age(stars, z=1.0 / float(a) - 1.0, unit="Gyr") for a in epochs), dtype=float, count=len(epochs)
+        )
+        time[valid] = ages[inverse]
     if not np.isfinite(time).all():
         raise ValueError("Nonfinite tform derived from aform.")
     return time
@@ -57,7 +63,7 @@ class _Population(NamedTuple):
 def _population(stars: SimSnap, now: Any, time_field: str, mass_field: str) -> _Population:
     """Keep the common mass scale available for grouped reductions."""
     if now is None:
-        stamp = stars.properties.get("time")
+        stamp = required_array(stars.properties.get("time"), "Observation time")
         if not (units.has_units(stamp) or units.is_unit(stamp)):
             raise ValueError("Supply now or a snapshot time with units.")
         now = stamp.in_units("Gyr", **stars.conversion_context())

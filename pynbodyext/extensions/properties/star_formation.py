@@ -1,6 +1,5 @@
 """Star formation inferred from stellar populations in a common particle selection."""
 
-from math import fsum
 from typing import Any
 
 import numpy as np
@@ -17,6 +16,7 @@ from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
 from pynbodyext.extensions.properties._axes import _same_frame, stellar_axis
 from pynbodyext.kernels.formation import _recent
+from pynbodyext.kernels.moments import group_totals
 from pynbodyext.kernels.weighted_quantiles import grouped_percentiles
 from pynbodyext.util._particle_fields import _ratio, check_field_names as _check_names, gas_scalar, profile_radii
 from pynbodyext.util._stellar_inputs import _population
@@ -72,7 +72,7 @@ class StarFormationRate(PropertyBase[SimArray]):
     """
 
     signature_name = "pynbodyext.properties.StarFormationRate"
-    signature_version = 1
+    signature_version = 2
 
     window: Param[Any] = Param(default="100 Myr", target_units="Gyr")
     mass_field: str = Param.static(default="massform", kw_only=True)
@@ -109,17 +109,6 @@ def _milestones(birth: np.ndarray, formed: np.ndarray, group: np.ndarray, size: 
     return np.array(
         grouped_percentiles(birth[keep], group[keep], formed[keep], size, [(10, True), (50, True), (90, True)])
     )
-
-
-def _totals(group: np.ndarray, values: np.ndarray, size: int) -> np.ndarray:
-    """Sum each occupied group once with order-independent rounding."""
-    order = np.argsort(group, kind="stable")
-    offsets = np.searchsorted(group[order], np.arange(size + 1))
-    result = np.zeros(size)
-    ordered = values[order]
-    for key in np.flatnonzero(np.diff(offsets)):
-        result[key] = fsum(ordered[offsets[key] : offsets[key + 1]])
-    return result
 
 
 @PropertyBase.dataclass
@@ -176,7 +165,7 @@ class StarFormationHistory(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.StarFormationHistory"
-    signature_version = 3
+    signature_version = 4
 
     time_edges: Param[Any] = Param(target_units="Gyr")
     windows: Param[Any] = Param(default=("10 Myr", "50 Myr", "100 Myr", "500 Myr"), target_units="Gyr", kw_only=True)
@@ -223,7 +212,7 @@ class StarFormationHistory(PropertyBase[dict[str, Any]]):
         group = ring[inside] * axis.nbins + time_bin[inside]
         shape = (size, axis.nbins)
         count = np.bincount(group, minlength=size * axis.nbins).reshape(shape)
-        native = _totals(group, formed[inside], size * axis.nbins).reshape(shape)
+        native = group_totals(group, formed[inside], size * axis.nbins).reshape(shape)
         mass = native * factor
         cumulative = native.cumsum(axis=1) * factor
         sfr = mass / (axis.widths * 1e9)
@@ -234,7 +223,7 @@ class StarFormationHistory(PropertyBase[dict[str, Any]]):
         valid = (birth >= 0) & (ring >= 0)
 
         def total(values: np.ndarray) -> np.ndarray:
-            return _totals(ring[valid], values[valid], size)
+            return group_totals(ring[valid], values[valid], size)
 
         current = total(gas_scalar(stars, "mass", "Msol")) if len(stars) else np.zeros(size)
         rates = np.column_stack([total(_recent(now, birth, formed, window)) for window in windows]) * factor
@@ -312,6 +301,7 @@ class StarFormationLaw(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.StarFormationLaw"
+    signature_version = 1
 
     bins: Param[BinNDResult]
     window: Param[Any] = Param(default="100 Myr", target_units="Gyr", kw_only=True)

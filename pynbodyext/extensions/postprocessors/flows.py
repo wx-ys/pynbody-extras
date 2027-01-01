@@ -11,8 +11,25 @@ from pynbodyext.calculate.nodes.pipeline import Pipeline
 from pynbodyext.calculate.nodes.postprocessors import PostprocessorBase
 from pynbodyext.calculate.params.fields import Param  # noqa: F401 - inherited source annotation
 from pynbodyext.extensions._shared.contracts import is_measurement
+from pynbodyext.util.arrays import quantity_values, required_array
 
 __all__ = ["MassLoading"]
+
+
+def _mass_rate(value: Any, name: str, shape: tuple[int, ...] | None = None) -> SimArray:
+    """Detach a real, nonnegative mass rate and use common units for ratios."""
+    column = required_array(value, name)
+    if not units.has_unit(column) or np.asarray(column).dtype.kind not in "iuf":
+        raise ValueError(f"{name} must be a real mass rate with units.")
+    if shape is not None and np.shape(column) != shape:
+        raise ValueError(f"{name} must have shape {shape}.")
+    try:
+        values = quantity_values(column, "Msol yr^-1")
+    except units.UnitsException as exc:
+        raise ValueError(f"{name} must have units of mass per time.") from exc
+    if not np.isfinite(values).all() or np.any(values < 0):
+        raise ValueError(f"{name} must be finite and nonnegative.")
+    return SimArray(np.array(values, dtype=float, copy=True), "Msol yr^-1")
 
 
 @PostprocessorBase.dataclass
@@ -27,7 +44,7 @@ class MassLoading(PostprocessorBase[dict[str, SimArray]]):
     Returns
     -------
     dict
-        ``.run(sim).value`` retains wind arrays and adds sfr in Msol/yr and
+        ``.run(sim).value`` copies wind arrays, converts each mass rate and sfr to Msol/yr and adds
         dimensionless mass_loading by shell or slab and phase.
 
     See Also
@@ -60,6 +77,7 @@ class MassLoading(PostprocessorBase[dict[str, SimArray]]):
     """
 
     signature_name = "pynbodyext.properties.MassLoading"
+    signature_version = 1
 
     def __post_init__(self) -> None:
         if not isinstance(self.source, Pipeline) or "sfr" not in self.source.outputs:
@@ -73,15 +91,7 @@ class MassLoading(PostprocessorBase[dict[str, SimArray]]):
 
     def process(self, value: Any) -> dict[str, SimArray]:
         """Normalize mass flux and any metal flux by the supplied scalar star formation rate."""
-        rate = value["sfr"]
-        if not isinstance(rate, SimArray) or rate.shape or rate.dtype.kind not in "iuf":
-            raise ValueError("sfr must be a real scalar mass rate.")
-        try:
-            sfr = rate.in_units("Msol yr^-1")
-        except units.UnitsException as exc:
-            raise ValueError("sfr must have units of mass per time.") from exc
-        if not np.isfinite(sfr) or float(sfr) < 0:
-            raise ValueError("sfr must be finite and nonnegative.")
+        sfr = _mass_rate(value["sfr"], "sfr", ())
 
         def ratio(numerator: SimArray, denominator: SimArray) -> SimArray:
             den = np.asarray(denominator)
@@ -89,9 +99,19 @@ class MassLoading(PostprocessorBase[dict[str, SimArray]]):
             np.divide(np.asarray(numerator), den, out=result, where=den > 0)
             return SimArray(result, "1")
 
-        data = dict(value["outflow"])
+        outflow = value["outflow"]
+        mass = _mass_rate(outflow["mass_flux"], "mass_flux")
+        data = {"mass_flux": mass}
+        for key, column in outflow.items():
+            if key == "mass_flux":
+                continue
+            if key == "metal_mass_flux":
+                data[key] = _mass_rate(column, key, mass.shape)
+            elif key in ("mass_flux_by_side", "metal_mass_flux_by_side"):
+                data[key] = _mass_rate(column, key, (*mass.shape, 2))
+            else:
+                data[key] = column.copy()
         data["sfr"] = sfr
-        mass = data["mass_flux"]
         data["mass_loading"] = ratio(mass, sfr)
         if "metal_mass_flux" in data:
             metal = data["metal_mass_flux"]

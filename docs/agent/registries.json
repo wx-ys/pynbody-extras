@@ -1115,7 +1115,7 @@
       "requires": [],
       "scope": "derived",
       "selector": "star_formation(window=\"100 Myr\", now=\"1 Gyr\").depletion_time",
-      "version": 1
+      "version": 2
     },
     "deposit_cell_measure": {
       "allow_sph": false,
@@ -4194,7 +4194,7 @@
       "requires": [],
       "scope": "derived",
       "selector": "star_formation(window=\"100 Myr\", now=\"1 Gyr\").sfr",
-      "version": 1
+      "version": 2
     },
     "sfr_surface_density": {
       "allow_sph": false,
@@ -4246,7 +4246,7 @@
       "requires": [],
       "scope": "derived",
       "selector": "star_formation(window=\"100 Myr\", now=\"1 Gyr\").sfr_surface_density",
-      "version": 1
+      "version": 2
     },
     "sigma_phi": {
       "allow_sph": false,

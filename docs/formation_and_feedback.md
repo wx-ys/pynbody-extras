@@ -65,7 +65,9 @@ gives the same number.
   mass field (default `massform`). Set `mass_field="InitialMass"` for a file
   with that field. Use `"mass"` only for explicit surviving-mass weighting.
   Negative formation times are excluded. If the default `tform` is absent,
-  positive `aform` values are converted with Pynbody cosmology.
+  each distinct positive `aform` is converted with the snapshot cosmology
+  using the scalar pynbody age calculation. For many distinct epochs this
+  takes longer than interpolation. A supplied time column avoids that cost.
 - Numeric times are Gyr. The observation time is `now` or the snapshot time.
   The histogram includes its last edge. `t10`, `t50`, and `t90` are the first
   formation times that reach the corresponding fraction of the mass inside
@@ -89,6 +91,13 @@ gives the same number.
   in lower, upper order. Use `direction="outflow"` for mass loading, with
   either planar or radial transport. A zero denominator leaves the ratio
   undefined. Wind travel times are not inferred.
+- For a signed net rate, use the combined result. Subtracting two rounded
+  side or direction totals can lose a small residual. Separate tracer flows
+  are supported. To also report a metal flow, the parent mass must agree
+  with total particle mass row by row.
+- `MassLoading` normalizes all mass rates in Msol/yr before division and
+  keeps its own copy of the outflow arrays. See [ADR-100](adr/0100-formation-and-wind-budgets.md)
+  for the affected recipe versions.
 
 ## Which parts of a projection contribute?
 

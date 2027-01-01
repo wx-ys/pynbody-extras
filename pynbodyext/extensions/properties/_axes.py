@@ -1,4 +1,4 @@
-"""Validate stellar bins and the particle frame of an upstream bin plan."""
+"""Build physical intervals and validate their reference frames."""
 
 from typing import Any
 
