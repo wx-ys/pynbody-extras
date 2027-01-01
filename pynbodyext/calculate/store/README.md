@@ -23,5 +23,11 @@ retrieve their original results. Refresh after editing particles in place becaus
 Call `store.list_versions(first.store_ref)` to enumerate saved versions. Pinned references keep
 working after deletion of the current pointer.
 
+When calling `store.store(...)` directly, use the recipe and input from the run.
+The store rejects failed or partial results and conflicting addresses before encoding.
+A successful `None` is a value. A session input can be saved under an explicit stable
+alias. You are responsible for that mapping. The saved provenance retains the original
+session identity. When saving a retrieved result again, use its receipt's address.
+
 For persistence across processes, import `SQLAlchemyResultStore` from [pynbodyext.sql](../../sql/README.md).
 Use [Database](../../database/README.md) for object registration, result queries and recovery.

@@ -1,6 +1,6 @@
 # 计算器与执行图
 
-[English](README.md) · [包导航](../README.zh-CN.md) · [术语与接口](REFERENCE.md) · [维护指引](AGENTS.zh-CN.md)
+[English](README.md) · [包导航](../README.zh-CN.md) · [样本补缺](REFERENCE.zh-CN.md) · [完整英文参考](REFERENCE.md) · [维护指引](AGENTS.zh-CN.md)
 
 从 `pynbodyext.calculate` 导入节点基类和 `Pipeline`。给定已加载的快照
 `sim`，下面的自定义节点按指定字段求和。两个输出共用同一个质量测量。
@@ -135,6 +135,10 @@ rows = sample.to_records(units={"M": "Msol"})
 显示为 NaN，在记录中显示为 `None`。要固定结果版本、检查每个单元格的状态，可用
 [数据库研究](../../docs/database.zh-CN.md)。即使计算成功，研究表的
 `table.column("M", units="Msol")` 也会保留测量掩膜。实际测得的 NaN 仍不带掩膜。
+
+用 `sample.missing()` 查找尚未测量或测量失败的单元格。`sample.fill_from_store()`
+补缺时会保留成功返回的 `None` 及其原始回执。要重新计算整行，调用
+`sample.add(sim, reuse=False)`。
 
 含 `a` 或 `h` 的量请在各自快照仍可用时换算。离线表格保留单位，但可能缺少逐行换算所需的
 宇宙学参数。要离线比较，请先把测量值换算到物理单位再保存。

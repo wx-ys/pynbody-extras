@@ -464,6 +464,9 @@ class Result(Generic[T]):
     # Retain declared methods when a pinned value is loaded without rebuilding its producers.
     _save_methods: dict[tuple[str, ...], str | None] = field(default_factory=dict, init=False, compare=False, repr=False)
     _database: Any = field(default=None, compare=False, repr=False)
+    # A direct engine run may lack a reload description. Keep its original
+    # tuple independently of editable provenance, including across replace().
+    _execution_input: tuple[Any, ...] | None = field(default=None, kw_only=True, compare=False, repr=False)
 
     def save(self, database: Any = None, *, name: str | None = None) -> RecordRef:
         """Save this result to an explicit, context-local or bound database.

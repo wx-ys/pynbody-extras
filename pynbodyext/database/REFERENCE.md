@@ -1,6 +1,6 @@
 # Database contracts
 
-[Overview](README.md) · [Maintenance](AGENTS.md) · [Shared vocabulary](../../CONTEXT.md)
+[Save contract in Chinese](REFERENCE.zh-CN.md) · [Overview](README.md) · [Maintenance](AGENTS.md) · [Shared vocabulary](../../CONTEXT.md)
 
 ## Database interface (ADR-020)
 
@@ -31,7 +31,12 @@ exports `Database` and `StudyTable` lazily (ADR-020 and ADR-021).
 
 InputInfo captures reload facts, aliases bind full calculator hashes per input,
 and SaveOperation records exact receipts before payload writes for explicit
-`db.recover(ref)`. Auto/refresh calls have Runs, including cache hits and loader
+`db.recover(ref)`. Manual saves apply the [result write checks](../calculate/store/REFERENCE.md#identity-and-persistence)
+before registering an input, recipe, alias or member observation. A rejected
+execution or conflicting address leaves no new staged metadata. The database
+requires a file-backed stable input even for a successful calculation. Registration,
+member staging and encoding use the captured result. The caller receives the receipt.
+Auto/refresh calls have Runs, including cache hits and loader
 failures. Deferred manual save does not fabricate an earlier Run. Immutable
 ResultSummary rows support bounded listings joined to current store metadata;
 legacy writes with no summary remain visible as summary-unavailable, without

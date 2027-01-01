@@ -9,7 +9,7 @@ from pynbody.units import Unit
 from pynbodyext.calculate import Bin1D, CalculatorBase, Pipeline
 from pynbodyext.calculate.bins import statistics
 from pynbodyext.calculate.bins.statistics import Sum
-from pynbodyext.calculate.store.base import InMemoryResultStore, ValueCodec
+from pynbodyext.calculate.store.base import InMemoryResultStore, ResultRecord, ValueCodec
 
 
 @pytest.fixture
@@ -108,7 +108,17 @@ def test_eager_measurement_keeps_pins_and_uses_current_recipe_names(particles):
     store = InMemoryResultStore()
     previous = eager.run(particles)
     previous.value["vz.square.mean"].units = "km s^-1"
-    pin = store.store(previous, sim_signature=previous.provenance.sim_signature, calculator_signature=old)
+    with pytest.raises(ValueError, match="calculator"):
+        store.store(previous, sim_signature=previous.provenance.sim_signature, calculator_signature=old)
+    # Model a pre-existing historical record without publishing a new run under an old recipe.
+    pin = store._put(
+        ResultRecord(
+            sim_signature=previous.provenance.sim_signature,
+            calculator_signature_hash=old.hash,
+            calculator_signature_text=old.to_json(),
+            value=store.codec.encode_result(previous.value),
+        )
+    )
     fresh = eager.run(particles, store=store)
     assert not fresh.from_store
     assert fresh.store_ref.cache_key != pin.cache_key

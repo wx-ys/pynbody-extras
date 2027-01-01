@@ -804,6 +804,7 @@ class EvalEngine:
 
         result = Result(
             value=root_value,
+            _execution_input=ctx.sim_signature,
             root=root,
             nodes=dict(ctx.nodes.registry),
             named=named,

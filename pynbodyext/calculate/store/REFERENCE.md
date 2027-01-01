@@ -1,6 +1,6 @@
 # ResultStore contracts
 
-[Overview](README.md) · [Maintenance](AGENTS.md) · [Shared vocabulary](../../../CONTEXT.md)
+[Write contract in Chinese](REFERENCE.zh-CN.md) · [Overview](README.md) · [Maintenance](AGENTS.md) · [Shared vocabulary](../../../CONTEXT.md)
 
 Paths in this glossary are relative to the calculate package.
 
@@ -75,6 +75,23 @@ Reopening a historical version requires retaining the corresponding file.
   `get`/`has`/`delete`/`list_refs`/`list_versions` over six abstract primitives
   (`_put`, `_get_by_key`, `_delete`, `_list`, `_get_version`, `_list_versions`).
   Every save atomically appends a version and updates the current cache.
+  `ResultRecord.validate_write` checks the address before database registration
+  or encoding and returns a write copy and the executed recipe without saving anything.
+  It captures the execution metadata, top-level dictionary and named output slots.
+  Keep the source stable during capture. Large arrays and nested payloads are
+  shared, so avoid changing them in place until the save finishes.
+  Manual saves and `ResultRecord.from_result` require an OK root, no collected
+  errors and execution provenance. The supplied calculator must match the
+  executed recipe, including its full hash and original runtime key. The root
+  node and any captured live input must agree with the provenance. Equivalent
+  numeric parameters retain the executed representation. The typed input
+  must match, except that the caller may assign a stable address to a session
+  input. The record retains the original identity alongside the alias. An
+  existing receipt fixes the address for subsequent saves of that result.
+  Conflicting or incomplete provenance raises `ValueError` before encoding.
+  A successful `None` is valid, including in a retained named output.
+  This check does not revalidate the numerical payload, audit old versions or
+  change historical reads.
 - **`RecordRef`** — a typed simulation + full calculator hash address, optionally
   pinned by `version_id`. `cache_key` identifies the computation; `key` also
   includes its version when pinned. `store()` and `Result.store_ref` return pinned

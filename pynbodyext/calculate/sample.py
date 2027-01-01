@@ -75,7 +75,7 @@ class SampleRow:
     identity : tuple[Any, ...]
         Simulation identity associated with the row.
     values : dict[str, Any]
-        Successful values indexed by column label.
+        Measured values by label, with None also used for failed attempts.
     errors : dict[str, str]
         Error descriptions by failed column.
     refs : dict[str, RecordRef]
@@ -83,8 +83,8 @@ class SampleRow:
 
     Notes
     -----
-    Column lookup can return None for a missing value. Check errors for a failed
-    measurement before interpreting that cell. A stored reference pins the corresponding
+    A label absent from ``values`` has no measurement. Check ``errors`` to distinguish
+    a failed attempt from a measured None. A stored reference pins the corresponding
     version so later updates need not change an earlier comparison.
 
     Examples
@@ -97,7 +97,7 @@ class SampleRow:
     name: str
     identity: tuple[Any, ...]
     values: dict[str, Any] = field(default_factory=dict)
-    #: ``label -> "ErrorType: message"`` for cells that failed with ``errors="record"``.
+    #: ``label -> "ErrorType: message"`` for failed attempts, including raised errors.
     errors: dict[str, str] = field(default_factory=dict)
     #: Column label -> actual saved version, paired with the table's backend.
     refs: dict[str, RecordRef] = field(default_factory=dict)
@@ -106,10 +106,13 @@ class SampleRow:
         """Return the sample's value for a column label or None if the label is absent."""
         return self.values.get(label)
 
+    def _is_missing(self, label: str) -> bool:
+        """Leave present nulls alone unless a recorded failure explains them."""
+        return label not in self.values or (self.values[label] is None and label in self.errors)
+
     def get(self, label: str, default: Any = None) -> Any:
-        """Return the supplied default for a missing column or a cell whose value is None."""
-        value = self.values.get(label)
-        return default if value is None else value
+        """Return the measured value, including None, or the default for an absent or failed cell."""
+        return default if self._is_missing(label) else self.values[label]
 
 
 def _default_name(identity: tuple[Any, ...], index: int) -> str:
@@ -286,8 +289,9 @@ class SampleTable(InfoView):
         """Compute every column for one object and add (or update) its row.
 
         Each cell keeps the returned result's pinned ``store_ref``, when present.
-        Retrying a cell clears its old reference on failure (including raised
-        errors) or success without persistence.
+        A failed run clears the old value and reference and records the error
+        before raising or continuing, even when the calculator collects errors.
+        Success without persistence also clears any old reference.
         """
         if errors not in _ERROR_POLICIES:
             raise ValueError(f"errors must be one of {_ERROR_POLICIES}, got {errors!r}")
@@ -302,17 +306,18 @@ class SampleTable(InfoView):
             row.name = name
         store = self._store_for(identity)
         for label in self._columns:
+            calculator = self.calculator(label)
             # Retrying a cell invalidates its previous receipt even if the run
             # raises, or succeeds without writing to a store.
             row.refs.pop(label, None)
-            calculator = self.calculator(label)
             try:
                 result = calculator.run(obj, store=store, sim_identity=provider, reuse=reuse)
+                result.raise_if_errors()
             except Exception as exc:
-                if errors == "raise":
-                    raise
                 row.values[label] = None
                 row.errors[label] = f"{type(exc).__name__}: {exc}"
+                if errors == "raise":
+                    raise
                 continue
             row.values[label] = result.value
             row.errors.pop(label, None)
@@ -356,12 +361,12 @@ class SampleTable(InfoView):
         return self
 
     def fill_from_store(self) -> SampleTable:
-        """Fill empty cells from the store without computing; return the table."""
+        """Fill absent or failed cells from the store while preserving measured nulls and pinned versions."""
         if self.store is None:
             raise ValueError("this table has no store to read from")
         for row in self._rows.values():
             for label, key in self._columns.items():
-                if row.values.get(label) is not None:
+                if not row._is_missing(label):
                     continue
                 signature = self.catalog[key]
                 try:
@@ -390,7 +395,7 @@ class SampleTable(InfoView):
         """Assemble a table from stored results only — nothing is computed.
 
         Rows are *identities* (default: every simulation identity the store holds a
-        result for); a cell with no stored result is ``None``.
+        result for). Use :meth:`missing` to distinguish a store miss from a stored ``None``.
         """
         table = cls(columns, store=store, store_name=store_name, sim_identity=sim_identity)
         for index, given in enumerate(identities if identities is not None else store.sim_signatures()):
@@ -428,10 +433,8 @@ class SampleTable(InfoView):
         return self._project(label)[1]
 
     def missing(self) -> list[tuple[str, str]]:
-        """``(row name, column label)`` of every empty cell."""
-        return [
-            (row.name, label) for row in self._rows.values() for label in self._columns if row.values.get(label) is None
-        ]
+        """Return ``(row name, column label)`` pairs for absent or failed cells."""
+        return [(row.name, label) for row in self._rows.values() for label in self._columns if row._is_missing(label)]
 
     def where(self, predicate: Callable[[SampleRow], bool]) -> SampleTable:
         """A new table with the rows for which ``predicate(row)`` is true.
@@ -447,7 +450,8 @@ class SampleTable(InfoView):
         out._calculators = dict(self._calculators)
         out._rows = {
             key: replace(row, values=row.values.copy(), refs=row.refs.copy(), errors=row.errors.copy())
-            for key, row in self._rows.items() if predicate(row)
+            for key, row in self._rows.items()
+            if predicate(row)
         }
         return out
 

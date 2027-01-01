@@ -27,7 +27,9 @@ def test_guides_have_canonical_sorted_paths_and_real_translations(guides):
     required.update(p.as_posix() for p in Path("pynbodyext").rglob("README.md"))
     required.update(p.as_posix() for p in Path("docs").glob("*.md") if not p.name.endswith(".zh-CN.md"))
     assert all(list(guides[key]) == ["en", "zh-CN"] for key in required)
-    assert list(guides["pynbodyext/database/REFERENCE.md"]) == ["en"]
+    for path in Path("pynbodyext").rglob("REFERENCE.md"):
+        languages = ["en", "zh-CN"] if path.with_name("REFERENCE.zh-CN.md").is_file() else ["en"]
+        assert list(guides[path.as_posix()]) == languages, path
     assert not any(key.startswith(("docs/work/", "docs/history/", "docs/adr/")) for key in guides)
 
 
