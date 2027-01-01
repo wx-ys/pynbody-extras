@@ -299,8 +299,13 @@ class TransformBase(RuntimeCalculatorBase[TransformResult[HandleT], HandleT], Ge
     def resolve_target(self, input: NodeInput) -> Transformation | SimSnap:
         """Return the object that should be mutated by this transform."""
         if input.transform is not None and not input.pipeline_managed:
-            return input.transform.handle
-        # A native handle chained to its parent's handle would revert them both.
+            # A compound native handle undoes its predecessor too. Keep a fully
+            # retained chain on its original target, but separate temporary steps.
+            retained = self.revert_policy == RevertPolicy.NEVER or (
+                input.transform_owner is not None and not input.transform_owner.restore
+            )
+            if input.transform.revertible or retained:
+                return input.transform.handle
         sim = input.active_sim
         return sim.ancestor if self.move_all and hasattr(sim, "ancestor") else sim
 

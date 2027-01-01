@@ -189,6 +189,11 @@ class ExecutionContext:
         self.cache.enabled = self.options.cache
         self._progress_sink = resolve_progress_sink(self.options.progress)
 
+    def _require_valid_frame(self) -> None:
+        """Reject further evaluation even if an extension caught the cleanup error."""
+        if self.pipeline_frame_failed:
+            raise RuntimeError("Cannot continue after a failed frame change or restoration")
+
     def new_node_id(self) -> str:
         """Allocate a new node id for this run."""
         self.nodes.counter += 1

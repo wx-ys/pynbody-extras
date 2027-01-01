@@ -124,3 +124,69 @@ def test_monitor_failure_during_unwind_preserves_primary_failure(event):
         FailMeasurement().transform(shift()).run(sim, progress=BrokenMonitor())
     assert any("secondary failure" in note for note in caught.value.__notes__)
     check_entry(sim)
+
+
+@pytest.mark.parametrize("batch", [False, True])
+def test_partial_direct_chain_preserves_explicit_retention(batch):
+    from pynbodyext.transforms import AlignVec
+
+    sim = snapshot()
+    chain = shift().revert(False).then(shift()).then(AlignVec([0.0, 0.0, 0.0]))
+    with pytest.raises(ValueError, match="zero"):
+        if batch:
+            with chain.batch() as run:
+                run(sim)
+        else:
+            chain(sim)
+    np.testing.assert_array_equal(sim["x"], [0, 1, 3])
+    sim.current_transformation().revert()
+    check_entry(sim)
+
+
+@pytest.mark.parametrize("errors", ["collect", "collect_partial"])
+def test_direct_cleanup_failure_preserves_collected_error(errors):
+    sim = snapshot()
+    attempts = []
+
+    class BrokenShift(ShiftPosTo):
+        def cleanup(self, ctx, handle):
+            attempts.append(handle)
+            raise RuntimeError("bad cleanup")
+
+    class BrokenMonitor(NullProgressSink):
+        def on_phase_end(self, event):
+            if event.phase == "calculate":
+                raise OSError("delivery failed")
+
+    try:
+        result = BrokenShift(np.array([1.0, 0.0, 0.0])).run(sim, progress=BrokenMonitor(), errors=errors)
+        assert not result.ok and result.value is None
+        assert result.errors[0].message == "delivery failed"
+        assert len(attempts) == 1
+        assert any("bad cleanup" in event.message for event in result.diagnostics.logs())
+    finally:
+        if (handle := sim.current_transformation()) is not None:
+            handle.revert()
+
+
+@pytest.mark.parametrize("retain", ["scope", "steps", "chain"])
+def test_standalone_retained_chain_keeps_first_target(retain):
+    from pynbodyext.calculate import CombinedCalculator
+    from pynbodyext.filters import Sphere
+
+    sim = snapshot()
+    first = ShiftPosTo(np.array([1.0, 0.0, 0.0]), move_all=False)
+    second = ShiftPosTo(np.array([2.0, 0.0, 0.0]), move_all=True)
+    measure = ParamSum("x")
+    if retain == "scope":
+        moved = measure.transform(first, revert=False).transform(second)
+    elif retain == "steps":
+        moved = measure.transform(first.revert(False)).transform(second.revert(False))
+    else:
+        moved = measure.transform(first.then(second).revert(False))
+    recipe = CombinedCalculator(moved).filter(Sphere(2.5)) & measure
+    if retain == "scope":
+        assert recipe.to_signature().hash == "6146dbf134a0fa30aae4e74d717f9e30d06e33e054952e695553777ac1ae6065"
+    subset, total = recipe(sim)
+    assert (float(subset), float(total)) == (-3, 1)
+    np.testing.assert_array_equal(sim["x"], [-2, -1, 4])

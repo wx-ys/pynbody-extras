@@ -1,8 +1,8 @@
 # ADR-093 · Restore temporary measurement frames
 
-[简体中文](0093-measurement-frames.zh-CN.md) · BUG-0029 · Proposed for review, 2027-01-01
+[简体中文](0093-measurement-frames.zh-CN.md) · BUG-0029 · Adopted under delegated project review, 2027-01-01
 
-This revises the standalone lifetime in [ADR-022](0022-pipeline-transform-scopes.md) and the postprocessor cleanup rule in ADR-014. A bound transform is temporary by default. The measurement borrows a frame from entry through filtering, computation and materialization. The engine captures borrowed array views and unwinds handles in reverse order before another operand runs. A postprocessor has the same rules as its source. A successful standalone transform delivers its handle to the caller. Explicit retention remains available through `revert=False`.
+This revises the standalone lifetime in [ADR-022](0022-pipeline-transform-scopes.md) and the postprocessor cleanup rule in ADR-014. A bound transform is temporary by default. The measurement borrows a frame from entry through filtering, computation and materialization. The engine captures borrowed array views and unwinds handles in reverse order before another operand runs. A postprocessor has the same rules as its source. A successful standalone transform delivers its handle to the caller. Explicit retention remains available through `revert=False`. A fully retained standalone chain keeps its original target and live views. Temporary steps cannot undo a preceding retained handle.
 
 ## Failure and ownership
 

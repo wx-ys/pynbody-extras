@@ -69,8 +69,10 @@ class PipelineTransformScope:
                 return
         self.applied(ctx, transform, result.handle, revertible=result.revertible)
 
-    def release(self, ctx: ExecutionContext) -> None:
-        """Transfer a successful standalone run's active handles to the caller."""
+    def finish_delivery(self, ctx: ExecutionContext, node: CalculatorBase, primary: BaseException | None) -> None:
+        """Transfer a bare handle on success, or unwind against the collected error."""
+        if primary is not None:
+            self._revert(ctx, node, primary)
         self.restore = False
         ctx.mutation.native_restore.clear()
 

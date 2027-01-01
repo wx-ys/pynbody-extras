@@ -22,3 +22,12 @@
 - Commands: `uv run --no-sync python -m pytest -m "not data and not slow"` and `uv run --no-sync python -m pytest -m "data or slow"`. Windows, local fixtures, no private simulation or external database.
 - Checks: Distribution metadata, lock, Ruff, both mypy checks, package layering, new private imports, the 410-tool audit, generated catalogue and bilingual documentation passed. Regenerated the work index. A disposable clone produced the same active queue and passed the retention checks without removing unrelated records in this worktree.
 - Next: Review ADR-093, the native storage and stack assumptions, performance on large snapshots and signature compatibility before integration. No independent human review or hosted checks for this branch yet.
+
+## 2027-01-01 — PR #189 review
+
+- State: review
+- Decision: The project owner delegated review decisions under the approved plan. Adopt ADR-093 for temporary measurement frames. No independent human code review is recorded.
+- Failures: A direct compound handle could undo an explicitly retained predecessor. Fully retained standalone chains could switch from a subset to the root while keeping their old recipe identity. An extension could catch a failed cleanup and keep measuring, and a failed direct cleanup could replace an earlier collected error. Reproduced nine failing cases across these paths.
+- Done: Separate a reversible step from its retained predecessor. Keep the target and live views of fully retained standalone scopes. Check frame validity before lookup and after execution, including inside extensions. Unwind failed direct delivery against the original error and record cleanup diagnostics. Updated the transform API documentation.
+- Verification: 392 targeted tests passed with one optional pandas skip. All 101 tests in the six pandas modules passed separately. On 100,000 synthetic float32 particles, three repeats each of translation, rotation and their chain restored positions and velocities exactly and preserved the next independent position sum. This control does not establish a production memory bound.
+- Next: Verify the revised commit on the hosted matrix and check all remaining review threads before integration.

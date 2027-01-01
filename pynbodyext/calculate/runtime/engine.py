@@ -224,11 +224,10 @@ class EvalEngine:
         )
 
         if isinstance(sim, SimSnap):
-            captured = _saved_input
-            if captured is None:
-                captured = try_capture_input(sim, _pinned_provider(sim, sim_signature, self._sim_identity))
-            if captured is not None:
-                ctx.selection_recorder = SelectionRecorder(sim, captured, ctx._node_stack)
+            if _saved_input is None:
+                _saved_input = try_capture_input(sim, _pinned_provider(sim, sim_signature, self._sim_identity))
+            if _saved_input is not None:
+                ctx.selection_recorder = SelectionRecorder(sim, _saved_input, ctx._node_stack)
 
         primary: BaseException | None = None
         run_label = node.log_label
@@ -259,6 +258,8 @@ class EvalEngine:
                     or ctx.nodes.last_error_id is None
                 ):
                     raise
+                if handoff is not None:
+                    handoff.finish_delivery(ctx, node, exc)
                 root = ctx.nodes.registry[ctx.nodes.last_error_id]
             finally:
                 status = "error" if primary is not None else "ok"
@@ -296,8 +297,8 @@ class EvalEngine:
                     # later session, so the result is returned but not persisted.
                     warnings.warn(f"result of {run_label!r} was not stored: {store_refusal}", UserWarning, stacklevel=2)
 
-            if handoff is not None and result.ok:
-                handoff.release(ctx)
+            if handoff is not None and primary is None:
+                handoff.finish_delivery(ctx, node, None)
             return result
 
     @staticmethod
@@ -365,6 +366,7 @@ class EvalEngine:
         ctx = ExecutionContext(sim=sim, sim_signature=(), run_id="", options=options, engine=self)
         work = NodeInput(sim_raw=sim, sim_current=sim)
         if _pipeline_parent is not None:
+            _pipeline_parent._require_valid_frame()
             ctx.mutation = _pipeline_parent.mutation
         # A live grid can outlast the context that produced it. Each
         # subcalculation still borrows a frame and must return it intact.
@@ -422,7 +424,7 @@ class EvalEngine:
             with owner.lifetime(ctx, node) if owner is not None else nullcontext():
                 self._execute_scoped_node(node, ctx, work, state)
                 if owner is not None and not work.pipeline_managed:
-                    owner.release(ctx)
+                    owner.finish_delivery(ctx, node, None)
             result.status = NodeStatus.OK
             return state.public_value
         finally:
@@ -463,10 +465,14 @@ class EvalEngine:
             from pynbodyext.calculate.runtime.input import TransformResult
 
             with ctx.phase(node, "transform"):
-                owner = PipelineTransformScope(restore=True)
-                lifetime.enter_context(owner.lifetime(ctx, node))
-                work = replace(work, pipeline_managed=True, transform_owner=owner)
-                target = work if scope.should_revert else replace(work, transform_owner=PipelineTransformScope(False))
+                if scope.should_revert and transform._requires_frame():
+                    owner = PipelineTransformScope(restore=True)
+                    lifetime.enter_context(owner.lifetime(ctx, node))
+                    work = replace(work, pipeline_managed=True, transform_owner=owner)
+                    target = work
+                else:
+                    # Retained standalone transforms preserve their target and live views.
+                    target = replace(work, transform_owner=PipelineTransformScope(restore=False))
                 edge = ("scope", "transforms", "0") if len(scope.transforms) == 1 else ("scope",)
                 transform_result = ctx.raw_value(transform, target, edge=edge)
                 if not isinstance(transform_result, TransformResult):
@@ -498,6 +504,7 @@ class EvalEngine:
                     checked_sim
                 )
             state.raw_value = node._execute_in_scope(ctx, work)
+            ctx._require_valid_frame()
             if ctx.selection_recorder is not None and ctx.current_node is not None:
                 from .input import FilterResult
 
@@ -515,6 +522,7 @@ class EvalEngine:
                         public if state.raw_value is state.public_value else freeze_array_views(state.raw_value)
                     )
                     state.public_value = public
+        ctx._require_valid_frame()
 
     # ------------------------------------------------------------------
 
@@ -522,6 +530,7 @@ class EvalEngine:
         self, node: CalculatorBase[TRaw, TPublic], ctx: ExecutionContext, input: NodeInput | None = None
     ) -> ResultNode:
         """Evaluate one node within an existing :class:`ExecutionContext`."""
+        ctx._require_valid_frame()
         plan = self._make_evaluation_plan(node, ctx, input)
         if plan.stack_key in ctx._evaluation_stack:
             raise CycleError(f"Cycle detected while evaluating {node.log_label!r}")

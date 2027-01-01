@@ -132,3 +132,40 @@ def test_failed_monitor_and_cleanup_stop_partial_pipeline():
     finally:
         if (handle := sim.current_transformation()) is not None:
             handle.revert()
+
+
+@pytest.mark.parametrize("retry", [False, True])
+def test_extension_cannot_supply_values_after_catching_cleanup_failure(retry):
+    from pynbodyext.calculate import CalculatorBase
+
+    class BrokenShift(ShiftPosTo):
+        def cleanup(self, ctx, handle):
+            raise RuntimeError("cannot restore")
+
+    seen = []
+
+    class Catch(CalculatorBase):
+        def declared_dependencies(self):
+            return [broken, followup]
+
+        def execute(self, ctx, input):
+            try:
+                return ctx.public_value(broken, input)
+            except RuntimeError:
+                if retry:
+                    seen.append(ctx.public_value(followup, input))
+                return 0
+
+    sim = stars([1, 2, 4])
+    store = InMemoryResultStore()
+    broken = ParamSum("x").transform(BrokenShift(np.array([1.0, 0.0, 0.0])))
+    followup = ParamSum("x")
+    try:
+        result = Pipeline({"caught": Catch(), "later": followup}).run(sim, store=store, errors="collect_partial")
+        assert not seen
+        assert not result.ok and result.value is None and "later" not in result.named
+        assert result.errors[0].message == "cannot restore"
+        assert result.store_ref is None and not store.list_refs()
+    finally:
+        if (handle := sim.current_transformation()) is not None:
+            handle.revert()
