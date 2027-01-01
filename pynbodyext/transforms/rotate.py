@@ -6,11 +6,13 @@ from pynbody.transformation import Rotation
 from pynbodyext.calculate import Param, TransformBase
 from pynbodyext.util.camera import alignment_basis
 
+from ._native import _NativeTransform
+
 __all__ = ["AlignVec"]
 
 
 @TransformBase.dataclass
-class AlignVec(TransformBase[Rotation]):
+class AlignVec(_NativeTransform[Rotation]):
     """Rotate the selected frame to align a nonzero vector with positive z.
 
     Parameters

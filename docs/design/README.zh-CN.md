@@ -11,6 +11,7 @@
 | 领域 | 实现与测试 | 决策与依据 |
 | --- | --- | --- |
 | 快照读取与派生数组 | [数据层](../../pynbodyext/snapshots/AGENTS.zh-CN.md) · [原生读取](../../tests/test_arepo_snapshot.py) | [ADR-080 与复用审查](../adr/0080-snapshot-boundary.zh-CN.md) |
+| 测量参考系 | [变换](../../pynbodyext/transforms/README.zh-CN.md)、[退出检查](../../tests/test_transform_exit_safety.py) | [ADR-093](../adr/0093-measurement-frames.zh-CN.md) |
 | 局部开发和共享契约 | [验证与变更范围](locality.zh-CN.md) | [ADR-079](../adr/0079-local-contracts.zh-CN.md) |
 | 导入、模块归属与延迟循环 | [包级约定](../../pynbodyext/AGENTS.zh-CN.md)、[分层测试](../../tests/test_package_layers_contract.py) | [模块归属](../adr/0029-implementation-ownership.md)、[框架边界](../adr/0067-framework-boundaries.zh-CN.md) |
 | 随包工具目录 | [读取指南](../agent/disclosure.zh-CN.md)、[API 审计](../agent/audit.zh-CN.md)、[目录测试](../../tests/test_flat_discovery.py) | [ADR-069](../adr/0069-flat-disclosure.zh-CN.md) 定义了 `disclose()` 返回的扁平映射 |

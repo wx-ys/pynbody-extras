@@ -889,10 +889,10 @@ class _CalculatorComposeMixin(_CalculatorContract, Generic[TRaw, TPublic]):
         transform : TransformBase
             A transform node applied to the target before the run.
         revert : bool, default: True
-            A Pipeline restores reversible transformations when a branch
-            exits. A successful standalone property call retains its frame
-            even with this default. Use a Pipeline for temporary changes.
-            False explicitly requests that the change remain active.
+            By default, standalone measurements and Pipeline branches restore
+            reversible transforms after materialization, including on failure.
+            False explicitly requests that the change remain active. To receive
+            active handles, run a transform directly or chain steps with ``then``.
 
         Returns
         -------

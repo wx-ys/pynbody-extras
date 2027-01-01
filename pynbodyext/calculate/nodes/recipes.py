@@ -162,7 +162,12 @@ def _compact(value: Any) -> Any:
         if name.startswith("pynbodyext."):
             return {"@" + name.removeprefix("pynbodyext."): _compact(value.get("init", {}))}
     result = {key: _compact(item) for key, item in value.items()}
-    if result.get("node") == "scoped" and any(k.startswith("@") for k in result.get("base", {})):
+    # Extra execution metadata belongs on the wrapper and cannot be folded into a scope.
+    if (
+        result.get("node") == "scoped"
+        and result.keys() == {"node", "base", "scope"}
+        and any(k.startswith("@") for k in result["base"])
+    ):
         return {**result["base"], **result["scope"]}
     return result
 

@@ -299,8 +299,13 @@ class TransformBase(RuntimeCalculatorBase[TransformResult[HandleT], HandleT], Ge
     def resolve_target(self, input: NodeInput) -> Transformation | SimSnap:
         """Return the object that should be mutated by this transform."""
         if input.transform is not None and not input.pipeline_managed:
-            return input.transform.handle
-        # A native handle chained to its parent's handle would revert them both.
+            # A compound native handle undoes its predecessor too. Keep a fully
+            # retained chain on its original target, but separate temporary steps.
+            retained = self.revert_policy == RevertPolicy.NEVER or (
+                input.transform_owner is not None and not input.transform_owner.restore
+            )
+            if input.transform.revertible or retained:
+                return input.transform.handle
         sim = input.active_sim
         return sim.ancestor if self.move_all and hasattr(sim, "ancestor") else sim
 
@@ -413,6 +418,9 @@ class TransformBase(RuntimeCalculatorBase[TransformResult[HandleT], HandleT], Ge
             revertible=self.is_revertible(computed),
             artifacts={"mutation_generation": mutation_generation},
         )
+
+    def _requires_frame(self) -> bool:
+        return self.revert_policy == RevertPolicy.ALWAYS
 
     def is_revertible(self, handle: HandleT) -> bool:
         """Whether ``handle`` can be cleaned up automatically."""
@@ -566,6 +574,9 @@ class TransformChain(TransformBase[tuple[TransformStep, ...]]):
                 except Exception as cleanup_error:
                     ctx.log("error", f"transform cleanup failed after error: {cleanup_error}")
             raise
+
+    def _requires_frame(self) -> bool:
+        return super()._requires_frame() and any(step._requires_frame() for step in self.transforms)
 
     def is_revertible(self, handle: tuple[TransformStep, ...]) -> bool:
         """Whether any step in the chain is revertible."""

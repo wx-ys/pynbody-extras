@@ -84,7 +84,7 @@ def test_standalone_query_restores_outer_frame_even_after_failure(sim):
             raise ValueError("no measurement")
 
     x = axes()[0]
-    outer = x.transform(shift())(sim)
+    outer = x.transform(shift(), revert=False)(sim)
     existing = sim.current_transformation()
     try:
         assert existing is not None

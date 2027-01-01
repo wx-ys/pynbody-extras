@@ -90,21 +90,23 @@ class LegacyPipeline(CalculatorBase):
         return values
 
     def to_signature(self, *, inline_array_bytes=128):
+        # Retention was implicit in this historical execution. Keep its
+        # original payload even though the fixture must now request it.
+        outputs = []
+        for key, child in self.outputs.items():
+            payload = child.to_signature(inline_array_bytes=inline_array_bytes).as_dict()["payload"]
+            if key == "rotated":
+                policy = payload["scope"].pop("revert_policy")
+                assert policy == "never"
+            outputs.append({"key": key, "value": payload})
         return CalculatorSignature(
-            payload={
-                "node": "pipeline",
-                "class": "pynbodyext.core.calculate.Pipeline",
-                "outputs": [
-                    {"key": key, "value": child.to_signature(inline_array_bytes=inline_array_bytes).payload}
-                    for key, child in self.outputs.items()
-                ],
-            }
+            payload={"node": "pipeline", "class": "pynbodyext.core.calculate.Pipeline", "outputs": outputs}
         )
 
 
 def membership_pipeline(pipeline_type):
     disc = Disc(3.0, 0.1)
-    rotated = Membership().transform(AlignVec((1.0, 0.0, 0.0))).filter(disc)
+    rotated = Membership().transform(AlignVec((1.0, 0.0, 0.0)), revert=pipeline_type is not LegacyPipeline).filter(disc)
     return pipeline_type({"rotated": rotated, "native": Membership().filter(disc)})
 
 

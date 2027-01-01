@@ -19,5 +19,5 @@ values = measure(sim)
 若粒子跨越周期边界，可先用 [WrapBox](wrap.py) 回绕。要将非零向量对准
 z 轴，使用 [AlignVec](rotate.py)。
 
-默认可逆变换随 `Pipeline` 退出而恢复。只想旋转一个输出时，将变换绑定到该输出。
+每次测量退出时默认撤销可逆变换。用 `revert=False` 显式保留绑定的变换。临时平移和旋转保留受影响的粒子行，防止逆运算的舍入抹掉粒子间距。详见[参考系责任和内存开销](../../docs/adr/0093-measurement-frames.zh-CN.md)。只想旋转一个输出时，将变换绑定到该输出。
 单独执行 `handle = WrapBox()(sim)` 会留下活动变换，使用完需调用 `handle.revert()`。

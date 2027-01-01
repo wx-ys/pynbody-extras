@@ -22,7 +22,11 @@ or an explicit vector. For particles spanning a periodic boundary, start with
 [WrapBox](wrap.py). Use [AlignVec](rotate.py) to align a nonzero vector with the
 z-axis.
 
-By default, the pipeline restores reversible transformations on exit. To rotate
+By default, each measurement restores reversible transformations on exit.
+Use `revert=False` to keep a bound change. Temporary shifts and rotations
+save affected rows so inverse rounding cannot erase particle separations.
+See [frame ownership and memory use](../../docs/adr/0093-measurement-frames.md).
+To rotate
 only one output, attach the transformation to that output. A standalone
 `handle = WrapBox()(sim)` keeps the transformation active. Call
 `handle.revert()` when finished.

@@ -8,11 +8,13 @@ from pynbody.transformation import GenericTranslation
 from pynbodyext.calculate import Param, TransformBase
 from pynbodyext.util._type import SimNpArray
 
+from ._native import _NativeTransform
+
 __all__ = ["ShiftPosTo", "ShiftVelTo"]
 
 
 @TransformBase.dataclass
-class ShiftPosTo(TransformBase[GenericTranslation]):
+class ShiftPosTo(_NativeTransform[GenericTranslation]):
     """Translate positions into a chosen spatial frame.
 
     Parameters
@@ -62,6 +64,7 @@ class ShiftPosTo(TransformBase[GenericTranslation]):
 
     signature_name = "pynbodyext.transforms.ShiftPosTo"
     frame_operation = "shift_pos"
+    _translation_field = "pos"
 
     mode: Param[SimNpArray | str] = Param(default="ssc", field_name="pos")
 
@@ -82,11 +85,11 @@ class ShiftPosTo(TransformBase[GenericTranslation]):
     def build_handle(self, sim, target, params=None):
         """Subtract the resolved centre from target positions and return a reversible translation."""
         cen = params.mode
-        return GenericTranslation(target, "pos", -cen, description=f"PosToCenter_{self.description}")
+        return GenericTranslation(target, self._translation_field, -cen, description=f"PosToCenter_{self.description}")
 
 
 @TransformBase.dataclass
-class ShiftVelTo(TransformBase[GenericTranslation]):
+class ShiftVelTo(_NativeTransform[GenericTranslation]):
     """Subtract a reference velocity from the active particle velocities.
 
     Parameters
@@ -131,6 +134,7 @@ class ShiftVelTo(TransformBase[GenericTranslation]):
 
     signature_name = "pynbodyext.transforms.ShiftVelTo"
     frame_operation = "shift_vel"
+    _translation_field = "vel"
 
     mode: Param[SimNpArray | str] = Param(default="com", field_name="vel")
 
@@ -151,4 +155,4 @@ class ShiftVelTo(TransformBase[GenericTranslation]):
     def build_handle(self, sim, target, params=None):
         """Subtract the resolved bulk velocity from target velocities and return a reversible translation."""
         vcen = params.mode
-        return GenericTranslation(target, "vel", -vcen, description=f"VelToCenter_{self.description}")
+        return GenericTranslation(target, self._translation_field, -vcen, description=f"VelToCenter_{self.description}")
