@@ -64,6 +64,30 @@ def array_unit_source(values: Any) -> Any:
     return values
 
 
+def required_array(value: Any, name: str) -> Any:
+    """Read a complete column or parameter, retaining its unit owner before coercion."""
+    import numpy as np
+
+    if np.ma.is_masked(value):
+        raise ValueError(f"{name} cannot contain masked values.")
+    return array_unit_source(value)
+
+
+def quantity_values(value: Any, target: Any, **context: float) -> np.ndarray:
+    """Scale a validated quantity from its own epoch into the target frame."""
+    import numpy as np
+
+    source = value.conversion_context() if hasattr(value, "conversion_context") else {}
+    if any(key in context and context[key] != factor for key, factor in source.items()):
+        # A ratio of two comoving labels would cancel a/h before applying
+        # their different calibrations. Convert via the source physical unit.
+        physical = physical_unit(value.units)
+        scale = value.units.ratio(physical, **(context | source)) * physical.ratio(target, **context)
+    else:
+        scale = value.units.ratio(target, **(context | source))
+    return scaled_values(np.asarray(value), scale)
+
+
 def scaled_values(values: np.ndarray, scale: float) -> np.ndarray:
     """Borrow unchanged values and promote before multiplication for physical units."""
     import numpy as np

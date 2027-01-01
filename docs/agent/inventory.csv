@@ -3989,6 +3989,8 @@ pynbodyext.util.arrays.linear_percentiles,unlisted,function,,pynbodyext/util/arr
 pynbodyext.util.arrays.match_ids,export,function,pynbodyext.util.arrays.match_ids,pynbodyext/util/arrays.py,,reference query,,Parameters|Returns|Notes|Examples,multi-line,Locate particle or tracer IDs in query order.
 pynbodyext.util.arrays.physical_quantity,unlisted,function,,pynbodyext/util/arrays.py,,quantity context,,,one-line,Remove a and h from a detached array using the measured frame's conversion factors.
 pynbodyext.util.arrays.physical_unit,unlisted,function,,pynbodyext/util/arrays.py,,source,,,one-line,Resolve cosmological factors before releasing the input snapshot.
+pynbodyext.util.arrays.quantity_values,unlisted,function,,pynbodyext/util/arrays.py,,value target context,,,one-line,Scale a validated quantity from its own epoch into the target frame.
+pynbodyext.util.arrays.required_array,unlisted,function,,pynbodyext/util/arrays.py,,value name,,,one-line,"Read a complete column or parameter, retaining its unit owner before coercion."
 pynbodyext.util.arrays.scalar_in_units,unlisted,function,,pynbodyext/util/arrays.py,,value target name context,,,one-line,Validate a finite scalar and convert an explicit unit to the target frame.
 pynbodyext.util.arrays.scaled_values,unlisted,function,,pynbodyext/util/arrays.py,,values scale,,,one-line,Borrow unchanged values and promote before multiplication for physical units.
 pynbodyext.util.arrays.split_cosmological_unit,unlisted,function,,pynbodyext/util/arrays.py,,source,,,one-line,Return the physical unit and the original rational powers of a and h.

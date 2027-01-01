@@ -5,14 +5,17 @@ from typing import Any
 import numpy as np
 from pynbody import units
 
-from pynbodyext.util.arrays import box_length
+from pynbodyext.util.arrays import box_length, quantity_values, required_array
 
 
 def _physical(value: Any, target: str, **context: float) -> Any:
     if isinstance(value, str | units.UnitBase):
         return units.Unit(value).ratio(target, **context)
+    value = required_array(value, "Physical input")
+    if np.asarray(value).dtype.kind not in "iuf":
+        raise ValueError(f"Expected real values in {target}.")
     if units.has_unit(value):
-        return np.asarray(value, dtype=float) * value.units.ratio(target, **context)
+        return quantity_values(value, target, **context)
     return value
 
 

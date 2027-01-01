@@ -17,6 +17,7 @@ from pynbodyext.calculate.bins.kinematics import KinematicsResult
 from pynbodyext.calculate.nodes.post import Post
 from pynbodyext.calculate.store.codec import BinValue
 from pynbodyext.kernels import kinematics as kernel
+from pynbodyext.util.arrays import _boundary_values, required_array
 
 if TYPE_CHECKING:
     from pynbodyext.calculate.bins.archive import SavedBins
@@ -25,6 +26,7 @@ _Column = BinQuery[BinsArray]
 
 
 def _radii(values: Any) -> tuple[float, ...]:
+    values = _boundary_values(values, "apertures")
     if units.has_unit(values):
         values = values.in_units("kpc")
     if isinstance(values, (tuple, list)):
@@ -36,7 +38,7 @@ def _radii(values: Any) -> tuple[float, ...]:
 
 def _matrix(values: np.typing.ArrayLike, name: str) -> tuple[tuple[Any, ...], ...]:
     """Snapshot a kernel or label map in image order, including for recipe replay."""
-    array = np.asarray(values)
+    array = np.asarray(required_array(values, name))
     if isinstance(values, BinsArray):
         array = values.grid.T
     if array.ndim != 2 or not array.size:

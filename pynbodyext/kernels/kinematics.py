@@ -11,12 +11,13 @@ from pynbody.array import SimArray
 from pynbodyext.kernels.grids import _normalize_psf
 from pynbodyext.kernels.moments import grouped_mean, grouped_velocity_moments, merge_moments
 from pynbodyext.util import deps
-from pynbodyext.util.arrays import increasing_edges as _boundaries
+from pynbodyext.util.arrays import increasing_edges as _boundaries, required_array
 
 _SPEED = "km s^-1"
 
 
 def _quantity(value: Any, unit: str, name: str) -> float:
+    value = required_array(value, name)
     if isinstance(value, str) or units.is_unit(value):
         value = units.Unit(value).ratio(unit)
     elif units.has_unit(value):

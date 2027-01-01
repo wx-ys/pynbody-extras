@@ -70,10 +70,15 @@ def _resolve_sequence(
         if deferred and isinstance(value, SimArray) and value.dtype.kind in "iuf":
             if deferred == "float64":
                 value = value.astype(float, copy=False)
-            if units.has_unit(value) and value.units == unit:
+            if units.has_unit(value) and value.units == unit and not value.conversion_context():
                 # A composite unit divided by itself can round just below 1.
                 return value.item() if value.size == 1 else value
-        return resolve_value_for(resolver, value, target_units=unit)
+        result = resolve_value_for(resolver, value, target_units=unit)
+        if deferred == "native" and units.has_unit(value) and value.dtype.kind == "f":
+            # A frozen axis can be one vector or a tuple of scalar quantities.
+            # Its declared precision must give the same membership in either form.
+            return np.asarray(result, dtype=value.dtype)
+        return result
 
     if sequence:
         values[name] = [convert(resolve_value_for(resolver, edge) if callable(edge) else edge) for edge in raw]

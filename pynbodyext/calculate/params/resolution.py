@@ -46,6 +46,7 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate.interfaces import CalculatorNode
 from pynbodyext.util._type import get_signature_safe
+from pynbodyext.util.arrays import quantity_values, required_array
 
 if TYPE_CHECKING:
     from pynbodyext.calculate.nodes.base import CalculatorBase
@@ -357,9 +358,11 @@ def _convert_value_to_units(
         value = units.Unit(value)
     if isinstance(value, units.UnitBase):
         return float(value.in_units(target_unit, **context))
-    if isinstance(value, SimArray):
-        converted = value.in_units(target_unit, **context)
-        return converted.item() if converted.ndim == 0 or converted.size == 1 else converted
+    if np.ma.isMaskedArray(value):
+        value = required_array(value, "Physical parameter")
+    if units.has_unit(value):
+        converted = quantity_values(value, target_unit, **context)
+        return converted.item() if converted.size == 1 else SimArray(converted, target_unit)
     if isinstance(value, np.ndarray) and (value.ndim == 0 or value.size == 1):
         return value.item()
     return value
@@ -474,8 +477,8 @@ def resolve_dynamic_value(
     -----
     Resolve a calculator to its public value or invoke the callable in the active frame
     before converting units. A unit-bearing scalar converts to the requested units using
-    the snapshot context. A bare number carries no unit information for the resolver to
-    convert.
+    its own calibration and the target frame. Reject missing physical parameters
+    before scalar extraction. A bare number already uses the requested units.
 
     Examples
     --------
