@@ -9,8 +9,8 @@ from pynbody.snapshot import SimSnap
 from scipy.spatial import cKDTree
 
 from pynbodyext._assembly import builtin_calculator
-from pynbodyext.calculate.nodes._sequences import freeze_axis
 from pynbodyext.calculate.nodes.properties import PropertyBase
+from pynbodyext.calculate.nodes.sequences import freeze_axis
 from pynbodyext.calculate.params import RuntimeValueResolver, resolve_value_for
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.runtime.runtime import CalcRuntime

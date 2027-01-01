@@ -17,7 +17,7 @@ from pynbodyext.calculate.bins.kinematics import KinematicsResult
 from pynbodyext.calculate.nodes.post import Post
 from pynbodyext.calculate.store.codec import BinValue
 from pynbodyext.kernels import kinematics as kernel
-from pynbodyext.util.arrays import _boundary_values, required_array
+from pynbodyext.util.arrays import boundary_values, required_array
 
 if TYPE_CHECKING:
     from pynbodyext.calculate.bins.archive import SavedBins
@@ -26,7 +26,7 @@ _Column = BinQuery[BinsArray]
 
 
 def _radii(values: Any) -> tuple[float, ...]:
-    values = _boundary_values(values, "apertures")
+    values = boundary_values(values, "apertures")
     if units.has_unit(values):
         values = values.in_units("kpc")
     if isinstance(values, (tuple, list)):

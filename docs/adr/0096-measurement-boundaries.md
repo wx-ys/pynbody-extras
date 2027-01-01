@@ -1,0 +1,15 @@
+# ADR-096 · Resolve physical inputs and record field roles
+
+[简体中文](0096-measurement-boundaries.zh-CN.md) · BUG-0032 · 2027-01-01
+
+## Quantities and membership
+
+Read validity and the unit owner before extracting a number. An input's own epoch calibrates its physical value. The destination defines the output unit. Promote scalar values before scaling, retaining the documented precision of frozen axes. Missing required parameters and unknown boolean decisions stop evaluation. Missing coordinates drop the row from edge generation and assignment. Missing circular speeds interrupt the curve.
+
+Use the final interval convention when sampling quantiles. Compare integer coordinates exactly when floating promotion would merge distinct values. Treat interval ownership, periodic wrapping, ray length and table support as separate questions. A common tolerance can add mass, erase a thin segment or invent support.
+
+## Rotation and replay
+
+Pynbody owns the transformation stack and lazy loading. A three-column array can represent elemental channels or integer identifiers. AlignVec therefore supplies the names of spatial vectors to one pynbody Rotation subclass for capture, application, lazy loading and inverse. Additional vector fields are explicit recipe parameters. Persist the resolved names beside the matrix for selection replay. A historical native rotation without names keeps its original semantics.
+
+Changes to calculation keys distinguish new measurements from previously cached ones. Leave pinned values untouched. The change affects measurement boundaries and frame handling. It does not change the force law, stellar ages or the contents of emission tables.

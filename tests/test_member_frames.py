@@ -5,12 +5,12 @@ from __future__ import annotations
 import numpy as np
 import pytest
 from pynbody.array import SimArray
+from test_database_member_catalogue_workflows import make_catalogue_input
 
 import pynbodyext as pe
 from pynbodyext.calculate import Pipeline, PropertyBase
 from pynbodyext.filters import FamilyFilter, Sphere
 from pynbodyext.transforms import AlignVec, ShiftPosTo, ShiftVelTo, WrapBox
-from test_database_member_catalogue_workflows import make_catalogue_input
 
 
 @PropertyBase.dataclass
@@ -42,6 +42,27 @@ def operations():
         "first_shift": shift.then(spin),
         "first_spin": spin.then(shift),
     }
+
+
+def test_saved_rotation_replays_only_its_declared_vector_roles(tmp_path):
+    sim = make_catalogue_input(tmp_path / "snap")
+    values = np.arange(24.0).reshape(8, 3)
+    sim["channels"] = values.copy()
+    sim["flow"] = values.copy()
+    family = FamilyFilter("dm")
+    spin = AlignVec([-1.0, 0, 0], extra_vectors=("flow",))
+    with pe.Database(tmp_path / "db") as db:
+        snap = db.register(sim, simulation="s", snapshot="099")
+        assert FrameProbe().transform(spin).filter(family).run(snap).ok
+    with pe.Database(tmp_path / "db", read_only=True) as db:
+        db.bind_loader("default", lambda path: sim)
+        chosen = next(iter(db.snapshots)).members.where(filter=FamilyFilter, transform=spin).one()
+        step = chosen.origin.context.steps[0]
+        assert "flow" in step.vector_fields and "channels" not in step.vector_fields
+        restored = chosen.load(frame="selection")
+        np.testing.assert_array_equal(restored["channels"], values[:5])
+        np.testing.assert_array_equal(restored["flow"][:, 2], -values[:5, 0])
+        np.testing.assert_array_equal(sim["flow"], values)
 
 
 def test_saved_frames_match_live_positions_velocities_units_and_order(tmp_path, monkeypatch):

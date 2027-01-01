@@ -112,6 +112,7 @@ from pynbody.filt import Filter as PynbodyFilter
 from pynbodyext.calculate.result.enums import BuiltinKinds
 from pynbodyext.calculate.runtime.context import ExecutionContext, resolve_value
 from pynbodyext.calculate.runtime.input import FilterResult, NodeInput
+from pynbodyext.util.arrays import required_array
 
 from .runtime_base import RuntimeCalculatorBase
 
@@ -163,6 +164,7 @@ class FilterBase(RuntimeCalculatorBase[FilterResult, MaskArray], PynbodyFilter, 
 
     def normalize_mask(self, sim: SimSnap, mask: Any) -> Any:
         """Normalize full-length 0/1 filter outputs into boolean masks."""
+        mask = required_array(mask, "Filter membership")
         shape = getattr(mask, "shape", None)
         dtype = getattr(mask, "dtype", None)
 

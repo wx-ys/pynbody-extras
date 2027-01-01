@@ -4,9 +4,9 @@ from typing import Any
 
 from pynbody.array import SimArray
 
-from pynbodyext.calculate.nodes._sequences import freeze_axis
 from pynbodyext.calculate.nodes.base import CalculatorBase  # noqa: F401 - inherited source annotation
 from pynbodyext.calculate.nodes.postprocessors import PostprocessorBase
+from pynbodyext.calculate.nodes.sequences import freeze_axis
 from pynbodyext.calculate.params.fields import Param  # noqa: F401 - inherited source annotation
 from pynbodyext.kernels.surfaces import grid_clumps, iso_surface, surface_flux
 

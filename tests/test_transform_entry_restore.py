@@ -82,7 +82,7 @@ def test_readonly_field_rejects_rotation_before_mutating_the_outer_frame(family,
     before = sim["pos"].copy(), sim["vel"].copy(), sim.dm["vector"].copy()
     field = sim.dm["vector"] if family else sim["vel"]
     field.flags.writeable = False
-    rotation = AlignVec([-1.0, 0.0, 0.0])
+    rotation = AlignVec([-1.0, 0.0, 0.0], extra_vectors=("vector",))
     try:
         with pytest.raises(ValueError, match="read-only"):
             (Pipeline({"value": ParamSum("x").transform(rotation)}) if pipeline else rotation)(sim)
@@ -108,7 +108,7 @@ def test_failed_rotation_rolls_back_before_a_handle_is_available(monkeypatch, fa
 
     monkeypatch.setattr(Rotation, "_apply_to_snapshot", fail_after_writes)
     with pytest.raises(failure, match="after writes"):
-        AlignVec([-1.0, 0.0, 0.0])(sim)
+        AlignVec([-1.0, 0.0, 0.0], extra_vectors=("vector",))(sim)
     assert sim.current_transformation() is None
     for current, expected in zip((sim["pos"], sim["vel"], sim.dm["vector"]), before, strict=True):
         np.testing.assert_array_equal(current, expected)
@@ -164,7 +164,7 @@ def test_rotation_restores_loaded_vectors_and_inverts_later_fields():
     sim = particles()
     sim.dm["vector"] = SimArray([[1, 4, 9], [1, 2, 5]], "km s^-1", dtype="f4")
     original = sim["pos"].copy(), sim["vel"].copy(), sim.dm["vector"].copy()
-    rotated = AddVector().transform(AlignVec([1.0, 2.0, 3.0]))(sim)
+    rotated = AddVector().transform(AlignVec([1.0, 2.0, 3.0], extra_vectors=("vector", "late")))(sim)
     assert not np.array_equal(rotated, original[0])
     np.testing.assert_allclose(sim["late"], original[0], rtol=1e-6, atol=0.005)
     for current, expected in zip((sim["pos"], sim["vel"], sim.dm["vector"]), original, strict=True):

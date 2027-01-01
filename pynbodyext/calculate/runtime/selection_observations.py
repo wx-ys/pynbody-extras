@@ -19,6 +19,7 @@ from pynbody.transformation import GenericTranslation, Rotation
 from pynbodyext.calculate.params.fields import ParamView
 from pynbodyext.calculate.result.enums import BuiltinKinds, NodeStatus
 from pynbodyext.calculate.store.identity import sim_identity_key
+from pynbodyext.util.rotation import FieldRotation
 
 from .sim_identity import id_based_sim_identity
 
@@ -89,6 +90,7 @@ class FrameStep:
     values: tuple[Any, ...] = ()
     units: str | None = None
     reason: str | None = None
+    vector_fields: tuple[str, ...] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Export the frame operation, target, signature, values, units and any failure reason."""
@@ -99,6 +101,7 @@ class FrameStep:
             "values": _lists(self.values),
             "units": self.units,
             "reason": self.reason,
+            **({"vector_fields": list(self.vector_fields)} if self.vector_fields is not None else {}),
         }
 
     @classmethod
@@ -111,6 +114,7 @@ class FrameStep:
             _tuples(data["values"]),
             data["units"],
             data["reason"],
+            tuple(data["vector_fields"]) if "vector_fields" in data else None,
         )
 
 
@@ -456,10 +460,11 @@ class SelectionRecorder:
         signature = self.signatures[node_id].to_json(full=True)
         if kind is not None and any(prior is handle for prior, _ in self.frames):
             return
-        if kind == "rotation" and type(handle) is Rotation:
+        if kind == "rotation" and type(handle) in (Rotation, FieldRotation):
             matrix = np.asarray(handle.matrix)
             if matrix.shape == (3, 3) and np.all(np.isfinite(matrix)):
-                step = FrameStep(kind, signature, target_indices, _tuples(matrix.tolist()))
+                fields = tuple(sorted(handle.vector_fields)) if type(handle) is FieldRotation else None
+                step = FrameStep(kind, signature, target_indices, _tuples(matrix.tolist()), vector_fields=fields)
             else:
                 step = FrameStep("unsupported", signature, target_indices, reason="invalid rotation matrix")
         elif (

@@ -12,6 +12,20 @@ def first_index(mask: np.ndarray) -> np.ndarray:
     return first
 
 
+def _needs_exact_order(*columns: np.ndarray) -> bool:
+    """Detect integers outside the consecutive range of the common float type."""
+    common = np.result_type(*columns)
+    if common.kind != "f":
+        return False
+    bits = np.finfo(common).nmant + 1
+    limit = 1 << bits
+    for column in columns:
+        if column.dtype.kind in "iu" and column.dtype.itemsize * 8 > bits:
+            if int(column.max()) > limit or int(column.min()) < -limit:
+                return True
+    return False
+
+
 def assign_intervals(
     arr: np.ndarray, mins: np.ndarray, maxs: np.ndarray, *, include_rightmost: bool = True
 ) -> tuple[np.ndarray, np.ndarray]:
@@ -31,12 +45,13 @@ def assign_intervals(
     if not np.any(finite):
         return axis_bin, finite
 
-    # NumPy promotes mixed int64/uint64 to float64, merging adjacent large IDs.
-    if {arr.dtype.kind, mins.dtype.kind, maxs.dtype.kind} == {"i", "u"} and np.result_type(arr, mins, maxs).kind == "f":
+    # Python compares ints to floats without rounding the ints first. This
+    # also handles signed and unsigned columns that would promote to float.
+    if _needs_exact_order(arr, mins, maxs):
         arr, mins, maxs = arr.astype(object), mins.astype(object), maxs.astype(object)
     candidate = np.searchsorted(maxs, arr, side="right")
     if include_rightmost:
-        candidate[arr == maxs[-1]] = len(maxs) - 1
+        candidate[arr == maxs[-1:]] = len(maxs) - 1
 
     candidate_valid = finite & (candidate >= 0) & (candidate < len(maxs))
     valid_positions = np.nonzero(candidate_valid)[0]
@@ -45,7 +60,7 @@ def assign_intervals(
         in_interval = arr[valid_positions] >= mins[selected]
         if include_rightmost:
             in_interval &= (arr[valid_positions] < maxs[selected]) | (
-                (selected == len(maxs) - 1) & (arr[valid_positions] == maxs[-1])
+                (selected == len(maxs) - 1) & (arr[valid_positions] == maxs[-1:])
             )
         else:
             in_interval &= arr[valid_positions] < maxs[selected]

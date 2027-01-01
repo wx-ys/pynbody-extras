@@ -10,7 +10,7 @@ from pynbodyext.calculate.params import RuntimeValueResolver, resolve_value_for
 from pynbodyext.calculate.params.fields import record_init_value
 from pynbodyext.calculate.result.signature import DEFAULT_INLINE_ARRAY_BYTES
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
-from pynbodyext.util.arrays import _boundary_values
+from pynbodyext.util.arrays import boundary_values
 
 
 def freeze_axis(
@@ -28,7 +28,7 @@ def freeze_axis(
     each boundary before converting units can move particles between shells.
     Existing providers that signed float64 scalars keep those keys by default.
     """
-    values = _boundary_values(getattr(calculator, name), name)
+    values = boundary_values(getattr(calculator, name), name)
     if isinstance(values, (list, tuple)):
         items = tuple(item.copy() if isinstance(item, np.ndarray) else item for item in values)
         setattr(calculator, name, items)
@@ -49,7 +49,7 @@ def freeze_axis(
     record_init_value(calculator, name, edges)
 
 
-def _resolve_sequence(
+def resolve_sequence(
     runtime: CalcRuntime,
     values: dict[str, Any],
     name: str,
@@ -66,7 +66,7 @@ def _resolve_sequence(
 
     def convert(value: Any) -> Any:
         # Check a dynamic scalar's mask before the unit resolver extracts .item().
-        value = _boundary_values(value, name)
+        value = boundary_values(value, name)
         if deferred and isinstance(value, SimArray) and value.dtype.kind in "iuf":
             if deferred == "float64":
                 value = value.astype(float, copy=False)

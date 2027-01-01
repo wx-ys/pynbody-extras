@@ -18,6 +18,7 @@ from typing import Any, overload
 import numpy as np
 
 from pynbodyext import _assembly
+from pynbodyext.kernels.intervals import assign_intervals
 
 ArrayLike = Any
 BinAlgorithm = Callable[[np.ndarray, int, float, float], ArrayLike]
@@ -42,9 +43,13 @@ def _log_edges(values: np.ndarray, nbins: int, vmin: float, vmax: float) -> np.n
     return edges
 
 
-def _equaln_edges(values: np.ndarray, nbins: int, vmin: float, vmax: float) -> np.ndarray:
-    finite = np.asarray(values)[np.isfinite(values)]
-    finite = finite[(finite >= vmin) & (finite <= vmax)]
+def _equaln_edges(
+    values: np.ndarray, nbins: int, vmin: float, vmax: float, *, include_rightmost: bool = True
+) -> np.ndarray:
+    _, inside = assign_intervals(
+        np.asarray(values), np.array([vmin]), np.array([vmax]), include_rightmost=include_rightmost
+    )
+    finite = np.asarray(values)[inside]
     if finite.size == 0:
         raise ValueError("equaln bin mode requires at least one finite value in range.")
     quantiles = np.linspace(0.0, 1.0, nbins + 1)

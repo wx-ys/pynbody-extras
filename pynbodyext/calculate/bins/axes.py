@@ -648,6 +648,11 @@ class BinAxis:
 
         mins = np.asarray(self.mins)
         maxs = np.asarray(self.maxs)
+        if np.ma.is_masked(values):
+            present = ~np.ma.getmaskarray(values)
+            labels = np.full(len(arr), -1, dtype=int)
+            labels[present], _ = assign_intervals(arr[present], mins, maxs, include_rightmost=self.include_rightmost)
+            return labels, labels >= 0
         return assign_intervals(arr, mins, maxs, include_rightmost=self.include_rightmost)
 
 

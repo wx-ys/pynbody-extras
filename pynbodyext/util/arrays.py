@@ -113,7 +113,7 @@ def array_unit_context(values: Any, context: dict[str, float]) -> Any:
     return source
 
 
-def _boundary_values(value: Any, name: str) -> Any:
+def boundary_values(value: Any, name: str) -> Any:
     """Keep underlying units and reject missing boundaries before hashing or assignment."""
     import numpy as np
 
@@ -125,12 +125,12 @@ def _boundary_values(value: Any, name: str) -> Any:
             raise ValueError(f"{name} cannot contain masked boundaries.")
         return SimArray(value.data, value.units) if pynbody_units.has_unit(value) else value.data
     if isinstance(value, (list, tuple)) and any(np.ma.isMaskedArray(item) for item in value):
-        items = [_boundary_values(item, name) for item in value]
+        items = [boundary_values(item, name) for item in value]
         return items if isinstance(value, list) else tuple(items)
     if isinstance(value, np.ndarray) and value.dtype.hasobject and any(np.ma.isMaskedArray(v) for v in value.flat):
         items_array = value.copy()
         for i, item in enumerate(value.flat):
-            items_array.flat[i] = _boundary_values(item, name)
+            items_array.flat[i] = boundary_values(item, name)
         return items_array
     return value
 

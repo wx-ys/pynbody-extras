@@ -8,6 +8,7 @@ import numpy as np
 from pynbody.array import SimArray
 
 from pynbodyext.calculate.store.identity import sim_identity_key
+from pynbodyext.util.rotation import FieldRotation
 
 from .particle_cache import isolated_root
 
@@ -57,7 +58,11 @@ def load_in_frame(
                 raise ValueError("coordinate operation target is outside the saved root")
             target = root[np.asarray(step.target_indices, dtype=np.intp)]
         if step.kind == "rotation":
-            target.rotate(np.asarray(step.values, dtype=float))
+            matrix = np.asarray(step.values, dtype=float)
+            if step.vector_fields is None:
+                target.rotate(matrix)
+            else:
+                FieldRotation(target, matrix, frozenset(step.vector_fields))
         else:
             field = "pos" if step.kind == "shift_pos" else "vel"
             displacement = np.asarray(step.values, dtype=float)

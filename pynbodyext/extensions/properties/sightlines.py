@@ -7,8 +7,8 @@ from pynbody import units
 from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
-from pynbodyext.calculate.nodes._sequences import _resolve_sequence, freeze_axis
 from pynbodyext.calculate.nodes.properties import PropertyBase
+from pynbodyext.calculate.nodes.sequences import freeze_axis, resolve_sequence
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
 from pynbodyext.extensions._shared.magnetism import _GAUSS, _vector
@@ -181,8 +181,8 @@ class Sightline(PropertyBase[dict[str, Any]]):
         """Resolve the segment endpoints in kpc and optional velocity channel edges in km/s."""
         values = super().resolve_params(runtime)
         for name in ("start", "end"):
-            _resolve_sequence(runtime, values, name, "kpc")
-        _resolve_sequence(runtime, values, "velocity_edges", _SPEED)
+            resolve_sequence(runtime, values, name, "kpc")
+        resolve_sequence(runtime, values, "velocity_edges", _SPEED)
         return values
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:

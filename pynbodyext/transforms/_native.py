@@ -9,33 +9,17 @@ from pynbody.array import IndexedSimArray, SimArray
 from pynbody.transformation import GenericTranslation, Rotation, Transformation
 
 from pynbodyext.calculate import TransformBase
+from pynbodyext.util.rotation import rotation_fields
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
-
     from pynbodyext.calculate import CalcRuntime, ExecutionContext, TransformRuntime
 
 _Handle = TypeVar("_Handle", GenericTranslation, Rotation)
 _Entry = tuple[Any, SimArray]
 
 
-def _rotation_fields(sim: Any) -> Iterator[Any]:
-    """Mirror Rotation._transform, including family-only vectors on the target view."""
-    keys = sim.keys()
-    for name in keys:
-        array = sim[name]
-        if not array.derived and array.shape[1:] == (3,):
-            yield array
-    for family in sim.families():
-        view = sim[family]
-        for name in set(view.keys()).difference(keys):
-            array = view[name]
-            if not array.derived and array.shape[1:] == (3,):
-                yield array
-
-
-def _capture(sim: Any, field: str | None) -> list[_Entry]:
-    arrays = list(_rotation_fields(sim)) if field is None else [sim[field]]
+def _capture(sim: Any, field: str | None, vectors: frozenset[str]) -> list[_Entry]:
+    arrays = list(rotation_fields(sim, vectors)) if field is None else [sim[field]]
     for array in arrays:
         storage = array.base if isinstance(array, IndexedSimArray) else array
         if not storage.flags.writeable:
@@ -93,12 +77,15 @@ class _NativeTransform(TransformBase[_Handle]):
 
     _translation_field: ClassVar[str | None] = None
 
+    def _rotation_names(self) -> frozenset[str]:
+        return frozenset()
+
     def compute(self, runtime: CalcRuntime, params: Any) -> _Handle:
         """Protect the interval between the first native write and handle delivery."""
         target = cast("TransformRuntime", runtime).target
         sim = target.sim if isinstance(target, Transformation) else target
         previous = sim.current_transformation()
-        entries = _capture(sim, self._translation_field)
+        entries = _capture(sim, self._translation_field, self._rotation_names())
         try:
             handle = super().compute(runtime, params)
             owner = runtime.input.transform_owner

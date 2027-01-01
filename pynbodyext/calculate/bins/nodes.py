@@ -25,7 +25,7 @@ from pynbodyext.calculate.params.fields import Param, declarative_dependencies, 
 from pynbodyext.calculate.result.enums import BuiltinKinds, NodeKind
 from pynbodyext.util._integers import as_integer
 from pynbodyext.util._type import UnitLike  # noqa: TC001 - runtime annotations
-from pynbodyext.util.arrays import _boundary_values
+from pynbodyext.util.arrays import boundary_values
 
 from ._adapters import fields as _fields
 from ._scope import uses_transform
@@ -660,6 +660,7 @@ class Bin1D(_BinNodeBase[Field1D]):
     """
 
     signature_name = "pynbodyext.calculate.Bin1D"
+    signature_version = 1
 
     # Editors outside this project do not load the calculator Param plugin.
     if TYPE_CHECKING:
@@ -695,7 +696,7 @@ class Bin1D(_BinNodeBase[Field1D]):
             as_integer(self.nbins, "nbins")
         for name in ("edges", "lows", "highs", "vmin", "vmax"):
             raw = getattr(self, name)
-            value = _boundary_values(raw, name)
+            value = boundary_values(raw, name)
             if value is not raw:
                 setattr(self, name, value)
                 record_init_value(self, name, value)
