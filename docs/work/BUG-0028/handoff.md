@@ -39,3 +39,9 @@
 - Done: Retain the execution input separately. Compare typed runtime keys. Capture metadata and output bindings before validation and use the capture through database registration and encoding. Document the caller's responsibility for shared buffers in both languages.
 - Checks: 53 write and database tests and 108 documentation and catalogue tests passed. The database already rejected a session-only registration before metadata changes. Added a regression for that path. Ruff, mypy, the private import comparison and the disclosure audit passed.
 - Next: Verify the complete suite and hosted checks on the revised PR. Start 1B from the merged main branch.
+
+## 2027-01-01 — Reference language regression
+
+- State: review
+- Reproduction: The full run and a focused rerun found an obsolete assertion that the database reference had only an English edition.
+- Done: Check every package reference against the translation files on disk, including English-only references. Keep the English default-language test intact.
