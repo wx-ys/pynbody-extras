@@ -22,3 +22,11 @@
 - Env: Windows, managed Python 3.11, locked workspace, local fixtures, in-memory and SQLite stores. No external database or private simulation was used.
 - Next: Review the write contract, in particular the explicit session-to-stable alias and failure handling. Keep execution cleanup (1B), interrupted publications (1C) and collisions between distinct inputs or calibrations (1D) separate.
 - Blockers: No human code review or integration recorded. This change does not repair historical payloads or independently attest a caller's alias.
+
+## 2027-01-01 — Pre-PR package boundary check
+
+- State: review
+- Failing check: `python tests/import_graph.py --private-base origin/main` flagged the new private import from the database. The preflight test failed before adding the shared method.
+- Done: Moved the validation body to `ResultRecord.validate_write`. Database registration and record encoding both use it. The method returns the executed signature without touching the store. Refreshed the API inventory and disclosure.
+- Checks: The import comparison, 258 storage and integration tests, 74 documentation and catalogue tests, Ruff, mypy, docs and disclosure checks passed after this move. The full-suite counts above apply to the preceding implementation.
+- Next: Check hosted regressions and review feedback before integration.

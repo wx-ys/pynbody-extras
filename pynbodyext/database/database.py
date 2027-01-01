@@ -24,7 +24,7 @@ from pynbodyext.calculate.runtime.logical_identity import ConfiguredSnapshotIden
 from pynbodyext.calculate.runtime.persistence import capture_input, validate_particle_space
 from pynbodyext.calculate.runtime.sim_identity import particle_index_digest, snapshot_identity
 from pynbodyext.calculate.store import RecordRef
-from pynbodyext.calculate.store.base import ResultRecord, SignatureMismatchError, _validate_result_write
+from pynbodyext.calculate.store.base import ResultRecord, SignatureMismatchError
 from pynbodyext.calculate.store.codec import ValueCodec, external_outputs
 from pynbodyext.calculate.store.identity import sim_identity_key
 from pynbodyext.calculate.study.definition import ObjectRef  # noqa: TC001 - runtime study_batches annotations
@@ -688,7 +688,9 @@ class Database:
         if desc is None or text is None:
             raise ValueError("result has no captured input identity; run the calculator before saving")
         # Reject invalid publications before registering inputs, recipes or members.
-        signature = _validate_result_write(result, desc.signature, CalculatorSignature.from_json(text))
+        signature = ResultRecord.validate_write(
+            result, sim_signature=desc.signature, calculator_signature=CalculatorSignature.from_json(text)
+        )
         text = signature.to_json()
         if not signature.stable:
             raise ValueError("persistent results require a stable calculator signature")

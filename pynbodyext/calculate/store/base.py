@@ -276,52 +276,6 @@ def _same_runtime_key(actual: tuple[Any, ...], expected: tuple[Any, ...]) -> boo
     return actual == expected or json.dumps(actual) == json.dumps(expected)
 
 
-def _validate_result_write(
-    result: Result, sim_signature: tuple[Any, ...], calculator_signature: CalculatorSignature
-) -> CalculatorSignature:
-    """Check the requested address before any metadata or payload writes. Return the executed recipe."""
-    if result.root.status != NodeStatus.OK or result.errors:
-        raise ValueError("cannot save a failed calculation or a partial result")
-    source = result.provenance
-    if source is None or not source.calculator_signature_text or not source.sim_signature:
-        raise ValueError("cannot save a result without execution provenance")
-
-    # The live calculator can change after execution. Equal recipe identities can
-    # also have different JSON (e.g. 2 and 2.0). Keep the original representation.
-    executed = calculator_signature
-    if source.calculator_signature_text != calculator_signature.to_json():
-        executed = CalculatorSignature.from_json(source.calculator_signature_text)
-        if not executed.same_identity(calculator_signature):
-            raise ValueError("calculator signature conflicts with execution provenance")
-        if calculator_signature.stable and not executed.stable:
-            raise UnstableSignatureError("cannot promote a session-specific calculator signature")
-    if source.calculator_signature_hash != executed.hash:
-        raise ValueError("calculator hash conflicts with execution provenance")
-
-    # On reload, text and hash come from the record address. The runtime key
-    # independently identifies the original run, even in a misaddressed old record.
-    runtime_key = executed.cache_key()
-    if not _same_runtime_key(source.calculator_signature, runtime_key):
-        raise ValueError("calculator signature conflicts with the original runtime key")
-    root_key = (source.calculator_signature_hash,) if result.from_store else runtime_key
-    if not _same_runtime_key(result.root.signature, root_key):
-        raise ValueError("calculator signature conflicts with the execution root")
-
-    origin = sim_identity_key(source.sim_signature)
-    if not result.from_store and result._save_input is not None:
-        if sim_identity_key(result._save_input.signature) != origin:
-            raise ValueError("captured input conflicts with execution provenance")
-    if result.store_ref is not None and result.store_ref.cache_key != _record_key(
-        sim_signature, source.calculator_signature_hash
-    ):
-        raise ValueError("requested address conflicts with the saved receipt")
-    if origin != sim_identity_key(sim_signature):
-        # An explicit stable alias for a session input keeps both identities.
-        if source.sim_signature[0] != SESSION_TAG or not is_stable_sim_identity(sim_signature):
-            raise ValueError("input identity conflicts with execution provenance")
-    return executed
-
-
 @dataclass(slots=True)
 class ResultRecord:
     """Self-describing, codec-encoded row for one stored result.
@@ -390,6 +344,88 @@ class ResultRecord:
         """The immutable reference to this saved record."""
         return RecordRef(self.sim_signature, self.calculator_signature_hash, version_id=self.version_id)
 
+    @staticmethod
+    def validate_write(
+        result: Result, *, sim_signature: tuple[Any, ...], calculator_signature: CalculatorSignature
+    ) -> CalculatorSignature:
+        """Check a result against its intended address before registering metadata or encoding values.
+
+        Parameters
+        ----------
+        result : Result
+            Completed calculation or previously saved result with its execution provenance.
+        sim_signature : tuple
+            Typed input address. A session input may be assigned a stable alias.
+        calculator_signature : CalculatorSignature
+            Requested recipe, compared to the frozen execution identity.
+
+        Returns
+        -------
+        CalculatorSignature
+            Executed recipe with its original parameter representation.
+
+        Raises
+        ------
+        ValueError
+            If execution failed, errors were collected or the address cannot be verified.
+
+        Notes
+        -----
+        This check performs no storage operations. A persistent backend also requires stable
+        identities. A matching address does not certify the scientific value of the payload.
+
+        Examples
+        --------
+        >>> import pynbody
+        >>> from pynbodyext.calculate import ConstantProperty, ResultRecord
+        >>> calc = ConstantProperty(2)
+        >>> result = calc.run(pynbody.new(1))
+        >>> recipe = ResultRecord.validate_write(
+        ...     result, sim_signature=result.provenance.sim_signature, calculator_signature=calc.to_signature()
+        ... )
+        >>> assert recipe.hash == calc.to_signature().hash and result.store_ref is None
+        """
+        if result.root.status != NodeStatus.OK or result.errors:
+            raise ValueError("cannot save a failed calculation or a partial result")
+        source = result.provenance
+        if source is None or not source.calculator_signature_text or not source.sim_signature:
+            raise ValueError("cannot save a result without execution provenance")
+
+        # The live calculator can change after execution. Equal recipe identities can
+        # also have different JSON (e.g. 2 and 2.0). Keep the original representation.
+        executed = calculator_signature
+        if source.calculator_signature_text != calculator_signature.to_json():
+            executed = CalculatorSignature.from_json(source.calculator_signature_text)
+            if not executed.same_identity(calculator_signature):
+                raise ValueError("calculator signature conflicts with execution provenance")
+            if calculator_signature.stable and not executed.stable:
+                raise UnstableSignatureError("cannot promote a session-specific calculator signature")
+        if source.calculator_signature_hash != executed.hash:
+            raise ValueError("calculator hash conflicts with execution provenance")
+
+        # On reload, text and hash come from the record address. The runtime key
+        # independently identifies the original run, even in a misaddressed old record.
+        runtime_key = executed.cache_key()
+        if not _same_runtime_key(source.calculator_signature, runtime_key):
+            raise ValueError("calculator signature conflicts with the original runtime key")
+        root_key = (source.calculator_signature_hash,) if result.from_store else runtime_key
+        if not _same_runtime_key(result.root.signature, root_key):
+            raise ValueError("calculator signature conflicts with the execution root")
+
+        origin = sim_identity_key(source.sim_signature)
+        if not result.from_store and result._save_input is not None:
+            if sim_identity_key(result._save_input.signature) != origin:
+                raise ValueError("captured input conflicts with execution provenance")
+        if result.store_ref is not None and result.store_ref.cache_key != _record_key(
+            sim_signature, source.calculator_signature_hash
+        ):
+            raise ValueError("requested address conflicts with the saved receipt")
+        if origin != sim_identity_key(sim_signature):
+            # An explicit stable alias for a session input keeps both identities.
+            if source.sim_signature[0] != SESSION_TAG or not is_stable_sim_identity(sim_signature):
+                raise ValueError("input identity conflicts with execution provenance")
+        return executed
+
     @classmethod
     def from_result(
         cls,
@@ -402,7 +438,9 @@ class ResultRecord:
         created_at: float | None = None,
     ) -> ResultRecord:
         """Encode a live :class:`Result` into a storeable record."""
-        calculator_signature = _validate_result_write(result, sim_signature, calculator_signature)
+        calculator_signature = cls.validate_write(
+            result, sim_signature=sim_signature, calculator_signature=calculator_signature
+        )
         hash_, text = compute_calculator_key(calculator_signature)
         if pretty_key is None:
             pretty_key = calculator_signature.pretty()

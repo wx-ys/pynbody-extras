@@ -75,6 +75,8 @@ Reopening a historical version requires retaining the corresponding file.
   `get`/`has`/`delete`/`list_refs`/`list_versions` over six abstract primitives
   (`_put`, `_get_by_key`, `_delete`, `_list`, `_get_version`, `_list_versions`).
   Every save atomically appends a version and updates the current cache.
+  `ResultRecord.validate_write` checks the address before database registration
+  or encoding and returns the executed recipe without saving anything.
   Manual saves and `ResultRecord.from_result` require an OK root, no collected
   errors and execution provenance. The supplied calculator must match the
   executed recipe, including its full hash and original runtime key. The root

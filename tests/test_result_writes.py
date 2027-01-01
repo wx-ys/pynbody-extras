@@ -98,6 +98,11 @@ def test_record_keeps_executed_recipe_for_equivalent_requested_numbers(particles
     store = InMemoryResultStore()
     result = executed.run(particles)
     result.calculator = None
+    verified = ResultRecord.validate_write(
+        result, sim_signature=IDENTITY, calculator_signature=equivalent.to_signature()
+    )
+    assert verified.to_json() == executed.to_signature().to_json()
+    assert result.store_ref is None
     pin = store.store(result, sim_signature=IDENTITY, calculator_signature=equivalent.to_signature())
     assert store.fetch(pin).provenance.calculator_signature_text == executed.to_signature().to_json()
 

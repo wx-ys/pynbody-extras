@@ -20,6 +20,8 @@ No schema migration, history rewrite, change to scientific methods, cache equiva
 
 ## Implementation for review
 
+Use `ResultRecord.validate_write` as the shared, side-effect-free check for the database and record encoder. It returns the executed recipe, leaves backend policy to the store and keeps the database independent of private calculator imports.
+
 [ResultRecord](../../../pynbodyext/calculate/store/base.py) checks the execution and address before invoking the codec. [Database](../../../pynbodyext/database/database.py) runs the same checks before staging metadata. [SampleTable](../../../pynbodyext/calculate/sample.py) uses the value mapping and recorded failures to decide whether to fill a cell. A measured null needs no new sentinel or schema. The checks cannot authenticate arbitrary payload edits or correct a collision between two valid recipes.
 
 See [write regressions](../../../tests/test_result_writes.py), [member recovery](../../../tests/test_database_member_recovery.py) and [sample recovery](../../../tests/test_sample_recovery.py). Independent human review and integration remain open.

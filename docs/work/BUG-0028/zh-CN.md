@@ -20,6 +20,8 @@
 
 ## 实现待评审
 
+数据库和记录编码器共用无写入副作用的 `ResultRecord.validate_write`。该方法返回执行时的配方，由存储层另行判断后端持久化策略。数据库无需导入计算包的私有函数。
+
 [ResultRecord](../../../pynbodyext/calculate/store/base.py) 在编码前核对执行状态和地址。[Database](../../../pynbodyext/database/database.py) 在暂存元数据前复用相同校验。[SampleTable](../../../pynbodyext/calculate/sample.py) 根据值映射和错误记录决定是否补缺。保留成功空值无需引入新哨兵或更改格式。本批无法鉴别任意载荷改动，也不能纠正两份有效配方之间的键碰撞。
 
 参见[写入回归](../../../tests/test_result_writes.py)、[成员恢复](../../../tests/test_database_member_recovery.py)和[样本补缺](../../../tests/test_sample_recovery.py)。独立人工评审与集成尚未进行。
