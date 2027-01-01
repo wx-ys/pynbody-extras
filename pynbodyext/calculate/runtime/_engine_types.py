@@ -32,6 +32,7 @@ class _EvaluationPlan:
     cache_key: tuple[Any, ...]
     observe: bool
     cacheable: bool
+    errors_at_entry: int
     cache_policy: CachePolicy
     structured_signature: CalculatorSignature
 

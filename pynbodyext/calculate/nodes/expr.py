@@ -83,15 +83,15 @@ def make_associative_op(op_name: str, left: PropertyBase[Any], right: PropertyBa
     if (
         type(left) is ConstantProperty
         and type(right) is ConstantProperty
-        and left.scope.is_empty
-        and right.scope.is_empty
+        and left._can_inline()
+        and right._can_inline()
     ):
         numeric = (int, float, np.integer, np.floating, np.ndarray)
         if isinstance(left._value, numeric) and isinstance(right._value, numeric):
             func = operator.add if op_name == "add" else operator.mul
             return ConstantProperty(func(left._value, right._value))
 
-    if type(left) is OpProperty and left.op_name == op_name and left.scope.is_empty:
+    if type(left) is OpProperty and left.op_name == op_name and left._can_inline():
         return OpProperty(op_name, [*left.operands, right])
     return make_binary_op(op_name, left, right)
 

@@ -512,6 +512,8 @@ class SelectionRecorder:
             # Boolean signatures canonicalize commutative operands. An occurrence must
             # still address the same component when the caller wrote them in reverse.
             payload = self.signatures[owner_id].payload
+            while payload.get("node") == "scoped":
+                payload = payload["base"]
             if payload.get("node") == "filter_op" and edge is not None:
                 if payload[edge[0]] != self.signatures[node_id].payload:
                     edge = ("right",) if edge == ("left",) else ("left",)

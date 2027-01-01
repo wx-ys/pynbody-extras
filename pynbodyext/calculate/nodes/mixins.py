@@ -30,7 +30,7 @@ from pynbodyext.calculate.display import (
     display_value,
 )
 from pynbodyext.calculate.nodes._tree import over_display_budget, render_tree
-from pynbodyext.calculate.nodes.parameter_state import _checked_graph, update_parameter
+from pynbodyext.calculate.nodes.parameter_state import CheckedGraph, _checked_graph, update_parameter
 from pynbodyext.calculate.params import (
     DynamicParamSpec,
     RuntimeValueResolver,
@@ -195,7 +195,7 @@ class _CalculatorSignatureMixin(_CalculatorContract):
 
         return from_key(key)
 
-    def _validate_recipe(self) -> tuple[int, bool]:
+    def _validate_recipe(self) -> CheckedGraph:
         """Validate live constructor fields before looking up any shared or stored result."""
         graph = _checked_graph(self, require_portable=False)
         if graph is None:

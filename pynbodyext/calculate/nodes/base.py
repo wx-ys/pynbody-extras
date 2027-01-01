@@ -193,6 +193,13 @@ class CalculatorBase(
     _manages_output_scopes = False
     cache_policy: CachePolicy = CachePolicy.AUTO
 
+    def _can_inline(self) -> bool:
+        """Flatten only an intermediate with no separate execution request."""
+        return (
+            self.scope.is_empty and self.name is None and self.record_policy is None
+            and self.cache_policy == CachePolicy.AUTO and self.cacheable and self.effect != EffectPolicy.MUTATING
+        )
+
     # Mapping of dynamic parameter names to unit metadata used for runtime resolution.
     # See :meth:`resolve_dynamic_param` and :mod:`.params` for details.
     dynamic_param_specs: ClassVar[Mapping[str, DynamicParamSpec | str | None]] = {}
@@ -427,7 +434,7 @@ class CombinedCalculator(CalculatorBase[tuple[Unpack[Ts]], tuple[Unpack[Ts]]], G
         super().__init__(name=name)
         flat: list[CalculatorBase[Any, Any]] = []
         for item in items:
-            if isinstance(item, CombinedCalculator) and item.scope.is_empty:
+            if type(item) is CombinedCalculator and item._can_inline():
                 flat.extend(item.items)
             else:
                 flat.append(item)

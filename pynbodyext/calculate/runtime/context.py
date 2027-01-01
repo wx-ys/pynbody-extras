@@ -89,6 +89,8 @@ class _NodeBookkeeping:
     registry: dict[str, ResultNode] = field(default_factory=dict)
     runtime: dict[str, ExecutionValue] = field(default_factory=dict)
     named: dict[str, str] = field(default_factory=dict)
+    ambiguous: set[str] = field(default_factory=set)
+    root_outputs: set[str] = field(default_factory=set)
     counter: int = 0
     last_error_id: str | None = None
     #: Structured signature of the root calculator, computed once during
@@ -179,6 +181,7 @@ class ExecutionContext:
     mutation: _MutationState = field(default_factory=_MutationState)
     records: _RunRecords = field(default_factory=_RunRecords)
     pipeline_frame_failed: bool = False
+    uncached: frozenset[int] = field(default=frozenset(), kw_only=True)
     selection_recorder: SelectionRecorder | None = None
 
     _node_stack: list[ResultNode] = field(default_factory=list)
@@ -262,17 +265,19 @@ class ExecutionContext:
         self.nodes.registry[node_result.node_id] = node_result
 
         if node_result.name:
-            existing = self.nodes.named.get(node_result.name)
-            if existing is not None and existing != node_result.node_id:
-                existing_node = self.nodes.registry.get(existing)
-                if existing_node is not None and existing_node.signature == node_result.signature:
-                    node_result.run.artifacts["duplicate_named_node"] = existing
-                    self.log("debug", f"duplicate named calculator {node_result.name!r}; keeping first registration")
-                    return
+            self.register_name(node_result.name, node_result.node_id)
 
-                raise ValueError(f"Duplicate named calculator node {node_result.name!r}.")
-
-            self.nodes.named[node_result.name] = node_result.node_id
+    def register_name(self, name: str, node_id: str, *, output: bool = False) -> None:
+        """Publish unambiguous short names while reserving top-level output keys."""
+        if output and len(self._node_stack) == 1:
+            self.nodes.root_outputs.add(name)
+            self.nodes.named[name] = node_id
+            self.nodes.ambiguous.discard(name)
+        elif name in self.nodes.root_outputs or name in self.nodes.ambiguous:
+            return
+        elif self.nodes.named.setdefault(name, node_id) != node_id:
+            self.nodes.ambiguous.add(name)
+            del self.nodes.named[name]
 
     def register_runtime_value(self, node_id: str, raw_value: Any, public_value: Any) -> None:
         """Store raw and public runtime values for a node."""

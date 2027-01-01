@@ -152,7 +152,10 @@ def _freeze(item: Any, copies: _Copies) -> Any:
         if item.base is None:
             return item
         if key not in copies:
-            copies[key] = (item, item.copy())
+            detached: Any = item.copy()
+            if np.ma.isMaskedArray(item) and hasattr(item, "units"):
+                detached.units = item.units
+            copies[key] = (item, detached)
         return copies[key][1]
     if type(item) in (bool, int, float, complex, str, bytes, type(None)):
         return item
