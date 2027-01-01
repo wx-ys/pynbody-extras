@@ -28,7 +28,7 @@ def counts(db):
                      for model in (SelectionOrigin, SelectionUse, OutputObservation, ResultSummary))
 
 
-@pytest.mark.parametrize("fault", ["conflicting_recipe", "failed_root"])
+@pytest.mark.parametrize("fault", ["conflicting_recipe", "failed_root", "session_input"])
 def test_invalid_manual_save_precedes_registration_and_member_staging(tmp_path, fault):
     from pynbodyext.calculate.result.enums import NodeStatus
 
@@ -38,11 +38,15 @@ def test_invalid_manual_save_precedes_registration_and_member_staging(tmp_path, 
         snap = db.snapshots["particles"]
         assert counts(db) == (1, 2, 2, 1)
         sim["mass"] *= 2
-        candidate = pipeline().run(sim)
+        options = {"sim_identity": lambda _: ("session", "test")} if fault == "session_input" else {}
+        candidate = pipeline().run(sim, **options)
         assert candidate.value["one"] == pytest.approx(20)
         if fault == "conflicting_recipe":
             other = Pipeline({"one": ParamSum("x"), "two": ParamSum("x")}).filter(FamilyFilter("dm"))
             candidate._save_signature = other.to_signature().to_json()
+        elif fault == "session_input":
+            assert candidate._save_input.signature == ("session", "test")
+            assert candidate._save_input.location is not None
         else:
             candidate.root.status = NodeStatus.ERROR
             assert not candidate.errors
@@ -67,6 +71,24 @@ def test_invalid_manual_save_precedes_registration_and_member_staging(tmp_path, 
         assert db.fetch(first).value["one"] == pytest.approx(10)
         assert counts(db) == (1, 2, 2, 1)
         assert {hit.ref.record_ref for hit in snap.members["dm"].used_by} == {first}
+
+
+def test_manual_save_keeps_measured_values_and_members_during_registration(tmp_path, monkeypatch):
+    sim = write_snapshot(tmp_path / "particles")
+    with pe.Database(tmp_path / "db") as db:
+        candidate = pipeline().run(sim)
+        register = db._record_input
+
+        def change_original(desc):
+            candidate.value["one"] = 99
+            candidate.selection_observations = None
+            return register(desc)
+
+        monkeypatch.setattr(db, "_record_input", change_original)
+        pin = candidate.save(db, name="mass")
+        assert candidate.store_ref == pin
+        assert db.fetch(pin).value["one"] == pytest.approx(10)
+        assert counts(db) == (1, 2, 2, 1)
 
 
 def test_no_receipt_cannot_be_repaired_from_current_cache(tmp_path, monkeypatch):

@@ -1,6 +1,6 @@
 # 保存、复用和恢复结果
 
-[English](README.md) · [包导航](../README.zh-CN.md) · [完整用法](../../docs/database.zh-CN.md) · [行为契约](REFERENCE.md) · [维护指引](AGENTS.zh-CN.md)
+[English](README.md) · [包导航](../README.zh-CN.md) · [完整用法](../../docs/database.zh-CN.md) · [保存契约](REFERENCE.zh-CN.md) · [完整英文参考](REFERENCE.md) · [维护指引](AGENTS.zh-CN.md)
 
 给定从文件完整加载的快照 `sim`，先保存总质量，再验证第二次调用复用了同一版本。
 [独立示例](../../examples/save_results.py)会自行创建快照。

@@ -30,3 +30,12 @@
 - Done: Moved the validation body to `ResultRecord.validate_write`. Database registration and record encoding both use it. The method returns the executed signature without touching the store. Refreshed the API inventory and disclosure.
 - Checks: The import comparison, 258 storage and integration tests, 74 documentation and catalogue tests, Ruff, mypy, docs and disclosure checks passed after this move. The full-suite counts above apply to the preceding implementation.
 - Next: Check hosted regressions and review feedback before integration.
+
+## 2027-01-01 — PR #188 write contract
+
+- State: review
+- Decision: The owner delegated the write contract decision under the approved L15.42 plan. Adopt the shared validation and binding capture described in the paired specifications. There is no independent human code review on record.
+- Reproduction: Direct execution without reload metadata could lose the original input identity. Python equality allowed boolean keys to match integers. Rebinding mutable result slots after validation could change the encoded values. Added regression tests before fixing these cases.
+- Done: Retain the execution input separately. Compare typed runtime keys. Capture metadata and output bindings before validation and use the capture through database registration and encoding. Document the caller's responsibility for shared buffers in both languages.
+- Checks: 53 write and database tests and 108 documentation and catalogue tests passed. The database already rejected a session-only registration before metadata changes. Added a regression for that path. Ruff, mypy, the private import comparison and the disclosure audit passed.
+- Next: Verify the complete suite and hosted checks on the revised PR. Start 1B from the merged main branch.

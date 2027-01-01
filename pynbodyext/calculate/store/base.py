@@ -37,10 +37,12 @@ import json
 import time
 import uuid
 from abc import ABC, abstractmethod
-from dataclasses import dataclass, field
+from copy import copy
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, ClassVar
 
 from pynbodyext.calculate.interfaces import SESSION_TAG, is_stable_sim_identity
+from pynbodyext.calculate.result._encoding import _canonical_identity, _canonical_payload
 from pynbodyext.calculate.result.enums import NodeStatus
 from pynbodyext.calculate.result.signature import CalculatorSignature, calculator_from_signature
 
@@ -272,8 +274,23 @@ class RecordRef:
 
 
 def _same_runtime_key(actual: tuple[Any, ...], expected: tuple[Any, ...]) -> bool:
-    # Separately decoded NaNs compare unequal even at identical positions.
-    return actual == expected or json.dumps(actual) == json.dumps(expected)
+    # Follow recipe equality: 2 and 2.0 agree, True and 1 differ, matching NaNs agree.
+    return actual is expected or _canonical_payload(_canonical_identity(actual)) == _canonical_payload(
+        _canonical_identity(expected)
+    )
+
+
+def _capture_write(result: Result) -> Result:
+    """Detach the fields used by publication without duplicating scientific buffers."""
+    captured = copy(result)
+    captured.root = copy(captured.root)
+    captured.provenance = copy(captured.provenance)
+    captured.errors = list(captured.errors)
+    captured.named = {name: replace(node, record=copy(node.record)) for name, node in captured.named.items()}
+    captured._save_methods = captured._save_methods.copy()
+    if type(captured.value) is dict:
+        captured.value = captured.value.copy()
+    return captured
 
 
 @dataclass(slots=True)
@@ -347,7 +364,7 @@ class ResultRecord:
     @staticmethod
     def validate_write(
         result: Result, *, sim_signature: tuple[Any, ...], calculator_signature: CalculatorSignature
-    ) -> CalculatorSignature:
+    ) -> tuple[Result, CalculatorSignature]:
         """Check a result against its intended address before registering metadata or encoding values.
 
         Parameters
@@ -361,6 +378,8 @@ class ResultRecord:
 
         Returns
         -------
+        Result
+            Write copy with detached execution metadata, root mapping and named output slots.
         CalculatorSignature
             Executed recipe with its original parameter representation.
 
@@ -371,8 +390,9 @@ class ResultRecord:
 
         Notes
         -----
-        This check performs no storage operations. A persistent backend also requires stable
-        identities. A matching address does not certify the scientific value of the payload.
+        This check performs no storage operations. Keep the source stable while capturing
+        it. Arrays and nested payloads are borrowed and must remain unchanged until saving
+        finishes. A persistent backend also requires stable identities.
 
         Examples
         --------
@@ -380,11 +400,12 @@ class ResultRecord:
         >>> from pynbodyext.calculate import ConstantProperty, ResultRecord
         >>> calc = ConstantProperty(2)
         >>> result = calc.run(pynbody.new(1))
-        >>> recipe = ResultRecord.validate_write(
+        >>> captured, recipe = ResultRecord.validate_write(
         ...     result, sim_signature=result.provenance.sim_signature, calculator_signature=calc.to_signature()
         ... )
-        >>> assert recipe.hash == calc.to_signature().hash and result.store_ref is None
+        >>> assert captured.value == 2 and recipe.hash == calc.to_signature().hash and result.store_ref is None
         """
+        result = _capture_write(result)
         if result.root.status != NodeStatus.OK or result.errors:
             raise ValueError("cannot save a failed calculation or a partial result")
         source = result.provenance
@@ -413,8 +434,13 @@ class ResultRecord:
             raise ValueError("calculator signature conflicts with the execution root")
 
         origin = sim_identity_key(source.sim_signature)
-        if not result.from_store and result._save_input is not None:
-            if sim_identity_key(result._save_input.signature) != origin:
+        if result.from_store:
+            if result.store_ref is None:
+                raise ValueError("a stored result requires its original receipt")
+        else:
+            if result._execution_input is None or sim_identity_key(result._execution_input) != origin:
+                raise ValueError("execution input conflicts with provenance")
+            if result._save_input is not None and sim_identity_key(result._save_input.signature) != origin:
                 raise ValueError("captured input conflicts with execution provenance")
         if result.store_ref is not None and result.store_ref.cache_key != _record_key(
             sim_signature, source.calculator_signature_hash
@@ -424,7 +450,7 @@ class ResultRecord:
             # An explicit stable alias for a session input keeps both identities.
             if source.sim_signature[0] != SESSION_TAG or not is_stable_sim_identity(sim_signature):
                 raise ValueError("input identity conflicts with execution provenance")
-        return executed
+        return result, executed
 
     @classmethod
     def from_result(
@@ -438,7 +464,7 @@ class ResultRecord:
         created_at: float | None = None,
     ) -> ResultRecord:
         """Encode a live :class:`Result` into a storeable record."""
-        calculator_signature = cls.validate_write(
+        result, calculator_signature = cls.validate_write(
             result, sim_signature=sim_signature, calculator_signature=calculator_signature
         )
         hash_, text = compute_calculator_key(calculator_signature)

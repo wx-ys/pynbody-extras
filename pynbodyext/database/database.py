@@ -688,7 +688,8 @@ class Database:
         if desc is None or text is None:
             raise ValueError("result has no captured input identity; run the calculator before saving")
         # Reject invalid publications before registering inputs, recipes or members.
-        signature = ResultRecord.validate_write(
+        original = result
+        result, signature = ResultRecord.validate_write(
             result, sim_signature=desc.signature, calculator_signature=CalculatorSignature.from_json(text)
         )
         text = signature.to_json()
@@ -719,8 +720,8 @@ class Database:
             ref = self._store.store(result, sim_signature=desc.signature, calculator_signature=signature)
         finally:
             self._store.pending.reset(token)
-        result.store_ref = ref
-        result._database = self
+        original.store_ref = ref
+        original._database = self
         try:
             self._finish_save(op_id)
         except Exception as exc:

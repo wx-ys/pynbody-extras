@@ -1,6 +1,6 @@
 # 结果存储与历史版本
 
-[English](README.md) · [计算器](../README.zh-CN.md) · [存储契约](REFERENCE.md) · [维护指引](AGENTS.zh-CN.md)
+[English](README.md) · [计算器](../README.zh-CN.md) · [写入契约](REFERENCE.zh-CN.md) · [完整英文参考](REFERENCE.md) · [维护指引](AGENTS.zh-CN.md)
 
 用 `InMemoryResultStore` 在同一进程里重用测量。以下三次调用使用同一个快照 `sim`。
 
