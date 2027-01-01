@@ -47,7 +47,7 @@ def test_independent_masks_empty_segments_and_weight_support(monkeypatch, cartes
 
 
 @pytest.mark.parametrize("cartesian", [True, False])
-def test_cancellation_respects_original_reduction_order(cartesian):
+def test_signed_residual_uses_the_declared_reducer_for_each_geometry(cartesian):
     x = np.array([1.0e17, 4.0, -1.0e17, 2.0])
     dl = np.ones(len(x))
     args = (
@@ -57,11 +57,10 @@ def test_cancellation_respects_original_reduction_order(cartesian):
         np.array([0, 4]),
         np.array([4.0]),
     )
-    expected = (
-        (dl @ x, np.average(x, weights=dl))
-        if cartesian
-        else (np.add.reduceat(x, [0])[0], np.add.reduceat(x, [0])[0] / 4)
-    )
+    # Four equal chords leave 4 + 2 after the opposite extremes cancel.
+    # The Voronoi path retains its existing segmented reduction.
+    integral = 6.0 if cartesian else np.add.reduceat(x, [0])[0]
+    expected = (integral, integral / 4)
     np.testing.assert_array_equal(reduce_projections(*args, cartesian=cartesian)[:, 0], expected)
 
 

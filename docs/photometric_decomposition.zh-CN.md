@@ -212,6 +212,7 @@ result = fit(image, {"disk": disk}, mask=good, variance=var, psf=kernel)
 `flux={"g": 1200, "i": 2400}`，可分别约束 `bulge.flux@g` 和 `bulge.flux@i`。
 按字母排序第一幅图决定公共长度单位。全部图像必须具有相同的物理像素边界。
 用 `result.bands["i"]` 查看单波段结果，用 `result.summary()` 构建星表行。
+若参数名与诊断列重名，`summary()` 会抛出 `ValueError`。可分别读取 `result.params` 和 `result.bands` 来保留两个值。
 形态随波长变化时，共用几何可能引入偏差。
 
 ```python

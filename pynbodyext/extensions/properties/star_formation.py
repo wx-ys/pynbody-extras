@@ -1,5 +1,6 @@
 """Star formation inferred from stellar populations in a common particle selection."""
 
+from math import fsum
 from typing import Any
 
 import numpy as np
@@ -16,6 +17,7 @@ from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
 from pynbodyext.extensions.properties._axes import _same_frame, stellar_axis
 from pynbodyext.kernels.formation import _recent
+from pynbodyext.kernels.weighted_quantiles import grouped_percentiles
 from pynbodyext.util._particle_fields import _ratio, check_field_names as _check_names, gas_scalar, profile_radii
 from pynbodyext.util._stellar_inputs import _population
 
@@ -86,7 +88,7 @@ class StarFormationRate(PropertyBase[SimArray]):
     def calculate(self, sim: SimSnap, params: Any = None) -> SimArray:
         """Average recent stellar birth mass per unit time and optionally divide by current stellar mass."""
         stars = sim.star
-        now, birth, formed = _population(stars, params.now, params.time_field, params.mass_field)
+        now, birth, formed = _population(stars, params.now, params.time_field, params.mass_field).in_msol()
         rate = _recent(now, birth, formed, params.window).sum()
         if params.specific:
             mass = gas_scalar(stars, "mass", "Msol")[birth >= 0].sum() if len(stars) else 0
@@ -103,15 +105,20 @@ def _time_bins(axis: BinAxis, birth: np.ndarray) -> tuple[np.ndarray, np.ndarray
 
 def _milestones(birth: np.ndarray, formed: np.ndarray, group: np.ndarray, size: int) -> np.ndarray:
     """First stellar birth times reaching 10, 50 and 90 per cent of formed mass."""
-    result = np.full((3, size), np.nan)
-    order = np.lexsort((birth, group))
-    starts = np.searchsorted(group[order], np.arange(size + 1))
-    for ring, (start, end) in enumerate(zip(starts[:-1], starts[1:], strict=True)):
-        indices = order[start:end]
-        cumulative = formed[indices].cumsum()
-        if len(cumulative) and cumulative[-1] > 0:
-            selected = np.searchsorted(cumulative, cumulative[-1] * np.array([0.1, 0.5, 0.9]))
-            result[:, ring] = birth[indices[selected]]
+    keep = formed > 0
+    return np.array(
+        grouped_percentiles(birth[keep], group[keep], formed[keep], size, [(10, True), (50, True), (90, True)])
+    )
+
+
+def _totals(group: np.ndarray, values: np.ndarray, size: int) -> np.ndarray:
+    """Sum each occupied group once with order-independent rounding."""
+    order = np.argsort(group, kind="stable")
+    offsets = np.searchsorted(group[order], np.arange(size + 1))
+    result = np.zeros(size)
+    ordered = values[order]
+    for key in np.flatnonzero(np.diff(offsets)):
+        result[key] = fsum(ordered[offsets[key] : offsets[key + 1]])
     return result
 
 
@@ -169,7 +176,7 @@ class StarFormationHistory(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.StarFormationHistory"
-    signature_version = 2
+    signature_version = 3
 
     time_edges: Param[Any] = Param(target_units="Gyr")
     windows: Param[Any] = Param(default=("10 Myr", "50 Myr", "100 Myr", "500 Myr"), target_units="Gyr", kw_only=True)
@@ -194,7 +201,7 @@ class StarFormationHistory(PropertyBase[dict[str, Any]]):
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:
         """Bin stellar birth masses by formation time and measure rates over the requested recent windows."""
         stars = sim.star
-        now, birth, formed = _population(stars, params.now, params.time_field, params.mass_field)
+        now, birth, formed, factor = _population(stars, params.now, params.time_field, params.mass_field)
         axis = stellar_axis("time_edges", params.time_edges)
         time_bin, inside = _time_bins(axis, birth)
         windows = np.atleast_1d(np.asarray(params.windows))
@@ -216,8 +223,9 @@ class StarFormationHistory(PropertyBase[dict[str, Any]]):
         group = ring[inside] * axis.nbins + time_bin[inside]
         shape = (size, axis.nbins)
         count = np.bincount(group, minlength=size * axis.nbins).reshape(shape)
-        mass = np.bincount(group, weights=formed[inside], minlength=size * axis.nbins).astype(float).reshape(shape)
-        cumulative = mass.cumsum(axis=1)
+        native = _totals(group, formed[inside], size * axis.nbins).reshape(shape)
+        mass = native * factor
+        cumulative = native.cumsum(axis=1) * factor
         sfr = mass / (axis.widths * 1e9)
         mean = np.average(sfr, weights=axis.widths, axis=1)
         std = np.sqrt(np.average((sfr - mean[:, None]) ** 2, weights=axis.widths, axis=1))
@@ -226,10 +234,10 @@ class StarFormationHistory(PropertyBase[dict[str, Any]]):
         valid = (birth >= 0) & (ring >= 0)
 
         def total(values: np.ndarray) -> np.ndarray:
-            return np.bincount(ring[valid], weights=values[valid], minlength=size).astype(float, copy=False)
+            return _totals(ring[valid], values[valid], size)
 
         current = total(gas_scalar(stars, "mass", "Msol")) if len(stars) else np.zeros(size)
-        rates = np.column_stack([total(_recent(now, birth, formed, window)) for window in windows])
+        rates = np.column_stack([total(_recent(now, birth, formed, window)) for window in windows]) * factor
         result.update(
             count=count[row],
             formed_mass=SimArray(mass[row], "Msol"),

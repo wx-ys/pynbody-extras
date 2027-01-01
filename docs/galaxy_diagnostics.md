@@ -64,7 +64,9 @@ their lower edge and exclude their upper edge. The origin has no defined radial
 direction. These rates estimate instantaneous crossings.
 
 Specify either `metal_fraction_field` or `metal_mass_field`. Omit both to skip
-metal transport. Convert abundances relative to solar to a mass fraction first.
+metal transport. For each gas particle, metal mass must lie between zero
+and its total mass, including particles outside the flow bins. Convert
+abundances relative to solar to a mass fraction first.
 Temperature, metal and thermal fields must already be present or readable from
 the snapshot. If they require a model, compute them explicitly before measuring.
 

@@ -6,7 +6,7 @@ from typing import Any
 import numpy as np
 from pynbody.array import SimArray
 
-from pynbodyext.analysis.stellar_features import formation_boundary
+from pynbodyext.analysis.stellar_features import formation_boundary, formation_coordinates
 from pynbodyext.calculate.store.measurements import Measurement
 from pynbodyext.kernels.neighbourhood import minimum_image
 from pynbodyext.kernels.orbit_units import KPC_PER_MYR, physical, vectors
@@ -82,7 +82,7 @@ def _catalogue(
         raise ValueError("Supply one three-vector per birth ID.")
     keys = sample["ids"]
     i, j = match_ids(keys, ids)
-    dates = physical(sample["formation"], "1" if expanding else "Gyr", "formation")
+    dates = formation_coordinates(sample)
     clock = dates.copy()
     if times_gyr is not None:
         times = physical(times_gyr, "Gyr", "times_gyr")

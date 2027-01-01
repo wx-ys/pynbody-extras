@@ -169,6 +169,8 @@ if all(reason is None for reason in old.reasons):
 The integer set union preserves large IDs even if one frame has signed
 integers and the other has unsigned integers.
 The formation interval is open on the left and closed on the right.
+All observations of the same ID must agree on membership, even when the
+dates are within the tolerance for a constant field.
 Use `formation_field="tform"` with a sampled time and, for example,
 `formed=("0 Gyr", "4 Gyr")`. An ID absent from an aperture can have entered
 later from elsewhere. Inferring formation requires a formation measurement.

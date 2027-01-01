@@ -10,7 +10,12 @@ from pynbody.snapshot import SimSnap
 
 from pynbodyext.analysis.frequencies import FrequencyMap
 from pynbodyext.analysis.stellar import StellarComponents, StellarFeatures
-from pynbodyext.analysis.stellar_features import check_shared_births, formation_boundary, stellar_targets
+from pynbodyext.analysis.stellar_features import (
+    check_shared_births,
+    formation_boundary,
+    formation_coordinates,
+    stellar_targets,
+)
 from pynbodyext.calculate.bins.observations import Observation
 from pynbodyext.imaging.image import ImageData, gaussian_smooth
 from pynbodyext.imaging.volume import MultibandImage
@@ -179,7 +184,7 @@ def _populations(
         if stars["formation"] is None or stars["formation_kind"] != "time":
             raise ValueError("Age needs physical formation times or an explicit age column.")
         now = scalar_in_units(time, "Gyr", "time")
-        birth = physical(stars["formation"], "Gyr", "formation")
+        birth = formation_coordinates(stars)
         columns["age"] = np.where(birth == formation_boundary(stars, now), 0.0, now - birth)
     output = {"mass": stars["mass"].in_units("Msol")}
     for key in wanted:

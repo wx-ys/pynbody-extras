@@ -6,7 +6,7 @@ import numpy as np
 from pynbody.array import SimArray
 
 from pynbodyext.analysis.histories.stellar_timeline import stellar_pairs
-from pynbodyext.analysis.stellar_features import formation_boundary
+from pynbodyext.analysis.stellar_features import formation_boundary, formation_coordinates
 from pynbodyext.calculate.store.measurements import Measurement
 from pynbodyext.kernels.intervals import SampleAxis
 from pynbodyext.kernels.orbit_units import MOMENTUM, physical
@@ -449,7 +449,7 @@ def compare(
     if right["formation"] is not None:
         scale = right["formation_kind"] == "scale_factor"
         lower = left["scale_factor"] if scale else left["time_gyr"]
-        birth = np.asarray(right["formation"].in_units("1" if scale else "Gyr"))
+        birth = formation_coordinates(right)
         born = birth > formation_boundary(right, lower)
     i, j, missing, entered, newborn = stellar_pairs(left, right, born)
     shared = right["ids"][j]

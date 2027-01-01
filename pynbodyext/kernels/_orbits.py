@@ -17,6 +17,7 @@ from pynbodyext.kernels._orbit_units import (
     physical,
     vectors,
 )
+from pynbodyext.kernels.field_diagnostics import inside_sample
 from pynbodyext.util._integers import as_integer
 from pynbodyext.util.arrays import scalar_in_units
 
@@ -181,6 +182,8 @@ def advance(
     angle: float,
     start: float,
     accuracy: tuple[float, float] | None,
+    *,
+    sample_bounds: tuple[float, float, float, float, float] | None = None,
 ) -> dict[str, Any]:
     """Share inertial field rotation, sampling and diagnostics across integration schemes."""
     time = start + dt * np.arange(0, steps + 1, stride)
@@ -202,12 +205,15 @@ def advance(
         return phi, rotate(force, phase)
 
     reference = jacobi[0]
+    covered = np.ones(len(q), dtype=bool) if sample_bounds is not None else None
 
     def record(row: int, x: np.ndarray, speed: np.ndarray, phi: np.ndarray) -> None:
         e = phi + 0.5 * np.einsum("ij,ij->i", speed, speed)
         ej = e - omega * (x[:, 0] * speed[:, 1] - x[:, 1] * speed[:, 0])
         if not np.isfinite(ej).all():
             raise ValueError(f"Non-finite trajectory after {calls} field evaluations.")
+        if covered is not None and sample_bounds is not None:
+            covered[:] &= inside_sample(x, sample_bounds)
         if row >= 0:
             position[row], velocity[row], energy[row], jacobi[row] = x, speed, e, ej
         np.maximum(worst, np.abs(ej - reference), out=worst)
@@ -220,6 +226,8 @@ def advance(
     else:
         accepted = _adaptive(evaluate, record, q, v, time, dt, *accuracy)
         extra.update(rtol=accuracy[0], atol=accuracy[1], accepted_dt=SimArray(accepted, TIME))
+    if covered is not None:
+        extra["in_sample_bounds"] = covered
     residual = jacobi - reference
     magnitude = np.abs(reference)
     return dict(

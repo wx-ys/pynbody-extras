@@ -240,8 +240,8 @@ report = p.replay_quality(restored)
 [轨道与频率图](orbits.zh-CN.md)、[恒星特征](stellar_decomposition.zh-CN.md)和潮汐诊断
 均携带 `potential_quality` 和 `in_sample_bounds`。后者只表示粗略空间包围范围。
 还要检查完整路径、时长、采样与步长收敛。势未达标时保留原始谱线和圆度，轨道族标为
-未分类，恒星警告增加 `potential_budget_failed`。保存的轨迹点越出包围范围时，
-相应轨道也不再标注轨道族和稳定性。恒星位置及有效的等能量圆轨道超出范围时分别警告
+未分类，恒星警告增加 `potential_budget_failed`。在初始位置、已完成步的端点或保存的采样点越界时，
+相应轨道也不再标注轨道族和稳定性。减少输出次数不会隐藏完成步的越界，但仍可能漏掉检查点之间的越界。恒星位置及有效的等能量圆轨道超出范围时分别警告
 `potential_outside_sample` 和 `potential_circle_outside_sample`，后者可逐行查看
 `circle_in_sample_bounds`。潮汐分析检查 `stencil_in_sample_bounds`，它还考虑两个步长下的全部偏移点。用
 `lines.relation_stability((1, -1, 0), finer_lines)` 查看整段、两半时间窗和重复测量的
@@ -249,8 +249,8 @@ report = p.replay_quality(restored)
 稳定整数比本身不能证明共振俘获或混沌。
 
 构建[轨道库](schwarzschild.zh-CN.md)时可将势模型传给 `build_library`，或用
-`OrbitOccupations` 归约已有积分轨迹。单独的回调没有拟合判定。分批积分只准备一次势场。
-两条路径都在缩减驻留时间样本前检查所有已保存位置。拟合未通过或轨迹越出采样范围时，
+`OrbitOccupations` 归约已有积分轨迹。`model.compile()` 返回的函数保留拟合判定。外部函数没有该记录。
+两条路径都在缩减驻留时间样本前保留完整积分检查。拟合未通过或轨迹越出采样范围时，
 相应轨道族保持未分类。用 `lib.valid & lib.in_sample_bounds & lib.potential_quality["passed"]`
 同时要求积分有效和通过这项科研筛选。原始驻留列仍可使用。直接从静态模型积分的轨道库
 也会给出匹配圆轨道的 `circle_in_sample_bounds`，单独的轨迹没有圆速度曲线。

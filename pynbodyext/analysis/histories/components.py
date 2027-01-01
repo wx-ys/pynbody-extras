@@ -8,7 +8,12 @@ import numpy as np
 from pynbody.array import SimArray
 
 from pynbodyext.analysis.histories import _stellar_alignment as alignment
-from pynbodyext.analysis.histories.stellar_timeline import formation_dates, stellar_clock, stellar_pairs
+from pynbodyext.analysis.histories.stellar_timeline import (
+    check_birth_history,
+    formation_dates,
+    stellar_clock,
+    stellar_pairs,
+)
 from pynbodyext.analysis.histories.timeline import timeline_values
 from pynbodyext.analysis.stellar import StellarComponents
 from pynbodyext.analysis.stellar_features import formation_boundary
@@ -408,6 +413,13 @@ def component_history(
             born=born,
             confirmed=confirmed.pop((earlier, snap), None),
         )
+    check_birth_history(
+        tuple(
+            dict(measured[s].features, time_gyr=axis.times[i], scale_factor=None if scales is None else scales[i])
+            for i, s in enumerate(snapshots)
+            if s in measured
+        )
+    )
     if confirmed:
         raise ValueError("Confirmed transfer keys must refer to observed adjacent intervals without gaps.")
     return ComponentHistory(

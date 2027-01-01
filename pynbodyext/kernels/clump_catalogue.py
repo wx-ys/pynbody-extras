@@ -1,6 +1,7 @@
 """Physical measurements and auditable selections on existing clump hierarchies."""
 
 from collections.abc import Iterator, Mapping
+from math import fsum
 from typing import Any
 
 import numpy as np
@@ -12,7 +13,7 @@ from pynbodyext.kernels.neighbourhood import minimum_image
 from pynbodyext.kernels.surfaces import _geometry, clump_tree
 from pynbodyext.util._integers import check_integer
 from pynbodyext.util._particle_fields import _real_scalar
-from pynbodyext.util.arrays import lengths_in_kpc as _lengths, scalar_in_units as _scalar
+from pynbodyext.util.arrays import boundary_values, lengths_in_kpc as _lengths, scalar_in_units as _scalar
 from pynbodyext.util.rays import _axes
 
 __all__ = ["grid_clump_catalogue"]
@@ -42,7 +43,7 @@ _VECTOR = {"peak_position", "center", "velocity", "angular_momentum"}
 def _members(groups: Mapping[str, Any], labels: np.ndarray) -> Iterator[tuple[int, np.ndarray]]:
     """Group only occupied elements once per level, preserving peak tie order."""
     level = np.asarray(groups["level"])
-    count = np.asarray(groups["count"])
+    count = np.asarray(boundary_values(groups["count"], "count"))
     if count.shape != level.shape or count.dtype.kind not in "iu":
         raise ValueError("Expected a count per clump.")
     found = 0
@@ -132,7 +133,7 @@ def _catalogue(
     columns = {key: np.full((n, 3) if key in _VECTOR else (n,), np.nan) for key in _UNITS}
     for i, rows in _members(groups, labels):
         weights = mass[rows]
-        total = weights.sum()
+        total = fsum(weights)
         columns["mass"][i] = total
         if density is not None:
             peak = rows[np.argmax(density[rows])]
@@ -283,7 +284,7 @@ def grid_clump_catalogue(
         if not _real_scalar(cut) or not 0 <= cut < np.inf:
             raise ValueError("Resolution thresholds must be finite and nonnegative.")
     edges, raw, unit = _geometry(grid, "density")
-    labels = np.asarray(groups["labels"])
+    labels = np.asarray(boundary_values(groups["labels"], "labels"))
     if labels.shape[1:] != raw.shape or not len(labels) or "is_bound" in groups:
         raise ValueError("Supply GridClumps labels matching the density grid.")
     mask = np.any(labels, axis=0)

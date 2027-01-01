@@ -92,23 +92,34 @@ def formation_values(
     values = physical(source, unit, field, context)
     if values.shape != (count,):
         raise ValueError("Supply one formation coordinate per star.")
-    # Round the clock in the stored unit before converting either side of an interval.
+    factor = float(source.units.ratio(unit, **context)) if units.has_unit(source) else 1.0
+    if kind == "time" and factor < 1 and (1 / factor).is_integer():
+        # Divide once by an exact unit count. Multiplication by 0.001 would
+        # place 700 Myr one representable value above the 0.7 Gyr boundary.
+        values = np.asarray(source, float) / (1 / factor)
     if source.dtype.kind == "f" and source.dtype.itemsize == 4:
-        factor = float(source.units.ratio(unit, **context)) if units.has_unit(source) else 1.0
         return (values.astype(np.float32) if factor == 1.0 else values), factor
     return values, None
+
+
+def formation_coordinates(sample: Mapping[str, Any]) -> np.ndarray:
+    """Read detached dates in the same physical units as newly measured stars."""
+    values, _ = formation_values(sample["formation"], "formation", sample["formation_kind"], len(sample["ids"]), {})
+    return values
 
 
 def formation_boundary(sample: Mapping[str, Any], value: float) -> float:
     """Compare clocks at the precision and in the unit used to store stellar births."""
     factor = sample.get("formation_single_scale")
+    dates = sample["formation"]
+    if factor is None and dates is not None and dates.dtype == np.float32:
+        factor = float(dates.units.ratio("Gyr" if sample["formation_kind"] == "time" else "1"))
     if factor is not None:
         if not np.isfinite(factor) or factor <= 0:
             raise ValueError("Invalid formation coordinate scale.")
+        if factor < 1 and (1 / float(factor)).is_integer():
+            return float(np.float32(value * (1 / factor))) / (1 / factor)
         return float(np.float32(value / factor)) * factor
-    dates = sample["formation"]
-    if dates is not None and dates.dtype == np.float32:
-        return float(np.float32(value))
     return value
 
 
@@ -116,8 +127,7 @@ def check_shared_births(a: Mapping[str, Any], b: Mapping[str, Any], i: np.ndarra
     """Use formation coordinates, when present, to check the stellar ID namespace."""
     if a["formation"] is None or b["formation"] is None or a["formation_kind"] != b["formation_kind"]:
         return
-    unit = "Gyr" if a["formation_kind"] == "time" else "1"
-    first, last = np.asarray(a["formation"].in_units(unit))[i], np.asarray(b["formation"].in_units(unit))[j]
+    first, last = formation_coordinates(a)[i], formation_coordinates(b)[j]
     rounded = any(f.get("formation_single_scale") is not None or f["formation"].dtype == np.float32 for f in (a, b))
     check_birth_values(first, last, rounded)
 

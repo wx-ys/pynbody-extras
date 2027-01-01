@@ -192,6 +192,8 @@ history = p.component_history(table, "parts", times_gyr=branch_times)
 
 形成坐标若为膨胀因子，还须传入 `scale_factors`。整个分支使用同一套 ID 和测量约定。`None` 断开时间轴，`max_snapshot_gap` 限制快照间隔，`refs` 保留固定的 Study 回执。硬分类和期望质量表按名称并集排列，最后一列为 `unclassified`。某方法没有的成分名分配质量为零。缺测时刻为 NaN。解读变化前先确认物理定义可比。`epoch_info` 保留各帧设置、参考轴、能量尺度和警告。可用 `codec.encode(h)` 保存完整时间轴，`codec.decode(...)` 恢复。若需重新拟合恒星，应同时保留源结果。
 
+跨越缺帧再次出现的 ID 也须核对整条记录。形成时刻晚于首次观测或同一 ID 的形成记录互相冲突时，历史无效。时间和尺度因子必须指向同一观测区间。
+
 每个区间的 `mass_before` 行和加 `missing_mass` 应恢复前一帧各组质量，`mass_after` 列和加 `birth_mass` 和 `entered_mass` 应恢复后一帧各组质量。共同恒星分别取两端测得的质量。新生要求前一帧缺席且形成坐标位于（前一帧，后一帧]。单精度形成字段会先按原始单位对时钟舍入再比较。未定年或更早形成的新进入者可能刚越过选区边界。缺失无法证明粒子消失。同一形成坐标下，共同 ID 的形成时间矛盾会触发错误。
 
 `states` 对应 `count_by_state`、`mass_before_by_state` 和 `mass_after_by_state` 的第一维。共同 ID 任一端未分类则为 `unclassified`，两端已分类且同名则为 `stable`。把早期高斯模型、圆度阈值或双锥规则应用于后期的归一化坐标。若标签改变而固定规则仍给出旧标签，则为 `reclassified`。固定规则也给出新标签时为 `candidate`，仍可能受轨道相位、势场、孔径和能量归一化影响。固定规则给出第三种判定、方法改变或轴倾角超过 `max_axis_tilt=30` 度时，变化归为 `ambiguous`。对依赖样本的镜像法和外部规则，只有特征坐标不变时才判断为纯重新分类。可用 `confirmed_transfers={(8, 9): ids}` 标注经独立证据核实的合格变化。仅凭标签不会确认物理转移。

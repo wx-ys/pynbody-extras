@@ -155,7 +155,7 @@ assert restored.to_signature().same_identity(plan_fit.to_signature())
 
 | 逐行标志 | 须落在采样半径和高度界限内的对象 |
 | --- | --- |
-| `in_sample_bounds` | 当前点，轨道积分结果则要求覆盖全部已保存位置 |
+| `in_sample_bounds` | 当前点。轨道积分则检查初始位置、每个完成步的端点和保存的采样点 |
 | `guiding_in_sample_bounds` | 导引半径对应的完整圆环 |
 | `circle_in_sample_bounds` | 相同能量对应的完整圆环 |
 | `local_circle_in_sample_bounds` | 当前柱半径对应的完整圆环 |

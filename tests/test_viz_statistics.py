@@ -10,6 +10,7 @@ from pynbody.array import SimArray
 
 from pynbodyext import viz
 from pynbodyext.calculate import Bin1D, CalculatorBase
+from pynbodyext.calculate.bins.observations import ObservationPlan
 from pynbodyext.imaging.volume import transfer
 from pynbodyext.imaging.volume._reduce import reduce_projections
 
@@ -175,6 +176,7 @@ def test_recipe_identity_and_portable_storage(tmp_path, monkeypatch):
     # Keep the post-ADR-067, pre-ADR-096 address as a historical control.
     with monkeypatch.context() as previous:
         previous.setattr(Bin1D, "signature_version", 0)
+        previous.setattr(ObservationPlan, "signature_version", 0)
         original = viz.view(cam).integral().mean().coverage()(volume()).signature_key
         assert CalculatorBase.from_key(original).signature_key == original
     assert hashlib.sha256(original.encode()).hexdigest() == (
@@ -184,8 +186,12 @@ def test_recipe_identity_and_portable_storage(tmp_path, monkeypatch):
     current = viz.view(cam).integral().mean().coverage()(source).signature_key
     assert "core.calculate." not in current and current != original
     assert CalculatorBase.from_key(current).signature_key == current
-    with pytest.raises(ValueError, match="Bin1D.*signature version 0 differs from current"):
+    with pytest.raises(ValueError, match="ObservationPlan.*signature version 0 differs from current"):
         CalculatorBase.from_key(original)
+    with monkeypatch.context() as previous:
+        previous.setattr(ObservationPlan, "signature_version", 0)
+        with pytest.raises(ValueError, match="Bin1D.*signature version 0 differs from current"):
+            CalculatorBase.from_key(original)
     sim = pynbody.new(gas=2)
     sim["pos"] = SimArray([[0.2, 0.2, -0.5], [0.2, 0.2, 0.5]], "kpc")
     sim["mass"] = SimArray([1.0, 5.0], "Msol")

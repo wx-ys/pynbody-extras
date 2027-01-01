@@ -4,6 +4,7 @@ import re
 from bisect import bisect_right
 from collections.abc import Callable, Mapping, Sequence
 from fractions import Fraction
+from math import fsum
 from typing import Any, NamedTuple
 
 import numpy as np
@@ -299,6 +300,19 @@ def _segments(
     return tuple(np.concatenate(indices).T), np.concatenate(lengths), offsets, distances
 
 
+def ray_sum(path: np.ndarray, values: np.ndarray, *, mean: bool = False) -> float:
+    """Accumulate finite signed chord products consistently on both replay paths."""
+    if not len(values):
+        return np.nan
+    terms = path * values
+    try:
+        total = fsum(terms)
+        return total / fsum(path) if mean else total
+    except (OverflowError, ValueError):
+        # Keep NumPy's nonfinite result for products outside the float range.
+        return float(np.average(values, weights=path) if mean else np.sum(terms))
+
+
 def _stats(c: _Chords, data: np.ndarray, weight: np.ndarray | None) -> dict[str, float]:
     index = tuple(c.indices.T)
     v = np.asarray(data)[index].astype(float, copy=False)
@@ -314,7 +328,7 @@ def _stats(c: _Chords, data: np.ndarray, weight: np.ndarray | None) -> dict[str,
     mean = variance = np.nan
     if total:
         values = x[usable]
-        mean = np.average(values, weights=weights)
+        mean = ray_sum(weights, values, mean=True)
         # The mean may round to one of two adjacent floats. Center before
         # averaging so this rounding does not masquerade as dispersion.
         residual = values - values[np.argmax(weights)]
@@ -324,7 +338,7 @@ def _stats(c: _Chords, data: np.ndarray, weight: np.ndarray | None) -> dict[str,
         "geometric_length": c.length.sum(),
         "valid_length": length.sum(),
         "coverage": length.sum() / c.distance,
-        "integral": length @ x if x.size else np.nan,
+        "integral": ray_sum(length, x),
         "mean": mean,
         "variance": variance,
         "weight_integral": total,
@@ -392,7 +406,7 @@ def _project_rays(
     )
     batch = kernel(*args) if output is None else kernel(*args, output)
     if batch is not None:
-        # Reproduce the ordered dot product for strongly cancelling signed fields.
+        # Recompute strongly cancelling signed fields with compensated sums.
         for row in batch.pop("_replay", ()):
             c = trace(source, start[row], end[row])
             if length_scale != 1.0:
@@ -464,8 +478,7 @@ def project_grid(
     >>> import numpy as np
     >>> from pynbody.array import SimArray
     >>> from pynbodyext.properties import Camera, project_grid
-    >>> grid = dict(axes=("x", "y", "z"), edges=([0, 1], [0, 1], [0, 2]),
-    ...             values=SimArray([[[3.]]], "K"))
+    >>> grid = dict(axes=("x", "y", "z"), edges=([0, 1], [0, 1], [0, 2]), values=SimArray([[[3.0]]], "K"))
     >>> cam = Camera([0.5, 0.5, 1], [0, 0, 1], 1, 2, 1)
     >>> np.testing.assert_allclose(project_grid(grid, cam)["integral"], [[6]])
     """

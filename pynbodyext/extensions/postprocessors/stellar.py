@@ -137,6 +137,7 @@ class StellarMaps(PostprocessorBase[Observation]):
     """
 
     signature_name = "pynbodyext.properties.StellarMaps"
+    signature_version = 1
     map_options: Mapping[str, Any] | None = Param.static(default=None, kw_only=True)
 
     def __post_init__(self) -> None:

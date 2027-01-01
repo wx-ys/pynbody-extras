@@ -11,7 +11,7 @@ import numpy as np
 from pynbody.array import SimArray
 
 from pynbodyext.analysis.orbits import OrbitTrack, PreparedOrbitField, figure_vectors, integrate_orbit, orbit_settings
-from pynbodyext.analysis.potential import PotentialModel
+from pynbodyext.analysis.potential import CompiledPotential, PotentialModel
 from pynbodyext.kernels import circularity
 from pynbodyext.kernels.orbit_occupation import coverage, strata, time_measure
 from pynbodyext.kernels.orbit_units import ENERGY, FREQUENCY, MOMENTUM, TIME, physical
@@ -156,6 +156,8 @@ def _finish(record: Measurement, potential: Any, field: PreparedOrbitField | Non
         record["circulation_axis"][~record["valid"]] = ""
         record["major_axis_angle"] = SimArray(record["major_axis_angle"], "rad")
     record["effective_cycles"] = np.max(record["cycles"], axis=1)
+    if isinstance(potential, CompiledPotential):
+        potential = potential.source_model()
     if isinstance(potential, PotentialModel) and not record["integration"]["pattern_speed"] and field is not None:
         # The same unique stable branch in the azimuthal average as StellarFeatures.
         limits = circularity.domain(potential.components)

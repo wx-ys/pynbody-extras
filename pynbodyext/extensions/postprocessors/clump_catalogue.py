@@ -65,6 +65,7 @@ class GridClumpCatalogue(PostprocessorBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.GridClumpCatalogue"
+    signature_version = 1
     min_count: int = 1
     min_mass: Any = 0.0
     leaves_only: bool = False
