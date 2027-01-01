@@ -184,6 +184,10 @@ np.testing.assert_allclose(geometry["transport"]["net"].in_units("Msol km s^-1 k
 `surface_flux` 在面心计算速度与面积矢量的点积。给定密度得到质量通量，否则为体积通量。
 流入为负，流出为正。弯曲表面应加密网格检查收敛性。
 
+裸阈值沿用场原有尺度。构造 `IsoSurface` 或 `GridClumps` 前，把共动量绑定到自己的快照。
+配方保留物理阈值，释放快照后仍可回放。用场数组的顶层掩码表示缺失，避免嵌套带掩码的块。
+树保留独立的标签副本，修改分组后需重新建树。版本与回放规则见 [ADR-099](adr/0099-grid-and-surface-geometry.zh-CN.md)。
+
 ## 分块读写、FITS 坐标与功率谱
 
 HDF5 文件每次存一个标量场，保留分箱边界和单位。沿 z 积分时按各单元实际厚度加权。

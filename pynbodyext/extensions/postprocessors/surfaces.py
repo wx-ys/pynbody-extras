@@ -7,8 +7,8 @@ from pynbody.array import SimArray
 from pynbodyext.calculate.nodes.base import CalculatorBase  # noqa: F401 - inherited source annotation
 from pynbodyext.calculate.nodes.postprocessors import PostprocessorBase
 from pynbodyext.calculate.nodes.sequences import freeze_axis
-from pynbodyext.calculate.params.fields import Param  # noqa: F401 - inherited source annotation
-from pynbodyext.kernels.surfaces import grid_clumps, iso_surface, surface_flux
+from pynbodyext.calculate.params.fields import Param, record_init_value  # noqa: F401 - inherited source annotation
+from pynbodyext.kernels.surfaces import freeze_grid_cut, grid_clumps, iso_surface, surface_flux
 
 __all__ = ["GridClumps", "IsoSurface", "SurfaceFlux"]
 
@@ -34,7 +34,9 @@ class GridClumps(PostprocessorBase[dict[str, Any]]):
     -------
     dict
         .run(sim).value contains labels per level, counts, volumes in cubic kpc,
-        parent IDs and leaf flags.
+        parent IDs and leaf flags. Labels have shape (levels, n0, n1, n2).
+        grid_axes gives three axis names in storage order. grid_edges gives
+        three kpc vectors of lengths n0 + 1, n1 + 1 and n2 + 1.
 
     See Also
     --------
@@ -59,13 +61,19 @@ class GridClumps(PostprocessorBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.GridClumps"
+    signature_version = 1
     thresholds: Any
     field: str = "density"
     min_cells: int = 1
     connectivity: int = 6
 
     def __post_init__(self) -> None:
-        freeze_axis(self, "thresholds")
+        self.thresholds = freeze_grid_cut(self.thresholds)
+        if isinstance(self.thresholds, tuple):
+            # freeze_grid_cut already detached these read-only scalar arrays.
+            record_init_value(self, "thresholds", self.thresholds)
+        else:
+            freeze_axis(self, "thresholds")
 
     def process(self, value: Any) -> dict[str, Any]:
         """Label connected cells reaching each threshold in the selected three-dimensional grid field."""
@@ -120,9 +128,14 @@ class IsoSurface(PostprocessorBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.IsoSurface"
+    signature_version = 1
     level: Any
     field: str = "density"
     outward: str = "decreasing"
+
+    def __post_init__(self) -> None:
+        self.level = freeze_grid_cut(self.level)
+        record_init_value(self, "level", self.level)
 
     def process(self, value: Any) -> dict[str, Any]:
         """Extract a triangular mesh at the selected field level and orient its face normals."""
@@ -177,6 +190,7 @@ class SurfaceFlux(PostprocessorBase[dict[str, SimArray]]):
     """
 
     signature_name = "pynbodyext.properties.SurfaceFlux"
+    signature_version = 1
     velocity_field: str = "values"
     density_field: str = "density"
 

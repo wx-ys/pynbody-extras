@@ -110,6 +110,8 @@ np.testing.assert_allclose(cells["mass"], clouds["mass"])
 
 结合 `id`、`parent`、`level`、`is_leaf` 查看 `selected`、`selected_count` 和逐行的 `reasons`。仅对互不重叠的节点求总质量，例如筛出的叶节点。密度峰位置、质量加权质心、等体积半径、三维速度弥散和 Jeans 统计均保持原始行序。可选量缺测时返回 NaN。周期质心相对首个成员作最小镜像展开，适用于紧致团块。
 
+分组结果应随标签保存 `grid_axes` 和 `grid_edges`。目录校验轴序、物理格边界以及每个团块的物理体积。重排网格后重新分组。同一批单元可以取不同的场，组合前仍需核对来源和历元。
+
 使用 `require_bound=True` 前先在 `ParticleClumps` 启用 `binding=True`。网格目录用密度乘体积求质量，给出声速后用最长网格边和单元质量评估分辨率，不套用粒子束缚能求解器。已有结果可调用 `grid_clump_catalogue(**parts(gas))`。跨时刻匹配时先选互不重叠的节点，再用 `crossmatch_catalogues` 并保留有歧义的匹配。
 
 ## 5. 局地受力与涡量来源
@@ -144,6 +146,10 @@ np.testing.assert_allclose(stats["rho"]["mean"], 2e6)
 volume = p.surface_integral(surface, speed(gas))
 np.testing.assert_allclose(volume["net"].in_units("kpc^2 km s^-1"), 90)
 ```
+
+使用不含速度通道的 xyz 空间网格。简单质量通量和完整输运都会在插值前拒绝网格中所有未掩码的负密度，通用权重仍可带符号。标量统计保留输入单位。对名为 T 的温度场，若源场提供了所需的宇宙学因子，可用 `stats["T"]["mean"].in_units("K", **stats["T"]["conversion_context"])` 换算。
+
+曲面保留独立的顶点与面表，修改后应重新构造。积分时根据有向三角形复核传入的法向、面心与面积。面索引缺失会使几何无效，合法面上的速度缺失会降低对应覆盖率。`surface_integral` 各自按向量和权重的历元换算后再相乘。
 
 自定义曲面可用 `triangular_surface`，各面顶点绕序需一致。积分在面元重心采样，沿法向为正。每项测量独立报告 `valid_area` 和 `coverage`。缺测面片不参与积分，也不外推至整个曲面。非空曲面若无有效面片，净通量为 NaN。`SurfaceStatistics` 和 `SurfaceIntegral` 可接收包含 `surface` 和多个具名标量或 `vector` 与可选 `weight` 的流水线。
 

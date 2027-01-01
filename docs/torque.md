@@ -416,8 +416,8 @@ Centroid sampling estimates continuous fluxes. A mean velocity field does
 not contain unresolved velocity correlations. Inspect each field's supported
 area in `surface_coverage`. A positive partial area contributes only the
 measured part, with no rescaling. Zero support leaves that term unknown.
-`surface_verified` checks directed edge pairing and positive signed volume.
-Known inverted closed meshes are rejected. An open patch or an older raw
+`surface_verified` checks directed edge pairing and positive signed volume
+on each edge-connected shell. A single inward shell fails this check. An open patch or an older raw
 transport record cannot certify a closed budget. Verify the volume selection,
 component orientations, cavities and mesh resolution independently.
 

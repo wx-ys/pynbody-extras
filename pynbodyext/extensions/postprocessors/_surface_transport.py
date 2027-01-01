@@ -77,29 +77,11 @@ def _face_sampler(
     def sample(name: str, unit: str, vector: bool = False) -> np.ndarray:
         field = keys.get(name, "density" if name == "density" else "values")
         source = sources[name]
-        if not vector and isinstance(source, Mapping) and np.any(np.asanyarray(source[field]) < 0):
-            raise ValueError(f"{name} grid must be nonnegative.")
-        values = np.asarray(face_samples(source, field, surface["centroids"], (3,) if vector else (), unit))
-        if not vector and np.any(values < 0):
-            raise ValueError(f"{name} must be nonnegative.")
-        return values
+        return np.asarray(
+            face_samples(source, field, surface["centroids"], (3,) if vector else (), unit, nonnegative=not vector)
+        )
 
     return sample
-
-
-def _orientation(surface: _Surface, area: np.ndarray) -> tuple[bool, bool]:
-    """Check directed edge pairing and the sign of the summed oriented volume."""
-    faces = np.asarray(surface["faces"])
-    if not len(faces):
-        return False, False
-    edges = np.stack((faces.ravel(), np.roll(faces, -1, axis=1).ravel()), axis=1)
-    ordered = edges[np.lexsort((edges[:, 1], edges[:, 0]))]
-    reverse = edges[np.lexsort((edges[:, 0], edges[:, 1])), ::-1]
-    if not np.array_equal(ordered, reverse) or np.any(np.all(ordered[1:] == ordered[:-1], axis=1)):
-        return False, False
-    centers = np.asarray(surface["centroids"].in_units("kpc"))
-    volumes = np.einsum("ij,ij->i", centers - centers[0], surface["normals"]) * area
-    return True, bool(volumes.sum() > 0)
 
 
 def _freeze_fields(node: Any) -> None:

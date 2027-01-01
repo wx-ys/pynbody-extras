@@ -26,10 +26,10 @@ from pynbodyext.extensions.postprocessors._surface_transport import (
     _face_sampler,
     _freeze_fields,
     _magnetic_traction,
-    _orientation,
 )
 from pynbodyext.kernels._orbit_units import vectors
-from pynbodyext.kernels.surfaces import face_samples
+from pynbodyext.kernels.surfaces import checked_surface, face_samples, surface_orientation
+from pynbodyext.util.arrays import array_unit_context
 
 __all__ = [
     "SurfaceStatistics",
@@ -65,7 +65,9 @@ def surface_statistics(
     -------
     dict
         One record per input, with integral in field units times kpc², mean,
-        dispersion, coverage, valid_area and face samples.
+        dispersion, coverage, valid_area, face samples and conversion_context
+        for a detached conversion from native units. This mapping contains
+        the available dimensionless a and h factors and may be empty.
 
     See Also
     --------
@@ -75,6 +77,8 @@ def surface_statistics(
     -----
     Each input may be a constant with units, one value per face, or a grid.
     Grid keys default to 'values' and can be specified by input name in fields.
+    Convert a native mean with its own conversion_context. An empty mapping
+    provides no cosmological factors.
     Missing faces are omitted independently per field. An empty support has
     undefined mean and dispersion. A nonempty mesh without data has NaN integral.
 
@@ -95,10 +99,14 @@ def surface_statistics(
     if not data:
         raise ValueError("Supply at least one scalar field.")
     keys = _field_keys(fields, data)
+    surface = checked_surface(surface)
     area = np.asarray(surface["face_area"].in_units("kpc^2"))
     result = {}
     for name, source in data.items():
-        values = face_samples(source, keys.get(name, "values"), surface["centroids"], ())
+        key = keys.get(name, "values")
+        context: dict[str, float] = {}
+        array_unit_context(source[key] if isinstance(source, Mapping) else source, context)
+        values = face_samples(source, key, surface["centroids"], ())
         raw = np.asarray(values)
         valid = np.isfinite(raw)
         weight = area[valid]
@@ -115,6 +123,7 @@ def surface_statistics(
         result[name] = {
             **_coverage(area, valid),
             "values": values,
+            "conversion_context": {k: float(v) for k, v in context.items() if k in ("a", "h")},
             "mean": SimArray(mean, values.units),
             "dispersion": SimArray(dispersion, values.units),
             "integral": SimArray(integral, values.units * units.kpc**2),
@@ -143,8 +152,8 @@ def surface_integral(
     Returns
     -------
     dict
-        Signed face contributions, net integral and covered area, preserving field
-        units times kpc² for the integral.
+        Signed face contributions, net integral and covered area. Use physical
+        field and weight units times kpc² for the integral.
 
     See Also
     --------
@@ -157,6 +166,7 @@ def surface_integral(
     A vector has physical xyz components regardless of the input grid order.
 
     For each triangle evaluate A w (v dot n) with weight w = 1 if omitted.
+    Resolve cosmological factors on each input before combining units.
 
     Examples
     --------
@@ -170,13 +180,14 @@ def surface_integral(
     >>> result = surface_integral(mesh, v)
     >>> np.testing.assert_allclose(result["net"].in_units("km s^-1 kpc^2"), 2)
     """
+    surface = checked_surface(surface)
     centers = surface["centroids"]
     area = np.asarray(surface["face_area"].in_units("kpc^2"))
-    values = face_samples(vector, field, centers, (3,))
+    values = face_samples(vector, field, centers, (3,), resolve_epoch=True)
     flux = np.einsum("ij,ij->i", np.asarray(values), surface["normals"]) * area
     unit = values.units * units.kpc**2
     if weight is not None:
-        factor = face_samples(weight, weight_field, centers, ())
+        factor = face_samples(weight, weight_field, centers, (), resolve_epoch=True)
         flux *= np.asarray(factor)
         unit *= factor.units
     return _budget(area, flux, unit, flux)
@@ -311,6 +322,7 @@ def surface_transport(
         "magnetic_field": magnetic_field,
         "surface_velocity": surface_velocity,
     }
+    surface = checked_surface(surface)
     sample = _face_sampler(surface, sources, fields)
     flow = _Advection(surface, sample, surface_velocity is not None, center)
     area, vel, vn = flow.area, flow.velocity, flow.vn
@@ -346,7 +358,11 @@ class SurfaceStatistics(PostprocessorBase[dict[str, _Budget]]):
     -------
     dict
         .run(sim).value contains integral, mean, dispersion, coverage and valid
-        area per input name.
+        area per input name. Each record includes values of shape (faces,),
+        mean and dispersion in native field units, integral in field units
+        times kpc², valid_area in kpc² and dimensionless coverage. Its
+        conversion_context maps available dimensionless a and h factors to
+        numbers for detached unit conversion. It may be empty.
 
     See Also
     --------
@@ -374,6 +390,7 @@ class SurfaceStatistics(PostprocessorBase[dict[str, _Budget]]):
     """
 
     signature_name = "pynbodyext.properties.SurfaceStatistics"
+    signature_version = 1
     fields: Mapping[str, str] | None = None
 
     def __post_init__(self) -> None:
@@ -432,6 +449,7 @@ class SurfaceIntegral(PostprocessorBase[_Budget]):
     """
 
     signature_name = "pynbodyext.properties.SurfaceIntegral"
+    signature_version = 1
     field: str = "values"
     weight_field: str = "values"
 
@@ -497,6 +515,7 @@ class SurfaceTransport(PostprocessorBase[dict[str, _Budget]]):
     """
 
     signature_name = "pynbodyext.properties.SurfaceTransport"
+    signature_version = 1
     center: Any = (0.0, 0.0, 0.0)
     fields: Mapping[str, str] | None = None
     ideal_mhd: bool = False
@@ -560,7 +579,7 @@ def angular_momentum_flux(
         Mass and angular_momentum budgets with signed net rates, independent
         coverage and face samples. Optional pressure_torque and magnetic_torque
         include face_torque and net in Msol (km/s)². The closed and outward flags
-        test edge pairing and the sign of the summed oriented volume.
+        test edge pairing and positive signed volume for every connected shell.
 
     See Also
     --------
@@ -574,7 +593,7 @@ def angular_momentum_flux(
     traction -P n and (B (B dot n) - |B|² n/2)/(4 pi). With outward normals
     subtract the advected flux and add both applied torques. Evaluate at
     face centroids. Missing area is never rescaled. Inspect mesh orientation
-    separately for disconnected components, cavities or self-intersections.
+    separately for nested cavities or self-intersections.
 
     Examples
     --------
@@ -585,6 +604,7 @@ def angular_momentum_flux(
     >>> flux = angular_momentum_flux(mesh, v, SimArray(2.0, "Msol kpc^-3"), surface_velocity=v)
     >>> assert not flux["closed"] and flux["mass"]["net"] == 0
     """
+    surface = checked_surface(surface)
     sample = _face_sampler(
         surface,
         {
@@ -600,7 +620,7 @@ def angular_momentum_flux(
     flow = _Advection(surface, sample, surface_velocity is not None, center, frame_velocity=bulk, kinetic=False)
     area = flow.area
     result: _Budget = flow.budgets
-    result["closed"], result["outward"] = _orientation(surface, area)
+    result["closed"], result["outward"], _ = surface_orientation(surface)
     result.update(center=result["angular_momentum"]["center"], frame_velocity=SimArray(bulk.copy(), _SPEED))
     normals = np.asarray(surface["normals"])
     pressure_unit = _RHO + " " + _ENERGY
@@ -664,6 +684,7 @@ class AngularMomentumFlux(PostprocessorBase[_Budget]):
     """
 
     signature_name = "pynbodyext.properties.AngularMomentumFlux"
+    signature_version = 1
 
     center: Any = (0.0, 0.0, 0.0)
     frame_velocity: Any = (0.0, 0.0, 0.0)

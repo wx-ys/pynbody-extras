@@ -108,8 +108,9 @@ plan = Pipeline({"graph": spine, "profiles": profiles, "rates": rates})
 如需限定搜索范围，传入顺序与原数组一致的布尔 `mask`，True 表示保留。计算器
 可用 `groups = GridClumps([85], source=mass)`，再写
 `FilamentSkeleton(85, group=1, source=Pipeline({"grid": mass, "groups": groups}))`。
-这会复用 `clump_tree(groups_result).mask(1)`。团块编号从 1 开始。请核对团块
-标签与标量场的网格和轴顺序。
+这会复用 `clump_tree(groups_result).mask(1)`。团块编号从 1 开始。计算器使用分组前核对
+所存轴序及物理格边界。单元重排后或旧标签缺少布局时重新分组。
+若直接提供布尔掩码，需自行核对单元对应关系。
 
 ## 输入与分支的含义
 
