@@ -83,12 +83,20 @@ def _birth(stars: SimSnap, field: str | None, kind: str) -> tuple[np.ndarray | N
 
 
 def formation_values(
-    source: Any, field: str, kind: str, count: int, context: dict[str, float]
+    source: Any, field: str, kind: str, count: int, context: dict[str, float], *, single_scale: float | None = None
 ) -> tuple[np.ndarray, float | None]:
     """Convert formation dates while retaining the precision in which boundaries must be tested."""
     unit = "Gyr" if kind == "time" else "1"
     if kind == "time" and not units.has_unit(source):
         raise ValueError("Formation times require units convertible to Gyr.")
+    if single_scale is not None:
+        # A sampled scalar has already been promoted into a common unit.
+        # Recover the input column before applying the usual clock rules.
+        raw = np.asarray(source, float) / single_scale
+        single = raw.astype(np.float32)
+        if not np.isfinite(single).all() or not np.allclose(raw, single, atol=0, rtol=4e-15):
+            raise ValueError("The sampled dates do not round-trip through the declared float32 unit.")
+        source = SimArray(single, source.units * single_scale)
     values = physical(source, unit, field, context)
     if values.shape != (count,):
         raise ValueError("Supply one formation coordinate per star.")
@@ -114,6 +122,11 @@ def formation_boundary(sample: Mapping[str, Any], value: float) -> float:
     dates = sample["formation"]
     if factor is None and dates is not None and dates.dtype == np.float32:
         factor = float(dates.units.ratio("Gyr" if sample["formation_kind"] == "time" else "1"))
+    return formation_cut(value, factor)
+
+
+def formation_cut(value: float, factor: float | None) -> float:
+    """Round a boundary in the original clock unit before testing membership."""
     if factor is not None:
         if not np.isfinite(factor) or factor <= 0:
             raise ValueError("Invalid formation coordinate scale.")

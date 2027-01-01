@@ -27,6 +27,7 @@ Keep scientific metadata separate from fitted parameter columns. Refuse conflict
 | Recipe | Old | New | Recompute when |
 |---|---|---|---|
 | `OrbitIntegration` | 0 | 1 | A track in an adaptive field was saved sparsely. A missed excursion can suppress a dynamical label. |
+| `ParticleSample` | 0 | 1 | A scalar from a float32 column is compared at an epoch boundary after conversion. Retain the conversion factor per field and snapshot. |
 | `StellarKinematics`, `StellarMaps` | 0 | 1 | Physical formation dates are at an epoch boundary. Ages or birth budgets can change. |
 | `StarFormationHistory` | 2 | 3 | Equal birth times or close mass fractions affect a formation milestone. |
 | `RadialTransport` | 2 | 3 | Check absolute metal masses before interpreting a flux. |

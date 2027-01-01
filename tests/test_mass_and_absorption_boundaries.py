@@ -109,3 +109,9 @@ def test_first_absorption_crossing_survives_an_empty_interval_and_channel_split(
         assert first < 299792.458 / rest
     else:
         assert first > 10 * 299792.458 / rest
+
+
+def test_wide_channel_uses_the_declared_linear_velocity_coordinate():
+    observed = p.absorption_line([1500, 2600], [0.6], rest_wavelength=1000, redshift=1)
+    crossings = 1500 + 1100 * np.array([0.05, 0.50, 0.95])
+    np.testing.assert_allclose(observed["velocity_percentiles"], (crossings / 2000 - 1) * 299792.458)

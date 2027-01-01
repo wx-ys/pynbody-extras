@@ -65,3 +65,16 @@ def test_photometric_parameters_survive_export_or_report_ambiguous_columns(sourc
         with pytest.raises(ValueError, match=key):
             result.summary()
     assert result.params[key] == pytest.approx(100)
+
+
+def test_ray_sum_is_the_shared_scalar_projection_contract():
+    from pynbodyext.util.rays import ray_sum
+
+    values = np.array([1e17, 4.0, -1e17, 2.0])
+    assert ray_sum(np.ones(4), values) == 6
+    assert ray_sum(np.ones(4), values, mean=True) == 1.5
+    assert np.isnan(ray_sum(np.empty(0), np.empty(0)))
+    with pytest.raises(ValueError, match="chord"):
+        ray_sum(np.ones(2), values)
+    with pytest.raises(ValueError, match="positive"):
+        ray_sum(np.zeros(4), values)

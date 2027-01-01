@@ -86,3 +86,11 @@ def test_unsaved_excursion_disqualifies_an_orbit_without_changing_the_saved_trac
     assert np.max(np.abs(sparse.position[:, 1, 2])) < 0.02 < np.max(np.abs(dense.position[:, 1, 2]))
     assert dense.in_sample_bounds.tolist() == sparse.in_sample_bounds.tolist() == [True, False, False]
     assert p.build_library(sparse, classify=True, max_samples=12).family[1] == "unclassified"
+
+
+@pytest.mark.parametrize("method", ["leapfrog", "dop853"])
+def test_initial_position_alone_is_outside_the_sample(method):
+    model = fitted(0.05)
+    track = model.integrate([1, 0, 0.021], [0, 0, -40], dt=0.1, steps=1, method=method)
+    assert track.position[0, 0, 2] > 0.02 > track.position[1, 0, 2] > 0
+    assert track.in_sample_bounds.tolist() == [False]

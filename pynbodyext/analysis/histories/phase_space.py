@@ -10,7 +10,7 @@ from pynbody.array import SimArray
 
 from pynbodyext.analysis.histories.trajectories import ParticleTrajectories, particle_trajectories, validate_tracks
 from pynbodyext.analysis.phase_space import phase_space_density
-from pynbodyext.analysis.stellar_features import formation_values
+from pynbodyext.analysis.stellar_features import formation_cut, formation_values
 from pynbodyext.calculate.study.table import SavedResultRef, StudyTable
 from pynbodyext.kernels import _phase_space as ps
 from pynbodyext.util._integers import as_integer
@@ -208,7 +208,8 @@ class PhaseSpaceMixing:
         first = values[np.argmax(present, axis=0), np.arange(len(rows))]
         if np.any(present & ~np.isclose(values, first[None, :], rtol=1e-6, atol=0)):
             raise ValueError("The formation field must be constant for each observed ID.")
-        if units.has_unit(column) and not column.units.is_dimensionless():
+        physical_time = units.has_unit(column) and not column.units.is_dimensionless()
+        if physical_time:
             # Compare time cuts in Gyr. Bare bounds use the column's unit.
             def in_gyr(value: Any) -> float:
                 if isinstance(value, str) or units.is_unit(value):
@@ -217,13 +218,19 @@ class PhaseSpaceMixing:
                 return float(formation_values(point.reshape(1), field, "time", 1, {})[0][0])
 
             lo, hi = map(in_gyr, formed)
-            values = values.astype(float, copy=True)
-            points = SimArray(values[present], column.units)
-            values[present] = formation_values(points, field, "time", len(points), {})[0]
             bounds = SimArray([lo, hi], "Gyr").in_units(column.units)
         else:
             bounds = SimArray([lo, hi], column.units)
-        inside = (values > lo) & (values <= hi)
+        inside = np.zeros_like(present)
+        for i, mask in enumerate(present):
+            if not np.any(mask):
+                continue
+            scale = track.single_scales[i].get(field) if track.single_scales else None
+            points = SimArray(values[i, mask], column.units)
+            dates, factor = formation_values(
+                points, field, "time" if physical_time else "scale_factor", len(points), {}, single_scale=scale
+            )
+            inside[i, mask] = (dates > formation_cut(lo, factor)) & (dates <= formation_cut(hi, factor))
         selected = (present & inside).any(axis=0)
         if (present & ~inside & selected).any():
             raise ValueError("Formation records for a shared ID disagree across the requested window.")

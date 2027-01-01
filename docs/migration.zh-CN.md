@@ -71,7 +71,7 @@ def history(source, times, anchor, *, scales=None, rotations=None, label=None):
 ```
 
 * 统一 ID 的命名空间。快照号和宇宙时刻（Gyr）要严格递增。若以膨胀因子记录形成日期，还要提供各帧的尺度因子。存储和筛选过程均保留整数 ID。测量时依据形成字段排除风粒子或未形成的粒子。同一 ID 重新出现时不能改变出生日期。
-* 也可传入 `ParticleTrajectories`，需要物理位置、速度和 `mass` 字段，另可提供 `formation`（Gyr）或 `aform`。在 `track_frames[s]` 中提供 `potential`、`axis`、`center`、`bulk_velocity` 和可选的物理 `box_size`。如果 `ParticleSample` 已将单精度出生日期提升为双精度，在相应帧中用 `formation_single_unit` 指明原始时间单位（例如 `Myr`），尺度因子则写 `"1"`。数值必须能在该精度下往返还原。原始双精度数据请省略。此方式只追踪指定目标。在末帧选定的 ID 无法衡量早期样本的全部损失。
+* 也可传入 `ParticleTrajectories`，需要物理位置、速度和 `mass` 字段，另可提供 `formation`（Gyr）或 `aform`。在 `track_frames[s]` 中提供 `potential`、`axis`、`center`、`bulk_velocity` 和可选的物理 `box_size`。新版 `ParticleSample` 在堆叠时保留单精度字段的换算比例。对于没有这项记录的旧版升精度字段，在相应帧中用 `formation_single_unit` 指明原始时间单位（例如 `Myr`），尺度因子则写 `"1"`。数值必须能在该精度下往返还原。原始双精度数据请省略。此方式只追踪指定目标。在末帧选定的 ID 无法衡量早期样本的全部损失。
 * 每个模型使用各自已经定心的坐标。物理位置和速度的单位为 kpc 和 km/s。`orientations[s]` 为将输入坐标的**列向量**变换到共同惯性轴的正旋转矩阵。默认单位矩阵。若输入速度已在旋转系中，应先还原惯性速度。仅旋转坐标轴无法扣除旋转系的速度项。应统一有向自旋、孔径、静止速度和定心方法。检查自旋方向的一致程度，并用不同中心和孔径重复测量。
 * `reference` 选择一个已测时刻，默认第一个。也可以直接提供共同坐标中已定心的 `PotentialModel` 和可选的 `reference_axis`。所有圆速度曲线共用 `radii`（kpc），它的分辨率与输出矩阵的 `edges` 不同。`symmetrize=True` 显式投影非轴对称模型。投影后的势去除了方位力，与棒中真实运动的差异可能有物理来源。
 * 用 `None` 表示缺失快照，或用 `max_snapshot_gap` 按快照号差设置间断。`h.intervals` 仅比较相邻观测，在间断处保留 `None`。`h.compare(start, stop)` 以端点匹配，中间缺席过的恒星也可能在内。用 `step.shared_ids[step.continuous]` 选择持续出现的恒星。跨越时间轴间断需显式给出 `allow_gaps=True`，此时没有连续观测的粒子。不给缺失恒星推断轨迹或去向。

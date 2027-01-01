@@ -75,3 +75,48 @@ def test_formation_window_in_equivalent_physical_units():
         assert len(pop.ids) == len(ids)
         next_window = mixing.measure([0, 1], formed=(end, "72 Myr"), formation_field="time")
         assert not next_window.ids
+
+
+def test_migration_rejects_a_new_birth_after_missing_outputs():
+    frames = {1: feature(41, 0.4), 2: None, 3: feature(42, 0.6), 4: feature(41, 3.5)}
+    times = {1: 1, 3: 3, 4: 4}
+    with pytest.raises(ValueError, match="earlier observation"):
+        radial_migration(frames, times_gyr=times, edges=[0, 2, 4])
+    frames[4] = feature(41, 0.4)
+    step = radial_migration(frames, times_gyr=times, edges=[0, 2, 4]).intervals[-1]
+    assert not step.birth_ids.size and len(step.entered_ids) == 1
+
+
+@pytest.mark.parametrize("unit,cut", [("Gyr", 0.3), ("Myr", 300.1), ("1", 0.3)])
+def test_single_precision_cohort_after_sampling_and_storage(unit, cut):
+    from test_phase_space_mixing import stars as tracer_stars
+
+    from pynbodyext.properties import ParticleSample, particle_trajectories
+
+    ids = [2**63 + i for i in range(64)]
+    sim = tracer_stars(ids)
+    field = "formed"
+    single = np.float32(cut)
+    values = np.array([single, np.nextafter(single, np.float32(np.inf))] * 32, dtype=np.float32)
+    sim[field] = SimArray(values, unit)
+    target = "1" if unit == "1" else "Gyr"
+    sample = ParticleSample(ids, fields={"mass": "Msol", field: target})(sim)
+    codec = ValueCodec(portable_only=True)
+    reopened = codec.decode(codec.encode(sample))
+    bound = cut if unit == "1" else f"{cut} {unit}"
+    direct = {**sample, "fields": {**sample["fields"], field: sim[field]}}
+    direct.pop("single_scales", None)
+    with pytest.raises(ValueError, match="float32"):
+        particle_trajectories({1: {**sample, "single_scales": {field: -1.0}}})
+    for frame in (reopened, direct):
+        tracks = particle_trajectories({1: frame})
+        result = PhaseSpaceMixing(tracks).measure([0, 1], formed=(0, bound), formation_field=field, k=8)
+        assert list(result.ids) == ids[::2]
+
+
+def test_original_double_values_are_not_rounded_to_single_precision():
+    ids, frames = timeline()
+    for key in (1, 3):
+        frames[key]["fields"]["time"] = SimArray(np.full(len(ids), float(np.float32(0.3))), "Gyr")
+    pop = PhaseSpaceMixing(frames).measure([0, 1], formed=(0, 0.3), formation_field="time")
+    assert not pop.ids

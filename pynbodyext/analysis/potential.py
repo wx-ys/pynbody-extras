@@ -311,7 +311,7 @@ class PotentialModel(Measurement):
             checked fit and the sample envelope. For action quadrature
             specify the numerical method explicitly.
         """
-        return CompiledPotential(self, backend=backend)
+        return _CompiledPotential(self, backend=backend)
 
     def evaluate(self, positions: Any) -> tuple[SimArray, SimArray]:
         """Return potential and acceleration at Cartesian positions of shape (..., 3) in kpc.
@@ -535,7 +535,7 @@ class PotentialModel(Measurement):
         return model
 
 
-class CompiledPotential(PreparedOrbitField):
+class _CompiledPotential(PreparedOrbitField):
     """Unit-aware callable with the model's checked fit and support at compilation."""
 
     def __init__(self, model: PotentialModel, *, backend: str) -> None:

@@ -301,7 +301,16 @@ def _segments(
 
 
 def ray_sum(path: np.ndarray, values: np.ndarray, *, mean: bool = False) -> float:
-    """Accumulate finite signed chord products consistently on both replay paths."""
+    """Integrate one scalar field over aligned positive chord lengths.
+
+    Supply one-dimensional numeric arrays in a common coordinate frame.
+    The result is the sum of the signed products, divided by the total
+    path for a mean. An empty ray has no measurement and returns NaN.
+    """
+    if path.ndim != 1 or path.shape != values.shape:
+        raise ValueError("Supply one scalar per chord.")
+    if not np.all(np.isfinite(path) & (path > 0)):
+        raise ValueError("Supply finite positive chord lengths.")
     if not len(values):
         return np.nan
     terms = path * values

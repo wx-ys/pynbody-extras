@@ -89,6 +89,9 @@ class ParticleTrajectories:
         for a position-only sample.
     fields : dict
         Additional scalar arrays with their requested physical units.
+    single_scales : tuple of dict
+        Per-snapshot multipliers from original float32 units to each stored
+        field's unit. Older tracks can omit this precision information.
     reasons : tuple
         Missing-frame status or None per snapshot.
     refs : tuple
@@ -125,6 +128,7 @@ class ParticleTrajectories:
     fields: dict[str, SimArray]
     reasons: tuple[str | None, ...]
     refs: tuple[SavedResultRef | None, ...]
+    single_scales: tuple[dict[str, float], ...] = ()
 
     def recycling_events(
         self,
@@ -260,6 +264,11 @@ def validate_tracks(t: ParticleTrajectories, *, unique: bool = False, require_ma
         ):
             raise ValueError(f"Expected unmasked real {name} samples with shape {expected}.")
 
+    if t.single_scales:
+        if len(t.single_scales) != shape[0]:
+            raise ValueError("Expected one precision mapping per snapshot.")
+        for scales in t.single_scales:
+            _check_scales(scales, t.fields)
     for field, data in t.fields.items():
         check_array(field, data, shape)
     check_array("position", t.position, (*shape, 3))
@@ -326,6 +335,18 @@ def particle_trajectories(
     return assemble_tracks(*timeline_values(source, label))
 
 
+def _check_scales(scales: Mapping[str, float], fields: Mapping[str, SimArray]) -> None:
+    if (
+        not isinstance(scales, Mapping)
+        or scales.keys() - fields.keys()
+        or any(
+            isinstance(scale, bool) or not isinstance(scale, (int, float)) or not np.isfinite(scale) or scale <= 0
+            for scale in scales.values()
+        )
+    ):
+        raise ValueError("Invalid float32 field conversion scales.")
+
+
 def assemble_tracks(
     frames: Mapping[int, dict[str, Any]], reasons: Mapping[int, str], refs: Mapping[int, SavedResultRef | None]
 ) -> ParticleTrajectories:
@@ -334,7 +355,7 @@ def assemble_tracks(
     for snap, frame in frames.items():
         if (
             not isinstance(frame, dict)
-            or set(frame) != required
+            or set(frame) - {"single_scales"} != required
             or not isinstance(frame["id_field"], str)
             or not frame["id_field"]
             or not isinstance(frame["fields"], dict)
@@ -350,6 +371,7 @@ def assemble_tracks(
     position = SimArray(np.full((*shape, 3), np.nan), "kpc")
     velocity = None if first["velocity"] is None else SimArray(np.full((*shape, 3), np.nan), "km s^-1")
     fields = {name: SimArray(np.full(shape, np.nan), array.units) for name, array in first["fields"].items()}
+    scales: list[dict[str, float]] = [{} for _ in snapshots]
     for i, snap in enumerate(snapshots):
         if snap not in frames:
             continue
@@ -369,7 +391,13 @@ def assemble_tracks(
         pairs = [(position, frame["position"])]
         if velocity is not None:
             pairs.append((velocity, frame["velocity"]))
-        pairs.extend((array, frame["fields"][key]) for key, array in fields.items())
+        original = frame.get("single_scales", {})
+        _check_scales(original, fields)
+        for key, array in fields.items():
+            column = frame["fields"][key]
+            if isinstance(column, SimArray) and (column.dtype == np.float32 or key in original):
+                scales[i][key] = original.get(key, 1.0) * float(column.units.ratio(array.units))
+            pairs.append((array, column))
         for output, value in pairs:
             if not isinstance(value, SimArray) or value.shape != output.shape[1:] or value.dtype.kind not in "iuf":
                 raise ValueError(f"Invalid particle measurement at snapshot {snap}.")
@@ -387,4 +415,5 @@ def assemble_tracks(
         fields,
         tuple(reasons.get(s) for s in snapshots),
         tuple(refs.get(s) for s in snapshots),
+        tuple(scales),
     )

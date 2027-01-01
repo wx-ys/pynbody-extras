@@ -16,10 +16,14 @@ Stage 4 of the architecture review. Use the same scientific inputs with a differ
 
 This batch does not certify every scientific method, reconstruct missing clocks or prove accuracy between integration steps.
 
+### Review controls
+
+Carry the original float32 scale for sampled scalar fields through stacking and portable storage. Compare cohort and migration boundaries at the same stored precision. Never guess that a promoted double was a single. Test the initial orbit point, inconsistent stellar rebirth after a gap and the declared linear velocity map across a wide channel.
+
 ## Evidence
 
 The initial 28 controls contained 21 failures. Sparse storage hid a 0.0201 kpc peak outside a 0.02 kpc sample, a row permutation moved the half-mass time from 0.1 to 0.9 Gyr and splitting a channel moved the 5% crossing over a gap. The new cases retain the neighboring valid orbits, dates and thresholds. We verified the same per-shell integral with and without detailed light-cone segments.
 
-The final locked environment passed 599 focused cases and 10867 tests across the full suite. The 11 optional pandas skips were covered in a separate run of all six modules. No external PostgreSQL run. See the [handoff](handoff.md) for execution details.
+Before PR review the locked environment passed 599 focused cases and 10867 tests across the full suite. The 11 optional pandas skips were covered in a separate run of all six modules. No external PostgreSQL run. See the [handoff](handoff.md) for execution details.
 
 Review the decision and impact table in ADR-098. Use the original scientific inputs to recompute affected recipes. Keep the pinned historical values for comparison.

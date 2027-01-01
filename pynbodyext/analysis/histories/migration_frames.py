@@ -25,7 +25,9 @@ from pynbodyext.kernels.orbit_units import SPEED, physical, vectors
 from pynbodyext.util.arrays import integer_ids, scalar_in_units
 
 
-def _birth_clock(dates: SimArray, name: str, original: Any) -> tuple[SimArray, str, float | None, np.ndarray]:
+def _birth_clock(
+    dates: SimArray, name: str, original: Any, scale: float | None
+) -> tuple[SimArray, str, float | None, np.ndarray]:
     """Restore declared birth precision after a particle sample promoted values to double."""
     kind = "time" if name == "formation" else "scale_factor"
     unit = "Gyr" if name == "formation" else "1"
@@ -34,12 +36,11 @@ def _birth_clock(dates: SimArray, name: str, original: Any) -> tuple[SimArray, s
             raise ValueError("Supply the original float32 time unit or '1' for aform.")
         if kind == "time" and not units.has_unit(dates):
             raise ValueError("Formation times require units.")
-        values = physical(dates, original, name)
-        single = values.astype(np.float32)
-        if not np.allclose(values, single, atol=0, rtol=4e-15):
-            raise ValueError("The sampled dates do not round-trip through the declared float32 unit.")
-        dates = SimArray(single, original)
-    observed, factor = formation_values(dates, name, kind, len(dates), {})
+        declared = float(units.Unit(original).ratio(dates.units))
+        if scale is not None and not np.isclose(scale, declared, rtol=4e-15, atol=0):
+            raise ValueError("The declared float32 unit conflicts with the recorded field scale.")
+        scale = declared
+    observed, factor = formation_values(dates, name, kind, len(dates), {}, single_scale=scale)
     formed = observed > 0
     return SimArray(observed[formed], unit), kind, factor, formed
 
@@ -68,7 +69,8 @@ def _track_sample(tracks: ParticleTrajectories, row: int, source: Mapping[str, A
     original = source.get("formation_single_unit")
     if clocks:
         name = next(iter(clocks))
-        formation, kind, factor, formed = _birth_clock(tracks.fields[name][row, keep], name, original)
+        scale = tracks.single_scales[row].get(name) if tracks.single_scales else None
+        formation, kind, factor, formed = _birth_clock(tracks.fields[name][row, keep], name, original, scale)
         keep[keep] = formed
     elif original is not None:
         raise ValueError("formation_single_unit requires a sampled formation or aform field.")

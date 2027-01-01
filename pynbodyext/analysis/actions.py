@@ -9,7 +9,7 @@ from pynbody.array import SimArray
 from pynbodyext.analysis.frequencies import meridional_resonance
 from pynbodyext.analysis.orbital_frame import cylindrical, symmetry, tracers
 from pynbodyext.analysis.orbits import PreparedOrbitField
-from pynbodyext.analysis.potential import CompiledPotential, PotentialModel
+from pynbodyext.analysis.potential import PotentialModel, _CompiledPotential
 from pynbodyext.calculate.store.measurements import Measurement
 from pynbodyext.kernels import circularity as circ, spherical_actions as sphere
 from pynbodyext.kernels.axisymmetric_actions import MeridionalField, crosses_axis, cylindrical_motion, prolate_motion
@@ -179,7 +179,7 @@ def _plan(model: Any, method: str, focal: float | None, frame: np.ndarray, avera
             )
         source = None
         limits = (np.inf, -np.inf, np.inf)
-        if isinstance(model, CompiledPotential):
+        if isinstance(model, _CompiledPotential):
             source = model.source_model()
             aligned = symmetry(source, frame[2])
             if aligned not in ("spherical", "axisymmetric"):
