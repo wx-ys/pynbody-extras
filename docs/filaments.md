@@ -125,8 +125,10 @@ To restrict the search, pass a boolean `mask` in the input array order.
 True includes a cell. For a calculator use `groups = GridClumps([85],
 source=mass)`, then `FilamentSkeleton(85, group=1,
 source=Pipeline({"grid": mass, "groups": groups}))`. This reuses
-`clump_tree(groups_result).mask(1)`. Group IDs start at one. Check that
-labels and the scalar field use the same grid and ordering.
+`clump_tree(groups_result).mask(1)`. Group IDs start at one. The calculator checks the
+stored axis order and physical cell boundaries before using the labels.
+Recompute groups after reordering cells or when old labels lack this layout.
+For an explicit boolean mask, verify the correspondence yourself.
 
 ## Inputs and the meaning of a branch
 

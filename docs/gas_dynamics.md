@@ -110,6 +110,8 @@ np.testing.assert_allclose(cells["mass"], clouds["mass"])
 
 Read `id`, `parent`, `level` and `is_leaf` with `selected`, `selected_count` and per-row `reasons`. Sum mass only over disjoint nodes, such as selected leaves. Peak position, mass-weighted center, equal-volume radius, 3D dispersion and Jeans summaries retain the original row order. Missing optional quantities give NaN. Periodic particle centers use minimum images relative to the first member, which assumes compact groups.
 
+Keep `grid_axes` and `grid_edges` with the labels. The catalogue checks axis order, physical cell boundaries and one physical volume per group. Recompute labels after reordering the grid. Fields on the same cells can differ. Verify their source and epoch before combining them.
+
 Enable `binding=True` on `ParticleClumps` before using `require_bound=True`. Grid catalogues use cell density times volume and, with sound speed, the largest cell width and cell mass for resolution. They omit the particle binding solver. Use `grid_clump_catalogue(**parts(gas))` for existing results. Match disjoint selections across outputs with `crossmatch_catalogues` and retain ambiguous matches.
 
 ## 5. Local forces and vorticity
@@ -146,5 +148,9 @@ np.testing.assert_allclose(volume["net"].in_units("kpc^2 km s^-1"), 90)
 ```
 
 For a custom mesh use `triangular_surface` with consistent winding. Integration samples face centroids. A positive flux follows the normal. Each measurement reports its own `valid_area` and `coverage`. Missing faces are excluded without rescaling. A nonempty mesh with no valid faces has NaN net flux. `SurfaceStatistics` and `SurfaceIntegral` accept pipelines with a `surface` and named scalars or a `vector` and optional `weight`.
+
+Use spatial xyz grids without velocity channels. Simple and full mass transport both reject unmasked negative densities anywhere on the grid before interpolation. General weights may be signed. Each scalar statistic keeps its input units. For a temperature field named T, use `stats["T"]["mean"].in_units("K", **stats["T"]["conversion_context"])` when the source supplied the necessary cosmological factors.
+
+The mesh owns its vertices and faces. Rebuild it after an edit. Integration rechecks the available normals, centroids and areas against the oriented triangles. A masked face index is invalid geometry. A masked velocity on a valid face reduces coverage. For `surface_integral`, each vector and weight is converted at its own epoch before the product.
 
 `surface_transport` reports mass, kinetic energy and angular momentum advection about `center` (bare kpc). It splits the latter by the normal crossing speed. Provide pressure and specific internal energy together for enthalpy. A moving `surface_velocity` modifies only the crossing speed. These rates omit stress torques and moving-boundary work. A Gaussian cgs `magnetic_field` adds signed magnetic flux. Set `ideal_mhd=True` only for ideal Poynting flux on a stationary surface.

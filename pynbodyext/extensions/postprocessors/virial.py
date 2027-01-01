@@ -13,20 +13,11 @@ from pynbodyext.calculate.nodes.postprocessors import PostprocessorBase
 from pynbodyext.calculate.params.fields import Param, record_init_value
 from pynbodyext.calculate.store.measurements import Measurement
 from pynbodyext.extensions._shared.magnetism import _GAUSS
-from pynbodyext.kernels.surfaces import triangular_surface
+from pynbodyext.kernels.surfaces import checked_surface, surface_orientation
 from pynbodyext.kernels.virial import ENERGY, PRESSURE, RATE, moment
 from pynbodyext.util.arrays import integer_ids
 
-from ._surface_transport import (
-    _RHO,
-    _SPEED,
-    _center,
-    _coverage,
-    _face_sampler,
-    _freeze_fields,
-    _magnetic_traction,
-    _orientation,
-)
+from ._surface_transport import _RHO, _SPEED, _center, _coverage, _face_sampler, _freeze_fields, _magnetic_traction
 
 __all__ = ["VirialFromTorque", "VirialSurface", "virial_surface"]
 
@@ -177,8 +168,8 @@ def virial_surface(
     Use face-centre samples and exact geometric moments for each constant
     face flux. Skip unsupported faces without rescaling. Missing pressure
     or magnetic fields leave independent terms available. An open surface
-    gives partial integrals. Edge pairing and signed volume cannot certify
-    a nonintersecting mesh or the orientation of individual components.
+    gives partial integrals. Each closed component must face outward.
+    Check for self-intersections and nested cavities independently.
 
     Examples
     --------
@@ -188,9 +179,9 @@ def virial_surface(
     >>> s = virial_surface(mesh, pressure=SimArray(2.0, "Pa"))
     >>> assert not s.closed and "pressure_surface" in s.terms
     """
-    mesh = triangular_surface(surface["vertices"], surface["faces"])
+    mesh = checked_surface(surface)
     area = np.asarray(mesh["face_area"])
-    closed, outward = _orientation(mesh, area)
+    closed, outward, enclosed = surface_orientation(mesh)
     if closed and not outward:
         raise ValueError("Use outward-oriented faces for a closed virial surface.")
     origin = _center(center)
@@ -200,8 +191,8 @@ def virial_surface(
     )
     terms, coverage, missing = Measurement(), Measurement(), Measurement()
     flux = volume = None
-    if closed:
-        volume = SimArray(np.dot(area, np.einsum("ij,ij->i", r - r[0], normals)) / 3, "kpc^3")
+    if enclosed is not None:
+        volume = SimArray(enclosed, "kpc^3")
     else:
         missing["boundary"] = "Open, empty or inconsistently oriented mesh."
 
@@ -283,6 +274,7 @@ class VirialSurface(PostprocessorBase[Measurement]):
     """
 
     signature_name = "pynbodyext.properties.VirialSurface"
+    signature_version = 1
 
     center: Any = (0.0, 0.0, 0.0)
     fields: Mapping[str, str] | None = None

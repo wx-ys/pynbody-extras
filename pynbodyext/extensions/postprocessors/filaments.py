@@ -19,7 +19,7 @@ from pynbodyext.extensions.postprocessors._filament_fields import (
 from pynbodyext.imaging.image import ImageData
 from pynbodyext.kernels._filament_detection import _extract
 from pynbodyext.kernels.filaments import _length
-from pynbodyext.kernels.surfaces import clump_tree
+from pynbodyext.kernels.surfaces import check_group_grid, clump_tree
 from pynbodyext.kernels.values import _unit
 from pynbodyext.util.arrays import array_unit_source, lengths_in_kpc, physical_unit, scalar_in_units, scaled_values
 
@@ -248,6 +248,7 @@ class FilamentSkeleton(PostprocessorBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.FilamentSkeleton"
+    signature_version = 1
     threshold: Any
     method: str = "geometric"
     field: str = "density"
@@ -279,6 +280,7 @@ class FilamentSkeleton(PostprocessorBase[dict[str, Any]]):
                 value, groups = value["grid"], value["groups"]
             else:
                 raise ValueError("A group requires grid & groups or the corresponding named pipeline.")
+            check_group_grid(groups, value)
             mask = clump_tree(groups).mask(self.group)
         return filament_skeleton(
             value,

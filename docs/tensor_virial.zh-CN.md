@@ -164,7 +164,7 @@ series = eulerian_history(gas_rows, times_gyr)
 
 整单元体积为 $m/\rho$，需要存储的正密度 `rho`。热压默认读存储字段 `p`。也可选 `internal_energy_field="u"`，以 $(\gamma-1)\sum m u$ 计算压力积分，默认 $\gamma=5/3$。检查有效状态方程和未解析气相。热压字段不能再包含磁压。裸磁场需要显式的 `magnetic_unit`，宇宙学磁场须先按数据约定换算。只有物理上可忽略磁场时才用 `magnetized=False`。
 
-检查 `missing` 和 `partial_rhs`。提供独立的 `feedback_field` 或显式声明 `no_feedback=True`。只有控制体内部没有气体质量源汇时才可确认 `mass_conserved=True`，允许气体穿越边界。缺面时只积分有效面积，不按比例外推。通量不完整时不做闭合比较。对每个三角面上恒定的质量流，$rr^\mathsf{T}$ 的几何积分精确，物理场仍在面心采样。边配对和正有向体积无法验证各独立壳层、自交或目标与网格是否相符。检查 `volume_ratio` 偏离 1 的程度，分别加密体网格和三角面。移动边界或变化的网格需要另行推导输运方程。
+检查 `missing` 和 `partial_rhs`。提供独立的 `feedback_field` 或显式声明 `no_feedback=True`。只有控制体内部没有气体质量源汇时才可确认 `mass_conserved=True`，允许气体穿越边界。缺面时只积分有效面积，不按比例外推。通量不完整时不做闭合比较。对每个三角面上恒定的质量流，$rr^\mathsf{T}$ 的几何积分精确，物理场仍在面心采样。闭合网格中每个按共边连通的壳层都必须有正的有向体积。报告的总体积直接累加各壳层的体积，与矩的参考原点无关。仍需独立核对自交、嵌套空腔以及目标与网格是否相符。检查 `volume_ratio` 偏离 1 的程度，分别加密体网格和三角面。移动边界或变化的网格需要另行推导输运方程。
 
 在时间序列中查看 `series.count`、`series.mass` 和 `series.boundary_coverage.advection`。也可分别检查 `pressure_surface` 和 `magnetic_surface` 的面积覆盖率。没有测量的覆盖率为 NaN，已采样但完全无效的非空表面返回 0。无内部质量源汇时，控制体内质量仍可因穿越边界而变化。[自由膨胀检验](../tests/test_gas_virial.py)使用 $v=x/(t+t_0)$、$\rho\propto(t+t_0)^{-3}$，此时物质加速度为零，而 $\ddot I/2=6I/(t+t_0)^2$。
 

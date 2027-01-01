@@ -197,6 +197,13 @@ Supply custom geometry with `triangular_surface(vertices, faces)` using right-ha
 Supplying density gives mass flux, otherwise volume flux. Inflow is negative and outflow positive.
 Check curved surfaces for convergence with finer grids.
 
+A bare threshold uses the field's original scale. Bind a comoving quantity to
+its own snapshot before constructing `IsoSurface` or `GridClumps`. Both plans
+retain the physical cut after the snapshot is released. Mask an entire field
+array at the top level. A nested masked block is ambiguous. The tree keeps
+its own label snapshot, so rebuild it to query edited groups.
+See [ADR-099](adr/0099-grid-and-surface-geometry.md) for replay and version changes.
+
 ## Chunked I/O, FITS coordinates and power spectra
 
 Store one scalar field per HDF5 file, retaining edges and units. Integrating along z weights each cell

@@ -9,14 +9,20 @@ import numpy as np
 from pynbody import units
 from pynbody.array import SimArray
 from scipy import ndimage
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
 
 from pynbodyext.kernels.grids import sample_grid
 from pynbodyext.util._integers import check_integer
 from pynbodyext.util.arrays import (
     array_unit_context,
-    boundary_values,
+    array_unit_source,
     increasing_edges as _boundaries,
     lengths_in_kpc as _lengths,
+    physical_unit,
+    quantity_scale,
+    quantity_values,
+    required_array,
     scalar_in_units as _scalar,
     scaled_values,
 )
@@ -27,20 +33,92 @@ __all__ = ["ClumpTree", "clump_tree", "grid_clumps", "iso_surface", "triangular_
 _XYZ = ("x", "y", "z")
 
 
-def _geometry(grid: Mapping[str, Any], field: str) -> tuple[tuple[np.ndarray, ...], np.ndarray, Any]:
-    _axes(grid)
+def _spatial_axes(grid: Mapping[str, Any]) -> tuple[str, ...]:
+    if "velocity_edges" in grid:
+        raise ValueError("Use a spatial xyz grid without velocity channels.")
+    return _axes(grid)
+
+
+def _grid_edges(grid: Mapping[str, Any]) -> tuple[np.ndarray, ...]:
+    _spatial_axes(grid)
     if grid.get("periodic", False):
         raise ValueError("Unwrap a periodic grid and supply the desired finite region first.")
     edges = tuple(_boundaries(_lengths(v), "grid edges") for v in grid["edges"])
+    if len(edges) != 3 or any(len(e) < 2 for e in edges):
+        raise ValueError("Expected three nonempty grid axes.")
+    return edges
+
+
+def _same_positions(expected: np.ndarray, actual: np.ndarray, size: Any) -> bool:
+    """Allow small local errors and one rounding step only for unambiguous matches."""
+    if expected.shape != actual.shape:
+        return False
+    distance = np.abs(actual - expected)
+    adjacent = np.nextafter(expected, actual) == actual
+    return bool(np.all((distance <= 1e-12 * size) | (adjacent & (distance < size / 2))))
+
+
+def check_grid_alignment(grid: Mapping[str, Any], edges: tuple[np.ndarray, ...], other: Mapping[str, Any]) -> None:
+    """Compare absolute positions with a tolerance bounded by a local cell width."""
+    if _axes(grid) != _axes(other):
+        raise ValueError("Both grids must use the same axis order.")
+    for expected, actual in zip(edges, _grid_edges(other), strict=True):
+        width = min(np.diff(expected).min(), np.diff(actual).min())
+        if not _same_positions(expected, actual, width):
+            raise ValueError("Both grids must have the same physical cell boundaries.")
+
+
+def check_group_grid(groups: Mapping[str, Any], grid: Mapping[str, Any]) -> None:
+    """Require the original cell layout before applying group IDs to another field."""
+    if "grid_axes" not in groups or "grid_edges" not in groups:
+        raise ValueError("Missing grid geometry. Recompute GridClumps on the original grid.")
+    geometry = {"axes": groups["grid_axes"], "edges": groups["grid_edges"]}
+    check_grid_alignment(geometry, _grid_edges(geometry), grid)
+
+
+def _geometry(grid: Mapping[str, Any], field: str) -> tuple[tuple[np.ndarray, ...], np.ndarray, Any, float]:
+    edges = _grid_edges(grid)
     data = grid[field]
-    if len(edges) != 3 or any(len(e) < 2 for e in edges) or np.shape(data) != tuple(len(e) - 1 for e in edges):
-        raise ValueError("Expected a scalar field matching three edge arrays.")
-    if np.asarray(data).dtype.kind not in "iuf":
-        raise ValueError("The grid field must be real.")
-    values = np.asarray(data, dtype=float)
+    source = array_unit_source(data)
+    raw = np.asarray(source)
+    if raw.shape != tuple(len(e) - 1 for e in edges) or raw.dtype.kind not in "iuf":
+        raise ValueError("Expected a real scalar field matching three grid axes.")
+    values = np.asarray(raw, dtype=float)
     if np.ma.isMaskedArray(data):
         values = np.where(np.ma.getmaskarray(data), np.nan, values)
-    return edges, values, data.units if units.has_unit(data) else units.Unit("1")
+    if not units.has_unit(source):
+        return edges, values, units.Unit("1"), 1.0
+    unit = physical_unit(source.units)
+    scale = quantity_scale(source, unit)
+    return edges, scaled_values(values, scale), unit, scale
+
+
+def freeze_grid_cut(value: Any) -> Any:
+    """Resolve each supplied array at its own epoch before signing or comparing."""
+    if isinstance(value, (list, tuple)):
+        return tuple(freeze_grid_cut(v) for v in value)
+    if not isinstance(value, np.ndarray):
+        return value
+    source = required_array(value, "Grid threshold")
+    if np.asarray(source).dtype.kind not in "iuf":
+        raise ValueError("Grid thresholds must be real.")
+    if units.has_unit(source):
+        unit = physical_unit(source.units)
+        return SimArray(quantity_values(source, unit).astype(float, copy=True), unit)
+    return np.array(source, dtype=float, copy=True)
+
+
+def _cut(value: Any, unit: Any, scale: float, name: str) -> float:
+    if isinstance(value, str) or units.is_unit(value) or units.has_unit(value):
+        return _scalar(value, unit, name)
+    return _scalar(value, None, name) * scale
+
+
+def _thresholds(thresholds: Any, unit: Any, scale: float) -> np.ndarray:
+    cuts = freeze_grid_cut(thresholds)
+    if units.has_unit(cuts):
+        return _boundaries(quantity_values(cuts, unit), "thresholds")
+    return _boundaries([_cut(v, unit, scale, "threshold") for v in cuts], "thresholds")
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -169,7 +247,8 @@ def clump_tree(result: Mapping[str, Any]) -> ClumpTree:
     Notes
     -----
     Use one-based global group IDs across levels. A single child can represent the
-    same membership at a higher threshold.
+    same membership at a higher threshold. The index owns a snapshot of
+    levels and labels. Editing the input cannot change later mask queries.
 
     Examples
     --------
@@ -181,7 +260,12 @@ def clump_tree(result: Mapping[str, Any]) -> ClumpTree:
     >>> tree = clump_tree(groups)
     >>> assert tree.roots == (1,) and tree.children(1) == (2,)
     """
-    keys, levels, labels = (np.asarray(boundary_values(result[key], key)) for key in ("parent", "level", "labels"))
+    return _clump_index(result, snapshot=True)
+
+
+def _clump_index(result: Mapping[str, Any], *, snapshot: bool) -> ClumpTree:
+    """Borrow membership only for the duration of an internal catalogue measurement."""
+    keys, levels, labels = (np.asarray(required_array(result[key], key)) for key in ("parent", "level", "labels"))
     if (
         any(array.dtype.kind not in "iu" for array in (keys, levels, labels))
         or keys.ndim != 1
@@ -204,6 +288,9 @@ def clump_tree(result: Mapping[str, Any]) -> ClumpTree:
             children[parent - 1].append(group)
         else:
             roots.append(group)
+    if snapshot:
+        labels, levels = labels.copy(), levels.copy()
+        labels.flags.writeable = levels.flags.writeable = False
     return ClumpTree(
         tuple(roots),
         tuple(i for i, kids in enumerate(children, 1) if not kids),
@@ -245,6 +332,9 @@ def grid_clumps(
     -----
     Thresholds are increasing and inclusive. Volumes sum occupied cells
     using the actual edges. Nodes at distinct levels may share members.
+    The returned grid_axes and grid_edges identify the cells in storage order.
+    Bare thresholds use the field scale. Explicit quantities use their own
+    physical calibration. Returned thresholds are in physical field units.
 
     Examples
     --------
@@ -256,16 +346,11 @@ def grid_clumps(
     >>> groups = grid_clumps(grid, [0.5])
     >>> np.testing.assert_allclose(groups["volume"].in_units("kpc^3"), [8])
     """
-    edges, data, unit = _geometry(grid, field)
+    edges, data, unit, scale = _geometry(grid, field)
     check_integer(min_cells, "min_cells")
     if connectivity not in (6, 18, 26):
         raise ValueError("connectivity must be 6, 18 or 26.")
-    cuts = _boundaries(
-        [_scalar(v, unit, "threshold") for v in thresholds]
-        if not units.has_unit(thresholds)
-        else thresholds.in_units(unit),
-        "thresholds",
-    )
+    cuts = _thresholds(thresholds, unit, scale)
     if not len(cuts):
         raise ValueError("Supply at least one threshold.")
     structure = ndimage.generate_binary_structure(3, (6, 18, 26).index(connectivity) + 1)
@@ -295,6 +380,8 @@ def grid_clumps(
     parent = np.array(parents, dtype=np.intp)
     return {
         "labels": labels,
+        "grid_axes": _axes(grid),
+        "grid_edges": tuple(SimArray(e.copy(), "kpc") for e in edges),
         "thresholds": SimArray(cuts, unit),
         "count": np.asarray(counts, dtype=np.intp),
         "volume": SimArray(volumes, "kpc^3"),
@@ -328,7 +415,8 @@ def triangular_surface(vertices: Any, faces: Any) -> dict[str, Any]:
     Bare lengths use kpc. The right hand rule fixes the positive direction.
 
     Each oriented area vector is half the cross product of the two edges from the
-    first vertex. Reversing a face reverses its flux sign.
+    first vertex. Reversing a face reverses its flux sign. The returned
+    mesh owns its coordinates and indices. Rebuild it after editing geometry.
 
     Examples
     --------
@@ -340,8 +428,8 @@ def triangular_surface(vertices: Any, faces: Any) -> dict[str, Any]:
     >>> np.testing.assert_allclose(mesh["area"], 1)
     >>> np.testing.assert_allclose(mesh["normals"], [[0, 0, 1]])
     """
-    xyz = _lengths(vertices)
-    indices = np.asarray(faces)
+    xyz = _lengths(vertices).copy()
+    indices = np.array(required_array(faces, "Face indices"), copy=True)
     if (
         xyz.ndim != 2
         or xyz.shape[1] != 3
@@ -365,6 +453,57 @@ def triangular_surface(vertices: Any, faces: Any) -> dict[str, Any]:
         "face_area": SimArray(lengths / 2, "kpc^2"),
         "area": SimArray(lengths.sum() / 2, "kpc^2"),
     }
+
+
+def checked_surface(surface: Mapping[str, Any]) -> dict[str, Any]:
+    """Recompute geometry in kpc and verify any supplied derived columns before sampling."""
+    if "vertices" not in surface or "faces" not in surface:
+        raise ValueError("A surface requires vertices and oriented faces.")
+    mesh = triangular_surface(surface["vertices"], surface["faces"])
+    for key, target in (("normals", "1"), ("centroids", "kpc"), ("face_area", "kpc^2"), ("area", "kpc^2")):
+        if key not in surface:
+            continue
+        column = required_array(surface[key], key)
+        expected = np.asarray(mesh[key])
+        values = np.asarray(column)
+        if values.shape != expected.shape or values.dtype.kind not in "iuf":
+            raise ValueError(f"Invalid surface geometry for {key}.")
+        if units.has_unit(column):
+            values = quantity_values(column, target)
+        if key == "centroids":
+            matches = _same_positions(expected, values, np.sqrt(np.asarray(mesh["face_area"]))[:, None])
+        else:
+            matches = np.allclose(values, expected, rtol=1e-12, atol=0)
+        if not matches:
+            raise ValueError(f"Inconsistent surface geometry for {key}. Rebuild from vertices and faces.")
+    return mesh
+
+
+def surface_orientation(mesh: Mapping[str, Any]) -> tuple[bool, bool, float | None]:
+    """Return closure, outward orientation on every shell and total signed volume in kpc³."""
+    faces = np.asarray(mesh["faces"])
+    if not len(faces):
+        return False, False, None
+    edges = np.stack((faces.ravel(), np.roll(faces, -1, axis=1).ravel()), axis=1)
+    forward = np.lexsort((edges[:, 1], edges[:, 0]))
+    backward = np.lexsort((edges[:, 0], edges[:, 1]))
+    ordered = edges[forward]
+    if not np.array_equal(ordered, edges[backward, ::-1]) or np.any(np.all(ordered[1:] == ordered[:-1], axis=1)):
+        return False, False, None
+
+    # Each edge is emitted by its face in order. Pairing it with the
+    # reverse edge also supplies the adjacency graph without a second sort.
+    graph = coo_matrix((np.ones(len(edges), dtype=bool), (forward // 3, backward // 3)), shape=(len(faces), len(faces)))
+    count, labels = connected_components(graph, directed=False)
+    anchors = np.full(count, len(faces))
+    np.minimum.at(anchors, labels, np.arange(len(faces)))
+    # Any point on a face has the same normal projection. Use a local
+    # vertex per component to avoid subtracting rounded distant centroids.
+    points = np.asarray(mesh["vertices"])[faces[:, 0]]
+    offsets = points - points[anchors[labels]]
+    triple_volume = np.einsum("ij,ij->i", offsets, mesh["normals"]) * np.asarray(mesh["face_area"])
+    signed = np.bincount(labels, weights=triple_volume) / 3
+    return True, bool(np.all(np.isfinite(signed) & (signed > 0))), float(signed.sum())
 
 
 def _active_cells(data: np.ndarray, level: float) -> np.ndarray:
@@ -496,25 +635,35 @@ def iso_surface(
     >>> np.testing.assert_allclose(mesh["area"].in_units("kpc^2"), 1)
     >>> np.testing.assert_allclose(mesh["normals"][:, 0], 1)
     """
-    edges, values, unit = _geometry(grid, field)
+    edges, values, unit, scale = _geometry(grid, field)
     if outward not in ("decreasing", "increasing"):
         raise ValueError("Choose decreasing or increasing for outward.")
     axes = _axes(grid)
     order = tuple(axes.index(axis) for axis in _XYZ)
     centers = tuple((edges[i][1:] + edges[i][:-1]) / 2 for i in order)
-    vertices, faces = _mesh(values.transpose(order), _scalar(level, unit, "level"), centers)
+    vertices, faces = _mesh(values.transpose(order), _cut(freeze_grid_cut(level), unit, scale, "level"), centers)
     return triangular_surface(vertices, faces if outward == "decreasing" else faces[:, ::-1])
 
 
 def face_samples(
-    data: Any, key: str, centers: SimArray, tail: tuple[int, ...], unit: Any = None, *, rows: slice | None = None
+    data: Any,
+    key: str,
+    centers: SimArray,
+    tail: tuple[int, ...],
+    unit: Any = None,
+    *,
+    rows: slice | None = None,
+    resolve_epoch: bool = False,
+    nonnegative: bool = False,
 ) -> SimArray:
     """Sample a grid or broadcast a constant in physical xyz component order."""
     is_grid = isinstance(data, Mapping)
     context: dict[str, float] = {}
     source = array_unit_context(data.get(key) if is_grid else data, context)
     if is_grid:
-        axes = _axes(data)
+        axes = _spatial_axes(data)
+        if nonnegative and np.any(np.asanyarray(data[key]) < 0):
+            raise ValueError(f"{key} grid must be nonnegative.")
         points = centers[:, [_XYZ.index(a) for a in axes]]
         data = sample_grid(data, points, field=key)
     elif rows is not None:
@@ -533,14 +682,18 @@ def face_samples(
     if values.shape != shape:
         raise ValueError(f"Expected {key} values with shape {shape} or {tail}.")
     target = unit if unit is not None else source.units
+    if resolve_epoch:
+        target = physical_unit(target)
     samples = scaled_values(values, source.units.ratio(target, **context))
+    if nonnegative and np.any(samples < 0):
+        raise ValueError(f"{key} must be nonnegative.")
     if not is_grid and samples is values:
         samples = samples.copy()
     return SimArray(samples, target)
 
 
 def _sample(data: Any, key: str, centers: SimArray, unit: str, tail: tuple[int, ...]) -> np.ndarray:
-    values = np.asarray(face_samples(data, key, centers, tail, unit))
+    values = np.asarray(face_samples(data, key, centers, tail, unit, nonnegative=not tail))
     if not np.isfinite(values).all():
         raise ValueError(f"Provide finite {key} values at every face centroid.")
     return values
@@ -608,6 +761,8 @@ def surface_flux(
     one value per face or a deposited grid for each input. A positive normal
     velocity gives outflow. Inflow is signed negative. Supplying a mass density
     (including a species mass density) gives Msol/yr instead of kpc³/yr.
+    Every unmasked density in a supplied spatial grid must be nonnegative
+    before interpolation, including cells outside the sampled triangles.
 
     Examples
     --------
@@ -621,6 +776,7 @@ def surface_flux(
     >>> result = surface_flux(mesh, v)
     >>> np.testing.assert_allclose(result["net"].in_units("km s^-1 kpc^2"), 2)
     """
+    surface = checked_surface(surface)
     centers = surface["centroids"]
     speed = _sample(velocity, velocity_field, centers, "kpc yr^-1", (3,))
     vn = np.einsum("ij,ij->i", speed, surface["normals"])
@@ -628,8 +784,6 @@ def surface_flux(
     unit = "kpc^3 yr^-1"
     if density is not None:
         rho = _sample(density, density_field, centers, "Msol kpc^-3", ())
-        if np.any(rho < 0):
-            raise ValueError("Density must be nonnegative.")
         flux *= rho
         unit = "Msol yr^-1"
     return {

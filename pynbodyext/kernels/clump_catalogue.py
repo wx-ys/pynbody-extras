@@ -10,10 +10,16 @@ from pynbody.array import SimArray
 
 from pynbodyext.kernels.jeans import jeans_scales
 from pynbodyext.kernels.neighbourhood import minimum_image
-from pynbodyext.kernels.surfaces import _geometry, clump_tree
+from pynbodyext.kernels.surfaces import _clump_index, _geometry, check_grid_alignment, check_group_grid
 from pynbodyext.util._integers import check_integer
 from pynbodyext.util._particle_fields import _real_scalar
-from pynbodyext.util.arrays import boundary_values, lengths_in_kpc as _lengths, scalar_in_units as _scalar
+from pynbodyext.util.arrays import (
+    array_unit_source,
+    quantity_scale,
+    quantity_values,
+    required_array,
+    scalar_in_units as _scalar,
+)
 from pynbodyext.util.rays import _axes
 
 __all__ = ["grid_clump_catalogue"]
@@ -43,7 +49,7 @@ _VECTOR = {"peak_position", "center", "velocity", "angular_momentum"}
 def _members(groups: Mapping[str, Any], labels: np.ndarray) -> Iterator[tuple[int, np.ndarray]]:
     """Group only occupied elements once per level, preserving peak tie order."""
     level = np.asarray(groups["level"])
-    count = np.asarray(boundary_values(groups["count"], "count"))
+    count = np.asarray(required_array(groups["count"], "count"))
     if count.shape != level.shape or count.dtype.kind not in "iu":
         raise ValueError("Expected a count per clump.")
     found = 0
@@ -125,7 +131,7 @@ def _catalogue(
     box: float | None = None,
     **cuts: Any,
 ) -> dict[str, Any]:
-    tree = clump_tree(groups)
+    tree = _clump_index(groups, snapshot=False)
     n = len(groups["parent"])
     data: dict[str, Any] = {key: np.asarray(groups[key]).copy() for key in ("parent", "level", "count")}
     data["id"] = np.arange(1, n + 1)
@@ -190,20 +196,16 @@ def _sample(
     if field is None:
         return None
     if isinstance(field, Mapping):
-        if field.get("periodic", False) or _axes(field) != _axes(grid) or len(field["edges"]) != 3:
-            raise ValueError("All grids must share the same geometry.")
-        for e, f in zip(edges, field["edges"], strict=True):
-            if np.shape(f) != e.shape or not np.allclose(e, _lengths(f), rtol=1e-12, atol=0):
-                raise ValueError("All grids must share the same cell boundaries.")
+        check_grid_alignment(grid, edges, field)
         field = field["values"]
+    source = array_unit_source(field)
     if (
         np.shape(field) != mask.shape + ((3,) if vector else ())
-        or not units.has_unit(field)
+        or not units.has_unit(source)
         or np.asarray(field).dtype.kind not in "iuf"
     ):
         raise ValueError(f"Supply an aligned, unit-bearing grid in {target}.")
-    context = field.conversion_context() if hasattr(field, "conversion_context") else {}
-    values = np.asarray(field, dtype=float)[mask] * field.units.ratio(target, **context)
+    values = np.asarray(source, dtype=float)[mask] * quantity_scale(source, target)
     if np.ma.is_masked(field[mask]) or not np.isfinite(values).all() or (not vector and np.any(values < 0)):
         raise ValueError("Grid members require finite values with nonnegative temperature and sound speed.")
     return values
@@ -283,13 +285,13 @@ def grid_clump_catalogue(
     for cut in (min_length_ratio, min_mass_ratio):
         if not _real_scalar(cut) or not 0 <= cut < np.inf:
             raise ValueError("Resolution thresholds must be finite and nonnegative.")
-    edges, raw, unit = _geometry(grid, "density")
-    labels = np.asarray(boundary_values(groups["labels"], "labels"))
+    edges, raw, unit, _ = _geometry(grid, "density")
+    check_group_grid(groups, grid)
+    labels = np.asarray(required_array(groups["labels"], "labels"))
     if labels.shape[1:] != raw.shape or not len(labels) or "is_bound" in groups:
         raise ValueError("Supply GridClumps labels matching the density grid.")
     mask = np.any(labels, axis=0)
-    context = grid["density"].conversion_context() if hasattr(grid["density"], "conversion_context") else {}
-    rho = raw[mask] * unit.ratio("Msol kpc^-3", **context)
+    rho = raw[mask] * unit.ratio("Msol kpc^-3")
     if not np.isfinite(rho).all() or np.any(rho < 0):
         raise ValueError("Clump cell densities must be finite and nonnegative.")
     indices = np.nonzero(mask)
@@ -321,6 +323,14 @@ def grid_clump_catalogue(
         require_bound=False,
         max_unresolved_mass_fraction=max_unresolved_mass_fraction,
     )
-    if not np.allclose(data["volume"], groups["volume"], rtol=1e-10, atol=0):
+    volume_column = required_array(groups["volume"], "volume")
+    if (
+        not units.has_unit(volume_column)
+        or np.shape(volume_column) != data["volume"].shape
+        or np.asarray(volume_column).dtype.kind not in "iuf"
+    ):
+        raise ValueError("Expected one physical volume per grid clump.")
+    measured = quantity_values(volume_column, "kpc^3")
+    if not np.isfinite(measured).all() or not np.allclose(np.asarray(data["volume"]), measured, rtol=1e-10, atol=0):
         raise ValueError("The density grid disagrees with the clump cell volumes.")
     return data
