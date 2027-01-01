@@ -27,12 +27,18 @@ from pynbodyext.calculate.store.base import (
 )
 from pynbodyext.calculate.store.identity import sim_identity_key
 
+from . import publication
 from .backends import backend_for, standalone_engine
 from .types import IDENTITY_TEXT
 
 if TYPE_CHECKING:
     from sqlalchemy import Select
     from sqlalchemy.sql.selectable import Join
+
+    from pynbodyext.calculate.result.result import Result
+    from pynbodyext.calculate.result.signature import CalculatorSignature
+
+_DATABASE_PREFIX = "pynbodyext_"
 
 
 class SQLAlchemyResultStore(ResultStore):
@@ -91,12 +97,13 @@ class SQLAlchemyResultStore(ResultStore):
         *,
         codec: Any = None,
         create: bool = True,
-        table_prefix: str = "pynbodyext_",
+        table_prefix: str = _DATABASE_PREFIX,
     ) -> None:
         super().__init__(codec)
 
         self.engine = standalone_engine(url_or_engine)
         self._backend = backend_for(self.engine)
+        self._database_prefix = table_prefix == _DATABASE_PREFIX
 
         self.metadata = MetaData()
         self._versions = Table(
@@ -133,6 +140,38 @@ class SQLAlchemyResultStore(ResultStore):
     def current_versions(self) -> Join:
         """Join the version history to its current cache pointers without reading payloads."""
         return self._versions.join(self._table, self._versions.c.version_id == self._table.c.version_id)
+
+    def pending_operation(self, ref: RecordRef) -> str | None:
+        """Return the managed operation awaiting confirmation of this pinned version, if any."""
+        if ref.version_id is None:
+            raise ValueError("publication checks require a pinned receipt")
+        if not self._database_prefix:
+            return None
+        with self.engine.connect() as conn:
+            return publication.pending_operation(conn, ref)
+
+    def fetch(self, ref: RecordRef) -> Result:
+        """Inspect a pinned version, flagging unconfirmed payloads, or read a confirmed current result."""
+        result = super().fetch(ref)
+        if ref.version_id is not None:
+            result.publication_pending = self.pending_operation(ref) is not None
+        return result
+
+    def store(
+        self,
+        result: Result,
+        *,
+        sim_signature: tuple[Any, ...],
+        calculator_signature: CalculatorSignature,
+        pretty_key: str | None = None,
+    ) -> RecordRef:
+        """Check the original receipt before copying a result into the shared store."""
+        source = result._source_ref or result.store_ref
+        if source is not None and source.version_id is not None and self.pending_operation(source) is not None:
+            raise ValueError("cannot save a result with a pending publication")
+        return super().store(
+            result, sim_signature=sim_signature, calculator_signature=calculator_signature, pretty_key=pretty_key
+        )
 
     def _put(self, record: ResultRecord) -> RecordRef:
         # Save the immutable version and replace the current cache pointer in
@@ -171,7 +210,13 @@ class SQLAlchemyResultStore(ResultStore):
         )
         with self.engine.connect() as conn:
             row = conn.execute(stmt).mappings().first()
-        return self._decode_row(row)
+            record = self._decode_row(row)
+            if record is not None and self._database_prefix:
+                operation = publication.pending_operation(conn, record.ref)
+                if operation is not None:
+                    # Returning None here would cause an automatic recomputation and write.
+                    raise RuntimeError(f"result publication pending for operation {operation}")
+            return record
 
     def _get_version(self, version_id: str) -> ResultRecord | None:
         with self.engine.connect() as conn:
@@ -209,13 +254,19 @@ class SQLAlchemyResultStore(ResultStore):
         refs: list[RecordRef] = []
         with self.engine.connect() as conn:
             self._backend._prepare_record_stream(conn)
+            pending: set[str] = set()
+            if not pinned and self._database_prefix:
+                self._backend.begin_snapshot(conn)
+                pending = publication.pending_texts(conn)
             with conn.execute(stmt) as rows:
                 for row in rows.mappings():
                     if not pinned and row["pointer_key"] != row["record_key"]:
                         raise SignatureMismatchError("current cache pointer conflicts with its saved version")
                     record = self._decode_row(row)
                     if record is not None:
-                        ref = record.ref if pinned else RecordRef(record.sim_signature, record.calculator_signature_hash)
-                        refs.append(ref)
+                        if pinned:
+                            refs.append(record.ref)
+                        elif not pending or pending.isdisjoint(publication.receipt_texts(record.ref)):
+                            refs.append(RecordRef(record.sim_signature, record.calculator_signature_hash))
                         del record  # Release this payload before decoding the next one.
         return refs

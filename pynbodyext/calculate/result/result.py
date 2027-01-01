@@ -411,6 +411,8 @@ class Result(Generic[T]):
         True for a result read from a store.
     store_ref : RecordRef or None
         Saved version within the current store when available.
+    publication_pending : bool
+        True when the pinned value was read before confirmation. Recover and fetch it again before saving.
 
     Notes
     -----
@@ -452,6 +454,11 @@ class Result(Generic[T]):
     from_store: bool = field(default=False, compare=False)
     #: Exact saved/reused version, scoped to the run's store; None without persistence.
     store_ref: RecordRef | None = field(default=None, compare=False, repr=False)
+
+    publication_pending: bool = field(default=False, kw_only=True, compare=False)
+    # A second save updates store_ref and the bound database, never the evidence source.
+    _source_ref: RecordRef | None = field(default=None, kw_only=True, compare=False, repr=False)
+    _source_database_id: str | None = field(default=None, kw_only=True, compare=False, repr=False)
 
     _save_catalogue: Any = field(default=None, compare=False, repr=False)
     #: Filter memberships and measurement frames captured by this execution.

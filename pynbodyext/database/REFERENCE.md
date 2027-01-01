@@ -31,7 +31,14 @@ exports `Database` and `StudyTable` lazily (ADR-020 and ADR-021).
 
 InputInfo captures reload facts, aliases bind full calculator hashes per input,
 and SaveOperation records exact receipts before payload writes for explicit
-`db.recover(ref)`. Manual saves apply the [result write checks](../calculate/store/REFERENCE.md#identity-and-persistence)
+`db.recover(ref, operation_id=error.operation_id)`. A receipt alone selects
+the producer. A cache hit has its own managed Run and needs its own operation ID.
+Ordinary shared readers exclude pending producers. A pinned inspection carries
+`publication_pending` and cannot be published again until recovered and refetched.
+Confirmed local copies inherit staged member and frame observations only when
+their encoded measurement and provenance match the original. Keep the original
+pin independently of the last destination. A metadata-only `bind_alias` follows
+the recipe's current pointer. Manual saves apply the [result write checks](../calculate/store/REFERENCE.md#identity-and-persistence)
 before registering an input, recipe, alias or member observation. A rejected
 execution or conflicting address leaves no new staged metadata. The database
 requires a file-backed stable input even for a successful calculation. Registration,

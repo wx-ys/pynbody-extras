@@ -162,6 +162,8 @@ class StudyPersistenceError(RuntimeError):
         Underlying save exception when available.
     result_ref : RecordRef or None
         Pinned recovery reference copied from the receipt.
+    operation_id : str or None
+        Exact save to recover together with result_ref, including for cache hits.
 
     See Also
     --------
@@ -193,6 +195,7 @@ class StudyPersistenceError(RuntimeError):
         self.run_id = run_id
         self.receipt = cause if isinstance(cause, DatabasePersistenceError) else None
         self.result_ref = None if self.receipt is None else self.receipt.result_ref
+        self.operation_id = None if self.receipt is None else self.receipt.operation_id
         super().__init__(f"Study stopped at {coordinate.label!r}: {cause}")
 
 

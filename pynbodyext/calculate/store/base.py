@@ -405,6 +405,8 @@ class ResultRecord:
         ... )
         >>> assert captured.value == 2 and recipe.hash == calc.to_signature().hash and result.store_ref is None
         """
+        if result.publication_pending:
+            raise ValueError("cannot publish a pending result, recover and fetch the confirmed version first")
         result = _capture_write(result)
         if result.root.status != NodeStatus.OK or result.errors:
             raise ValueError("cannot save a failed calculation or a partial result")
@@ -591,6 +593,7 @@ class ResultRecord:
             perf_summary=PerfSummary(),
             from_store=True,
             store_ref=self.ref,
+            _source_ref=self.ref,
         )
 
     def to_json(self) -> str:

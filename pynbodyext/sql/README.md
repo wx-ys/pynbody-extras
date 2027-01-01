@@ -38,6 +38,14 @@ snapshot paths accessible or bind a loader that can locate the particles.
 or `db.versions(ref)` for every pinned version of that address in insertion order,
 including versions retained after cache invalidation.
 
+When sharing the default tables with `Database`, current listings omit versions
+awaiting metadata confirmation. A lookup of such an address raises `RuntimeError`
+with the operation id so automatic reuse cannot trigger a replacement write.
+Use `store.fetch(ref)` with a pinned receipt for inspection. If
+`result.publication_pending` is true, recover the write with `db.recover(ref)`
+and fetch it again before copying it. An interrupted reuse leaves the original
+version available. Standalone stores and other table prefixes stay independent.
+
 Each call uses one ordered cursor. The store reads the JSON of each record
 to check its version and typed key before discarding its payload. SQLite reads
 one row at a time. The PostgreSQL driver fetches small batches through a

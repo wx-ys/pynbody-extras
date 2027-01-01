@@ -68,6 +68,11 @@ available after the session closes. Keep its ID and call `repo.get_run(run.id)`
 to see later status changes. Only finish an interrupted attempt with its
 exact pinned receipt.
 
+When sharing a file or server with `Database`, leave its runs to
+[`Database.recover`](../database/REFERENCE.md). The repository rejects attempts
+to finish or fail those runs independently. A pending version remains available
+for pinned inspection. Wait for confirmation before linking it to an ORM run.
+
 ## Repeat a measurement on a particle family
 
 For a snapshot with dark matter, insert this example after `register_input`

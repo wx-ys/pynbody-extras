@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import replace
+from dataclasses import fields, replace
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -27,6 +27,7 @@ if TYPE_CHECKING:
 
     from pynbodyext.calculate.interfaces import SavedInput
     from pynbodyext.calculate.runtime.selection_observations import SelectionContext, SelectionObservations
+    from pynbodyext.calculate.store import ResultRecord
 
     from .database import Database
 
@@ -256,6 +257,54 @@ def stage_observations(
     staged = prepare_observations(db, session, desc, input_id, result, source=source)
     if staged is not None:
         session.add(StagedObservations(operation_id=operation_id, observations_json=metadata_json(staged)))
+
+
+def _same_encoding(left: Any, right: Any) -> bool:
+    """Compare tagged payloads without re-encoding arrays or relying on Python numeric coercion."""
+    if type(left) is not type(right):
+        return False
+    if type(left) is dict:
+        return left.keys() == right.keys() and all(
+            type(key) is str and _same_encoding(item, right[key]) for key, item in left.items()
+        )
+    if type(left) in (tuple, list):
+        return len(left) == len(right) and all(_same_encoding(a, b) for a, b in zip(left, right, strict=True))
+    if type(left) is float:
+        return left.hex() == right.hex()
+    return type(left) in (str, int, bool, type(None)) and left == right
+
+
+def same_measurement(source: ResultRecord, candidate: ResultRecord) -> bool:
+    """Ignore publication metadata only. The original execution times remain part of provenance."""
+    if source.provenance is None:
+        return False
+    try:
+        return all(
+            _same_encoding(getattr(source, field.name), getattr(candidate, field.name))
+            for field in fields(source)
+            if field.name not in {"version_id", "created_at", "pretty_key"}
+        )
+    except (AttributeError, RecursionError, TypeError):
+        return False
+
+
+def stage_republished_observations(session: Session, operation_id: str, source_version_id: str) -> bool:
+    """Stage the confirmed parent's evidence for an unchanged copy in this database."""
+    output_rows = select(
+        OutputObservation.output_path_json, OutputObservation.source_locator_json, OutputObservation.context_json
+    ).where(OutputObservation.version_id == source_version_id)
+    outputs = [dict(row) for row in session.execute(output_rows).mappings()]
+    if not outputs:
+        return False
+    use_rows = select(
+        SelectionUse.output_path_json, SelectionUse.occurrence_path_json, SelectionUse.role, SelectionUse.origin_id
+    ).where(SelectionUse.version_id == source_version_id)
+    uses = [dict(row) for row in session.execute(use_rows).mappings()]
+    # Selection origins, their parents and exact index blocks are already immutable
+    # and confirmed. Only the output and use rows belong to the new version.
+    staged = {"origins": [], "input_ids": [], "outputs": outputs, "uses": uses}
+    session.add(StagedObservations(operation_id=operation_id, observations_json=metadata_json(staged)))
+    return True
 
 
 def publish_origins(session: Session, staged: dict[str, Any]) -> None:

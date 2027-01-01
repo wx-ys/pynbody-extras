@@ -35,6 +35,12 @@ with Database(target) as db:
 用 `store.list_versions(ref)` 或 `db.versions(ref)` 按写入顺序列出该地址的全部固定版本，
 包括缓存失效后保留的历史版本。
 
+与 `Database` 共用默认表时，当前列表隐藏元数据待确认的版本。
+按当前地址查询这些结果会抛出带操作编号的 `RuntimeError`，防止自动复用时误判为未命中并写入新版本。
+可通过固定回执调用 `store.fetch(ref)` 检查载荷。若 `result.publication_pending` 为真，
+先用 `db.recover(ref)` 恢复写入并重新读取，再复制结果。复用中断不影响原有版本的可用性。
+独立存储和其他表前缀仍互相独立。
+
 每次调用只用一个有序游标。存储层读取每条记录的 JSON，核对版本和带类型的键，随后释放载荷。
 SQLite 逐行读取，PostgreSQL 驱动通过服务端游标分小批读取。
 单条大记录仍可能占用大量内存，返回的列表也会随引用数量增长。

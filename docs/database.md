@@ -332,11 +332,21 @@ defines how to reload it; do not reuse the full-file default identity. Put
 supported transforms inside the Calculator DAG. SQLAlchemy storage is optional.
 Existing databases are not migrated automatically.
 
-For a metadata-finalization failure with a saved receipt, inspect
-`DatabasePersistenceError.result_ref` and call `db.recover(ref)` after fixing the
-cause. Recovery validates that exact version and does not recompute or append
-another payload. Existing low-level `store=`/`reuse=` calls remain available;
-keep them separate from the Database/mode arguments.
+After a metadata failure, keep both fields of the exception. Once the underlying
+problem is fixed and the receipt exists, call
+`db.recover(error.result_ref, operation_id=error.operation_id)`. This finishes
+one invocation without appending another payload. With only a pinned receipt,
+`db.recover(ref)` targets the original producer and leaves all reuses alone.
+You can inspect an unconfirmed version with `db.fetch(ref)`. If
+`publication_pending` is true, recover it and fetch it again before saving.
+
+Use `db.bind_alias(ref, name="mass")` to name the confirmed input and recipe
+without a new version. A name follows the current value after refresh. Keep the
+receipt to read the original. Saving a fetched result creates a new version.
+`db.describe(new_ref)["copied_from"]` reports the parent and whether the
+member and frame records were copied. Only unchanged copies within the same
+database can inherit those records. Keep low-level `store=` and `reuse=`
+calls separate from the Database and mode arguments.
 
 Close the connection when you finish the notebook's database operations:
 

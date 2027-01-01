@@ -26,8 +26,9 @@ from pynbodyext.calculate.result.signature import CalculatorSignature
 from pynbodyext.calculate.runtime.sim_identity import _effective_identity, _is_file_name, _pinned_provider
 from pynbodyext.calculate.store import RESULT_STORE_SCHEMA, RecordRef, ResultStore
 from pynbodyext.calculate.store.identity import sim_identity_key
-from pynbodyext.sql import backend_for
+from pynbodyext.sql import SQLAlchemyResultStore, backend_for
 from pynbodyext.sql.backends import standalone_engine
+from pynbodyext.sql.publication import has_save_operations, save_operations
 
 from .catalogues import CatalogueObjectKey, catalogue_identity_key, typed_object_key, validate_kind
 from .environment import execution_context_json, validate_execution_metadata
@@ -63,6 +64,32 @@ if TYPE_CHECKING:
 def _nonempty(value: str, name: str) -> None:
     if type(value) is not str or not value.strip():
         raise ValueError(f"{name} must be a non-empty string")
+
+
+def _require_independent_run(session: Session, run: Run) -> None:
+    """Legacy managed runs predate the invocation marker but still own a journal entry."""
+    if run.execution_context.get("managed_by") == "database" or (
+        has_save_operations(session.connection())
+        and session.scalar(select(save_operations.c.id).where(save_operations.c.run_id == run.id).limit(1)) is not None
+    ):
+        raise ValueError("a Database-managed run must be finalized through Database")
+
+
+def _check_operation(session: Session, run: Run, operation_id: str, ref: RecordRef, reused: bool | None) -> None:
+    """Recheck the exact claim under the same writer as the status change and publication."""
+    op = session.execute(select(save_operations).where(save_operations.c.id == operation_id)).one_or_none()
+    if (
+        op is None
+        or op.run_id != run.id
+        or op.input_id != run.input_id
+        or op.reused is not reused
+        or op.ref_json is None
+        or RecordRef.from_json(op.ref_json) != ref
+        or not CalculatorSignature.from_json(op.signature_text).same_identity(
+            CalculatorSignature.from_json(run.recipe.signature_text)
+        )
+    ):
+        raise ValueError("save operation conflicts with the managed run, receipt or reuse status")
 
 
 def _input_relations(*, locations: bool = False) -> tuple[Load, ...]:
@@ -169,6 +196,7 @@ class AnalysisRepository:
         self._backend = backend_for(self.engine)
         self._backend.configure_repository(self.engine)
         self._stores: dict[str, ResultStore] = {}
+        self._managed_store: ResultStore | None = None
         for name, store in dict(stores or {}).items():
             self._bind_store(name, store)
         self._loaders: dict[str, SnapshotLoader] = {}
@@ -192,12 +220,14 @@ class AnalysisRepository:
             self._backend.begin_registration(session.connection())
             yield session
 
-    def _bind_store(self, name: str, store: ResultStore) -> None:
+    def _bind_store(self, name: str, store: ResultStore, *, database_managed: bool = False) -> None:
         """Database installs its tracked store after the session factory exists."""
         _nonempty(name, "store_name")
         if not isinstance(store, ResultStore):
             raise TypeError("store bindings must implement ResultStore")
         self._stores[name] = store
+        if database_managed:
+            self._managed_store = store
 
     def _try_bind_loader(self, name: str, loader: object) -> bool:
         """Leave the prior binding intact for non-callables. Each API owns its name and error policy."""
@@ -879,10 +909,15 @@ class AnalysisRepository:
         selection_id: int | None,
         execution_metadata: Mapping[str, Any] | None = None,
         detach: bool = False,
+        database_managed: bool = False,
     ) -> Run:
         """Stage one attempted invocation in its metadata transaction."""
         metadata = validate_execution_metadata(execution_metadata)
-        self._store(store_name)
+        store = self._store(store_name)
+        if database_managed:
+            if store is not self._managed_store:
+                raise ValueError("a managed run requires the owning Database store")
+            metadata["managed_by"] = "database"
         run_id = str(uuid.uuid4())
         data = self._get_input_in(session, input_id)
         if data is None or (recipe := session.get(Recipe, recipe_hash)) is None:
@@ -1015,9 +1050,12 @@ class AnalysisRepository:
             raise ValueError("result reference does not match run input/recipe")
         return self._store(run.store_name)
 
-    def _validate_ref(self, run: Run, ref: RecordRef) -> None:
-        if ref not in self._ref_store(run, ref):  # metadata/identity validation, no value decode
+    def _validate_ref(self, run: Run, ref: RecordRef, *, publishing: bool = False) -> None:
+        store = self._ref_store(run, ref)
+        if ref not in store:  # metadata/identity validation, no value decode
             raise KeyError(f"missing saved version {ref.version_id!r}")
+        if not publishing and isinstance(store, SQLAlchemyResultStore) and store.pending_operation(ref) is not None:
+            raise ValueError("cannot link a pending Database-managed version")
 
     def finish_run(
         self,
@@ -1026,13 +1064,22 @@ class AnalysisRepository:
         *,
         reused: bool | None = None,
         _publish: Callable[[Session], None] | None = None,
+        _operation_id: str | None = None,
     ) -> Run:
-        """Explicitly associate a matching saved version; never choose latest."""
+        """Link a confirmed pinned version to an independent run."""
         if reused is not None and type(reused) is not bool:
             raise ValueError("reused must be bool or None")
         run = self.get_run(run_id)
-        self._validate_ref(run, ref)
+        if (_publish is None) != (_operation_id is None) or (
+            _publish is not None and self._store(run.store_name) is not self._managed_store
+        ):
+            raise ValueError("managed publication requires the owning Database and an exact operation")
+        self._validate_ref(run, ref, publishing=_publish is not None)
         with self._registration() as session:
+            if _operation_id is None:
+                _require_independent_run(session, run)
+            else:
+                _check_operation(session, run, _operation_id, ref, reused)
             changed = session.execute(
                 update(Run)
                 .where(Run.id == run_id, Run.status == "running")
@@ -1060,9 +1107,24 @@ class AnalysisRepository:
                 _publish(session)
         return self.get_run(run_id)
 
-    def fail_run(self, run_id: str, error: Exception) -> Run:
-        """Mark a running invocation as failed and record its finish time, exception type and message."""
-        with self.session() as session, session.begin():
+    def fail_run(self, run_id: str, error: Exception, *, _database_managed: bool = False) -> Run:
+        """Record a failure for an independent run."""
+        with self._registration() as session:
+            run = session.get(Run, run_id)
+            if run is None:
+                raise ValueError("only a running run can fail")
+            if _database_managed:
+                if (
+                    run.execution_context.get("managed_by") != "database"
+                    or self._store(run.store_name) is not self._managed_store
+                ):
+                    raise ValueError("a managed failure requires the owning Database")
+                columns = save_operations.c
+                receipt = select(columns.id).where(columns.run_id == run_id, columns.ref_json.is_not(None))
+                if session.scalar(receipt.limit(1)) is not None:
+                    raise ValueError("a managed run with a saved receipt requires Database recovery")
+            else:
+                _require_independent_run(session, run)
             changed = session.execute(
                 update(Run)
                 .where(Run.id == run_id, Run.status == "running")
@@ -1154,13 +1216,23 @@ class AnalysisRepository:
     def audit(self) -> list[AssociationIssue]:
         """Inspect associations without decoding values or mutating either store."""
         issues: list[AssociationIssue] = []
-        for run in self.runs():
+        runs = self.runs()
+        pending: set[str] = set()
+        with self.session() as session:
+            if has_save_operations(session.connection()):
+                columns = save_operations.c
+                unconfirmed = select(columns.run_id).where(columns.completed.is_(False), columns.run_id.is_not(None))
+                pending.update(session.scalars(unconfirmed))
+        for run in runs:
             if run.status == "running":
                 issues.append(AssociationIssue(run.id, "unfinished", "explicit inspection/recovery required"))
                 continue
             if run.status == "failed":
                 if run.result_link is not None:
                     issues.append(AssociationIssue(run.id, "invalid_link", "failed run has a result link"))
+                continue
+            if run.id in pending:
+                issues.append(AssociationIssue(run.id, "pending_publication", "succeeded before Database publication"))
                 continue
             if run.result_link is None:
                 issues.append(AssociationIssue(run.id, "missing_link", "succeeded run lacks a result link"))

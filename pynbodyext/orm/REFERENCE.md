@@ -100,6 +100,13 @@ repository under that store name, not globally orphaned or safe to delete. Audit
 reports unfinished/missing/invalid associations; neither operation mutates payloads.
 No automatic retry, attachment, GC or distributed exactly-once promise (ADR-009).
 
+These recovery methods apply to independently created runs. `Database` marks its
+runs in the execution context at creation. An existing save operation also
+identifies older managed runs. Only the owning publication transaction can
+complete them, using its exact receipt and reuse decision. For a shared SQL store
+an independent run may link a version once publication is confirmed. Audit
+reports premature successful associations as `pending_publication`.
+
 `get_run` / `runs(input_id=..., recipe_hash=..., status=...)` load the immediate
 input→timestep→simulation, recipe and result-link chain before closing their session.
 For collection navigation/joins use `with repo.session() as session:` with the
