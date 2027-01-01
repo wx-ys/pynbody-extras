@@ -20,18 +20,14 @@ the adapter neither starts another run nor converts the source value's units.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, Any, Generic, TypeVar
+from typing import Any, Generic, TypeVar
 
 from pynbody.snapshot import SimSnap  # noqa: TC002 - public calculate annotation
 
 from pynbodyext.calculate.params.fields import Param, collect_param_specs
-from pynbodyext.calculate.result.enums import RevertPolicy
 
 from .base import CalculatorBase
 from .properties import PropertyBase
-
-if TYPE_CHECKING:
-    from pynbodyext.calculate.runtime import ExecutionContext, NodeInput
 
 T = TypeVar("T")
 
@@ -73,8 +69,8 @@ class PostprocessorBase(PropertyBase[T], Generic[T], ABC):
     >>> import pynbody
     >>> sim = pynbody.new(star=3)
     >>> sim["pos"].units, sim["mass"].units = "kpc", "Msol"
-    >>> sim["pos"][:, 0] = [0., 1., 3.]
-    >>> sim["mass"][:] = [1., 2., 3.]
+    >>> sim["pos"][:, 0] = [0.0, 1.0, 3.0]
+    >>> sim["mass"][:] = [1.0, 2.0, 3.0]
     >>> from pynbodyext.calculate import PostprocessorBase
     >>> from pynbodyext.properties import ParamSum
     >>> @PostprocessorBase.dataclass
@@ -109,28 +105,6 @@ class PostprocessorBase(PropertyBase[T], Generic[T], ABC):
     def calculate(self, sim: SimSnap, params: Any = None) -> T:
         """Pass the resolved source value to the scientific authoring hook."""
         return self.process(params.source)
-
-    def execute(self, ctx: ExecutionContext, input: NodeInput) -> T:
-        """Use the property lifecycle, cleaning our bound transform on failure."""
-        try:
-            return super().execute(ctx, input)
-        except Exception:
-            transform = self.scope.as_transform()
-            if (
-                not input.pipeline_managed
-                and self.scope.should_revert
-                and transform is not None
-                and transform.revert_policy == RevertPolicy.ALWAYS
-                and input.transform is not None
-                and input.transform.revertible
-            ):
-                try:
-                    with ctx.phase(self, "revert"):
-                        transform.cleanup(ctx, input.transform.handle)
-                    ctx.log("debug", f"cleaned up transform after error in {self.log_label}")
-                except Exception as cleanup_error:
-                    ctx.log("error", f"transform cleanup failed after error: {cleanup_error}")
-            raise
 
     @abstractmethod
     def process(self, value: Any) -> T:

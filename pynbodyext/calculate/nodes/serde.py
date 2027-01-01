@@ -342,6 +342,8 @@ def encode_calculator(
     # Pipeline subclasses encoded through custom constructors or payload hooks.
     if calculator._manages_output_scopes:
         encoded.value["branch_scope_version"] = 1
+    if calculator._owns_transform_inputs():
+        encoded.value["measurement_scope_version"] = 1
 
     # A non-empty scope on a calculator must be part of its identity so a scoped
     # clone gets a different cache key than the unscoped one.
@@ -349,6 +351,9 @@ def encode_calculator(
     if scope_spec is not None and not scope_spec.is_empty:
         scope_e = _encode_scope(scope_spec, f"{path}.scope", inline_array_bytes)
         encoded = _merge_encoded({"node": "scoped", "base": encoded.value, "scope": scope_e.value}, [encoded, scope_e])
+        # Version execution, leaving the declared scope searchable across versions.
+        if scope_spec.should_revert and any(step._requires_frame() for step in scope_spec.transforms):
+            encoded.value["measurement_scope_version"] = 1
 
     if memo is not None:
         # Keep temporary nodes returned by custom hooks alive for this check.

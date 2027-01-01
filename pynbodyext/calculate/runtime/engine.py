@@ -69,7 +69,7 @@ from typing import TYPE_CHECKING, Any, TypeVar, cast
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate.diagnostics.observer import observation_phase, render_observer_report
-from pynbodyext.calculate.result.enums import CachePolicy, EffectPolicy, ErrorPolicy, NodeStatus
+from pynbodyext.calculate.result.enums import BuiltinKinds, CachePolicy, EffectPolicy, ErrorPolicy, NodeStatus
 from pynbodyext.calculate.result.exceptions import CycleError
 from pynbodyext.calculate.result.result import (
     ErrorInfo,
@@ -83,14 +83,10 @@ from pynbodyext.calculate.result.result import (
 from pynbodyext.calculate.result.views import DiagnosticsView, ObservationsView, ReportsView
 from pynbodyext.util._type import class_path
 
-from ._engine_types import (
-    _EvaluationPlan,
-    _MinimalBatchContext,
-    _NodeExecutionState,
-)
+from ._engine_types import _EvaluationPlan, _MinimalBatchContext, _NodeExecutionState
 from ._native_frame_observer import observe_native_frames
 from ._record import ValueRecorder
-from .context import ExecutionContext
+from .context import ExecutionContext, _notify_end
 from .input import NodeInput
 from .options import RunOptions
 from .persistence import try_capture_input
@@ -234,9 +230,8 @@ class EvalEngine:
             if captured is not None:
                 ctx.selection_recorder = SelectionRecorder(sim, captured, ctx._node_stack)
 
-        status = "ok"
+        primary: BaseException | None = None
         run_label = node.log_label
-        root: ResultNode | None = None
 
         ctx._progress_sink.on_run_start(
             RunProgressEvent(
@@ -245,48 +240,65 @@ class EvalEngine:
         )
         ctx.log("debug", f"run start: {run_label}")
 
-        try:
-            with observe_native_frames(ctx.selection_recorder) if ctx.selection_recorder is not None else nullcontext():
-                root = self.evaluate(node, ctx, NodeInput(sim_raw=sim, sim_current=sim))
-        except Exception:
-            status = "error"
-            if opts.errors == ErrorPolicy.RAISE or ctx.nodes.last_error_id is None:
-                raise
-            root = ctx.nodes.registry[ctx.nodes.last_error_id]
-        finally:
-            finished_for_event = time.perf_counter()
-            ctx._progress_sink.on_run_end(
-                RunProgressEvent(
-                    run_id=ctx.run_id,
-                    root_name=run_label,
-                    status=status,
-                    started_at=started,
-                    finished_at=finished_for_event,
-                    elapsed_s=finished_for_event - started,
-                    total_nodes=estimated_total_nodes,
-                    node_count=len(ctx.nodes.registry),
-                    warning_count=len(ctx.records.warnings),
-                    error_count=len(ctx.records.errors),
+        # A successful bare transform transfers its active handle to the caller.
+        # Until delivery, a failed wrapper, observer or store still owes cleanup.
+        handoff = PipelineTransformScope(restore=True) if node.kind == BuiltinKinds.TRANSFORM else None
+        with handoff.lifetime(ctx, node) if handoff is not None else nullcontext():
+            try:
+                with (
+                    observe_native_frames(ctx.selection_recorder)
+                    if ctx.selection_recorder is not None
+                    else nullcontext()
+                ):
+                    root = self.evaluate(node, ctx, NodeInput(sim_raw=sim, sim_current=sim, transform_owner=handoff))
+            except BaseException as exc:
+                primary = exc
+                if (
+                    not isinstance(exc, Exception)
+                    or opts.errors == ErrorPolicy.RAISE
+                    or ctx.nodes.last_error_id is None
+                ):
+                    raise
+                root = ctx.nodes.registry[ctx.nodes.last_error_id]
+            finally:
+                status = "error" if primary is not None else "ok"
+                finished_for_event = time.perf_counter()
+                _notify_end(
+                    primary,
+                    ctx._progress_sink.on_run_end,
+                    RunProgressEvent(
+                        run_id=ctx.run_id,
+                        root_name=run_label,
+                        status=status,
+                        started_at=started,
+                        finished_at=finished_for_event,
+                        elapsed_s=finished_for_event - started,
+                        total_nodes=estimated_total_nodes,
+                        node_count=len(ctx.nodes.registry),
+                        warning_count=len(ctx.records.warnings),
+                        error_count=len(ctx.records.errors),
+                    ),
                 )
-            )
-            ctx.log("debug", f"run end: {run_label} status={status}")
+                ctx.log("debug", f"run end: {run_label} status={status}")
 
-        # Custom progress hooks can run between lookup and publication.
-        if opts.progress is not None and not isinstance(opts.progress, (bool, str)):
-            node._validate_recipe()
-        result = self._assemble_result(node=node, ctx=ctx, root=root, run_label=run_label, started=started)
+            # Custom progress hooks can run between lookup and publication.
+            if opts.progress is not None and not isinstance(opts.progress, (bool, str)):
+                node._validate_recipe()
+            result = self._assemble_result(node=node, ctx=ctx, root=root, run_label=run_label, started=started)
 
-        if store is not None and root.status == NodeStatus.OK and not result.errors:
-            if store_refusal is None:
-                result.store_ref = store.store(
-                    result, sim_signature=ctx.sim_signature, calculator_signature=calculator_signature
-                )
-            else:
-                # The run itself succeeded; only its key would be meaningless in a
-                # later session, so the result is returned but not persisted.
-                warnings.warn(f"result of {run_label!r} was not stored: {store_refusal}", UserWarning, stacklevel=2)
+            if store is not None and root.status == NodeStatus.OK and not result.errors:
+                if store_refusal is None:
+                    result.store_ref = store.store(
+                        result, sim_signature=ctx.sim_signature, calculator_signature=calculator_signature
+                    )
+                else:
+                    # The run itself succeeded; only its key would be meaningless in a
+                    # later session, so the result is returned but not persisted.
+                    warnings.warn(f"result of {run_label!r} was not stored: {store_refusal}", UserWarning, stacklevel=2)
 
-        return result
+            if handoff is not None and result.ok:
+                handoff.release(ctx)
+            return result
 
     @staticmethod
     def _store_refusal(store: ResultStore, sim_signature: tuple[Any, ...], calculator_signature: Any) -> str | None:
@@ -352,20 +364,19 @@ class EvalEngine:
         # Full light path: nested-calculator Param deps, etc.
         ctx = ExecutionContext(sim=sim, sim_signature=(), run_id="", options=options, engine=self)
         work = NodeInput(sim_raw=sim, sim_current=sim)
-        owner = None
         if _pipeline_parent is not None:
             ctx.mutation = _pipeline_parent.mutation
         # A live grid can outlast the context that produced it. Each
         # subcalculation still borrows a frame and must return it intact.
         if _isolated or _pipeline_parent is not None:
-            owner = PipelineTransformScope(restore=True)
-            work = replace(work, pipeline_managed=True, transform_owner=owner)
+            work = replace(work, pipeline_managed=True, transform_owner=PipelineTransformScope(restore=True))
+        elif node.kind == BuiltinKinds.TRANSFORM:
+            work = replace(work, transform_owner=PipelineTransformScope(restore=True))
         try:
-            with owner.lifetime(ctx, node) if owner is not None else nullcontext():
-                node_sig = _precomputed_node_sig
-                if _precomputed_structured_sig is not None:
-                    node_sig = _precomputed_structured_sig.cache_key()
-                return self._evaluate_light(node, ctx, work, node_sig=node.signature() if node_sig is None else node_sig)
+            node_sig = _precomputed_node_sig
+            if _precomputed_structured_sig is not None:
+                node_sig = _precomputed_structured_sig.cache_key()
+            return self._evaluate_light(node, ctx, work, node_sig=node.signature() if node_sig is None else node_sig)
         except Exception:
             if _pipeline_parent is not None and ctx.pipeline_frame_failed:
                 _pipeline_parent.pipeline_frame_failed = True
@@ -406,7 +417,12 @@ class EvalEngine:
         ctx._evaluation_stack.append((id(node), work.cache_token))
         ctx._node_stack.append(result)
         try:
-            self._execute_scoped_node(node, ctx, work, state)
+            # Release the borrowed bin frame while its node is still active.
+            owner = work.transform_owner
+            with owner.lifetime(ctx, node) if owner is not None else nullcontext():
+                self._execute_scoped_node(node, ctx, work, state)
+                if owner is not None and not work.pipeline_managed:
+                    owner.release(ctx)
             result.status = NodeStatus.OK
             return state.public_value
         finally:
@@ -447,14 +463,10 @@ class EvalEngine:
             from pynbodyext.calculate.runtime.input import TransformResult
 
             with ctx.phase(node, "transform"):
-                target = work
-                if work.pipeline_managed:
-                    owner = PipelineTransformScope(restore=True)
-                    lifetime.enter_context(owner.lifetime(ctx, node))
-                    work = replace(work, transform_owner=owner)
-                    target = (
-                        work if scope.should_revert else replace(work, transform_owner=PipelineTransformScope(False))
-                    )
+                owner = PipelineTransformScope(restore=True)
+                lifetime.enter_context(owner.lifetime(ctx, node))
+                work = replace(work, pipeline_managed=True, transform_owner=owner)
+                target = work if scope.should_revert else replace(work, transform_owner=PipelineTransformScope(False))
                 edge = ("scope", "transforms", "0") if len(scope.transforms) == 1 else ("scope",)
                 transform_result = ctx.raw_value(transform, target, edge=edge)
                 if not isinstance(transform_result, TransformResult):
@@ -474,16 +486,26 @@ class EvalEngine:
             work = replace(work, pipeline_managed=True)
         with ExitStack() as lifetime:
             work = self._apply_node_scope(node, ctx, work, lifetime)
+            # A group such as shift & measurement borrows a frame until the
+            # entire group has a value. Its parent must see the original frame.
+            if not node._manages_output_scopes and node._owns_transform_inputs():
+                owner = PipelineTransformScope(restore=True)
+                lifetime.enter_context(owner.lifetime(ctx, node))
+                work = replace(work, pipeline_managed=True, transform_owner=owner)
             checked_sim = self._check_node_input(node, work)
             if ctx.selection_recorder is not None and ctx.current_node is not None:
-                ctx.selection_recorder.measurements[ctx.current_node.node_id] = ctx.selection_recorder.context(checked_sim)
+                ctx.selection_recorder.measurements[ctx.current_node.node_id] = ctx.selection_recorder.context(
+                    checked_sim
+                )
             state.raw_value = node._execute_in_scope(ctx, work)
             if ctx.selection_recorder is not None and ctx.current_node is not None:
                 from .input import FilterResult
 
                 ctx.selection_recorder.measured_units(ctx.current_node.node_id, checked_sim)
                 if isinstance(state.raw_value, FilterResult):
-                    ctx.selection_recorder.register_filter(ctx.current_node.node_id, work.selection_binding, state.raw_value)
+                    ctx.selection_recorder.register_filter(
+                        ctx.current_node.node_id, work.selection_binding, state.raw_value
+                    )
             with observation_phase("materialize"):
                 state.raw_value = node.materialize(ctx, state.raw_value)
                 state.public_value = node.materialize_public(ctx, node.public_value(state.raw_value))
@@ -509,7 +531,9 @@ class EvalEngine:
             return cached_node
 
         structured_signature = plan.structured_signature
-        node_result = self._create_node_result(node, ctx, structured_signature.cache_key(), structured_signature.payload)
+        node_result = self._create_node_result(
+            node, ctx, structured_signature.cache_key(), structured_signature.payload
+        )
         if ctx.selection_recorder is not None:
             ctx.selection_recorder.register(node, node_result.node_id, structured_signature, plan.work.sim_current)
         is_root = ctx.current_node is None
@@ -765,7 +789,9 @@ class EvalEngine:
                 node_id: observation.as_dict() for node_id, observation in ctx.records.access_observations.items()
             },
             "observer_events": [
-                event.as_dict() for observation in ctx.records.access_observations.values() for event in observation.events
+                event.as_dict()
+                for observation in ctx.records.access_observations.values()
+                for event in observation.events
             ],
             "log_events": list(ctx.records.log_events),
             "named_values": named_values,
@@ -814,7 +840,9 @@ class EvalEngine:
             perf_summary=perf_summary,
             warnings=list(ctx.records.warnings),
             errors=list(ctx.records.errors),
-            selection_observations=ctx.selection_recorder.finish(root.node_id, ctx.nodes.registry) if ctx.selection_recorder else None,
+            selection_observations=ctx.selection_recorder.finish(root.node_id, ctx.nodes.registry)
+            if ctx.selection_recorder
+            else None,
             reports=ReportsView(reports),
             diagnostics=DiagnosticsView(diagnostics),
         )

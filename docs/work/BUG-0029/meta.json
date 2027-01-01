@@ -1,0 +1,20 @@
+{
+  "id": "BUG-0029",
+  "type": "bug",
+  "status": "review",
+  "title_en": "Restore temporary measurement frames on every exit",
+  "title_zh": "在测量退出时可靠恢复临时参考系",
+  "owner": "codex",
+  "issue": 0,
+  "created": "2027-01-01",
+  "updated": "2027-01-01",
+  "completed": null,
+  "promoted": null,
+  "resolution": null,
+  "pr": null,
+  "related": ["BUG-0028"],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

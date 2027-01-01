@@ -32,4 +32,4 @@ with calc.batch() as measure:
 
 1. The [node entry point](../nodes/mixins.py) merges `RunOptions` with call-specific overrides, then chooses the identity provider and save policy.
 2. [engine.execute](engine.py) captures the input before any transformations and calls `EvalEngine.run`. A store hit can return immediately. Otherwise [ExecutionContext](context.py) tracks nodes, cache activity and diagnostics.
-3. [Pipeline transform scopes](transform_scope.py) restore the reference frame on exit from each branch. [Selection observations](selection_observations.py) record the particles used and the frame in which each measurement was made.
+3. [Transform scopes](transform_scope.py) restore the entry frame of each measurement, including during error handling. [Selection observations](selection_observations.py) record the particles used and the frame in which each measurement was made.

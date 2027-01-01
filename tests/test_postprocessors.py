@@ -330,9 +330,8 @@ def test_chained_transforms_are_cleaned_in_reverse_after_process_failure(errors)
     else:
         assert not calc.run(sim, errors=errors).ok
     np.testing.assert_array_equal(sim["pos"], before)
-    # pynbody's last native handle owns the compound transform. Its revert
-    # unwinds both; TransformChain skips the already-reverted earlier handle.
-    assert ShiftPositions.cleanup_order == [3.0]
+    # The measurement owns independent handles and releases each one once.
+    assert ShiftPositions.cleanup_order == [3.0, 2.0]
 
 
 @pytest.mark.parametrize("policy", ["scope-never", "transform-never", "chain-never", "nonrevertible"])
@@ -399,7 +398,7 @@ def test_native_never_step_can_prevent_earlier_cleanup_without_masking_error(cap
     # NEVER step prevents reverting the older handle, so cleanup logs failure.
     np.testing.assert_array_equal(sim["pos"][:, 0], [5.0] * 3)
     assert ShiftPositions.cleanup_order == [2.0]
-    assert "transform cleanup failed after error" in caplog.text
+    assert "transform cleanup failed for ShiftPositions" in caplog.text
 
 
 def test_collect_partial_cleanup_leaves_successful_sibling_science_correct():

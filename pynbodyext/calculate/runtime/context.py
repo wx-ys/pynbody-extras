@@ -15,7 +15,7 @@ from pynbodyext.log import logger
 from .progress import NodeProgressEvent, PhaseProgressEvent, ProgressSink, resolve_progress_sink
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Callable, Iterator
 
     from pynbodyext.calculate.nodes.base import CalculatorBase
     from pynbodyext.calculate.result.result import ErrorInfo, ResultNode
@@ -28,6 +28,17 @@ if TYPE_CHECKING:
 
 TRaw = TypeVar("TRaw")
 TPublic = TypeVar("TPublic")
+_Event = TypeVar("_Event")
+
+
+def _notify_end(primary: BaseException | None, notify: Callable[[_Event], None], event: _Event) -> None:
+    """Propagate a monitor failure unless an earlier error is already unwinding."""
+    try:
+        notify(event)
+    except BaseException as secondary:
+        if primary is None:
+            raise
+        primary.add_note(f"Progress callback failed during error handling: {secondary!r}")
 
 
 @dataclass(slots=True)
@@ -94,6 +105,7 @@ class _MutationState:
     unknown_generation: int = 0
     pipeline_generation: int = 0
     field_generations: dict[str, int] = field(default_factory=dict)
+    native_restore: dict[Any, Any] = field(default_factory=dict)
 
 
 @dataclass(slots=True)
@@ -197,14 +209,22 @@ class ExecutionContext:
         return result
 
     def public_value(
-        self, node: CalculatorBase[TRaw, TPublic], input: NodeInput | None = None, *, edge: tuple[str, ...] | None = None
+        self,
+        node: CalculatorBase[TRaw, TPublic],
+        input: NodeInput | None = None,
+        *,
+        edge: tuple[str, ...] | None = None,
     ) -> TPublic:
         """Evaluate the node and return its public value from this run's runtime state."""
         node_result = self.evaluate(node, input, edge=edge)
         return self.nodes.runtime[node_result.node_id].public_value
 
     def raw_value(
-        self, node: CalculatorBase[TRaw, TPublic], input: NodeInput | None = None, *, edge: tuple[str, ...] | None = None
+        self,
+        node: CalculatorBase[TRaw, TPublic],
+        input: NodeInput | None = None,
+        *,
+        edge: tuple[str, ...] | None = None,
     ) -> TRaw:
         """Evaluate a dependency and return its raw value."""
         node_result = self.evaluate(node, input, edge=edge)
@@ -223,8 +243,12 @@ class ExecutionContext:
         if self.selection_recorder is not None and self.current_node is not None:
             prior = input.selection_binding
             binding = SelectionBinding(
-                self.selection_recorder, self.current_node.node_id, result.node_id, edge, role,
-                None if prior is None else prior.origin_id
+                self.selection_recorder,
+                self.current_node.node_id,
+                result.node_id,
+                edge,
+                role,
+                None if prior is None else prior.origin_id,
             )
         return input.with_selection(raw, binding)
 
@@ -305,7 +329,8 @@ class ExecutionContext:
             return False
         try:
             return all(
-                self.mutation.field_generations.get(field_name, 0) == generation for field_name, generation in field_items
+                self.mutation.field_generations.get(field_name, 0) == generation
+                for field_name, generation in field_items
             )
         except Exception:
             return False
@@ -365,10 +390,12 @@ class ExecutionContext:
         self.log("debug", f"node start: {node_name}", node_id=node_result.node_id)
 
         status = "ok"
+        primary: BaseException | None = None
         self._node_stack.append(node_result)
         try:
             yield
-        except Exception:
+        except BaseException as exc:
+            primary = exc
             status = "error"
             raise
         finally:
@@ -381,7 +408,9 @@ class ExecutionContext:
                 access_summary = format_observation_access(node_result.run.observation, include_reads=False)
             except Exception:
                 access_summary = None
-            self._progress_sink.on_node_end(
+            _notify_end(
+                primary,
+                self._progress_sink.on_node_end,
                 NodeProgressEvent(
                     run_id=self.run_id,
                     node_id=node_result.node_id,
@@ -393,7 +422,7 @@ class ExecutionContext:
                     finished_at=finished_at,
                     elapsed_s=finished_at - started_at,
                     access_summary=access_summary,
-                )
+                ),
             )
             self.log("debug", f"node end: {node_name} status={status}", node_id=node_result.node_id)
 
@@ -420,6 +449,7 @@ class ExecutionContext:
         self.log("debug", f"{node_name}:{phase_name} start", node_id=current.node_id, phase=phase_name)
 
         status = "ok"
+        primary: BaseException | None = None
         record: Any = None
 
         from pynbodyext.calculate.diagnostics.observer import observation_phase
@@ -432,7 +462,8 @@ class ExecutionContext:
                     ) as phase_record:
                         record = phase_record
                         yield
-            except Exception as exc:
+            except BaseException as exc:
+                primary = exc
                 status = "error"
                 self.log(
                     "error",
@@ -456,7 +487,9 @@ class ExecutionContext:
                         )
                     except Exception:
                         access_summary = None
-                    self._progress_sink.on_phase_end(
+                    _notify_end(
+                        primary,
+                        self._progress_sink.on_phase_end,
                         PhaseProgressEvent(
                             run_id=self.run_id,
                             node_id=current.node_id,
@@ -468,7 +501,7 @@ class ExecutionContext:
                             finished_at=record.finished_at,
                             elapsed_s=record.elapsed_s,
                             access_summary=access_summary,
-                        )
+                        ),
                     )
                     self.log("debug", f"{node_name}:{phase_name} {status}", node_id=current.node_id, phase=phase_name)
 

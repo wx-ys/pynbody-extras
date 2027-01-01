@@ -31,4 +31,4 @@ with calc.batch() as measure:
 
 1. [节点入口](../nodes/mixins.py)合并 `RunOptions` 和本次覆盖值，确定身份提供者与保存策略。
 2. [engine.execute](engine.py) 在变换前捕获输入，调用 `EvalEngine.run`。命中已存结果时可以直接返回。需要执行时，[ExecutionContext](context.py) 记录节点、缓存和诊断。
-3. [变换作用域](transform_scope.py)管理各输出离开时的坐标恢复。[选择观测](selection_observations.py)记录实际使用的粒子及测量参考系。
+3. [变换作用域](transform_scope.py)在各测量退出时恢复入口参考系，覆盖异常路径。[选择观测](selection_observations.py)记录实际使用的粒子及测量参考系。

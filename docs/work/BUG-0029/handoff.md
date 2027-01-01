@@ -1,0 +1,24 @@
+## 2027-01-01 — Stage 1B
+
+- State: in-progress
+- Baseline: #188 merged at e28811a5. All five hosted jobs passed. The one obsolete language check in the local full run passed after a test-only fix. The optional pandas modules passed separately.
+- Decision: Extend temporary measurement ownership beyond Pipeline. Keep successful direct handles under caller control. Protect native writes and keep required cleanup independent of diagnostics.
+- Next: Reproduce the six reviewed cases on the merged baseline before changing their owning paths.
+
+## 2027-01-01 — Measurement frame implementation
+
+- State: review
+- Failing checks: 17 initial operand, postprocessor and interruption cases failed. Per-bin evaluation and progress failures left shifted particles. Large shifts lost aperture members and a partly written native rotation left incompatible fields. Later controls exposed error masking by end callbacks and a leaked handle in a standalone group with a bare transform.
+- Done: The engine owns temporary frames through materialization. Direct transforms hand off successful handles. Reversion survives observer failure and preserves primary exceptions. Native shifts and rotations protect loaded target fields before entry. See ADR-093.
+- Integration: The first version field polluted scope searches and folding a versioned scope into a short constructor dropped its identity. Moved the version to the owning execution node and kept wrappers with metadata explicit. A dependency check caught a new import cycle, removed by declaring frame requirements on the nodes.
+- Tests: 333 focused and integration tests passed with one optional pandas skip. All 101 tests in the six pandas-dependent modules passed with the optional dependency available. Old lifetime assertions now check default restoration or request explicit retention. Re-run the complete suite on the final code.
+- Limits: Keep exclusive access to the root. Changed fields, converted units and late-loaded vectors use the native inverse. Inverse arithmetic for a direct handle after delivery belongs to pynbody. External custom apply hooks own writes before they return a handle. No new guarantee for periodic wrapping or concurrent writers.
+
+## 2027-01-01 — Verification on the final implementation
+
+- State: review
+- Earlier full run: The scope query failed before moving the execution version to its wrapper. A fresh interpreter also read the new recipe format while the parent still had the earlier format loaded. Both checks passed together on the final code.
+- Full coverage: Used the Makefile equivalents with the managed Python 3.11 environment. The fast selection passed 10,564 tests with 11 optional pandas skips and two warnings. The complementary data or slow selection passed 76 tests with two warnings. The selections total 10,651 tests. A separate run with pandas enabled passed all 101 tests in the six affected modules and the fresh-interpreter stability check, covering every skip. Counts overlap.
+- Commands: `uv run --no-sync python -m pytest -m "not data and not slow"` and `uv run --no-sync python -m pytest -m "data or slow"`. Windows, local fixtures, no private simulation or external database.
+- Checks: Distribution metadata, lock, Ruff, both mypy checks, package layering, new private imports, the 410-tool audit, generated catalogue and bilingual documentation passed. Regenerated the work index. A disposable clone produced the same active queue and passed the retention checks without removing unrelated records in this worktree.
+- Next: Review ADR-093, the native storage and stack assumptions, performance on large snapshots and signature compatibility before integration. No independent human review or hosted checks for this branch yet.

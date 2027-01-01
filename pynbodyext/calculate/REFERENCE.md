@@ -31,12 +31,14 @@ Use these terms exactly. Don't drift to synonyms.
   are static configuration read through `self`. The existing Calculator DAG,
   property/runtime lifecycle, signatures, and result-store receipts remain the
   owning seams; there is no second executor or signature node kind. See ADR-014.
-  Outside a Pipeline, when a postprocessor raises, the adapter invokes only its
-  own applied bound scope's cleanup callback. It honors the scope and transform
-  revert policies and skips nonrevertible handles. A native compound handle may
-  itself revert earlier transforms. If cleanup fails, the adapter logs that
-  failure and preserves the original exception. This path starts after the
-  transform and filter have been applied.
+  [ADR-093](../../docs/adr/0093-measurement-frames.md) extends measurement
+  scopes to ordinary operands and postprocessor sources. The engine restores
+  each default transform after materialization, including on failure or
+  interruption. Progress errors cannot cancel restoration. The original
+  measurement failure takes precedence. A successful standalone Transform
+  transfers its handle to the caller. Use `revert=False` to retain a bound
+  mutation. Affected recipes use a new identity for automatic reuse.
+  Existing pinned versions keep their original measurements.
 - **`CalculatorSignature`** (`result/signature.py`) — a frozen, structured
   description of a calculator (class + `deps` + parameters), with a content
   hash (sha256 of schema + payload) and a JSON text. *Not* a display name.

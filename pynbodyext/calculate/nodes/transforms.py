@@ -414,6 +414,9 @@ class TransformBase(RuntimeCalculatorBase[TransformResult[HandleT], HandleT], Ge
             artifacts={"mutation_generation": mutation_generation},
         )
 
+    def _requires_frame(self) -> bool:
+        return self.revert_policy == RevertPolicy.ALWAYS
+
     def is_revertible(self, handle: HandleT) -> bool:
         """Whether ``handle`` can be cleaned up automatically."""
         return self.revert_policy == RevertPolicy.ALWAYS and hasattr(handle, "revert")
@@ -566,6 +569,9 @@ class TransformChain(TransformBase[tuple[TransformStep, ...]]):
                 except Exception as cleanup_error:
                     ctx.log("error", f"transform cleanup failed after error: {cleanup_error}")
             raise
+
+    def _requires_frame(self) -> bool:
+        return super()._requires_frame() and any(step._requires_frame() for step in self.transforms)
 
     def is_revertible(self, handle: tuple[TransformStep, ...]) -> bool:
         """Whether any step in the chain is revertible."""

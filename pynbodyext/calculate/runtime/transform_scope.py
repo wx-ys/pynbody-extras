@@ -1,9 +1,9 @@
-"""Ownership of reversible transformations applied inside a Pipeline."""
+"""Ownership of reversible transformations applied during measurement and direct handle delivery."""
 
 from __future__ import annotations
 
 from collections.abc import Mapping
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from copy import copy, deepcopy
 from dataclasses import dataclass, field, fields, is_dataclass
 from types import MappingProxyType
@@ -37,7 +37,7 @@ class PipelineTransformScope:
         """Apply a transform and retain its handle, marking the pipeline frame invalid if computation fails."""
         try:
             handle = transform.compute(runtime, params)
-        except Exception:
+        except BaseException:
             # An apply hook may have changed particles before it could return a handle.
             runtime.ctx.pipeline_frame_failed = True
             raise
@@ -54,10 +54,10 @@ class PipelineTransformScope:
         before: int | None = None,
     ) -> None:
         """Advance the pipeline mutation generation and register the transform handle for later restoration."""
+        self.steps.insert(len(self.steps) if before is None else before, (transform, handle, revertible))
         ctx.mutation.pipeline_generation = ctx.advance_mutation_generation(
             f"apply {transform.log_label}", observed_phase="calculate"
         )
-        self.steps.insert(len(self.steps) if before is None else before, (transform, handle, revertible))
 
     def confirm(
         self, ctx: ExecutionContext, transform: TransformBase[Any], result: TransformResult[Any], start: int
@@ -68,6 +68,11 @@ class PipelineTransformScope:
                 self.steps[index] = (transform, result.handle, result.revertible)
                 return
         self.applied(ctx, transform, result.handle, revertible=result.revertible)
+
+    def release(self, ctx: ExecutionContext) -> None:
+        """Transfer a successful standalone run's active handles to the caller."""
+        self.restore = False
+        ctx.mutation.native_restore.clear()
 
     @contextmanager
     def lifetime(self, ctx: ExecutionContext, node: CalculatorBase) -> Iterator[None]:
@@ -83,33 +88,51 @@ class PipelineTransformScope:
     def _revert(self, ctx: ExecutionContext, node: CalculatorBase, primary: BaseException | None) -> None:
         if not self.restore or not self.steps:
             return
-        first_error: Exception | None = None
+        failures: list[BaseException] = []
+        # The progress sink can fail on either edge of the phase. Restoration is
+        # mandatory even when no phase could be opened (e.g. a failed hand-off).
+        try:
+            with ExitStack() as diagnostics:
+                if ctx.current_node is not None:
+                    try:
+                        diagnostics.enter_context(ctx.phase(node, "revert"))
+                    except BaseException as exc:
+                        failures.append(exc)
+                self._undo_steps(ctx, failures)
+        except BaseException as exc:
+            failures.append(exc)
+
+        if failures:
+            error = primary if primary is not None else failures.pop(0)
+            for failure in failures:
+                error.add_note(f"While restoring the measurement frame: {failure!r}")
+            if primary is None:
+                raise error
+
+    def _undo_steps(self, ctx: ExecutionContext, failures: list[BaseException]) -> None:
         seen_handles: set[int] = set()
-        with ctx.phase(node, "revert"):
-            for transform, handle, revertible in reversed(self.steps):
-                if transform.revert_policy == RevertPolicy.NEVER or id(handle) in seen_handles:
-                    continue
-                seen_handles.add(id(handle))
+        for transform, handle, revertible in reversed(self.steps):
+            if transform.revert_policy == RevertPolicy.NEVER or id(handle) in seen_handles:
+                continue
+            seen_handles.add(id(handle))
+            try:
+                if not revertible or not transform.is_revertible(handle):
+                    raise RuntimeError(f"{transform.log_label} has no reversible handle for its Pipeline scope")
+                if not getattr(handle, "_reverted", False):
+                    before = ctx.mutation.generation
+                    transform.cleanup(ctx, handle)
+                    if ctx.selection_recorder is not None:
+                        ctx.selection_recorder.reverted(handle)
+                    if before == ctx.mutation.generation:
+                        ctx.advance_mutation_generation(f"revert {transform.log_label}", observed_phase="revert")
+                    ctx.mutation.pipeline_generation = ctx.mutation.generation
+            except BaseException as exc:
+                ctx.pipeline_frame_failed = True
+                failures.append(exc)
                 try:
-                    if not revertible or not transform.is_revertible(handle):
-                        raise RuntimeError(f"{transform.log_label} has no reversible handle for its Pipeline scope")
-                    if not getattr(handle, "_reverted", False):
-                        before = ctx.mutation.generation
-                        transform.cleanup(ctx, handle)
-                        if ctx.selection_recorder is not None:
-                            ctx.selection_recorder.reverted(handle)
-                        if before == ctx.mutation.generation:
-                            ctx.advance_mutation_generation(f"revert {transform.log_label}", observed_phase="revert")
-                        ctx.mutation.pipeline_generation = ctx.mutation.generation
-                except Exception as exc:
-                    ctx.pipeline_frame_failed = True
                     ctx.log("error", f"Pipeline transform cleanup failed for {transform.log_label}: {exc}")
-                    if primary is not None:
-                        primary.add_note(f"Pipeline transform cleanup failed for {transform.log_label}: {exc}")
-                    if first_error is None:
-                        first_error = exc
-        if primary is None and first_error is not None:
-            raise first_error
+                except BaseException as log_error:
+                    failures.append(log_error)
 
 
 _Copies = dict[int, tuple[Any, Any]]

@@ -633,15 +633,15 @@ def test_retained_native_handle_can_block_outer_cleanup(caplog):
     np.testing.assert_allclose(sim["pos"], start)
 
 
-def test_standalone_property_keeps_its_default_transform():
+def test_standalone_property_freezes_measured_values_and_restores_entry():
     from pynbodyext.transforms import ShiftPosTo
 
     sim = particle_snapshot()
     start = sim["pos"].copy()
-    Coordinates().transform(ShiftPosTo(np.array([1.0, 0.0, 0.0]))).run(sim)
-    np.testing.assert_allclose(sim["pos"], np.asarray(start) - [1.0, 0.0, 0.0])
-    sim.current_transformation().revert()
-    np.testing.assert_allclose(sim["pos"], start)
+    result = Coordinates().transform(ShiftPosTo(np.array([1.0, 0.0, 0.0]))).run(sim)
+    np.testing.assert_allclose(result.value["pos"], np.asarray(start) - [1.0, 0.0, 0.0])
+    np.testing.assert_array_equal(sim["pos"], start)
+    assert sim.current_transformation() is None
 
 
 @pytest.mark.parametrize("hook", ["wrap_raw", "execute"])

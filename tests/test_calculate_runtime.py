@@ -5,10 +5,8 @@ calculator mixins can be split safely.  They intentionally use a small, custom
 transform and a failing node so the apply lifecycle and the engine error
 policies are exercised even though the existing suite did not cover them.
 
-Behavioural note: as of this snapshot a standalone ``.run()`` applies a bound
-transform but does *not* auto-revert it after a successful run (cleanup is
-only wired on some chain/error paths).  These tests pin that observed contract
-so a refactor cannot silently change it.
+A bound measurement restores its entry frame by default. Explicit NEVER
+and a successful direct transform still leave the requested mutation active.
 """
 
 from __future__ import annotations

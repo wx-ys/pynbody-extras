@@ -320,6 +320,18 @@ class CalculatorBase(
         """
         raise NotImplementedError
 
+    def _requires_frame(self) -> bool:
+        """Whether consuming this node as a dependency requires an undo scope."""
+        return False
+
+    def _owns_transform_inputs(self) -> bool:
+        """A measurement owns bare transform dependencies until its value is materialized."""
+        if self.kind == BuiltinKinds.TRANSFORM:
+            return False
+        return any(child._requires_frame() for child in self.declared_dependencies()) or any(
+            child._requires_frame() for child in self.dynamic_param_dependencies()
+        )
+
     def _execute_in_scope(self, ctx: ExecutionContext, input: NodeInput) -> TRaw:
         return self.execute(ctx, input)
 
