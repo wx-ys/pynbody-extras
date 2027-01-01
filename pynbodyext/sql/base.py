@@ -61,6 +61,11 @@ class SQLBackend(ABC):
         """Prepare a newly checked-out connection for one ordered result cursor."""
         return None
 
+    def _prepare_result_write(self, connection: Connection) -> None:
+        """Require a transaction on this checkout without changing the caller's engine."""
+        if getattr(connection.connection.driver_connection, "autocommit", False) is True:
+            connection.execution_options(isolation_level=connection.default_isolation_level)
+
     def create_tables(self, connection: Connection, *schemas: MetaData) -> None:
         """Initialize missing tables in dependency order under a writer reservation."""
         self.begin_registration(connection)

@@ -5,7 +5,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from collections import Counter
 from copy import deepcopy
-from dataclasses import fields, is_dataclass
+from dataclasses import field, fields, is_dataclass
 from typing import TYPE_CHECKING, Any, ClassVar, Generic, TypeVar, cast
 
 if TYPE_CHECKING:
@@ -274,7 +274,7 @@ class BoundPost(PostprocessorBase[Out], Generic[Out]):
     signature_name = "pynbodyext.calculate.BoundPost"
     operation: str
     version: int
-    _config: dict[str, Any]
+    _config: dict[str, Any] = field(metadata={"keyword_settings": True})
 
     @property
     def settings(self) -> dict[str, Any]:

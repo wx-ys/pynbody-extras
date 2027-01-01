@@ -39,12 +39,14 @@ import uuid
 from abc import ABC, abstractmethod
 from copy import copy
 from dataclasses import dataclass, field, replace
+from threading import RLock
 from typing import TYPE_CHECKING, Any, ClassVar
 
 from pynbodyext.calculate.interfaces import SESSION_TAG, is_stable_sim_identity
 from pynbodyext.calculate.result._encoding import _canonical_identity, _canonical_payload
 from pynbodyext.calculate.result.enums import NodeStatus
 from pynbodyext.calculate.result.signature import CalculatorSignature, calculator_from_signature
+from pynbodyext.util import unique_fields
 
 from .codec import ValueCodec, external_outputs
 from .identity import sim_identity_key
@@ -174,8 +176,9 @@ def _tag_tuples(value: Any) -> Any:
     return value
 
 
-def _json_object_hook(data: dict[str, Any]) -> Any:
-    """``json.loads`` hook that restores tuples tagged by :func:`_tag_tuples`."""
+def _json_object_hook(pairs: list[tuple[str, Any]]) -> Any:
+    """Reject duplicate keys before restoring tuples tagged by :func:`_tag_tuples`."""
+    data = unique_fields(pairs)
     if data.get("__type") == "tuple":
         return tuple(data["items"])
     return data
@@ -257,7 +260,7 @@ class RecordRef:
     @classmethod
     def from_json(cls, text: str) -> RecordRef:
         """Restore a typed cache or version address; unknown schemas are rejected."""
-        data = json.loads(text, object_hook=_json_object_hook)
+        data = json.loads(text, object_pairs_hook=_json_object_hook)
         if not isinstance(data, dict) or data.get("schema") != "pynbodyext.result.ref/v1":
             raise ValueError("unsupported result-reference schema")
         ref = cls(data["sim_signature"], data["calculator_signature_hash"], version_id=data["version_id"])
@@ -531,9 +534,18 @@ class ResultRecord:
         from pynbodyext.calculate.result.enums import BuiltinKinds
         from pynbodyext.calculate.result.result import NodeRecord, PerfSummary, ProvenanceInfo, Result, ResultNode
 
+        if calculator is not None:
+            recorded = CalculatorSignature.from_json(signature) if isinstance(signature, str) else signature
+            if not recorded.same_identity(calculator._checked_signature()):
+                raise SignatureMismatchError("supplied calculator differs from the recorded measurement")
         value = codec.decode(self.value)
 
         named: dict[str, ResultNode] = {}
+        # A user label can itself look like a generated ID. Keep reconstructed
+        # node handles distinct across records and outside the output namespace.
+        prefix = f"stored:{self.version_id}:"
+        while any(name.startswith(prefix) for name in self.named or ()):
+            prefix += ":"
         for index, (name, encoded) in enumerate((self.named or {}).items(), start=2):
             if encoded == {"__kind": "root_item_v1"}:
                 if type(value) is not dict or name not in value:
@@ -542,7 +554,7 @@ class ResultRecord:
             else:
                 decoded = codec.decode(encoded)
             named[name] = ResultNode(
-                node_id=f"stored:{index}",
+                node_id=f"{prefix}{index}",
                 kind=BuiltinKinds.CALCULATOR,
                 signature=(self.calculator_signature_hash,),
                 status=NodeStatus.OK,
@@ -552,7 +564,7 @@ class ResultRecord:
             )
 
         root = ResultNode(
-            node_id="stored:1",
+            node_id=f"{prefix}1",
             kind=BuiltinKinds.CALCULATOR,
             signature=(self.calculator_signature_hash,),
             status=NodeStatus.OK,
@@ -626,7 +638,7 @@ class ResultRecord:
     @classmethod
     def from_json(cls, text: str) -> ResultRecord:
         """Reconstruct a record from the output of :meth:`to_json`."""
-        data = json.loads(text, object_hook=_json_object_hook)
+        data = json.loads(text, object_pairs_hook=_json_object_hook)
         if not isinstance(data, dict) or data.get("schema") != RESULT_STORE_SCHEMA:
             raise ValueError("unsupported result-store schema; expected " + RESULT_STORE_SCHEMA)
         if not isinstance(data.get("version_id"), str) or not data["version_id"]:
@@ -936,42 +948,65 @@ class InMemoryResultStore(ResultStore):
         self._records: dict[str, ResultRecord] = {}
         self._versions: dict[str, str] = {}
         self._history: dict[str, list[RecordRef]] = {}
+        self._lock = RLock()
 
     def _put(self, record: ResultRecord) -> RecordRef:
         key = _record_key(record.sim_signature, record.calculator_signature_hash)
         encoded = record.to_json()
         current = ResultRecord.from_json(encoded)
-        if record.version_id in self._versions:
-            raise ValueError("a saved result version cannot be overwritten")
-        self._versions[record.version_id] = encoded
-        self._history.setdefault(key, []).append(record.ref)
-        self._records[key] = current
-        return record.ref
+        ref = current.ref
+        with self._lock:
+            if current.version_id in self._versions:
+                raise ValueError("a saved result version cannot be overwritten")
+            prior = self._records.get(key)
+            size = len(self._history.get(key, ()))
+            try:
+                self._versions[current.version_id] = encoded
+                self._history.setdefault(key, []).append(ref)
+                self._records[key] = current
+            except BaseException:
+                self._versions.pop(current.version_id, None)
+                if size:
+                    del self._history[key][size:]
+                else:
+                    self._history.pop(key, None)
+                if prior is None:
+                    self._records.pop(key, None)
+                else:
+                    self._records.update({key: prior})
+                raise
+        return ref
 
     def _get_by_key(self, sim_signature: tuple[Any, ...], calculator_signature_hash: str) -> ResultRecord | None:
-        current = self._records.get(_record_key(tuple(sim_signature), calculator_signature_hash))
+        with self._lock:
+            current = self._records.get(_record_key(tuple(sim_signature), calculator_signature_hash))
         # The cache selects a version; its metadata is not the saved payload.
         # Resolve through history just as the SQL adapter joins its version table.
         return None if current is None else self._get_version(current.version_id)
 
     def _delete(self, ref: RecordRef) -> bool:
-        current = self._records.get(ref.cache_key)
-        if current is None or (ref.version_id is not None and current.version_id != ref.version_id):
-            return False
-        del self._records[ref.cache_key]
+        with self._lock:
+            current = self._records.get(ref.cache_key)
+            if current is None or (ref.version_id is not None and current.version_id != ref.version_id):
+                return False
+            del self._records[ref.cache_key]
         return True
 
     def _get_version(self, version_id: str) -> ResultRecord | None:
-        encoded = self._versions.get(version_id)
+        with self._lock:
+            encoded = self._versions.get(version_id)
         return None if encoded is None else ResultRecord.from_json(encoded)
 
     def _list_versions(self, ref: RecordRef) -> list[RecordRef]:
-        return list(self._history.get(ref.cache_key, ()))
+        with self._lock:
+            return list(self._history.get(ref.cache_key, ()))
 
     def _list(self, sim_signature: tuple[Any, ...] | None) -> list[RecordRef]:
         refs: list[RecordRef] = []
         requested = None if sim_signature is None else sim_identity_key(tuple(sim_signature))
-        for record in self._records.values():
+        with self._lock:
+            records = tuple(self._records.values())
+        for record in records:
             if requested is not None and sim_identity_key(record.sim_signature) != requested:
                 continue
             refs.append(RecordRef(record.sim_signature, record.calculator_signature_hash))

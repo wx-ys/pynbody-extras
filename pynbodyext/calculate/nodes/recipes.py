@@ -12,7 +12,7 @@ from pynbodyext import _assembly
 from pynbodyext.calculate.interfaces import registered_signature_type, signature_type_name, signature_type_version
 from pynbodyext.calculate.result.signature import CalculatorSignature, calculator_from_signature
 from pynbodyext.calculate.runtime.options import RunOptions
-from pynbodyext.util._json import unique_fields as _unique_fields
+from pynbodyext.util import unique_fields as _unique_fields
 
 from .base import CalculatorBase
 from .parameter_state import parameters_changed

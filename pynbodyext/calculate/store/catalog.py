@@ -27,6 +27,7 @@ from typing import TYPE_CHECKING, Any
 from pynbodyext.calculate.display import InfoView
 from pynbodyext.calculate.interfaces import is_calculator_node
 from pynbodyext.calculate.result.signature import CalculatorSignature, calculator_from_signature
+from pynbodyext.util import unique_fields
 
 if TYPE_CHECKING:
     import os
@@ -131,7 +132,13 @@ class SignatureCatalog(InfoView):
         key = signature.hash
         if self._labels.get(key, key) != key or (label in self._entries and label != key):
             raise ValueError("A label cannot shadow another calculator's full key.")
+        if self._labels and any(
+            self._labels.get(key[:length], key) != key for length in range(MIN_PREFIX, len(key))
+        ):
+            raise ValueError("A calculator key prefix is already a label for another calculator.")
         if label is not None:
+            if len(label) >= MIN_PREFIX and any(k != key and k.startswith(label) for k in self._entries):
+                raise ValueError("A label cannot shadow another calculator's key prefix.")
             owner = self._labels.get(label)
             if owner is not None and owner != key:
                 raise ValueError(f"label {label!r} already names {self._entries[owner].expression!r}")
@@ -273,7 +280,7 @@ class SignatureCatalog(InfoView):
     @classmethod
     def from_json(cls, text: str) -> SignatureCatalog:
         """Read a JSON catalog and check each stored key against its reconstructed signature."""
-        return cls.from_dict(json.loads(text))
+        return cls.from_dict(json.loads(text, object_pairs_hook=unique_fields))
 
     def save(self, path: str | os.PathLike[str]) -> None:
         """Write the catalog as JSON to *path*."""

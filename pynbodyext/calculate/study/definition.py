@@ -14,7 +14,7 @@ from pynbodyext.calculate.interfaces import is_stable_sim_identity
 from pynbodyext.calculate.result.signature import CalculatorSignature
 from pynbodyext.calculate.store.base import RecordRef
 from pynbodyext.calculate.store.identity import sim_identity_key
-from pynbodyext.util._json import unique_fields as unique_fields
+from pynbodyext.util import unique_fields as unique_fields
 
 DEFINITION_SCHEMA = "pynbodyext.database.study/v1"
 _TIMELINE_SCHEMA = "pynbodyext.database.study/v2"

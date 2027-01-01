@@ -191,7 +191,8 @@ class EvalEngine:
             partial value.  A persistent store is neither read nor written when
             either half of the key is session-only; the run warns and computes.
         reuse : bool, default True
-            Look the result up in *store* before computing.  ``False`` always
+            Look the result up unless the graph requires a write or explicit
+            node records. A stored value cannot supply a live trace. ``False`` always
             recomputes, appends a new version and updates the current cache.
             Earlier versions remain available through their pinned references.
 
@@ -206,13 +207,13 @@ class EvalEngine:
         opts = options or RunOptions()
         sim_signature = _saved_input.signature if _saved_input is not None else self.make_sim_signature(sim)
         # A user identity provider can run code before the first store lookup.
-        estimated_total_nodes, _ = node._validate_recipe()
+        graph = node._validate_recipe()
 
         store_refusal: str | None = None
         if store is not None:
             calculator_signature = node.to_signature()
             store_refusal = self._store_refusal(store, sim_signature, calculator_signature)
-            if store_refusal is None and reuse:
+            if store_refusal is None and reuse and graph.can_reuse_result(opts.default_record_policy):
                 hit = store.get(sim_signature=sim_signature, calculator_signature=calculator_signature, calculator=node)
                 if hit is not None:
                     return hit
@@ -220,7 +221,8 @@ class EvalEngine:
         started = time.perf_counter()
 
         ctx = ExecutionContext(
-            sim=sim, sim_signature=sim_signature, run_id=str(uuid.uuid4()), options=opts, engine=self
+            sim=sim, sim_signature=sim_signature, run_id=str(uuid.uuid4()), options=opts, engine=self,
+            uncached=graph.uncached,
         )
 
         if isinstance(sim, SimSnap):
@@ -234,7 +236,7 @@ class EvalEngine:
 
         ctx._progress_sink.on_run_start(
             RunProgressEvent(
-                run_id=ctx.run_id, root_name=run_label, started_at=started, total_nodes=estimated_total_nodes
+                run_id=ctx.run_id, root_name=run_label, started_at=started, total_nodes=graph.count
             )
         )
         ctx.log("debug", f"run start: {run_label}")
@@ -274,7 +276,7 @@ class EvalEngine:
                         started_at=started,
                         finished_at=finished_for_event,
                         elapsed_s=finished_for_event - started,
-                        total_nodes=estimated_total_nodes,
+                        total_nodes=graph.count,
                         node_count=len(ctx.nodes.registry),
                         warning_count=len(ctx.records.warnings),
                         error_count=len(ctx.records.errors),
@@ -282,8 +284,8 @@ class EvalEngine:
                 )
                 ctx.log("debug", f"run end: {run_label} status={status}")
 
-            # Custom progress hooks can run between lookup and publication.
-            if opts.progress is not None and not isinstance(opts.progress, (bool, str)):
+            # Both the calculation and progress callbacks can mutate signed parameters.
+            if store is not None or (opts.progress is not None and not isinstance(opts.progress, (bool, str))):
                 node._validate_recipe()
             result = self._assemble_result(node=node, ctx=ctx, root=root, run_label=run_label, started=started)
 
@@ -356,14 +358,16 @@ class EvalEngine:
         is applied to many sub-snapshots.  Use :meth:`CalculatorBase.batch` to
         obtain a caller that pre-computes the node signature once.
         """
-        _, has_children = node._validate_recipe()
+        graph = node._validate_recipe()
         # A leaf without transforms, filters or child calculators cannot
         # acquire a managed transform. Preserve the minimal path for it.
-        if _pipeline_parent is None and not has_children and node.effect != EffectPolicy.MUTATING:
+        if _pipeline_parent is None and not graph.has_children and node.effect != EffectPolicy.MUTATING:
             return self._run_minimal(node, sim, options)
 
         # Full light path: nested-calculator Param deps, etc.
-        ctx = ExecutionContext(sim=sim, sim_signature=(), run_id="", options=options, engine=self)
+        ctx = ExecutionContext(
+            sim=sim, sim_signature=(), run_id="", options=options, engine=self, uncached=graph.uncached
+        )
         work = NodeInput(sim_raw=sim, sim_current=sim)
         if _pipeline_parent is not None:
             _pipeline_parent._require_valid_frame()
@@ -569,6 +573,9 @@ class EvalEngine:
             raise
         finally:
             ctx._evaluation_stack.pop()
+            if node.effect == EffectPolicy.MUTATING and node.kind != BuiltinKinds.TRANSFORM:
+                # Extension writes can bypass observed field access or fail after a partial update.
+                ctx.mutation.unknown_generation = ctx.advance_mutation_generation("declared write")
 
     def _make_evaluation_plan(
         self, node: CalculatorBase[Any, Any], ctx: ExecutionContext, input: NodeInput | None
@@ -577,10 +584,16 @@ class EvalEngine:
         work = work.with_mutation_generation(ctx.mutation.generation)
 
         cache_policy = getattr(node, "cache_policy", CachePolicy.AUTO)
-        cacheable = bool(getattr(node, "cacheable", True)) and cache_policy != CachePolicy.NONE
+        cacheable = (
+            node.cacheable and cache_policy != CachePolicy.NONE
+            and node.effect != EffectPolicy.MUTATING and id(node) not in ctx.uncached
+        )
         compiled_signature = node.to_signature()
         observe = ctx.options.observe
-        stack_scope = work.observed_scope_cache_token if observe else work.cache_token
+        stack_scope: tuple[Any, ...] = work.observed_scope_cache_token if observe else work.cache_token
+        # The context owns its root. Temporary views may die between two requests.
+        if work.sim_current is not ctx.sim:
+            stack_scope += (id_based_sim_identity(work.sim_current),)
         cache_key: tuple[Any, ...] = (
             ctx.sim_signature,
             stack_scope,
@@ -600,6 +613,7 @@ class EvalEngine:
             cache_key=cache_key,
             observe=observe,
             cacheable=cacheable,
+            errors_at_entry=len(ctx.records.errors),
             cache_policy=cache_policy,
             structured_signature=compiled_signature,
         )
@@ -734,6 +748,7 @@ class EvalEngine:
         cache_result = (
             ctx.cache.enabled
             and plan.cacheable
+            and len(ctx.records.errors) == plan.errors_at_entry
             and not frame_changed
             and ValueRecorder.should_store_runtime_cache(
                 node, state.raw_value, state.public_value, plan.cache_policy, ctx.options

@@ -14,9 +14,14 @@ Import this optional layer only when an SQL database is needed.
 
 from __future__ import annotations
 
+from contextlib import contextmanager, nullcontext
+from contextvars import ContextVar
+from threading import RLock
 from typing import TYPE_CHECKING, Any
+from weakref import WeakKeyDictionary
 
 from sqlalchemy import URL, Column, Engine, Float, Integer, MetaData, String, Table, Text
+from sqlalchemy.pool import SingletonThreadPool, StaticPool
 
 from pynbodyext.calculate.store.base import (
     RecordRef,
@@ -32,13 +37,26 @@ from .backends import backend_for, standalone_engine
 from .types import IDENTITY_TEXT
 
 if TYPE_CHECKING:
-    from sqlalchemy import Select
+    from collections.abc import Iterator
+
+    from sqlalchemy import Connection, Select
     from sqlalchemy.sql.selectable import Join
 
     from pynbodyext.calculate.result.result import Result
     from pynbodyext.calculate.result.signature import CalculatorSignature
 
 _DATABASE_PREFIX = "pynbodyext_"
+
+
+_active_pools: ContextVar[tuple[Any, ...]] = ContextVar("active_result_pools", default=())
+_pool_locks: WeakKeyDictionary[StaticPool, RLock] = WeakKeyDictionary()
+_pool_registry_lock = RLock()
+
+
+def _static_pool_lock(pool: StaticPool) -> RLock:
+    """All sibling engines backed by the same SQLite connection share one lock."""
+    with _pool_registry_lock:
+        return _pool_locks.setdefault(pool, RLock())
 
 
 class SQLAlchemyResultStore(ResultStore):
@@ -126,8 +144,29 @@ class SQLAlchemyResultStore(ResultStore):
             Column("version_id", String(36), nullable=False),
         )
         if create:
-            with self.engine.begin() as connection:
+            with self._connection() as connection, connection.begin():
                 self._backend.create_tables(connection, self.metadata)
+
+    @contextmanager
+    def _connection(self, *, writing: bool = False) -> Iterator[Connection]:
+        """Prevent a nested checkout from rolling back a shared SQLite connection."""
+        pool = self.engine.pool
+        token = None
+        shared = self.engine.dialect.name == "sqlite" and isinstance(pool, (SingletonThreadPool, StaticPool))
+        if shared:
+            active = _active_pools.get()
+            if pool in active:
+                raise RuntimeError("reentrant result access would share the active SQLite connection")
+            token = _active_pools.set((*active, pool))
+        try:
+            guard = _static_pool_lock(pool) if shared and isinstance(pool, StaticPool) else nullcontext()
+            with guard, self.engine.connect() as conn:
+                if writing:
+                    self._backend._prepare_result_write(conn)
+                yield conn
+        finally:
+            if token is not None:
+                _active_pools.reset(token)
 
     @property
     def versions_table(self) -> Table:
@@ -149,7 +188,7 @@ class SQLAlchemyResultStore(ResultStore):
             raise ValueError("publication checks require a pinned receipt")
         if not self._database_prefix:
             return None
-        with self.engine.connect() as conn:
+        with self._connection() as conn:
             return publication.pending_operation(conn, ref)
 
     def fetch(self, ref: RecordRef) -> Result:
@@ -180,7 +219,7 @@ class SQLAlchemyResultStore(ResultStore):
         # one transaction. Failure at either step leaves no partial save.
         key = _record_key(record.sim_signature, record.calculator_signature_hash)
         encoded = record.to_json()
-        with self.engine.begin() as conn:
+        with self._connection(writing=True) as conn, conn.begin():
             conn.execute(
                 self._versions.insert().values(
                     version_id=record.version_id,
@@ -199,7 +238,12 @@ class SQLAlchemyResultStore(ResultStore):
         if row is None:
             return None
         record = ResultRecord.from_json(row["record_json"])
-        if record.version_id != row["version_id"] or record.ref.cache_key != row["record_key"]:
+        if (
+            record.version_id != row["version_id"]
+            or record.ref.cache_key != row["record_key"]
+            or record.calculator_signature_hash != row["calculator_signature_hash"]
+            or sim_identity_key(record.sim_signature) != row["sim_signature"]
+        ):
             raise SignatureMismatchError("stored version metadata does not match its record")
         return record
 
@@ -210,7 +254,7 @@ class SQLAlchemyResultStore(ResultStore):
             .join(self._table, self._versions.c.version_id == self._table.c.version_id)
             .where(self._table.c.record_key == key)
         )
-        with self.engine.connect() as conn:
+        with self._connection() as conn:
             row = conn.execute(stmt).mappings().first()
             record = self._decode_row(row)
             if record is not None and self._database_prefix:
@@ -221,7 +265,7 @@ class SQLAlchemyResultStore(ResultStore):
             return record
 
     def _get_version(self, version_id: str) -> ResultRecord | None:
-        with self.engine.connect() as conn:
+        with self._connection() as conn:
             row = (
                 conn.execute(self._versions.select().where(self._versions.c.version_id == version_id))
                 .mappings()
@@ -233,7 +277,7 @@ class SQLAlchemyResultStore(ResultStore):
         stmt = self._table.delete().where(self._table.c.record_key == ref.cache_key)
         if ref.version_id is not None:
             stmt = stmt.where(self._table.c.version_id == ref.version_id)
-        with self.engine.begin() as conn:
+        with self._connection(writing=True) as conn, conn.begin():
             result = conn.execute(stmt)
         return result.rowcount > 0
 
@@ -254,7 +298,7 @@ class SQLAlchemyResultStore(ResultStore):
         batch_size = 8 if self.engine.dialect.supports_server_side_cursors else 1
         stmt = stmt.order_by(self._versions.c.id).execution_options(yield_per=batch_size)
         refs: list[RecordRef] = []
-        with self.engine.connect() as conn:
+        with self._connection() as conn:
             self._backend._prepare_record_stream(conn)
             pending: set[str] = set()
             if not pinned and self._database_prefix:

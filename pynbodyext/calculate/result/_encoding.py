@@ -71,7 +71,9 @@ class _Encoded:
     unstable: tuple[str, ...] = ()
 
 
-_encodings: ContextVar[dict[tuple[int, int], tuple[Any, str, _Encoded]] | None] = ContextVar("_encodings", default=None)
+_encodings: ContextVar[dict[tuple[int, int], tuple[Any, str, _Encoded | None]] | None] = ContextVar(
+    "_encodings", default=None
+)
 
 
 @contextmanager
@@ -185,9 +187,9 @@ def _scalar_from_array(array: np.ndarray) -> Any:
 
 def _extended_scalar(value: Any) -> dict[str, Any]:
     """Avoid platform-specific padding and float64 narrowing of long doubles."""
-    parts = [str(value.real)]
+    parts = [np.format_float_scientific(value.real, unique=True, trim="-")]
     if np.iscomplexobj(value):
-        parts.append(str(value.imag))
+        parts.append(np.format_float_scientific(value.imag, unique=True, trim="-"))
     return {"parts": parts, "precision": int(np.finfo(value.dtype).nmant)}
 
 
@@ -218,22 +220,21 @@ def _canonical_payload(value: Any) -> str:
 
 
 def _canonical_identity(value: Any) -> Any:
-    """Return *value* with every integral float replaced by the int it equals.
+    """Normalize integral floats for ordinary parameters while retaining typed constants.
 
-    ``30`` and ``30.0`` (and ``-0.0`` and ``0``) are the same number to every
-    calculator parameter that accepts both, so they must not split a key.  Booleans
-    stay booleans, and non-integral or non-finite floats are kept as they are.
+    A radius of 30 and 30.0 can share a key. Exponents with those values
+    can select different NumPy operations. Preserve booleans in either case.
     """
     if isinstance(value, float) and value.is_integer():
         return int(value)
     if isinstance(value, dict):
+        if value.get("node") == "constant_property" and "number_type" in value:
+            # An arithmetic constant determines NumPy promotion and integer overflow.
+            return dict(value)
         return {key: _canonical_identity(item) for key, item in value.items()}
     if isinstance(value, (list, tuple)):
         return [_canonical_identity(item) for item in value]
     return value
-
-
-_COMMUTATIVE_PROPERTY_OPS = {"eq", "ne"}
 
 
 def _short_class_name(path: str) -> str:
@@ -357,6 +358,8 @@ class _Encoder:
                 base["conversion_version"] = 1
         buf = io.BytesIO()
         try:
+            if getattr(type(value), "_needs_grid_identity", False):
+                raise ValueError("a grid field requires axes and calibration to reconstruct its measurement")
             if dtype_has_metadata(array.dtype):
                 raise ValueError("array dtype metadata cannot be saved losslessly")
             if array.dtype.hasobject:
@@ -390,7 +393,8 @@ class _Encoder:
 
     @staticmethod
     def encode_value(  # noqa: PLR0911
-        value: Any, path: str, inline_bytes: int, *, output_names: dict[int, str] | None = None, owner: Any = None
+        value: Any, path: str, inline_bytes: int, *, output_names: dict[int, str] | None = None,
+        owner: Any = None, keyword_settings: bool = False,
     ) -> _Encoded:
         """Encode an arbitrary Python value into a JSON-compatible payload."""
         if is_calculator_node(value):
@@ -422,7 +426,10 @@ class _Encoder:
             return _Encoder.array_payload(value, path, inline_bytes)
 
         def encode_child(item: Any, child_path: str) -> _Encoded:
-            return _Encoder.encode_value(item, child_path, inline_bytes, output_names=output_names, owner=owner)
+            return _Encoder.encode_value(
+                item, child_path, inline_bytes, output_names=output_names, owner=owner,
+                keyword_settings=keyword_settings and getattr(type(owner), "_nested_keyword_settings", False),
+            )
 
         if isinstance(value, (tuple, list)):
             # Repeated particle queries can contain millions of exact IDs.
@@ -435,13 +442,19 @@ class _Encoder:
         if isinstance(value, dict) or (output_names is not None and isinstance(value, Mapping)):
             pairs: list[dict[str, Any]] = []
             children: list[_Encoded] = []
-            entries = value.items() if output_names is not None else sorted(value.items(), key=lambda p: repr(p[0]))
+            # Named Post settings (including nested camera records) are bound by
+            # field name. Ordinary mappings may use their first item as a reference.
+            entries = sorted(value.items(), key=lambda p: repr(p[0])) if keyword_settings else value.items()
             for i, (k, v) in enumerate(entries):
                 ke = encode_child(k, f"{path}.key[{i}]")
                 ve = encode_child(v, f"{path}[{repr(k)}]")
                 pairs.append({"key": ke.value, "value": ve.value})
                 children.extend((ke, ve))
-            return _merge_encoded({"type": "dict", "items": pairs}, children)
+            mapping: dict[str, Any] = {"type": "dict", "items": pairs}
+            if len(pairs) > 1 and not keyword_settings and output_names is None:
+                # Even a sorted input could previously hit a reversed computation.
+                mapping["order_version"] = 1
+            return _merge_encoded(mapping, children)
         if callable(value):
             return _non_constructible(value, path, "callables cannot be reconstructed from signature", owner)
         return _non_constructible(value, path, "unsupported value type", owner)
@@ -477,7 +490,8 @@ def _encoded_arguments(calculator: Any, path: str, inline_array_bytes: int) -> I
             continue
         name = item.name
         encoded = _Encoder.encode_value(
-            _argument_value(calculator, name), f"{path}.init.{name}", inline_array_bytes, owner=calculator
+            _argument_value(calculator, name), f"{path}.init.{name}", inline_array_bytes, owner=calculator,
+            keyword_settings=item.metadata.get("keyword_settings", False),
         )
         if item.default is not MISSING:
             default = _Encoder.encode_value(item.default, f"{path}.init.{name}", inline_array_bytes, owner=calculator)

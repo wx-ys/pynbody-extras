@@ -14,7 +14,7 @@ from dataclasses import asdict, dataclass
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, TypeVar
 
-from pynbodyext.util._json import unique_fields as _unique_fields
+from pynbodyext.util import unique_fields as _unique_fields
 
 from .sim_identity import (
     _has_transformations,

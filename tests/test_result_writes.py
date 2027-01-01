@@ -11,6 +11,7 @@ from store_helpers import version_store as version_store
 
 from pynbodyext.calculate import ConstantProperty, InMemoryResultStore, Pipeline, RecordRef, ResultRecord
 from pynbodyext.calculate.result.enums import NodeStatus
+from pynbodyext.filters import Sphere
 from pynbodyext.properties import ParamSum
 
 IDENTITY = ("sim", "two-gas", (1, True))
@@ -93,8 +94,8 @@ def test_full_record_keeps_a_retained_null_named_output(store, particles):
 
 
 def test_record_keeps_executed_recipe_for_equivalent_requested_numbers(particles):
-    executed = ConstantProperty(2)
-    equivalent = ConstantProperty(2.0)
+    executed = ParamSum("mass").filter(Sphere(25))
+    equivalent = ParamSum("mass").filter(Sphere(25.0))
     store = InMemoryResultStore()
     result = executed.run(particles)
     result.calculator = None
@@ -106,6 +107,14 @@ def test_record_keeps_executed_recipe_for_equivalent_requested_numbers(particles
     assert result.store_ref is None
     pin = store.store(result, sim_signature=IDENTITY, calculator_signature=equivalent.to_signature())
     assert store.fetch(pin).provenance.calculator_signature_text == executed.to_signature().to_json()
+
+
+def test_arithmetic_type_change_cannot_relabel_a_completed_result(particles):
+    executed = ConstantProperty(2).run(particles)
+    with pytest.raises(ValueError, match="conflicts with execution provenance"):
+        ResultRecord.validate_write(
+            executed, sim_signature=IDENTITY, calculator_signature=ConstantProperty(2.0).to_signature()
+        )
 
 
 def test_replaced_provenance_cannot_override_the_executed_node(particles):

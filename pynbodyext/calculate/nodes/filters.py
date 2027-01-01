@@ -159,6 +159,9 @@ class FilterBase(RuntimeCalculatorBase[FilterResult, MaskArray], PynbodyFilter, 
     def materialize(self, ctx: ExecutionContext, value: FilterResult) -> FilterResult:
         """Normalize the mask against its source and update the filter result's mask summary."""
         value.mask = self.normalize_mask(value.source_sim, value.mask)
+        # An extension can reuse even a read-only view of the same scratch buffer.
+        if isinstance(value.mask, (np.ndarray, list)):
+            value.mask = value.mask.copy()
         value.mask_summary = ctx.engine.summarize_value(value.mask)
         return value
 

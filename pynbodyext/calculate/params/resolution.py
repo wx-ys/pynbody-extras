@@ -107,7 +107,7 @@ def dynamic_value_signature(value: Any) -> Any:
 
     Notes
     -----
-    The comparison sorts mapping entries by the representation of each key and treats
+    The comparison preserves the iteration order of mapping entries and treats
     lists and tuples alike. For arrays above 16 elements the identity component survives
     in-place edits. Keep those arrays fixed while relying on the signature.
 
@@ -133,7 +133,7 @@ def dynamic_value_signature(value: Any) -> Any:
         signature = {
             "__dict__": [
                 [dynamic_value_signature(key), dynamic_value_signature(item)]
-                for key, item in sorted(value.items(), key=lambda pair: repr(pair[0]))
+                for key, item in value.items()
             ]
         }
     elif isinstance(value, (tuple, list)):

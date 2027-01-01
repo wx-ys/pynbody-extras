@@ -226,10 +226,7 @@ class Pipeline(CalculatorBase[dict[str, Any], dict[str, Any]]):
                     values[key] = None
                 else:
                     values[key] = ctx.nodes.runtime[node_result.node_id].public_value
-                existing = ctx.nodes.named.get(key)
-                if existing is not None and existing != node_result.node_id:
-                    raise ValueError(f"Duplicate named pipeline output {key!r}.")
-                ctx.nodes.named[key] = node_result.node_id
+                ctx.register_name(key, node_result.node_id, output=True)
         return values
 
 

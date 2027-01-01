@@ -20,11 +20,13 @@ the adapter neither starts another run nor converts the source value's units.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from copy import deepcopy
 from typing import Any, Generic, TypeVar
 
 from pynbody.snapshot import SimSnap  # noqa: TC002 - public calculate annotation
 
 from pynbodyext.calculate.params.fields import Param, collect_param_specs
+from pynbodyext.calculate.result.enums import EffectPolicy
 
 from .base import CalculatorBase
 from .properties import PropertyBase
@@ -104,7 +106,8 @@ class PostprocessorBase(PropertyBase[T], Generic[T], ABC):
 
     def calculate(self, sim: SimSnap, params: Any = None) -> T:
         """Pass the resolved source value to the scientific authoring hook."""
-        return self.process(params.source)
+        source = deepcopy(params.source) if self.effect == EffectPolicy.MUTATING else params.source
+        return self.process(source)
 
     @abstractmethod
     def process(self, value: Any) -> T:

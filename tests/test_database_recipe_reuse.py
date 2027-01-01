@@ -45,6 +45,38 @@ def test_editing_an_exported_recipe_cannot_read_or_replace_another_column(sample
     assert db.results.where(calculator=mass).one().ref.record_ref == measured.store_ref
 
 
+@pytest.mark.parametrize("requested", ["child", "full"])
+def test_study_checks_the_live_record_request_for_each_column(sample, requested):
+    db, obj = sample
+    mass = ParamSum("mass")
+    total = mass * 2
+    cached = total.run(obj)
+    detailed = mass.keep("part") * 2 if requested == "child" else total.options(default_record_policy="full")
+    study = db.study(objects=[obj], calculations={"ordinary": total, "details": detailed})
+    assert [cell.action for cell in study.plan()] == ["reuse", "compute"]
+    table = study.run()
+    assert table.cell(obj, "ordinary").from_store
+    saved = table.cell(obj, "details")
+    assert not saved.from_store and saved.ref.record_ref != cached.store_ref
+    if requested == "child":
+        assert float(db.fetch(saved.ref.record_ref).get("part").in_units("Msol")) == 10
+    assert float(db.fetch(cached.store_ref).value.in_units("Msol")) == 20
+    assert not total.run(obj, default_record_policy="full").from_store
+
+
+def test_auto_execution_preserves_requested_child_records_and_pins(sample):
+    db, obj = sample
+    m = ParamSum("mass")
+    saved = (m * 2).run(obj)
+    assert (m * 2).run(obj).from_store
+    measured = (m.keep("part") * 2).run(obj)
+    assert not measured.from_store and float(measured.get("part").in_units("Msol")) == 10
+    assert saved.store_ref.cache_key == measured.store_ref.cache_key
+    assert saved.store_ref != measured.store_ref
+    assert float(db.fetch(saved.store_ref).value.in_units("Msol")) == 20
+    assert (m * 2).run(obj).from_store
+
+
 def test_one_root_encoding_per_study_check_on_each_side_of_load(sample, monkeypatch):
     from pynbodyext.calculate.nodes import parameter_state
     from pynbodyext.database import study as study_module

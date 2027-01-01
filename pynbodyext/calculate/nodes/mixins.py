@@ -30,7 +30,7 @@ from pynbodyext.calculate.display import (
     display_value,
 )
 from pynbodyext.calculate.nodes._tree import over_display_budget, render_tree
-from pynbodyext.calculate.nodes.parameter_state import _checked_graph, update_parameter
+from pynbodyext.calculate.nodes.parameter_state import CheckedGraph, checked_graph, update_parameter
 from pynbodyext.calculate.params import (
     DynamicParamSpec,
     RuntimeValueResolver,
@@ -195,9 +195,9 @@ class _CalculatorSignatureMixin(_CalculatorContract):
 
         return from_key(key)
 
-    def _validate_recipe(self) -> tuple[int, bool]:
+    def _validate_recipe(self) -> CheckedGraph:
         """Validate live constructor fields before looking up any shared or stored result."""
-        graph = _checked_graph(self, require_portable=False)
+        graph = checked_graph(self, require_portable=False)
         if graph is None:
             raise ValueError("Calculator parameters have changed since construction. Build a new calculator.")
         return graph
@@ -695,7 +695,9 @@ class _CalculatorRunMixin(_CalculatorContract, Generic[TRaw, TPublic]):
             A stored result is returned instead of computing (``result.from_store``);
             otherwise the result is stored on a clean run (see :meth:`EvalEngine.run`).
         reuse : bool, default True
-            Look the result up in *store* first.  ``False`` always computes and
+            Look the result up first for ordinary reads. Explicit node names,
+            recording policies and declared writes require execution even in
+            database auto mode. ``False`` always computes and
             appends a new version and updates the current cache. Pinned references
             continue to return their original versions.
         database : Database, optional
