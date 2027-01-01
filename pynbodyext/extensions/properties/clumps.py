@@ -9,8 +9,8 @@ from pynbody.snapshot import SimSnap
 from scipy.spatial import cKDTree
 
 from pynbodyext._assembly import builtin_calculator
-from pynbodyext.calculate.nodes._sequences import freeze_axis
 from pynbodyext.calculate.nodes.properties import PropertyBase
+from pynbodyext.calculate.nodes.sequences import freeze_axis
 from pynbodyext.calculate.params import RuntimeValueResolver, resolve_value_for
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
@@ -161,6 +161,7 @@ class ParticleClumps(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.ParticleClumps"
+    signature_version = 1
 
     linking_length: Param[ValueLike] = Param(field_name="pos")
     density_thresholds: Param[Any] = Param(default=(), target_units=_DENSITY, kw_only=True)

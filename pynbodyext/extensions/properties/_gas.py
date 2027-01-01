@@ -5,7 +5,7 @@ from typing import Any
 import numpy as np
 
 from pynbodyext.calculate.bins.axes import BinAxis
-from pynbodyext.calculate.nodes._sequences import _resolve_sequence
+from pynbodyext.calculate.nodes.sequences import resolve_sequence
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
 from pynbodyext.kernels.gas import temperature_cuts
 from pynbodyext.util.arrays import increasing_edges as _boundaries
@@ -19,9 +19,9 @@ def resolve_shell_params(
     for name in keys:
         if name in values:
             radial = name in ("radial_edges", "rmin", "rmax")
-            _resolve_sequence(runtime, values, name, runtime.sim["pos"].units, deferred="native" if radial else None)
+            resolve_sequence(runtime, values, name, runtime.sim["pos"].units, deferred="native" if radial else None)
     if "temperature_cuts" in values:
-        _resolve_sequence(runtime, values, "temperature_cuts", "K")
+        resolve_sequence(runtime, values, "temperature_cuts", "K", deferred="native")
     return values
 
 

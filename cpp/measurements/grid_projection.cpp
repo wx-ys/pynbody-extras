@@ -69,6 +69,74 @@ double offset(double x, double t, double step) {
     return x + displacement;
 }
 
+struct Crossing {
+    double t, face;
+    int axis;
+    py::ssize_t index;
+};
+
+// A sum of six products has at most twelve non-overlapping double parts.
+// Keep both parts of each product and addition when the order of two
+// crossings cannot be inferred from their rounded parameters.
+struct Determinant {
+    std::array<double, 12> terms{};
+    int size = 0;
+
+    void add(double value) {
+        int used = 0;
+        for (int i = 0; i < size; ++i) {
+            const double term = terms[i];
+            const double sum = value + term;
+            const double part = sum - value;
+            const double error = (value - (sum - part)) + (term - part);
+            if (error != 0) terms[used++] = error;
+            value = sum;
+        }
+        if (value != 0) terms[used++] = value;
+        size = used;
+    }
+
+    void product(double a, double b) {
+        const double rounded = a * b;
+        add(std::fma(a, b, -rounded));
+        add(rounded);
+    }
+
+    double total() const {
+        double result = 0;
+        for (int i = 0; i < size; ++i) result += terms[i];
+        return result;
+    }
+};
+
+// Compute b.t - a.t before division, using the original endpoints. A tie
+// owns no length. A real interval can be shorter than one ulp of either t.
+double separation(const Crossing& a, const Crossing& b, const Point& start, const Point& end) {
+    const double gap = b.t - a.t;
+    if (a.axis < 0 && b.axis < 0) return gap;
+    // Subtracting the rounded times would lose over half the significant
+    // bits for short chords, even when their order is already clear.
+    if (std::abs(gap) > std::sqrt(std::numeric_limits<double>::epsilon())) return gap;
+    if (a.axis < 0 || b.axis < 0) {
+        const auto& c = a.axis < 0 ? b : a;
+        const auto i = c.axis;
+        const double bound = (a.axis < 0 ? a : b).t;
+        const double length = (c.face - (bound == 0 ? start[i] : end[i])) / (end[i] - start[i]);
+        return a.axis < 0 ? length : -length;
+    }
+    const auto i = a.axis, j = b.axis;
+    if (i == j) return (b.face - a.face) / (end[i] - start[i]);
+    // (b.face - start[j]) * (end[i] - start[i]) minus the exchanged product.
+    Determinant d;
+    d.product(b.face, end[i]);
+    d.product(-b.face, start[i]);
+    d.product(-start[j], end[i]);
+    d.product(-a.face, end[j]);
+    d.product(a.face, start[j]);
+    d.product(start[i], end[j]);
+    return d.total() / (end[i] - start[i]) / (end[j] - start[j]);
+}
+
 struct Axis {
     const double* edge;
     py::ssize_t stride, count;
@@ -76,8 +144,14 @@ struct Axis {
 
     double at(py::ssize_t i) const { return edge[i * stride]; }
 
-    bool crossings(double a, double b, bool periodic, std::vector<double>& cuts) const {
+    bool crossings(double a, double b, int axis, bool periodic, std::vector<Crossing>& cuts) const {
         if (a == b) return true;
+        // Reserve exponent space for products including their low parts.
+        // The scalar tracer also handles inputs outside that range.
+        const auto safe = [](double x) {
+            return x == 0 || (std::abs(x) >= 0x1p-440 && std::abs(x) <= 0x1p440);
+        };
+        if (!safe(a) || !safe(b)) return false;
         double first = 0, last = 0;
         const double width = at(count) - at(0);
         if (periodic) {
@@ -90,18 +164,21 @@ struct Axis {
             // Each repeated right face is the next tile's left face.
             for (py::ssize_t k = 0; k < count + !periodic; ++k) {
                 const double face = periodic ? offset(at(k), tile, width) : at(k);
-                const double t = (face - a) / (b - a);
-                if (t > 0 && t < 1) cuts.push_back(t);
+                if (face > std::min(a, b) && face < std::max(a, b)) {
+                    if (!safe(face)) return false;
+                    cuts.push_back({(face - a) / (b - a), face, axis, k});
+                }
             }
         }
         return true;
     }
 
     py::ssize_t locate(double x, bool periodic) const {
-        if (periodic) {
+        if (periodic && (x < at(0) || x >= at(count))) {
             const double width = at(count) - at(0);
             const double remainder = std::fmod(x - at(0), width);
             x = at(0) + (remainder < 0 ? remainder + width : remainder);
+            if (x == at(count)) x = std::nextafter(x, at(0));
         } else if (x < at(0) || x > at(count) || (!rightmost && x == at(count))) {
             return -1;
         }
@@ -130,7 +207,7 @@ struct Grid {
     std::array<Axis, 3> axes;
     Index order;
     bool periodic;
-    std::vector<double> cuts;
+    std::vector<Crossing> cuts;
 
     template<class Visit>
     bool trace(const Point& start, const Point& end, double& distance, Visit visit) {
@@ -144,35 +221,35 @@ struct Grid {
         if (!(distance > 0 && std::isfinite(distance)))
             throw std::invalid_argument("Ray endpoints must be distinct and finite.");
 
-        cuts.assign({0.0, 1.0});
+        cuts.assign({{0, 0, -1, -1}, {1, 0, -1, -1}});
+        Index dimension, cell;
         for (int k = 0; k < 3; ++k) {
             const auto i = order[k];
-            if (!axes[k].crossings(start[i], end[i], periodic, cuts)) return false;
+            dimension[i] = k;
+            const auto low = std::min(start[i], end[i]);
+            cell[k] = axes[k].locate(low, periodic);
+            if (!periodic && delta[i] != 0 && low == axes[k].at(axes[k].count)) cell[k] = -1;
+            if (!axes[k].crossings(start[i], end[i], static_cast<int>(i), periodic, cuts)) return false;
         }
-        std::sort(cuts.begin(), cuts.end());
-        // Only identical crossings coincide. An arbitrarily thin cell
-        // can still carry finite, non-negligible mass.
-        const auto kept = static_cast<std::size_t>(std::unique(cuts.begin(), cuts.end()) - cuts.begin());
-
-        for (std::size_t j = 1; j < kept; ++j) {
-            const double mid = (cuts[j - 1] + cuts[j]) / 2;
-            Index cell;
-            for (int k = 0; k < 3; ++k) {
-                const auto i = order[k];
-                double x = offset(start[i], mid, delta[i]);
-                // Half-open cells own their lower face. A rounded midpoint
-                // on the upper endpoint must stay on the interior side.
-                if (delta[i] != 0) {
-                    const double upper = delta[i] > 0 ? cuts[j] : cuts[j - 1];
-                    if (x == offset(start[i], upper, delta[i])) {
-                        const double lower = delta[i] > 0 ? cuts[j - 1] : cuts[j];
-                        x = std::nextafter(x, offset(start[i], lower, delta[i]));
-                    }
-                }
-                cell[k] = axes[k].locate(x, periodic);
-            }
+        std::sort(cuts.begin(), cuts.end(), [&](const Crossing& a, const Crossing& b) {
+            return separation(a, b, start, end) > 0;
+        });
+        // Walk through the named faces. A rounded midpoint alone cannot
+        // locate a cell bounded by adjacent floating-point coordinates.
+        const auto cross = [&](const Crossing& c, bool forward) {
+            const auto k = dimension[c.axis];
+            auto index = c.index - ((delta[c.axis] > 0) != forward);
+            if (periodic && index < 0) index = axes[k].count - 1;
+            cell[k] = index == axes[k].count ? -1 : index;
+        };
+        for (std::size_t j = cuts.size() - 1; j > 1; --j) cross(cuts[j - 1], false);
+        for (std::size_t j = 1; j < cuts.size(); ++j) {
+            const auto& left = cuts[j - 1];
+            const auto& right = cuts[j];
+            if (j > 1) cross(left, true);
             if (cell[0] < 0 || cell[1] < 0 || cell[2] < 0) continue;
-            visit(cell, (cuts[j] - cuts[j - 1]) * distance, mid, cuts[j - 1], cuts[j]);
+            const auto dt = separation(left, right, start, end);
+            if (dt > 0) visit(cell, dt * distance, (left.t + right.t) / 2, left.t, right.t);
         }
         return true;
     }

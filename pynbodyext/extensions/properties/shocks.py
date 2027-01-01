@@ -155,10 +155,7 @@ class ShockDiagnostics(PropertyBase[dict[str, Any]]):
 
 
 def _values(value: Any, unit: str) -> np.ndarray:
-    if np.ma.is_masked(value) or np.asarray(value).dtype.kind not in "iuf":
-        raise ValueError(f"Supply unmasked real values in {unit}.")
-    context = value.conversion_context() if hasattr(value, "conversion_context") else {}
-    values = np.asarray(_physical(value, unit, **context), dtype=float)
+    values = np.asarray(_physical(value, unit), dtype=float)
     if not np.isfinite(values).all():
         raise ValueError("Jump inputs must be finite.")
     return values

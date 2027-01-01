@@ -8,9 +8,9 @@ from pynbody import units
 from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
-from pynbodyext.calculate.nodes._sequences import freeze_axis
 from pynbodyext.calculate.nodes.base import CalculatorBase
 from pynbodyext.calculate.nodes.properties import PropertyBase
+from pynbodyext.calculate.nodes.sequences import freeze_axis
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
 from pynbodyext.extensions.properties._flows import _crossings
@@ -120,7 +120,7 @@ class WindProfile(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.WindProfile"
-    signature_version = 1
+    signature_version = 2
 
     radial_edges: Param[Any]
     axis: Param[Any] = Param(default=(0.0, 0.0, 1.0), kw_only=True)

@@ -7,8 +7,8 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate.bins.measurements.halo import measure_equilibrium, validate_equilibrium
-from pynbodyext.calculate.nodes._sequences import freeze_axis
 from pynbodyext.calculate.nodes.properties import PropertyBase
+from pynbodyext.calculate.nodes.sequences import freeze_axis
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
 from pynbodyext.extensions._shared.species import check_gas_input
@@ -91,7 +91,7 @@ class HaloEquilibrium(PropertyBase[dict[str, np.ndarray]]):
     """
 
     signature_name = "pynbodyext.properties.HaloEquilibrium"
-    signature_version = 1
+    signature_version = 2
 
     radial_edges: Param[Any]
     cosmic_baryon_fraction: float = Param.static(kw_only=True)

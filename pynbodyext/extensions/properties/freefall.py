@@ -6,8 +6,8 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate.bins._measurements._freefall import evaluate, validate
-from pynbodyext.calculate.nodes._sequences import freeze_axis
 from pynbodyext.calculate.nodes.properties import PropertyBase
+from pynbodyext.calculate.nodes.sequences import freeze_axis
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
 from pynbodyext.extensions._shared.contracts import is_measurement
@@ -81,7 +81,7 @@ class FreeFallProfile(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.FreeFallProfile"
-    signature_version = 1
+    signature_version = 2
 
     radial_edges: Param[Any] = Param(default=None)
     boundary: Literal["strict", "inclusive"] = Param.static(default="strict", kw_only=True)

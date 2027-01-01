@@ -18,8 +18,8 @@ from pynbodyext.calculate.params.fields import Param, record_init_value
 from pynbodyext.extensions._shared.species import check_gas_input
 from pynbodyext.extensions.properties._axes import _same_frame
 from pynbodyext.util._integers import is_integer
-from pynbodyext.util._particle_fields import gas_scalar, gas_volume
-from pynbodyext.util.arrays import array_unit_source
+from pynbodyext.util._particle_fields import gas_scalar, gas_volume, particle_field
+from pynbodyext.util.arrays import array_unit_source, quantity_scale, required_array, scalar_in_units
 
 __all__ = ["XRayBands", "apec_band_table", "xray_band_table", "xray_emissivity"]
 
@@ -36,7 +36,7 @@ def _values(field: Any, target: str, name: str) -> np.ndarray:
         raise ValueError(f"{name} must have real numeric entries.")
     values = array.astype(float, copy=False)
     if units.has_unit(field):
-        values = values * field.units.ratio(target)
+        values = values * quantity_scale(field, target)
     if not np.isfinite(values).all() or np.any(values < 0):
         raise ValueError(f"{name} must have finite nonnegative entries.")
     return values
@@ -47,6 +47,35 @@ def _axis(field: Any, target: str, name: str) -> np.ndarray:
     if grid.ndim != 1 or grid.size < 2 or grid[0] <= 0 or np.any(np.diff(grid) <= 0):
         raise ValueError(f"{name} must have at least two positive increasing samples.")
     return grid
+
+
+def _support(field: Any, target: str, grid: np.ndarray | None, **context: float) -> np.ndarray | None:
+    """Express both table endpoints in the caller's units for an exact comparison."""
+    if grid is None:
+        return None
+    source = array_unit_source(field)
+    if not units.has_unit(source) or source.units == units.Unit(target):
+        return None
+    # Table axes are physical. Convert back with the calibration of the raw
+    # column, taking only missing cosmological factors from the live frame.
+    if hasattr(source, "conversion_context"):
+        context.update(source.conversion_context())
+    return grid[[0, -1]] * units.Unit(target).ratio(source.units, **context)
+
+
+def _align(
+    values: np.ndarray, raw: np.ndarray, support: np.ndarray | None, grid: np.ndarray | None
+) -> np.ndarray:
+    """Anchor exact source endpoints without clipping a genuine excursion."""
+    if support is None or grid is None:
+        return values
+    for index, direction in ((0, -np.inf), (-1, np.inf)):
+        edge = grid[index]
+        values[raw == support[index]] = edge
+        # A distinct exterior value may itself round onto the boundary.
+        outside = raw < support[index] if index == 0 else raw > support[index]
+        values[outside & (values == edge)] = np.nextafter(edge, direction)
+    return values
 
 
 def xray_band_table(
@@ -126,12 +155,8 @@ def _compress(
     t = _axis(temperature, "K", "temperature")
     e = _axis(energy_edges, "keV", "energy_edges")
     nh = None if hydrogen_density is None else _axis(hydrogen_density, "cm^-3", "hydrogen_density")
-    if (
-        np.ndim(redshift) != 0
-        or np.asarray(redshift).dtype.kind not in "iuf"
-        or not np.isfinite(redshift)
-        or redshift < 0
-    ):
+    redshift = scalar_in_units(redshift, "1", "redshift")
+    if redshift < 0:
         raise ValueError("redshift must be finite and nonnegative.")
     if bands is None:
         bands = {"soft": (0.5, 2.0), "hard": (2.0, 8.0)}
@@ -150,7 +175,9 @@ def _compress(
         bounds = _axis(limits, "keV", "band limits")
         if len(bounds) != 2:
             raise ValueError("Supply two limits for each band.")
-        lo, hi = bounds * (1 + redshift)
+        observed = e[[0, -1]] / (1 + redshift)
+        bounds = _align(bounds, np.asarray(limits), _support(limits, "keV", observed), observed)
+        lo, hi = _align(bounds * (1 + redshift), bounds, observed, e)
         if lo < e[0] or hi > e[-1]:
             raise ValueError(f"Source-frame band {name!r} falls outside the energy table.")
         start = np.maximum(lo, e[:-1])
@@ -313,7 +340,7 @@ def _column(field: Any, target: str) -> tuple[np.ndarray, float]:
         raise ValueError("Supply real scalar or array values.")
     if np.ma.is_masked(field):
         data = np.ma.asarray(field, dtype=float).filled(np.nan)
-    scale = source.units.ratio(target) if units.has_unit(source) else 1.0
+    scale = quantity_scale(source, target) if units.has_unit(source) else 1.0
     return data, float(scale)
 
 
@@ -423,6 +450,8 @@ def xray_emissivity(
     )
     apec = _is_apec(table)
     inputs = _gas_columns(temperature, electron_density, hydrogen_density, metallicity)
+    temperature_limits = _support(temperature, "K", tg)
+    density_limits = _support(hydrogen_density, "cm^-3", hg)
     output_shape = inputs[0][0].shape
     count = inputs[0][0].size
     energy = np.full(count, np.nan if bounds == "nan" else 0.0)
@@ -430,7 +459,10 @@ def xray_emissivity(
     valid = np.empty(count, dtype=bool)
     for start in range(0, count, int(batch_size)):
         rows = slice(start, min(start + int(batch_size), count))
-        temp, ne, nh, *extra = [np.asarray(a.flat[rows], dtype=float) * scale for a, scale in inputs]
+        samples = [np.asarray(a.flat[rows], dtype=float) for a, _ in inputs]
+        temp, ne, nh, *extra = [raw * scale for raw, (_, scale) in zip(samples, inputs, strict=True)]
+        _align(temp, samples[0], temperature_limits, tg)
+        _align(nh, samples[2], density_limits, hg)
         good = np.isfinite(temp) & (temp > 0) & np.isfinite(ne) & (ne >= 0) & np.isfinite(nh) & (nh >= 0)
         if extra:
             good &= np.isfinite(extra[0]) & (extra[0] >= 0)
@@ -526,6 +558,7 @@ class XRayBands(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.XRayBands"
+    signature_version = 1
 
     table: Mapping[str, Any]
     bins: Param[BinNDResult | None] = Param(default=None, kw_only=True)
@@ -612,15 +645,22 @@ class XRayBands(PropertyBase[dict[str, Any]]):
                 raise ValueError("Non-finite luminosity.")
             return SimArray(np.asarray(sums, dtype=float), unit)
 
-        nh = gas_scalar(sim, params.hydrogen_field, "cm^-3")
-        em = gas_volume(sim) * gas_scalar(sim, params.electron_field, "cm^-3") * nh
-        temp = gas_scalar(sim, params.temperature_field, "K")
+        def samples(field: Any, target: str, grid: np.ndarray | None) -> np.ndarray:
+            data = particle_field(sim, field) if isinstance(field, str) else field
+            source = required_array(data, "X-ray input")
+            values = gas_scalar(sim, source, target, role=field if isinstance(field, str) else None)
+            support = _support(source, target, grid, **sim.conversion_context())
+            return _align(values, np.asarray(source), support, grid)
+
         tg = _axis(table["temperature_K"], "K", "temperature")
+        density = None if table["hydrogen_cm3"] is None else _axis(table["hydrogen_cm3"], "cm^-3", "hydrogen_density")
+        nh = samples(params.hydrogen_field, "cm^-3", density)
+        em = gas_volume(sim) * samples(params.electron_field, "cm^-3", None) * nh
+        temp = samples(params.temperature_field, "K", tg)
         t = _brackets(tg, temp, "temperature")
         h = None
         shape: tuple[int, ...] = (len(tg),)
-        if table["hydrogen_cm3"] is not None:
-            density = _axis(table["hydrogen_cm3"], "cm^-3", "hydrogen_density")
+        if density is not None:
             h = _brackets(density, nh, "hydrogen density")
             shape = (len(tg), len(density))
         metals = gas_scalar(sim, params.metallicity_field, "1") if table["metals"] else None

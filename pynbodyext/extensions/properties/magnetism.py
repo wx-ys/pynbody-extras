@@ -8,8 +8,8 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate.bins.axes import BinAxis
-from pynbodyext.calculate.nodes._sequences import freeze_axis
 from pynbodyext.calculate.nodes.properties import PropertyBase
+from pynbodyext.calculate.nodes.sequences import freeze_axis
 from pynbodyext.calculate.params.fields import Param, record_init_value
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
 from pynbodyext.extensions._shared.magnetism import _GAUSS, _vector
@@ -259,7 +259,7 @@ class DiscMagneticField(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.DiscMagneticField"
-    signature_version = 1
+    signature_version = 2
     normal: Any = Param.static()
     center: Any = Param.static()
     radial_edges: Param[Any] = Param(default=None, kw_only=True)

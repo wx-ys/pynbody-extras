@@ -7,8 +7,8 @@ from pynbody import units
 from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
-from pynbodyext.calculate.nodes._sequences import freeze_axis
 from pynbodyext.calculate.nodes.properties import PropertyBase
+from pynbodyext.calculate.nodes.sequences import freeze_axis
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
 from pynbodyext.extensions._shared.species import check_gas_input
@@ -65,7 +65,7 @@ class RadialMassFlux(PropertyBase[SimArray]):
     """
 
     signature_name = "pynbodyext.properties.RadialMassFlux"
-    signature_version = 1
+    signature_version = 2
 
     rmin: Param[ValueLike]
     rmax: Param[ValueLike]
@@ -161,7 +161,7 @@ class RadialTransport(PropertyBase[dict[str, SimArray]]):
     """
 
     signature_name = "pynbodyext.properties.RadialTransport"
-    signature_version = 1
+    signature_version = 2
 
     radial_edges: Param[Any]
     temperature_cuts: Param[Any] = Param(default=(), target_units="K", kw_only=True)
@@ -243,6 +243,7 @@ class PlanarTransport(PropertyBase[dict[str, SimArray]]):
     """
 
     signature_name = "pynbodyext.properties.PlanarTransport"
+    signature_version = 1
 
     height_edges: Param[Any] = Param(field_name="pos")
     temperature_cuts: Param[Any] = Param(default=(), target_units="K", kw_only=True)

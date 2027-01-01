@@ -250,13 +250,23 @@ def test_study_export_reuses_pinned_fit(tmp_path):
         assert cell.value.summary()["point.flux"] == pytest.approx(2.0)
 
 
-def test_covariance_recipe_replay_and_legacy_payload():
+def test_covariance_recipe_replay_and_legacy_payload(monkeypatch):
     from hashlib import sha256
 
-    # This key was recorded before the covariance fields existed, on PR #181.
-    g = Bin1D("x", -12, 12, 64) @ Bin1D("y", -12, 12, 64)
-    key = g["mass.sum"].image.decompose("disk", variance=0.25).signature_key
-    assert sha256(key.encode()).hexdigest() == "a5295ab5e0102d7d07a667fa8f51087d6574c16816f7c5a535c15ec2c608278a"
+    def fit_key():
+        g = Bin1D("x", -12, 12, 64) @ Bin1D("y", -12, 12, 64)
+        return g["mass.sum"].image.decompose("disk", variance=0.25).signature_key
+
+    # PR #181 predates covariance fields and the interval membership revision.
+    with monkeypatch.context() as previous:
+        previous.setattr(Bin1D, "signature_version", 0)
+        original = fit_key()
+        assert CalculatorBase.from_key(original).signature_key == original
+    assert sha256(original.encode()).hexdigest() == "a5295ab5e0102d7d07a667fa8f51087d6574c16816f7c5a535c15ec2c608278a"
+    key = fit_key()
+    assert original != key
+    with pytest.raises(ValueError, match="Bin1D.*signature version 0 differs from current"):
+        CalculatorBase.from_key(original)
     assert CalculatorBase.from_key(key).signature_key == key
     snap, grid = particles()
     src = grid["mass.sum"].image

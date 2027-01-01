@@ -6,8 +6,8 @@ import numpy as np
 from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
-from pynbodyext.calculate.nodes._sequences import _resolve_sequence, freeze_axis
 from pynbodyext.calculate.nodes.properties import PropertyBase
+from pynbodyext.calculate.nodes.sequences import freeze_axis, resolve_sequence
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
 from pynbodyext.extensions.properties._axes import stellar_axis
@@ -135,7 +135,7 @@ class ChemicalEvolution(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.ChemicalEvolution"
-    signature_version = 1
+    signature_version = 2
 
     radial_edges: Param[Any]
     family: str = Param.static(default="star", kw_only=True)
@@ -172,8 +172,8 @@ class ChemicalEvolution(PropertyBase[dict[str, Any]]):
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
         """Resolve individual age boundaries in Gyr and radial boundaries in kpc."""
         values = super().resolve_params(runtime)
-        _resolve_sequence(runtime, values, "age_edges", "Gyr")
-        _resolve_sequence(runtime, values, "radial_edges", "kpc", deferred="float64")
+        resolve_sequence(runtime, values, "age_edges", "Gyr")
+        resolve_sequence(runtime, values, "radial_edges", "kpc", deferred="float64")
         return values
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:

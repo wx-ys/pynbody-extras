@@ -1,14 +1,20 @@
 """Rotate a snapshot or selection to align a measured vector with the z-axis."""
 
+from dataclasses import field
+
 import numpy as np
 from pynbody.transformation import Rotation
 
 from pynbodyext.calculate import Param, TransformBase
+from pynbodyext.util.arrays import required_array
 from pynbodyext.util.camera import alignment_basis
+from pynbodyext.util.rotation import FieldRotation
 
 from ._native import _NativeTransform
 
 __all__ = ["AlignVec"]
+
+_SPATIAL = frozenset({"pos", "vel", "acc", "B", "Acceleration", "MagneticField", "CenterOfMass"})
 
 
 @TransformBase.dataclass
@@ -21,6 +27,10 @@ class AlignVec(_NativeTransform[Rotation]):
         The vector to align with the z-axis. Can be a Param that depends on the simulation
     up : array-like, optional
         for y-axis alignment. If None, a safe default is chosen to avoid parallelism with the vector.
+    extra_vectors : tuple of str, optional
+        Additional spatial vector fields to rotate. By default rotate pos, vel,
+        acc, B, Acceleration, MagneticField and CenterOfMass when present.
+        Other three-column arrays keep their original components.
     move_all : bool, default: True
         Whether to move all particles or only a subset.
 
@@ -57,10 +67,21 @@ class AlignVec(_NativeTransform[Rotation]):
     """
 
     signature_name = "pynbodyext.transforms.AlignVec"
+    signature_version = 1
     frame_operation = "rotation"
 
     vector: Param[np.ndarray]
     up: np.ndarray | None = None
+    extra_vectors: tuple[str, ...] = field(default=(), kw_only=True)
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.extra_vectors, tuple) or any(
+            not isinstance(name, str) or not name for name in self.extra_vectors
+        ):
+            raise ValueError("extra_vectors must be a tuple of nonempty field names.")
+
+    def _rotation_names(self) -> frozenset[str]:
+        return _SPATIAL.union(self.extra_vectors)
 
     def prepare_params(self, sim, values):
         # Reject undefined axes while the caller's frame is still known.
@@ -74,7 +95,7 @@ class AlignVec(_NativeTransform[Rotation]):
 
     @staticmethod
     def _unit_direction(vector: np.ndarray) -> np.ndarray:
-        ang = np.asarray(vector, dtype=float)
+        ang = np.asarray(required_array(vector, "Alignment vector"), dtype=float)
         if ang.shape != (3,) or np.isinf(ang).any():
             raise ValueError("Alignment requires a finite three-component direction")
         scale = np.max(np.abs(ang))
@@ -86,4 +107,4 @@ class AlignVec(_NativeTransform[Rotation]):
     def build_handle(self, sim, target, params=None):
         """Apply the transform and return a handle."""
         normal, x, y = alignment_basis(params.vector, params.up)
-        return target.rotate(np.stack((x, y, normal)), description=self.__class__.__name__)
+        return FieldRotation(target, np.stack((x, y, normal)), self._rotation_names(), self.__class__.__name__)

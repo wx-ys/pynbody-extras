@@ -8,7 +8,7 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate import Bin1D, CalculatorBase
 from pynbodyext.calculate.store.base import ValueCodec
-from pynbodyext.properties import GasProjection, XRayBands, xray_band_table
+from pynbodyext.properties import GasProjection, XRayBands, xray_band_table, xray_emissivity
 
 KEV = units.Unit("keV").ratio("erg")
 
@@ -22,7 +22,7 @@ def gas():
     sim["rho"] = SimArray([2, 2], "g cm^-3")
     sim["temp"] = SimArray([1e6, 1e7], "K")
     sim["ne"] = SimArray([1, 2], "cm^-3")
-    sim["nH"] = SimArray([1, 1], "cm^-3")
+    sim["nH"] = SimArray([1.0, 1.0], "cm^-3")
     return sim
 
 
@@ -34,6 +34,42 @@ def table(**kwargs):
         bands={"soft": (0.5, 1), "hard": (1, 2)},
         **kwargs,
     )
+
+
+def test_live_hydrogen_endpoint_matches_physical_table_after_replay(gas):
+    model = xray_band_table([1e6, 1e8], [0.5, 2, 8], np.ones((2, 2, 2)), hydrogen_density=[1e-4, 0.1])
+    gas["nH_test"] = SimArray([1e5, 1e5], "m^-3")
+    calc = XRayBands(model, hydrogen_field="nH_test")
+    for recipe in (calc, CalculatorBase.from_key(calc.signature_key)):
+        assert recipe(gas)["bands"]["soft"]["luminosity"] == pytest.approx(0.75)
+    gas["nH_test"][0] = np.nextafter(1e5, np.inf)
+    with pytest.raises(ValueError, match="hydrogen density"):
+        calc(gas)
+
+
+def test_xray_uses_field_epoch_for_values_and_table_support(gas):
+    source = pynbody.new(gas=2)
+    source.properties["a"], gas.properties["a"] = 0.5, 1.0
+    model = xray_band_table([1e6, 1e8], [0.5, 2, 8], np.ones((2, 2, 2)), hydrogen_density=[0.25, 1])
+    for field, values, unit in (
+        ("nH", [0.5, 2], "cm^-3 a"),
+        ("ne", [2, 4], "cm^-3 a"),
+        ("temp", [2e6, 2e8], "K a"),
+    ):
+        gas[field].units = unit
+        gas[field][:] = values
+        gas[field].sim = source
+    # Physical emission measures are 0.25 and 4, with a 1.5 keV band.
+    calc = XRayBands(model)
+    for recipe in (calc, CalculatorBase.from_key(calc.signature_key)):
+        assert recipe(gas)["bands"]["soft"]["luminosity"] == pytest.approx(4.25 * 1.5)
+    out = xray_emissivity(model, gas["temp"], gas["ne"], gas["nH"])
+    np.testing.assert_allclose(out["energy"], [0.375, 3])
+    gas["nH"][1] = np.nextafter(2.0, np.inf)
+    with pytest.raises(ValueError, match="hydrogen density"):
+        calc(gas)
+    out = xray_emissivity(model, gas["temp"], gas["ne"], gas["nH"], bounds="zero")
+    np.testing.assert_allclose(out["energy"], [0.375, 0])
 
 
 def test_redshift_clips_partial_bins_and_integrates_photons(gas):

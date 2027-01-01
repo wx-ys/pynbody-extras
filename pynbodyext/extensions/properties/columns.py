@@ -80,6 +80,7 @@ class ColumnDensity(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.ColumnDensity"
+    signature_version = 1
 
     bins: Param[BinNDResult]
     number_field: Param[str | SimArray] | None = Param(default=None)

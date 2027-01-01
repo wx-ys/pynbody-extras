@@ -9,7 +9,7 @@ from pynbody import units
 from pynbody.snapshot.copy_on_access import CopyOnAccessSimSnap
 from pynbody.snapshot.subsnap import FamilySubSnap
 
-from pynbodyext.util.arrays import box_length, physical_unit
+from pynbodyext.util.arrays import box_length, physical_unit, quantity_scale
 
 if TYPE_CHECKING:
     from pynbody.array import SimArray
@@ -194,7 +194,7 @@ def gas_scalar(
     if raw.shape != (len(sim),) or raw.dtype.kind not in "iuf":
         raise ValueError(f"{name} must contain one real value per particle.")
     native = target is None or (target == "1" and not units.has_unit(array))
-    scale = 1.0 if native else array.units.ratio(target, **sim.conversion_context())
+    scale = 1.0 if native else quantity_scale(array, target, **sim.conversion_context())
     if readonly:
         values = _readonly_column(raw, scale, borrow_single=borrow_single)
     else:

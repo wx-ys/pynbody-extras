@@ -6,16 +6,25 @@ import numpy as np
 from pynbody import units
 from pynbody.array import SimArray
 
+from pynbodyext.util.arrays import array_unit_source, quantity_values, required_array
+
 _SPEED = "km s^-1"
 _FREQUENCY = "km s^-1 kpc^-1"
 
 
-def _array(values: Any, unit: str) -> np.ndarray:
-    if units.has_unit(values):
-        values = values.in_units(unit)
-    raw = np.asarray(values)
+def _array(values: Any, unit: str, *, allow_gaps: bool = False) -> np.ndarray:
+    source = array_unit_source(values) if allow_gaps else required_array(values, "Radii")
+    raw = np.asarray(source)
     if raw.ndim != 1 or raw.dtype.kind not in "iuf":
         raise ValueError(f"Expected a vector of real values in {unit}.")
+    if allow_gaps and np.ma.is_masked(values):
+        # Never scale an invalid payload, even if it would overflow.
+        valid = ~np.ma.getmaskarray(values)
+        out = np.full(raw.shape, np.nan)
+        out[valid] = quantity_values(source[valid], unit) if units.has_unit(source) else raw[valid]
+        return out
+    if units.has_unit(source):
+        raw = quantity_values(source, unit)
     return raw.astype(float, copy=False)
 
 
@@ -102,7 +111,7 @@ def epicyclic_frequency(radius: Any, v_circ: Any) -> SimArray:
     radius : array-like
         Positive, finite and strictly increasing radii in kpc.
     v_circ : array-like
-        Aligned nonnegative speeds in km/s. NaN marks missing samples.
+        Aligned nonnegative speeds in km/s. NaN and masked entries mark gaps.
 
     Returns
     -------
@@ -127,7 +136,7 @@ def epicyclic_frequency(radius: Any, v_circ: Any) -> SimArray:
     >>> k = epicyclic_frequency([1, 2, 4], [10, 20, 40])
     >>> np.testing.assert_allclose(k, [20, 20, 20])
     """
-    return circular_frequencies(_array(radius, "kpc"), _array(v_circ, _SPEED))["kappa"]
+    return circular_frequencies(_array(radius, "kpc"), _array(v_circ, _SPEED, allow_gaps=True))["kappa"]
 
 
 def _total(index: np.ndarray, values: np.ndarray, size: int) -> np.ndarray:

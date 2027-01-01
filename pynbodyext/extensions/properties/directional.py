@@ -7,8 +7,8 @@ from pynbody import units
 from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
-from pynbodyext.calculate.nodes._sequences import freeze_axis
 from pynbodyext.calculate.nodes.properties import PropertyBase
+from pynbodyext.calculate.nodes.sequences import freeze_axis
 from pynbodyext.calculate.params.fields import Param, record_init_value
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
 from pynbodyext.extensions.properties._directional import _cell_groups
@@ -128,7 +128,7 @@ class DirectionalCGM(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.DirectionalCGM"
-    signature_version = 1
+    signature_version = 2
 
     radial_edges: Param[Any]
     directions: Any = Param.static()

@@ -9,8 +9,8 @@ from pynbody.snapshot import SimSnap
 from pynbodyext.calculate.bins._measurements._spectroscopy import inputs, measure
 from pynbodyext.calculate.bins.measurements.projection import pixels
 from pynbodyext.calculate.bins.result import BinNDResult
-from pynbodyext.calculate.nodes._sequences import freeze_axis
 from pynbodyext.calculate.nodes.properties import PropertyBase
+from pynbodyext.calculate.nodes.sequences import freeze_axis
 from pynbodyext.calculate.params.fields import Param
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
 from pynbodyext.extensions._shared.species import check_gas_input
@@ -117,13 +117,14 @@ class SpectroscopicTemperature(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.SpectroscopicTemperature"
-    signature_version = 1
+    signature_version = 2
 
     bins: Param[BinNDResult | None] = Param(default=None)
     min_temperature: Param[Any] = Param(target_units="K", kw_only=True)
     max_temperature: Param[Any] = Param(default=None, target_units="K", kw_only=True)
     radial_edges: Param[Any] = Param(default=None, kw_only=True)
-    temperature_cuts: Param[Any] = Param(default=(), target_units="K", kw_only=True)
+    # Defer unit conversion until the frozen axis precision is available.
+    temperature_cuts: Param[Any] = Param(default=(), kw_only=True)
     los_axis: str | None = Param.static(default=None, kw_only=True)
     electron_field: Param[str | SimArray] = Param(default="ne", kw_only=True)
     hydrogen_field: Param[str | SimArray] = Param(default="nH", kw_only=True)

@@ -98,6 +98,10 @@ class LegacyPipeline(CalculatorBase):
             if key == "rotated":
                 policy = payload["scope"].pop("revert_policy")
                 assert policy == "never"
+                # The original native rotation also predated named field roles.
+                (rotation,) = payload["scope"]["transforms"]
+                version = rotation.pop("version")
+                assert rotation["class"] == "pynbodyext.transforms.AlignVec" and version == 1
             outputs.append({"key": key, "value": payload})
         return CalculatorSignature(
             payload={"node": "pipeline", "class": "pynbodyext.core.calculate.Pipeline", "outputs": outputs}

@@ -6,12 +6,14 @@ from typing import Any
 import numpy as np
 from pynbody.array import SimArray
 
+from pynbodyext.util.arrays import required_array
+
 
 def _collapse(result: Mapping[str, Any], mask: np.ndarray | None, axis: int | tuple[int, int]) -> SimArray:
     cube = result["cube"]
     if mask is None:
         return cube.sum(axis=axis)
-    mask = np.asarray(mask)
+    mask = np.asarray(required_array(mask, "Aperture mask"))
     if mask.dtype.kind != "b" or mask.shape != cube.shape[:2]:
         raise ValueError("mask must be boolean and match the first two dimensions of the cube.")
     return SimArray(np.sum(np.asarray(cube), axis=axis, where=mask[..., None]), cube.units)

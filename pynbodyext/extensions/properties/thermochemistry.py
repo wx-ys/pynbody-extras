@@ -8,8 +8,8 @@ import numpy as np
 from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
-from pynbodyext.calculate.nodes._sequences import freeze_axis
 from pynbodyext.calculate.nodes.properties import PropertyBase
+from pynbodyext.calculate.nodes.sequences import freeze_axis
 from pynbodyext.calculate.params.fields import Param, record_init_value
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
 from pynbodyext.extensions._shared.species import require_aligned
@@ -584,7 +584,7 @@ class SpeciesBudget(PropertyBase[dict[str, SimArray]]):
     """
 
     signature_name = "pynbodyext.properties.SpeciesBudget"
-    signature_version = 1
+    signature_version = 2
 
     species: Param[dict[str, np.ndarray]]
     radial_edges: Param[Any] = Param(default=None)

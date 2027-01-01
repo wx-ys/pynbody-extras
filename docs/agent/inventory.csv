@@ -515,7 +515,7 @@ pynbodyext.calculate.bins.axes.has_axis,export,function,pynbodyext.calculate.bin
 pynbodyext.calculate.bins.axis_materializer,source,module,,pynbodyext/calculate/bins/axis_materializer.py,,,,,one-line,Materialise :class:`BinAxis` objects from a simulation and a :class:`Bin1D` spec.
 pynbodyext.calculate.bins.axis_materializer.AxisMaterializer,candidate,class,,pynbodyext/calculate/bins/axis_materializer.py,,,,,missing,
 pynbodyext.calculate.bins.axis_materializer.AxisMaterializer.materialize,member,method,,pynbodyext/calculate/bins/axis_materializer.py,,plan sim ctx input index edge_prefix,,,one-line,"Resolve an axis source and construct bins from edges, paired bounds or generated limits."
-pynbodyext.calculate.bins.axis_materializer.ResolvedAxisSource,candidate,record,,pynbodyext/calculate/bins/axis_materializer.py,,alias values values_arr,alias values values_arr,,missing,
+pynbodyext.calculate.bins.axis_materializer.ResolvedAxisSource,candidate,record,,pynbodyext/calculate/bins/axis_materializer.py,,alias values values_arr unit_source,alias values values_arr unit_source,,missing,
 pynbodyext.calculate.bins.axis_materializer.infer_alias,candidate,function,,pynbodyext/calculate/bins/axis_materializer.py,,prop alias index,,,missing,
 pynbodyext.calculate.bins.builtins,source,module,,pynbodyext/calculate/bins/builtins/__init__.py,,,,,one-line,Lightweight definitions registered by the bin package facade.
 pynbodyext.calculate.bins.builtins.basic,source,module,,pynbodyext/calculate/bins/builtins/basic.py,,,,,one-line,Structural bin columns registered through the public derived hook.
@@ -1138,7 +1138,6 @@ pynbodyext.calculate.interfaces.resolve_signature_type,export,function,pynbodyex
 pynbodyext.calculate.interfaces.signature_type_name,export,function,pynbodyext.calculate.interfaces.signature_type_name,pynbodyext/calculate/interfaces.py,,obj,,Parameters|Returns|Examples,multi-line,The name a calculator class (or instance) has in signature payloads.
 pynbodyext.calculate.interfaces.signature_type_version,export,function,pynbodyext.calculate.interfaces.signature_type_version,pynbodyext/calculate/interfaces.py,,obj,,Parameters|Returns|Examples,multi-line,The class's own ``signature_version`` (0 when it declares none).
 pynbodyext.calculate.nodes,source,module,,pynbodyext/calculate/nodes/__init__.py,,,,,one-line,Calculator node authoring primitives and role-specific node classes.
-pynbodyext.calculate.nodes._sequences,private,module,,pynbodyext/calculate/nodes/_sequences.py,,,,,one-line,Preserve unit-bearing sequences and resolve dynamic scalar parameters.
 pynbodyext.calculate.nodes._tree,private,module,,pynbodyext/calculate/nodes/_tree.py,,,,,multi-line,Tree-labeling and rendering helpers for calculator dependency graphs.
 pynbodyext.calculate.nodes.base,source,module,,pynbodyext/calculate/nodes/base.py,,,,Choosing A Base Class|Why CalculatorBase Is The Last Resort|Direct Subclass Example|Raw Value Versus Public Value|Composition|Notes,multi-line,Base abstractions for executable calculator nodes.
 pynbodyext.calculate.nodes.base.CalculatorBase,export,interface,pynbodyext.calculate.CalculatorBase pynbodyext.calculate.nodes.CalculatorBase,pynbodyext/calculate/nodes/base.py,,name record_policy default_options,node_kind effect cacheable parallel_safe cache_policy dynamic_param_specs warns_on_empty_input signature_name signature_version,Parameters|Notes|Examples,multi-line,Abstract base class for executable calculator nodes.
@@ -1302,6 +1301,9 @@ pynbodyext.calculate.nodes.runtime_base.RuntimeCalculatorBase.prepare_params,mem
 pynbodyext.calculate.nodes.runtime_base.RuntimeCalculatorBase.prepare_resolved_params,member,method,,pynbodyext/calculate/nodes/runtime_base.py,,runtime values,,,one-line,Prepare resolved parameters using the runtime facade.
 pynbodyext.calculate.nodes.runtime_base.RuntimeCalculatorBase.resolve_params,member,method,,pynbodyext/calculate/nodes/runtime_base.py,,runtime,,,one-line,Resolve dynamic constructor values for this run.
 pynbodyext.calculate.nodes.runtime_base.RuntimeCalculatorBase.wrap_raw,member,method,,pynbodyext/calculate/nodes/runtime_base.py,,runtime computed,,,one-line,Wrap the computed user value into the framework raw value.
+pynbodyext.calculate.nodes.sequences,source,module,,pynbodyext/calculate/nodes/sequences.py,,,,,one-line,Preserve unit-bearing sequences and resolve dynamic scalar parameters.
+pynbodyext.calculate.nodes.sequences.freeze_axis,candidate,function,,pynbodyext/calculate/nodes/sequences.py,,calculator name preserve_inline preserve_unit_dtype,,,multi-line,Keep numeric axis values replayable even for long NumPy arrays.
+pynbodyext.calculate.nodes.sequences.resolve_sequence,candidate,function,,pynbodyext/calculate/nodes/sequences.py,,runtime values name unit deferred,,,one-line,"Convert deferred coordinates once, in the same precision as the axis they delimit."
 pynbodyext.calculate.nodes.serde,source,module,,pynbodyext/calculate/nodes/serde.py,,,,,multi-line,"Which node kinds a signature can carry, and how each one rebuilds."
 pynbodyext.calculate.nodes.serde.decode_calculator,candidate,function,,pynbodyext/calculate/nodes/serde.py,,payload,,,one-line,Rebuild a calculator from its signature payload.
 pynbodyext.calculate.nodes.serde.encode_calculator,candidate,function,,pynbodyext/calculate/nodes/serde.py,,calculator path inline_array_bytes,,,one-line,"Encode *calculator* as ``(payload, constructible, non_constructible_paths, unstable_paths)``."
@@ -1684,7 +1686,7 @@ pynbodyext.calculate.runtime.scopes.ScopeSpec.signature,member,method,,pynbodyex
 pynbodyext.calculate.runtime.scopes.ScopeSpec.with_filter,member,method,,pynbodyext/calculate/runtime/scopes.py,,filt,,,one-line,Return a copy with ``filt`` composed into the scope.
 pynbodyext.calculate.runtime.scopes.ScopeSpec.with_transform,member,method,,pynbodyext/calculate/runtime/scopes.py,,transform revert,,,one-line,Return a copy with a transform appended to the scope.
 pynbodyext.calculate.runtime.selection_observations,source,module,,pynbodyext/calculate/runtime/selection_observations.py,,,,,one-line,"Detached facts about consumed Filter views, their uses and measurement frames."
-pynbodyext.calculate.runtime.selection_observations.FrameStep,candidate,record,,pynbodyext/calculate/runtime/selection_observations.py,,kind signature target_indices values units reason,kind signature target_indices values units reason,,one-line,"One actual operation, its signed displacement or matrix, and its particle target."
+pynbodyext.calculate.runtime.selection_observations.FrameStep,candidate,record,,pynbodyext/calculate/runtime/selection_observations.py,,kind signature target_indices values units reason vector_fields,kind signature target_indices values units reason vector_fields,,one-line,"One actual operation, its signed displacement or matrix, and its particle target."
 pynbodyext.calculate.runtime.selection_observations.FrameStep.from_dict,member,method,,pynbodyext/calculate/runtime/selection_observations.py,,data,,,one-line,"Restore a frame operation, its target indices and its numerical values from a mapping."
 pynbodyext.calculate.runtime.selection_observations.FrameStep.to_dict,member,method,,pynbodyext/calculate/runtime/selection_observations.py,,,,,one-line,"Export the frame operation, target, signature, values, units and any failure reason."
 pynbodyext.calculate.runtime.selection_observations.OutputObservation,candidate,record,,pynbodyext/calculate/runtime/selection_observations.py,,output_path context,output_path context,,missing,
@@ -3947,7 +3949,7 @@ pynbodyext.transforms._native,private,module,,pynbodyext/transforms/_native.py,,
 pynbodyext.transforms._native._NativeTransform.cleanup,member,method,,pynbodyext/transforms/_native.py,,ctx handle,,,one-line,"Respect native stack order and lazy fields, then repair lossy round trips."
 pynbodyext.transforms._native._NativeTransform.compute,member,method,,pynbodyext/transforms/_native.py,,runtime params,,,one-line,Protect the interval between the first native write and handle delivery.
 pynbodyext.transforms.rotate,source,module,,pynbodyext/transforms/rotate.py,,,,,one-line,Rotate a snapshot or selection to align a measured vector with the z-axis.
-pynbodyext.transforms.rotate.AlignVec,export,transform,pynbodyext.transforms.AlignVec pynbodyext.transforms.rotate.AlignVec,pynbodyext/transforms/rotate.py,,vector up move_all,vector up,Parameters|Returns|See Also|Notes|Examples,multi-line,Rotate the selected frame to align a nonzero vector with positive z.
+pynbodyext.transforms.rotate.AlignVec,export,transform,pynbodyext.transforms.AlignVec pynbodyext.transforms.rotate.AlignVec,pynbodyext/transforms/rotate.py,,vector up extra_vectors move_all,vector up extra_vectors,Parameters|Returns|See Also|Notes|Examples,multi-line,Rotate the selected frame to align a nonzero vector with positive z.
 pynbodyext.transforms.rotate.AlignVec.build_handle,member,method,,pynbodyext/transforms/rotate.py,,sim target params,,,one-line,Apply the transform and return a handle.
 pynbodyext.transforms.rotate.AlignVec.prepare_params,member,method,,pynbodyext/transforms/rotate.py,,sim values,,,one-line,Validate the alignment direction and reject a parallel up vector before preparing the rotation.
 pynbodyext.transforms.shift,source,module,,pynbodyext/transforms/shift.py,,,,,one-line,Translate positions or velocities into a specified or measured rest frame.
@@ -3975,6 +3977,7 @@ pynbodyext.util._type,private,module,,pynbodyext/util/_type.py,,,,,one-line,"Res
 pynbodyext.util.arrays,source,module,,pynbodyext/util/arrays.py,,,,Example,multi-line,Helpers for safely accessing pynbody simulation arrays.
 pynbodyext.util.arrays.array_unit_context,unlisted,function,,pynbodyext/util/arrays.py,,values context,,,one-line,Return the unit source and complete a measurement's local conversion context.
 pynbodyext.util.arrays.array_unit_source,unlisted,function,,pynbodyext/util/arrays.py,,values,,,multi-line,Find the owner of a column's units before NumPy strips metadata.
+pynbodyext.util.arrays.boundary_values,unlisted,function,,pynbodyext/util/arrays.py,,value name,,,one-line,Keep underlying units and reject missing boundaries before hashing or assignment.
 pynbodyext.util.arrays.box_length,unlisted,function,,pynbodyext/util/arrays.py,,box_size,,,one-line,Require a finite positive scalar in the caller's coordinate units.
 pynbodyext.util.arrays.dtype_has_metadata,unlisted,function,,pynbodyext/util/arrays.py,,dtype,,,one-line,Whether any field or subarray dtype carries user-defined metadata.
 pynbodyext.util.arrays.finite_number,unlisted,function,,pynbodyext/util/arrays.py,,value name,,,one-line,"Validate plain scalar coordinates without accepting arrays, booleans or durations."
@@ -3989,10 +3992,14 @@ pynbodyext.util.arrays.linear_percentiles,unlisted,function,,pynbodyext/util/arr
 pynbodyext.util.arrays.match_ids,export,function,pynbodyext.util.arrays.match_ids,pynbodyext/util/arrays.py,,reference query,,Parameters|Returns|Notes|Examples,multi-line,Locate particle or tracer IDs in query order.
 pynbodyext.util.arrays.physical_quantity,unlisted,function,,pynbodyext/util/arrays.py,,quantity context,,,one-line,Remove a and h from a detached array using the measured frame's conversion factors.
 pynbodyext.util.arrays.physical_unit,unlisted,function,,pynbodyext/util/arrays.py,,source,,,one-line,Resolve cosmological factors before releasing the input snapshot.
+pynbodyext.util.arrays.quantity_scale,unlisted,function,,pynbodyext/util/arrays.py,,value target context,,,one-line,Use the source epoch before applying any target frame factors.
+pynbodyext.util.arrays.quantity_values,unlisted,function,,pynbodyext/util/arrays.py,,value target context,,,one-line,Scale a validated quantity from its own epoch into the target frame.
+pynbodyext.util.arrays.required_array,unlisted,function,,pynbodyext/util/arrays.py,,value name,,,one-line,"Read a complete column or parameter, retaining its unit owner before coercion."
 pynbodyext.util.arrays.scalar_in_units,unlisted,function,,pynbodyext/util/arrays.py,,value target name context,,,one-line,Validate a finite scalar and convert an explicit unit to the target frame.
 pynbodyext.util.arrays.scaled_values,unlisted,function,,pynbodyext/util/arrays.py,,values scale,,,one-line,Borrow unchanged values and promote before multiplication for physical units.
 pynbodyext.util.arrays.split_cosmological_unit,unlisted,function,,pynbodyext/util/arrays.py,,source,,,one-line,Return the physical unit and the original rational powers of a and h.
 pynbodyext.util.arrays.unit_label_for_storage,unlisted,function,,pynbodyext/util/arrays.py,,unit,,,one-line,Retain readable unit labels and the exact numeric scale on re-parsing.
+pynbodyext.util.arrays.wrap_axis,unlisted,function,,pynbodyext/util/arrays.py,,values edges,,,one-line,"Wrap only exterior coordinates in place, preserving interior face ownership."
 pynbodyext.util.camera,source,module,,pynbodyext/util/camera.py,,,,,one-line,Camera geometry shared by scientific projections and volume displays.
 pynbodyext.util.camera.Camera,export,record,pynbodyext.imaging.volume.Camera pynbodyext.plot.volume.Camera pynbodyext.properties.Camera pynbodyext.util.camera.Camera pynbodyext.viz.Camera,pynbodyext/util/camera.py,,center normal width depth resolution north,axes edges center normal horizontal vertical depth near projection,Parameters|Returns|See Also|Notes|Examples,multi-line,Orthographic view of a slab centered on a physical xyz position.
 pynbodyext.util.camera.Camera.fisheye,member,method,,pynbodyext/util/camera.py,,observer normal depth resolution fov north near,,,multi-line,Use an equisolid-angle lens with a circular aperture of unit radius.
@@ -4034,9 +4041,13 @@ pynbodyext.util.perf.ProfileInfo.rss_used,member,property,,pynbodyext/util/perf.
 pynbodyext.util.perf.StatsTool,candidate,class,,pynbodyext/util/perf.py,,,,,one-line,Base class for formatting time and memory statistics.
 pynbodyext.util.perf.profile_block,candidate,function,,pynbodyext/util/perf.py,,measure_time measure_memory tracemalloc_nframe,,Parameters|Yields|Examples,multi-line,Context manager for profiling execution time and memory usage.
 pynbodyext.util.rays,source,module,,pynbodyext/util/rays.py,,,,,one-line,Cartesian cell chords and projection statistics shared by measurements and rendering.
+pynbodyext.util.rays.grid_camera_frame,candidate,function,,pynbodyext/util/rays.py,,source camera,,,one-line,Construct inclined slab rays relative to the centre before rounding endpoints.
 pynbodyext.util.rays.project_grid,export,function,pynbodyext.properties.project_grid,pynbodyext/util/rays.py,,grid camera field weight_field,,Parameters|Returns|See Also|Notes|Examples,multi-line,"Compute the finite-ray statistics of one scalar field in horizontal, vertical order."
 pynbodyext.util.rays.projection_fields,candidate,function,,pynbodyext/util/rays.py,,projections vectors extras,,,one-line,Resolve selected camera components to physical input columns in first-use order.
 pynbodyext.util.rays.projection_statistic,candidate,function,,pynbodyext/util/rays.py,,token weight,,,one-line,Validate a public projection and normalize its reduction token.
+pynbodyext.util.rotation,source,module,,pynbodyext/util/rotation.py,,,,,one-line,Apply a witnessed spatial rotation to named pynbody vectors.
+pynbodyext.util.rotation.FieldRotation,candidate,class,,pynbodyext/util/rotation.py,,target matrix fields description,,,one-line,"Keep native stacking, inversion and lazy reads with the same spatial roles."
+pynbodyext.util.rotation.rotation_fields,candidate,function,,pynbodyext/util/rotation.py,,sim fields,,,one-line,"Visit loaded, non-derived vectors once on the target view and its families."
 pynbodyext.util.voronoi,source,module,,pynbodyext/util/voronoi.py,,,,,one-line,Trace straight finite rays through the Euclidean cells of a set of sites.
 pynbodyext.util.voronoi.VoronoiIndex,candidate,class,,pynbodyext/util/voronoi.py,,positions boxsize,,,one-line,Nearest-site index in physical kpc. Only explicit box lengths repeat space.
 pynbodyext.util.voronoi.VoronoiIndex.trace,member,method,,pynbodyext/util/voronoi.py,,start end,,,multi-line,"Return ordered cell IDs, lengths, ray offsets and requested lengths."

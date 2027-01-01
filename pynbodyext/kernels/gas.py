@@ -7,7 +7,7 @@ from typing import Any
 import numpy as np
 from pynbody import units
 
-from pynbodyext.util.arrays import _boundary_values, increasing_edges as _boundaries, scalar_in_units
+from pynbodyext.util.arrays import boundary_values, increasing_edges as _boundaries, scalar_in_units
 
 GAUSS = "g^1/2 cm^-1/2 s^-1"
 _THOMSON_CM2 = 6.6524587321e-25  # CODATA 2018
@@ -17,7 +17,7 @@ _Y_PER_K = units.k.in_units("erg K^-1") / (units.m_e.in_units("g") * _C_CGS**2)
 
 def kelvin_cuts(values: Any) -> tuple[float, ...]:
     """Freeze phase boundaries from quantities or bare temperatures in kelvin."""
-    values = _boundary_values(values, "temperature_cuts")
+    values = boundary_values(values, "temperature_cuts")
     if units.has_units(values):
         values = values.in_units("K")
     if np.ndim(values) != 1:

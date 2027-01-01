@@ -64,6 +64,33 @@ def array_unit_source(values: Any) -> Any:
     return values
 
 
+def required_array(value: Any, name: str) -> Any:
+    """Read a complete column or parameter, retaining its unit owner before coercion."""
+    import numpy as np
+
+    if np.ma.is_masked(value):
+        raise ValueError(f"{name} cannot contain masked values.")
+    return array_unit_source(value)
+
+
+def quantity_scale(value: Any, target: Any, **context: float) -> float:
+    """Use the source epoch before applying any target frame factors."""
+    source = value.conversion_context() if hasattr(value, "conversion_context") else {}
+    if any(key in context and context[key] != factor for key, factor in source.items()):
+        # A ratio of two comoving labels would cancel a/h before applying
+        # their different calibrations. Convert via the source physical unit.
+        physical = physical_unit(value.units)
+        return value.units.ratio(physical, **(context | source)) * physical.ratio(target, **context)
+    return value.units.ratio(target, **(context | source))
+
+
+def quantity_values(value: Any, target: Any, **context: float) -> np.ndarray:
+    """Scale a validated quantity from its own epoch into the target frame."""
+    import numpy as np
+
+    return scaled_values(np.asarray(value), quantity_scale(value, target, **context))
+
+
 def scaled_values(values: np.ndarray, scale: float) -> np.ndarray:
     """Borrow unchanged values and promote before multiplication for physical units."""
     import numpy as np
@@ -89,7 +116,7 @@ def array_unit_context(values: Any, context: dict[str, float]) -> Any:
     return source
 
 
-def _boundary_values(value: Any, name: str) -> Any:
+def boundary_values(value: Any, name: str) -> Any:
     """Keep underlying units and reject missing boundaries before hashing or assignment."""
     import numpy as np
 
@@ -101,12 +128,12 @@ def _boundary_values(value: Any, name: str) -> Any:
             raise ValueError(f"{name} cannot contain masked boundaries.")
         return SimArray(value.data, value.units) if pynbody_units.has_unit(value) else value.data
     if isinstance(value, (list, tuple)) and any(np.ma.isMaskedArray(item) for item in value):
-        items = [_boundary_values(item, name) for item in value]
+        items = [boundary_values(item, name) for item in value]
         return items if isinstance(value, list) else tuple(items)
     if isinstance(value, np.ndarray) and value.dtype.hasobject and any(np.ma.isMaskedArray(v) for v in value.flat):
         items_array = value.copy()
         for i, item in enumerate(value.flat):
-            items_array.flat[i] = _boundary_values(item, name)
+            items_array.flat[i] = boundary_values(item, name)
         return items_array
     return value
 
@@ -390,6 +417,17 @@ def match_ids(reference: ArrayLike, query: ArrayLike) -> tuple[_IndexArray, _Ind
     return order[positions[found]], rows[found]
 
 
+def wrap_axis(values: np.ndarray, edges: np.ndarray) -> None:
+    """Wrap only exterior coordinates in place, preserving interior face ownership."""
+    import numpy as np
+
+    lo, hi = edges[0], edges[-1]
+    outside = (values < lo) | (values >= hi)
+    if np.any(outside):
+        wrapped = (values[outside] - lo) % (hi - lo) + lo
+        values[outside] = np.where(wrapped == hi, np.nextafter(hi, lo), wrapped)
+
+
 def lengths_in_kpc(values: Any) -> np.ndarray:
     """Check finite physical lengths and return plain kpc values."""
     import numpy as np
@@ -404,13 +442,15 @@ def lengths_in_kpc(values: Any) -> np.ndarray:
     else:
         values = array_unit_source(values)
     if units.has_unit(values):
-        # Converting in float32 can move a distant particle by more than a kernel radius.
+        context = values.conversion_context() if hasattr(values, "conversion_context") else {}
+        scale = float(values.units.ratio("kpc", **context))
         raw = np.asarray(values)
-        if raw.dtype.kind == "f" and raw.dtype.itemsize < 8:
-            context = values.conversion_context() if hasattr(values, "conversion_context") else {}
-            values = raw.astype(float) * values.units.ratio("kpc", **context)
+        # Dividing by the exact count of subunits rounds only once. For
+        # example 700 / 1000 agrees with 0.7, while 700 * 0.001 does not.
+        if 2**-53 <= scale < 1 and (1 / scale).is_integer() and raw.dtype.kind in "iuf":
+            values = np.divide(raw, 1 / scale, dtype=np.result_type(raw.dtype, np.float64))
         else:
-            values = values.in_units("kpc")
+            values = scaled_values(raw, scale)
     if np.asarray(values).dtype.kind not in "iuf" or not np.isfinite(values).all():
         raise ValueError("Positions and grid edges must be finite real lengths.")
     return np.asarray(values, dtype=float)

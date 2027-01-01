@@ -90,6 +90,7 @@ class ParticleDeposit(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.ParticleDeposit"
+    signature_version = 1
 
     bins: Param[BinNDResult]
     field: Param[str | SimArray] = Param(default="mass")

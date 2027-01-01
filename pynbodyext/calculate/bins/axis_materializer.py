@@ -12,8 +12,9 @@ from pynbody.array import SimArray
 from pynbodyext.calculate.nodes.base import CalculatorBase
 from pynbodyext.calculate.runtime.transform_scope import PipelineTransformScope
 from pynbodyext.util._integers import as_integer
-from pynbodyext.util.arrays import _boundary_values
+from pynbodyext.util.arrays import array_unit_source, boundary_values
 
+from ._axis_edges import _equaln_edges
 from ._query_forms import query_form
 from ._scope import require_reversible, scoped_bin_calculator
 from .axes import BIN_ALGORITHMS, BinAxis, _as_1d_array
@@ -120,7 +121,7 @@ class _AxisSpec:
             if not plan.has_dynamic_param(name):
                 return getattr(plan, name)
             resolver = _AxisResolver(sim, ctx, input, (*edge_prefix, "init", name))
-            return _boundary_values(plan.resolve_param_with(resolver, name), name)
+            return boundary_values(plan.resolve_param_with(resolver, name), name)
 
         # A mutable plan can change after construction.
         plan._check_axis_definition()
@@ -137,6 +138,7 @@ class ResolvedAxisSource:
     alias: str
     values: Any
     values_arr: np.ndarray
+    unit_source: Any
 
 
 class AxisMaterializer:
@@ -183,17 +185,23 @@ class AxisMaterializer:
         if len(values_arr) != len(sim):
             raise ValueError(f"axis {alias!r} prop length must match active sim length.")
 
-        return ResolvedAxisSource(alias=alias, values=values, values_arr=values_arr)
+        # Keep the original row alignment for assignment, but never train an
+        # edge generator on a masked payload, including custom algorithms.
+        if np.ma.is_masked(values):
+            values_arr = values_arr[~np.ma.getmaskarray(values)]
+        return ResolvedAxisSource(
+            alias=alias, values=values, values_arr=values_arr, unit_source=array_unit_source(values)
+        )
 
     @staticmethod
     def _explicit_bounds(spec: _AxisSpec, source: ResolvedAxisSource, name: str, bounds: Any) -> np.ndarray:
         # Assignment uses raw coordinates. Check the resolved bounds before
         # np.asarray drops their units and a detached field loses the spec.
-        target = getattr(source.values, "units", None)
+        target = getattr(source.unit_source, "units", None)
         message = f"Explicit {name} must use the current units of axis {source.alias!r} ({target})."
         if (
             spec.units is not None
-            and pynbody_units.has_unit(source.values)
+            and pynbody_units.has_unit(source.unit_source)
             and pynbody_units.Unit(spec.units) != target
         ):
             raise ValueError(message)
@@ -227,13 +235,13 @@ class AxisMaterializer:
             raise ValueError("edges must contain at least two values.")
         if not np.all(np.asarray(edges)[1:] > np.asarray(edges)[:-1]):
             raise ValueError("edges must be strictly increasing.")
-        edges = _coerce_edges_like(edges, source.values)
+        edges = _coerce_edges_like(edges, source.unit_source)
 
         return self._build_axis(spec, source, mins=edges[:-1], maxs=edges[1:])
 
     def _materialize_from_bounds(self, spec: _AxisSpec, source: ResolvedAxisSource) -> tuple[BinAxis, Any]:
-        lows = _coerce_edges_like(self._explicit_bounds(spec, source, "lows", spec.lows), source.values)
-        highs = _coerce_edges_like(self._explicit_bounds(spec, source, "highs", spec.highs), source.values)
+        lows = _coerce_edges_like(self._explicit_bounds(spec, source, "lows", spec.lows), source.unit_source)
+        highs = _coerce_edges_like(self._explicit_bounds(spec, source, "highs", spec.highs), source.unit_source)
 
         return self._build_axis(spec, source, mins=lows, maxs=highs)
 
@@ -267,25 +275,28 @@ class AxisMaterializer:
             low, high = _finite_minmax(source.values_arr)
             vmin = low if vmin is None else vmin
             vmax = high if vmax is None else vmax
-        vmin = _coerce_bound_value(vmin, source.values, sim)
-        vmax = _coerce_bound_value(vmax, source.values, sim)
+        vmin = _coerce_bound_value(vmin, source.unit_source, sim)
+        vmax = _coerce_bound_value(vmax, source.unit_source, sim)
         if vmin >= vmax:
             raise ValueError("vmin must be smaller than vmax.")
 
         mode = spec.mode
         if callable(mode):
-            edges = mode(source.values_arr, nbins, vmin, vmax)
+            algorithm = mode
         else:
             try:
                 algorithm = BIN_ALGORITHMS[str(mode)]
             except KeyError as exc:
                 raise KeyError(f"Unknown bin mode {mode!r}.") from exc
+        if algorithm is _equaln_edges:
+            edges = _equaln_edges(source.values_arr, nbins, vmin, vmax, include_rightmost=spec.include_rightmost)
+        else:
             edges = algorithm(source.values_arr, nbins, vmin, vmax)
 
         # Custom algorithms may return masked or unit-bearing boundaries too.
-        edges = _boundary_values(edges, "edges")
+        edges = boundary_values(edges, "edges")
         edges = self._explicit_bounds(spec, source, "edges", edges)
-        edges = _coerce_edges_like(edges, source.values)
+        edges = _coerce_edges_like(edges, source.unit_source)
         if len(edges) != nbins + 1:
             raise ValueError("bin algorithm must return nbins + 1 edges.")
         if not np.all(np.asarray(edges)[1:] > np.asarray(edges)[:-1]):

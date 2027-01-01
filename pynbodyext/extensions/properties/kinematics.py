@@ -8,14 +8,12 @@ from pynbodyext.calculate.bins._measurements._kinematics import measure
 from pynbodyext.calculate.bins.images import ImagePlan, ProjectionImage
 from pynbodyext.calculate.bins.measurements import particle_inputs
 from pynbodyext.calculate.bins.result import BinNDResult
-from pynbodyext.calculate.nodes._sequences import freeze_axis
 from pynbodyext.calculate.nodes.properties import PropertyBase
+from pynbodyext.calculate.nodes.sequences import freeze_axis, resolve_sequence
 from pynbodyext.calculate.params.fields import Param
-from pynbodyext.calculate.params.resolution import RuntimeValueResolver, resolve_value_for
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
 from pynbodyext.extensions.properties._axes import _same_frame
 from pynbodyext.kernels.kinematics import _SPEED, aperture_radii, project, validate_options
-from pynbodyext.util.arrays import _boundary_values
 
 __all__ = ["ProjectedKinematics"]
 
@@ -84,6 +82,7 @@ class ProjectedKinematics(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.ProjectedKinematics"
+    signature_version = 1
 
     bins: Param[BinNDResult]
     weight_field: str = Param.static(default="mass", kw_only=True)
@@ -101,12 +100,7 @@ class ProjectedKinematics(PropertyBase[dict[str, Any]]):
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
         """Resolve each projected kinematic aperture radius in kpc."""
         values = super().resolve_params(runtime)
-        radii = _boundary_values(values["apertures"], "apertures")
-        resolver = RuntimeValueResolver(runtime.ctx, runtime.input, ("init", "apertures"))
-        if isinstance(radii, (list, tuple)):
-            values["apertures"] = [resolve_value_for(resolver, r, target_units="kpc") for r in radii]
-        else:
-            values["apertures"] = resolve_value_for(resolver, radii, target_units="kpc")
+        resolve_sequence(runtime, values, "apertures", "kpc", deferred="native")
         return values
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:

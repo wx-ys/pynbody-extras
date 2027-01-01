@@ -10,6 +10,10 @@
 由计算器或函数给出的箱数也在运行时校验。如果只想查列名，原来的
 `Bin1D("r").queries` 请改成 `Bin1D("r", nbins=1).queries`，再调用 `names()` 或 `describe()`。
 
+缺测坐标不参与范围推断、分位数计算和分箱。`equaln` 和 `quantile` 采用最终分箱的右端点约定。
+按粒子或箱做布尔选择时，若有未知项会报错。选择前请显式处理未知项。
+详见 [ADR-096](../../../docs/adr/0096-measurement-boundaries.zh-CN.md)。
+
 轴预览只列首个下界与末个上界。可通过 `axis.mins` 和 `axis.maxs` 检查区间之间的空隙。
 已保存网格只预览部分列名，用 `saved.keys()` 查看完整列表。
 

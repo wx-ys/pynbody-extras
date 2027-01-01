@@ -333,7 +333,8 @@ class _Encoder:
             if fill is not None and np.array_equal(fill, np.ma.default_fill_value(value)):
                 fill = None
             encoded_fill = _Encoder.encode_value(fill, path + ".fill", inline_bytes)
-            masked = dict(content.value, mask=mask.value, fill=encoded_fill.value, hard=bool(value.hardmask))
+            # Historical calculations could consume masked payloads as bare scalars.
+            masked = dict(content.value, mask=mask.value, fill=encoded_fill.value, hard=bool(value.hardmask), mask_version=1)
             if masked["storage"] == "opaque":
                 # .data creates a temporary view each time the recipe is signed.
                 masked["session_token"] = _session_token(value)
@@ -352,6 +353,8 @@ class _Encoder:
         }
         if isinstance(value, SimArray):
             base.update(_array_units(value) or {"units": str(value.units)})
+            if (array.dtype.kind == "f" and array.dtype.itemsize < 8) or base.get("conversion_context"):
+                base["conversion_version"] = 1
         buf = io.BytesIO()
         try:
             if dtype_has_metadata(array.dtype):

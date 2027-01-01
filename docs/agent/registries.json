@@ -1204,7 +1204,7 @@
       "requires": [],
       "scope": "derived",
       "selector": "deposit(\"mass\", method=\"cic\").cell_measure",
-      "version": 1
+      "version": 2
     },
     "deposit_density": {
       "allow_sph": false,
@@ -1293,7 +1293,7 @@
       "requires": [],
       "scope": "derived",
       "selector": "deposit(\"mass\", method=\"cic\").density",
-      "version": 1
+      "version": 2
     },
     "deposit_values": {
       "allow_sph": false,
@@ -1382,7 +1382,7 @@
       "requires": [],
       "scope": "derived",
       "selector": "deposit(\"mass\", method=\"cic\").values",
-      "version": 1
+      "version": 2
     },
     "deposit_weight": {
       "allow_sph": false,
@@ -1471,7 +1471,7 @@
       "requires": [],
       "scope": "derived",
       "selector": "deposit(\"temp\", weight_field=\"mass\").weight",
-      "version": 1
+      "version": 2
     },
     "enclosed_mass": {
       "allow_sph": false,

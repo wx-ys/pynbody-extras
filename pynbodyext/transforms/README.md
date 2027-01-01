@@ -22,6 +22,12 @@ or an explicit vector. For particles spanning a periodic boundary, start with
 [WrapBox](wrap.py). Use [AlignVec](rotate.py) to align a nonzero vector with the
 z-axis.
 
+`AlignVec` rotates `pos`, `vel`, `acc`, `B`, `Acceleration`, `MagneticField` and
+`CenterOfMass` when present. Declare additional spatial vectors with
+`AlignVec(direction, extra_vectors=("flow",))`. The same names apply to lazy
+loads and saved selections. Element channels and ID columns keep their order.
+See [ADR-096](../../docs/adr/0096-measurement-boundaries.md).
+
 By default, each measurement restores reversible transformations on exit.
 Use `revert=False` to keep a bound change. Temporary shifts and rotations
 save affected rows so inverse rounding cannot erase particle separations.

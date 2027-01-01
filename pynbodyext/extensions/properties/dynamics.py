@@ -8,8 +8,8 @@ from pynbody.snapshot import SimSnap
 
 from pynbodyext.calculate.bins.measurements import dynamics, owned, particle_inputs
 from pynbodyext.calculate.bins.result import BinNDResult
-from pynbodyext.calculate.nodes._sequences import _resolve_sequence, freeze_axis
 from pynbodyext.calculate.nodes.properties import PropertyBase
+from pynbodyext.calculate.nodes.sequences import freeze_axis, resolve_sequence
 from pynbodyext.calculate.params.fields import Param, record_init_value
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
 from pynbodyext.extensions.properties._axes import _same_frame
@@ -170,6 +170,7 @@ class ToomreQ(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.ToomreQ"
+    signature_version = 1
 
     bins: Param[BinNDResult]
     family: str = Param.static(default="star", kw_only=True)
@@ -188,7 +189,7 @@ class ToomreQ(PropertyBase[dict[str, Any]]):
     def resolve_params(self, runtime: CalcRuntime) -> dict[str, Any]:
         """Resolve individual rotation curve speeds in km/s for the stability calculation."""
         values = super().resolve_params(runtime)
-        _resolve_sequence(runtime, values, "rotation_curve", _SPEED)
+        resolve_sequence(runtime, values, "rotation_curve", _SPEED)
         return values
 
     def calculate(self, sim: SimSnap, params: Any = None) -> dict[str, Any]:

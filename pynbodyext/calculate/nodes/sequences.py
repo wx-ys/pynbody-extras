@@ -10,7 +10,7 @@ from pynbodyext.calculate.params import RuntimeValueResolver, resolve_value_for
 from pynbodyext.calculate.params.fields import record_init_value
 from pynbodyext.calculate.result.signature import DEFAULT_INLINE_ARRAY_BYTES
 from pynbodyext.calculate.runtime.runtime import CalcRuntime
-from pynbodyext.util.arrays import _boundary_values
+from pynbodyext.util.arrays import boundary_values
 
 
 def freeze_axis(
@@ -28,7 +28,7 @@ def freeze_axis(
     each boundary before converting units can move particles between shells.
     Existing providers that signed float64 scalars keep those keys by default.
     """
-    values = _boundary_values(getattr(calculator, name), name)
+    values = boundary_values(getattr(calculator, name), name)
     if isinstance(values, (list, tuple)):
         items = tuple(item.copy() if isinstance(item, np.ndarray) else item for item in values)
         setattr(calculator, name, items)
@@ -41,15 +41,18 @@ def freeze_axis(
         edges = values.copy()
         edges.flags.writeable = False
     elif isinstance(values, SimArray) and units.has_unit(values):
-        scalars = np.asarray(values) if preserve_unit_dtype else map(float, values)
-        edges = tuple(SimArray(x, values.units) for x in scalars)
+        # Scalar indexing drops the unit owner. Take zero-dimensional views
+        # of a private copy so long axes retain the same epoch as short ones.
+        axis = values.copy() if preserve_unit_dtype else values.astype(float, copy=True)
+        axis.flags.writeable = False
+        edges = tuple(axis[i : i + 1].reshape(()) for i in range(len(axis)))
     else:
         edges = tuple(map(float, values))
     setattr(calculator, name, edges)
     record_init_value(calculator, name, edges)
 
 
-def _resolve_sequence(
+def resolve_sequence(
     runtime: CalcRuntime,
     values: dict[str, Any],
     name: str,
@@ -66,14 +69,19 @@ def _resolve_sequence(
 
     def convert(value: Any) -> Any:
         # Check a dynamic scalar's mask before the unit resolver extracts .item().
-        value = _boundary_values(value, name)
+        value = boundary_values(value, name)
         if deferred and isinstance(value, SimArray) and value.dtype.kind in "iuf":
             if deferred == "float64":
                 value = value.astype(float, copy=False)
-            if units.has_unit(value) and value.units == unit:
+            if units.has_unit(value) and value.units == unit and not value.conversion_context():
                 # A composite unit divided by itself can round just below 1.
                 return value.item() if value.size == 1 else value
-        return resolve_value_for(resolver, value, target_units=unit)
+        result = resolve_value_for(resolver, value, target_units=unit)
+        if deferred == "native" and units.has_unit(value) and value.dtype.kind == "f":
+            # A frozen axis can be one vector or a tuple of scalar quantities.
+            # Its declared precision must give the same membership in either form.
+            return np.asarray(result, dtype=value.dtype)
+        return result
 
     if sequence:
         values[name] = [convert(resolve_value_for(resolver, edge) if callable(edge) else edge) for edge in raw]
