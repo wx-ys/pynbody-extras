@@ -213,7 +213,7 @@ class EvalEngine:
         if store is not None:
             calculator_signature = node.to_signature()
             store_refusal = self._store_refusal(store, sim_signature, calculator_signature)
-            if store_refusal is None and reuse and not graph.requires_execution:
+            if store_refusal is None and reuse and graph.can_reuse_result(opts.default_record_policy):
                 hit = store.get(sim_signature=sim_signature, calculator_signature=calculator_signature, calculator=node)
                 if hit is not None:
                     return hit

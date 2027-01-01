@@ -1172,7 +1172,7 @@ class Database:
         self._check()
         graph = calculator._validate_recipe()
         signature = calculator.to_signature()
-        if mode == "auto" and graph.requires_execution:
+        if mode == "auto" and not graph.can_reuse_result(options.default_record_policy):
             mode = "refresh"
         if mode != "manual":
             self._check_write()

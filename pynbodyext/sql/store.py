@@ -14,9 +14,11 @@ Import this optional layer only when an SQL database is needed.
 
 from __future__ import annotations
 
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
+from threading import RLock
 from typing import TYPE_CHECKING, Any
+from weakref import WeakKeyDictionary
 
 from sqlalchemy import URL, Column, Engine, Float, Integer, MetaData, String, Table, Text
 from sqlalchemy.pool import SingletonThreadPool, StaticPool
@@ -47,6 +49,14 @@ _DATABASE_PREFIX = "pynbodyext_"
 
 
 _active_pools: ContextVar[tuple[Any, ...]] = ContextVar("active_result_pools", default=())
+_pool_locks: WeakKeyDictionary[StaticPool, RLock] = WeakKeyDictionary()
+_pool_registry_lock = RLock()
+
+
+def _static_pool_lock(pool: StaticPool) -> RLock:
+    """All sibling engines backed by the same SQLite connection share one lock."""
+    with _pool_registry_lock:
+        return _pool_locks.setdefault(pool, RLock())
 
 
 class SQLAlchemyResultStore(ResultStore):
@@ -142,13 +152,15 @@ class SQLAlchemyResultStore(ResultStore):
         """Prevent a nested checkout from rolling back a shared SQLite connection."""
         pool = self.engine.pool
         token = None
-        if self.engine.dialect.name == "sqlite" and isinstance(pool, (SingletonThreadPool, StaticPool)):
+        shared = self.engine.dialect.name == "sqlite" and isinstance(pool, (SingletonThreadPool, StaticPool))
+        if shared:
             active = _active_pools.get()
             if pool in active:
                 raise RuntimeError("reentrant result access would share the active SQLite connection")
             token = _active_pools.set((*active, pool))
         try:
-            with self.engine.connect() as conn:
+            guard = _static_pool_lock(pool) if shared and isinstance(pool, StaticPool) else nullcontext()
+            with guard, self.engine.connect() as conn:
                 if writing:
                     self._backend._prepare_result_write(conn)
                 yield conn

@@ -6,6 +6,10 @@
 
 Stage 3 of the architecture review. Compare each graph to isolated evaluations on the same ordered particles. A hit is valid only if the requested work and its evidence are interchangeable. Keep the existing Calculator, Pipeline, pynbody and optional store boundaries.
 
+## Review controls
+
+Serialize concurrent access by adapters sharing a SQLite StaticPool. Roll back class shortcuts if provider publication fails. Check typed constants across a round trip, full run-level recording and Study planning, preflight and execution against a previously saved total. Ordinary reads must keep reusing available data.
+
 ## Acceptance
 
 - [x] Execution. Reject declared cycles and accept shared subgraphs. Preserve retained intermediates and distinct recording requests. Isolate temporary views and reusable mask buffers. Invalidate reads after writes, even with explicit caching. Do not reuse partially successful branches or publish a changed recipe.

@@ -11,7 +11,7 @@ from sqlalchemy import select
 
 from pynbodyext.calculate.interfaces import DATABASE_CONTEXT
 from pynbodyext.calculate.nodes.base import CalculatorBase
-from pynbodyext.calculate.nodes.parameter_state import parameters_changed
+from pynbodyext.calculate.nodes.parameter_state import checked_graph
 from pynbodyext.calculate.nodes.recipes import validate_recipe_types
 from pynbodyext.calculate.result.enums import ErrorPolicy
 from pynbodyext.calculate.result.result import ErrorInfo
@@ -94,10 +94,13 @@ class _BindingChanged(ValueError):
     """The calculator no longer matches the saved request."""
 
 
-def _verify_signature(calculator: CalculatorBase, signature: CalculatorSignature, label: str) -> None:
+def _verify_signature(calculator: CalculatorBase, signature: CalculatorSignature, label: str) -> bool:
+    """Verify a binding and report whether a saved value can satisfy this live column."""
     actual = calculator_to_signature(calculator)
-    if parameters_changed(calculator, _actual=actual) or not actual.stable or not actual.same_identity(signature):
+    graph = checked_graph(calculator, require_portable=True, actual=actual)
+    if graph is None or not actual.stable or not actual.same_identity(signature):
         raise _BindingChanged(f"calculator parameters could not be verified against the frozen signature for {label!r}")
+    return graph.can_reuse_result(calculator.default_options.default_record_policy)
 
 
 @dataclass(frozen=True, slots=True)
@@ -314,13 +317,16 @@ class Study:
         """Return the digest identifying this frozen study definition."""
         return self._definition.id
 
-    def _check_bindings(self, signatures: Mapping[str, CalculatorSignature]) -> None:
+    def _check_bindings(self, signatures: Mapping[str, CalculatorSignature]) -> set[str]:
+        fresh = set()
         for label, calculator in self._bindings.items():
             if label not in signatures:
                 raise KeyError(f"unknown study column {label!r}")
             if not isinstance(calculator, CalculatorBase):
                 raise TypeError("study bindings must be calculators")
-            _verify_signature(calculator, signatures[label], label)
+            if not _verify_signature(calculator, signatures[label], label):
+                fresh.add(label)
+        return fresh
 
     def bind_calculators(self, calculations: Mapping[str, CalculatorBase]) -> Study:
         """Return a binding of the same definition to exact live calculators."""
@@ -372,10 +378,13 @@ class Study:
         return sources
 
     def _cache_refs(
-        self, coordinates: Iterable[tuple[str, str]], hashes: Mapping[str, str]
+        self, coordinates: Iterable[tuple[str, str]], hashes: Mapping[str, str], fresh: set[str]
     ) -> dict[tuple[str, str], _CurrentResult | None]:
         by_key = {obj.key: obj for obj in self.objects}
-        addresses = {(key, label): RecordRef(by_key[key].signature, hashes[label]) for key, label in coordinates}
+        addresses = {
+            (key, label): RecordRef(by_key[key].signature, hashes[label])
+            for key, label in coordinates if label not in fresh
+        }
         pinned = self._database._current_refs(addresses.values())
         return {coordinate: pinned.get(ref.cache_key) for coordinate, ref in addresses.items()}
 
@@ -425,9 +434,9 @@ class Study:
         """Inspect cache and binding metadata without constructing or loading anything."""
         mode = self._mode(mode)
         columns = self._definition._columns()
-        self._check_bindings(columns.signatures)
+        fresh = self._check_bindings(columns.signatures)
         grid = self._grid(columns)
-        current = self._cache_refs(grid, columns.hashes) if mode == "auto" else {}
+        current = self._cache_refs(grid, columns.hashes, fresh) if mode == "auto" else {}
         reasons = []
         refs = {obj.key: obj for obj in self.objects}
         prepared: set[str] = set()
@@ -452,7 +461,8 @@ class Study:
                     if label not in prepared:
                         self._prepare_column(label, columns.signatures[label])
                         prepared.add(label)
-                    action, reason = "compute", "explicit recomputation" if mode != "auto" else "no current result"
+                    action = "compute"
+                    reason = "explicit recomputation" if mode != "auto" or label in fresh else "no current result"
             except (
                 KeyError,
                 ValueError,
@@ -495,7 +505,7 @@ class Study:
         started = time.time()
         self._sources(retain=set())
         columns = self._definition._columns()
-        current = self._cache_refs(self._grid(columns), columns.hashes)
+        current = self._cache_refs(self._grid(columns), columns.hashes, fresh=set())
         outcomes = {}
         db = self._database
         for coordinate, cached in current.items():
@@ -537,9 +547,10 @@ class Study:
         mode: str,
         sources: Mapping[str, tuple[Input, SavedInput]],
         columns: _StudyColumns,
+        fresh: set[str],
     ) -> tuple[dict[str, CalculatorBase], tuple[tuple[str, CalculatorSignature], ...], set[tuple[str, str]]]:
         db = self._database
-        current = self._cache_refs(ordered, columns.hashes) if mode == "auto" else {}
+        current = self._cache_refs(ordered, columns.hashes, fresh) if mode == "auto" else {}
         calculators: dict[str, CalculatorBase] = {}
         checked: set[str] = set()
         missing: dict[str, CalculatorSignature] = {}
@@ -590,7 +601,9 @@ class Study:
             return loaded, calculator, options
 
         if label in self._bindings:
-            _verify_signature(self._bindings[label], signature, label)
+            reusable = _verify_signature(self._bindings[label], signature, label)
+            if mode == "auto" and not reusable:
+                mode = "refresh"
         result = db._coordinate(
             desc, signature, mode, compute, source=source, invocation=invocation, prepare=prepare if preflight_hit else None
         )
@@ -610,7 +623,7 @@ class Study:
         if mode != "manual":
             db._check_write()
         columns = self._definition._columns()
-        self._check_bindings(columns.signatures)
+        fresh = self._check_bindings(columns.signatures)
         grid = self._grid(columns)
         ordered = self._selection(grid, cells)
         outcomes = dict.fromkeys(grid, StudyCell("not_run"))
@@ -621,7 +634,7 @@ class Study:
         if not ordered:
             return report()
         sources = self._sources(retain={key for key, _ in ordered})
-        calculators, recipes, preflight_hits = self._preflight(ordered, mode, sources, columns)
+        calculators, recipes, preflight_hits = self._preflight(ordered, mode, sources, columns, fresh)
         for coordinate in ordered:
             selector = grid[coordinate]
             key, label = coordinate
@@ -634,7 +647,8 @@ class Study:
 
             try:
                 outcomes[coordinate] = self._execute_cell(
-                    source, desc, label, signature, mode, calculators, invocation, preflight_hit=coordinate in preflight_hits
+                    source, desc, label, signature, "refresh" if mode == "auto" and label in fresh else mode,
+                    calculators, invocation, preflight_hit=coordinate in preflight_hits
                 )
             except Exception as exc:
                 if invocation.failed or mode == "manual" and invocation.started:

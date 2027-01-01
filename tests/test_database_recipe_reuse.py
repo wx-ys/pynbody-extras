@@ -45,6 +45,25 @@ def test_editing_an_exported_recipe_cannot_read_or_replace_another_column(sample
     assert db.results.where(calculator=mass).one().ref.record_ref == measured.store_ref
 
 
+@pytest.mark.parametrize("requested", ["child", "full"])
+def test_study_checks_the_live_record_request_for_each_column(sample, requested):
+    db, obj = sample
+    mass = ParamSum("mass")
+    total = mass * 2
+    cached = total.run(obj)
+    detailed = mass.keep("part") * 2 if requested == "child" else total.options(default_record_policy="full")
+    study = db.study(objects=[obj], calculations={"ordinary": total, "details": detailed})
+    assert [cell.action for cell in study.plan()] == ["reuse", "compute"]
+    table = study.run()
+    assert table.cell(obj, "ordinary").from_store
+    saved = table.cell(obj, "details")
+    assert not saved.from_store and saved.ref.record_ref != cached.store_ref
+    if requested == "child":
+        assert float(db.fetch(saved.ref.record_ref).get("part").in_units("Msol")) == 10
+    assert float(db.fetch(cached.store_ref).value.in_units("Msol")) == 20
+    assert not total.run(obj, default_record_policy="full").from_store
+
+
 def test_auto_execution_preserves_requested_child_records_and_pins(sample):
     db, obj = sample
     m = ParamSum("mass")

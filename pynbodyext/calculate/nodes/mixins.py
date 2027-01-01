@@ -30,7 +30,7 @@ from pynbodyext.calculate.display import (
     display_value,
 )
 from pynbodyext.calculate.nodes._tree import over_display_budget, render_tree
-from pynbodyext.calculate.nodes.parameter_state import CheckedGraph, _checked_graph, update_parameter
+from pynbodyext.calculate.nodes.parameter_state import CheckedGraph, checked_graph, update_parameter
 from pynbodyext.calculate.params import (
     DynamicParamSpec,
     RuntimeValueResolver,
@@ -197,7 +197,7 @@ class _CalculatorSignatureMixin(_CalculatorContract):
 
     def _validate_recipe(self) -> CheckedGraph:
         """Validate live constructor fields before looking up any shared or stored result."""
-        graph = _checked_graph(self, require_portable=False)
+        graph = checked_graph(self, require_portable=False)
         if graph is None:
             raise ValueError("Calculator parameters have changed since construction. Build a new calculator.")
         return graph

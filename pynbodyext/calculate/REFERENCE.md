@@ -184,7 +184,7 @@ The value-only batch path omits collection. [ADR-023](../../docs/adr/0023-select
 
 ## Reuse and recovery of a measurement
 
-Calling `.keep()`, `.named()` or `.record()` requests a fresh execution record. These requests bypass a saved total with both a result store and database auto mode. Ordinary reads can still reuse that measurement. The previous version remains accessible by its pinned reference.
+Calling `.keep()`, `.named()` or `.record()` requests a fresh execution record. So does `default_record_policy=RecordPolicy.FULL`. A result store, database auto mode and live Study columns honor these requests even when a saved total is available. Ordinary reads can still reuse that measurement. The previous version remains accessible by its pinned reference.
 
 The engine checks for cycles in declared dependencies. Shared children are valid. Explicit record requests survive arithmetic and tuple composition. Read repeated local output names through the nested dictionaries in `result.value`. Only unambiguous names have a global shortcut, with top-level outputs taking priority.
 

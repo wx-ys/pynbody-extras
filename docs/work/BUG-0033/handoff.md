@@ -32,3 +32,9 @@
 - After the final record checks, 314 focused cases passed. The complete locked Windows Python 3.11.15 run with a rebuilt native module covered all 596 test modules in four disjoint groups. Results were 2,323, 2,982, 2,153 and 3,368 passes, totaling 10,826 with 11 optional pandas skips. All 101 cases in the six affected modules passed with pandas 3.1.2 available.
 - Distribution versions, lock, Ruff, both mypy checks, the private-import comparison, documentation validation, disclosure regeneration and its 410-tool audit passed. Keep unrelated retention work out of this branch by exercising expiration against a temporary local clone.
 - No external PostgreSQL instance was used. The PostgreSQL 17 job is part of the separate P3 workflow. Independently review ADR-097, especially fresh record requests, interruption handling and the session boundary of detached grid fields. No migration of pinned measurements is required.
+
+## 2027-01-01 — PR #192 review
+
+- Reproduced an overlapping StaticPool checkout during a pending write, a leaked factory namespace after interrupted publication and reuse of incomplete records in direct, database and Study execution. Both Study columns were planned for reuse even when only one could reuse a total. A full default policy now forces execution, including on a bound Study column. Ordinary reads and detached historical reads retain their contracts.
+- Serialize checkout through pool return for sibling StaticPool adapters. Protect shortcut installation and table commit together. The numeric-type report did not reproduce. Built-in numbers were already encoded as native scalars. Added an independent payload and reconstruction check alongside the typed arithmetic and store controls.
+- All 176 targeted tests, package typing, Ruff and private import checks passed. The maintainer accepted the direction and delegated follow-up. Check the final revision on CI before merge.

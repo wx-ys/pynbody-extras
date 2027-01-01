@@ -43,6 +43,43 @@ def test_arithmetic_keeps_numeric_types_and_comparison_direction(reverse):
         assert calc.run(sim, store=store).from_store
 
 
+def test_builtin_numbers_retain_their_scalar_type_on_reconstruction():
+    for number in (2, 2.0):
+        calc = ConstantProperty(number)
+        assert calc.to_signature().payload["number_type"] == type(number).__name__
+        restored = CalculatorBase.from_key(calc.signature_key)
+        assert type(restored(pynbody.new(1))) is type(number)
+
+
+def test_interrupted_query_publication_restores_the_factory_namespace():
+    run_probe("""
+from pynbodyext import _assembly as assembly
+from pynbodyext.calculate.bins.science import ScienceQueries, _FACTORIES, query_factories
+before = dict(vars(ScienceQueries))
+factories = _FACTORIES.copy()
+commit = assembly._publish
+def interrupt(group, pending):
+    if group == "bin_derived":
+        raise KeyboardInterrupt()
+    commit(group, pending)
+assembly._publish = interrupt
+try:
+    query_factories()
+except KeyboardInterrupt:
+    pass
+else:
+    raise AssertionError("provider did not interrupt")
+assert vars(ScienceQueries) == before
+assert _FACTORIES == factories
+try:
+    query_factories()
+except RuntimeError:
+    pass
+else:
+    raise AssertionError("incomplete publication was exposed")
+""")
+
+
 def test_extended_values_keep_adjacent_numbers_across_print_settings_and_processes():
     x = np.longdouble(1)
     y = np.nextafter(x, np.longdouble(2))

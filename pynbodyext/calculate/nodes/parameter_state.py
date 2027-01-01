@@ -7,7 +7,7 @@ from typing import Any
 
 from pynbodyext.calculate.params.fields import collect_param_specs
 from pynbodyext.calculate.result._encoding import _canonical_payload, _Encoder, _encoding_scope
-from pynbodyext.calculate.result.enums import BuiltinKinds, CachePolicy, EffectPolicy
+from pynbodyext.calculate.result.enums import BuiltinKinds, CachePolicy, EffectPolicy, RecordPolicy
 from pynbodyext.calculate.result.exceptions import CycleError
 from pynbodyext.calculate.result.signature import CalculatorSignature, calculator_to_signature
 
@@ -40,11 +40,9 @@ def update_parameter(node: Any, name: str, value: Any) -> None:
         node._normalized_parameter_state = {**states, name: _state(value)}
 
 
-def parameters_changed(
-    calculator: Any, *, require_portable: bool = True, _actual: CalculatorSignature | None = None
-) -> bool:
-    """Check each dependency once, allowing opaque local inputs only for execution."""
-    return _checked_graph(calculator, require_portable=require_portable, actual=_actual) is None
+def parameters_changed(calculator: Any) -> bool:
+    """Check each dependency once before producing a portable key."""
+    return checked_graph(calculator, require_portable=True) is None
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,6 +51,10 @@ class CheckedGraph:
     has_children: bool
     uncached: frozenset[int]
     requires_execution: bool
+
+    def can_reuse_result(self, default_record_policy: RecordPolicy) -> bool:
+        """A stored measurement cannot supply a fresh trace or perform writes."""
+        return not self.requires_execution and default_record_policy != RecordPolicy.FULL
 
 
 def _dependency_order(calculator: Any) -> list[tuple[Any, list[Any]]]:
@@ -79,7 +81,7 @@ def _dependency_order(calculator: Any) -> list[tuple[Any, list[Any]]]:
 
 
 @_encoding_scope()
-def _checked_graph(
+def checked_graph(
     calculator: Any, *, require_portable: bool, actual: CalculatorSignature | None = None
 ) -> CheckedGraph | None:
     """A parent hit must not skip an effect or a requested record."""

@@ -121,6 +121,17 @@ def test_full_cache_cannot_suppress_writes_or_reuse_stale_reads(observe):
         assert not out.from_store
 
 
+def test_full_run_option_cannot_be_satisfied_by_a_stored_total():
+    sim, store = particles(), InMemoryResultStore()
+    total = ParamSum("mass") * 2
+    total.run(sim, store=store)
+    assert total.run(sim, store=store).from_store
+    full = total.run(sim, store=store, default_record_policy=RecordPolicy.FULL)
+    assert not full.from_store and len(full.nodes) > 1
+    assert all(node.record.stored_raw for node in full.nodes.values())
+    assert total.run(sim, store=store).from_store
+
+
 def test_explicit_records_cannot_disappear_behind_a_stored_total():
     sim, store = particles(), InMemoryResultStore()
     m = ParamSum("mass")

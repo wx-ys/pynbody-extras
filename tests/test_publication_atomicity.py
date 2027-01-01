@@ -1,6 +1,8 @@
 """One publication binds a recoverable version, its history and the correct output names."""
 
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
+from threading import Event
 
 import pytest
 from test_result_versions import save, snapshot
@@ -24,6 +26,46 @@ def test_ambiguous_stored_ids_and_unrelated_calculators_never_relabel_outputs():
     assert set(a.named).isdisjoint(a.nodes)
     with pytest.raises(SignatureMismatchError, match="calculator"):
         store.get(sim_signature=a.store_ref.sim_signature, calculator_signature=plan.to_signature(), calculator=m)
+
+
+def test_shared_static_pool_excludes_other_threads_until_rollback():
+    sa = pytest.importorskip("sqlalchemy")
+    from pynbodyext.sql import SQLAlchemyResultStore
+
+    engine = sa.create_engine("sqlite://", poolclass=sa.pool.StaticPool, connect_args={"check_same_thread": False})
+    writer = SQLAlchemyResultStore(engine)
+    reader = SQLAlchemyResultStore(engine.execution_options())
+    first = save(writer, 10)
+    started, finished = Event(), Event()
+    observed = []
+
+    def read_history():
+        started.set()
+        try:
+            return reader.list_versions(first)
+        finally:
+            finished.set()
+
+    def interrupt(conn, cursor, statement, parameters, context, many):
+        if statement.startswith("INSERT INTO pynbodyext_result_versions"):
+            observed.append(executor.submit(read_history))
+            assert started.wait(10)
+            assert not finished.wait(0.3), "shared connection exposed an uncommitted version"
+            raise RuntimeError("interrupt writer")
+
+    try:
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            sa.event.listen(engine, "after_cursor_execute", interrupt)
+            try:
+                with pytest.raises(RuntimeError, match="interrupt writer"):
+                    save(writer, 20)
+            finally:
+                sa.event.remove(engine, "after_cursor_execute", interrupt)
+            assert observed[0].result(timeout=10) == [first]
+            last = executor.submit(save, reader, 30).result(timeout=10)
+            assert writer.list_versions(first) == [first, last]
+    finally:
+        engine.dispose()
 
 
 def test_memory_interruption_restores_history_and_pointer():

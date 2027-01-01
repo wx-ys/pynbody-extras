@@ -7,11 +7,15 @@ namespace activates the bin family on the first factory lookup or listing.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
+from contextlib import contextmanager
 from keyword import iskeyword
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, TypeVar
 
 from pynbodyext import _assembly
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 _Factory = TypeVar("_Factory", bound=Callable[..., Any])
 _FACTORIES: dict[str, Callable[..., Any]] = {}
@@ -176,11 +180,25 @@ class ScienceQueries(metaclass=_FactoryMeta):
             return _lookup(name)
 
 
-def _publish_factories() -> None:
-    """Make successful registrations visible to static inspection and normal lookup."""
-    for name, function in _assembly.declarations(_FACTORIES).items():
-        setattr(ScienceQueries, name, staticmethod(function))
-    ScienceQueries._published = True
+@contextmanager
+def _publish_factories() -> Iterator[None]:
+    """Keep shortcuts only if the host commits all of its other declarations."""
+    factories = _assembly.declarations(_FACTORIES)
+    was_published = ScienceQueries._published
+    previous = {name: vars(ScienceQueries)[name] for name in factories if name in vars(ScienceQueries)}
+    try:
+        for name, function in factories.items():
+            setattr(ScienceQueries, name, staticmethod(function))
+        ScienceQueries._published = True
+        yield
+    except BaseException:
+        ScienceQueries._published = was_published
+        for name in factories:
+            if name in previous:
+                setattr(ScienceQueries, name, previous[name])
+            elif name in vars(ScienceQueries):
+                delattr(ScienceQueries, name)
+        raise
 
 
 _assembly.bind_factories(_publish_factories)

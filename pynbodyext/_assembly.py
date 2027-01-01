@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import pkgutil
 from collections import ChainMap
+from contextlib import nullcontext
 from contextvars import ContextVar
 from importlib import import_module
 from threading import RLock
@@ -18,6 +19,7 @@ from ._wiring import _BINS, _CALCULATOR_LAYER, _FACTORIES, _GROUPS, _HOSTS, _POS
 
 if TYPE_CHECKING:
     from collections.abc import Callable, MutableMapping
+    from contextlib import AbstractContextManager
 
 _ready: set[str] = set()
 _loading: set[str] = set()
@@ -29,7 +31,7 @@ class _Hosts:
     """Callbacks installed by the owning protocols during package initialization."""
 
     lookup: Callable[[str], type[Any]] | None = None
-    publish: Callable[[], None] | None = None
+    publish: Callable[[], AbstractContextManager[None]] | None = None
 
 
 _hosts = _Hosts()
@@ -130,7 +132,7 @@ def ensure_result() -> type[Any]:
     return import_module(_BINS + "result").BinNDResult
 
 
-def bind_factories(publish: Callable[[], None]) -> None:
+def bind_factories(publish: Callable[[], AbstractContextManager[None]]) -> None:
     """Let the bin host publish its shortcuts after every provider has loaded."""
     _hosts.publish = publish
 
@@ -238,9 +240,9 @@ def ensure(group: str) -> None:
                             register()
                 finally:
                     _source.reset(token)
-            if group == "bin_derived" and _hosts.publish is not None:
-                _hosts.publish()
-            _publish(group, pending)
+            shortcuts = _hosts.publish() if group == "bin_derived" and _hosts.publish is not None else nullcontext()
+            with shortcuts:
+                _publish(group, pending)
         except BaseException as exc:
             message = f"Could not load {source}: {exc}. Restart after correcting the provider."
             _failed[group] = message
