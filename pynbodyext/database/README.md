@@ -106,7 +106,8 @@ can inspect the summaries without a codec or access to the external files.
 
 - Browse [snapshot handles](objects.py) and [named outputs](result_queries.py) with `db.results.where(...)`. Calling `snap.load()` requires the original particles and a suitable loader.
 - Inspect the [particle sets](members.py) used by a saved measurement, or repeat measurements across registered objects with a [Study](study.py).
-- If metadata confirmation fails, inspect `DatabasePersistenceError.result_ref`. After fixing the cause and verifying that the version exists, call `db.recover(ref)` with that exact receipt.
+- If metadata confirmation fails, keep both fields from the exception. After fixing the cause and verifying the version, call `db.recover(error.result_ref, operation_id=error.operation_id)`. A receipt alone targets only the producer.
+- Use `db.bind_alias(ref, name="mass")` to name a confirmed recipe without a new version. The name follows refreshes. Keep the pin for the original measurement.
 
 Choose a SQLite path or PostgreSQL URL in the [backend guide](../sql/README.md).
 Each database maintains its own history.

@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Any
 from pynbodyext.calculate.interfaces import SavedInput
 from pynbodyext.calculate.store.identity import sim_identity_key
 
-from .sim_identity import _effective_identity, _is_file_name, snapshot_identity
+from .sim_identity import _effective_identity, _is_file_name, _unverified_copy, snapshot_identity
 
 if TYPE_CHECKING:
     from .sim_identity import SimIdentityProvider
@@ -83,7 +83,7 @@ def capture_input(sim: Any, provider: SimIdentityProvider = snapshot_identity) -
     root = getattr(sim, "ancestor", sim)
     signature = _effective_identity(sim, provider)
     root_signature = signature if root is sim else _effective_identity(root, provider)
-    filename = getattr(root, "filename", None)
+    filename = None if _unverified_copy(root) else getattr(root, "filename", None)
     location = os.path.abspath(os.fspath(filename)) if filename is not None and _is_file_name(filename) else None
     indices = None if root is sim else tuple(int(i) for i in sim.get_index_list(root))
     basis = tuple(str(unit) for unit in (getattr(root, "_autoconvert", None) or ())[:3])

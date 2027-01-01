@@ -34,7 +34,6 @@ from typing import TYPE_CHECKING, Any, Never
 
 import numpy as np
 from pynbody import units
-from pynbody.array import SimArray
 from pynbody.family import get_family
 
 from pynbodyext.calculate.interfaces import (
@@ -54,6 +53,7 @@ from ._encoding import (
     _Encoder,
     _encoding_scope,
     _restore_extended_scalar,
+    _restore_sim_array,
     _scalar_from_array,
 )
 
@@ -344,9 +344,9 @@ def _decode_array(payload: dict[str, Any]) -> Any:
     raw = base64.b64decode(payload["data"].encode("ascii"))
     array = np.load(io.BytesIO(raw), allow_pickle=False)
     if payload.get("simarray"):
-        array = SimArray(array)
-        if payload.get("units") is not None:
-            array.units = units.Unit(payload["units"])
+        array = _restore_sim_array(array, payload)
+    elif "conversion_context" in payload:
+        raise ValueError("array conversion context requires a SimArray")
     if "mask" in payload:
         array = np.ma.array(
             array,

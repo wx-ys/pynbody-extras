@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     from .transform_scope import PipelineTransformScope
 
 HandleT = TypeVar("HandleT")
+_SelectionToken = tuple[int, int, str | None]
 
 
 @dataclass(slots=True)
@@ -101,9 +102,9 @@ class FilterResult:
         return self._filtered_sim
 
     @property
-    def cache_token(self) -> tuple[int, int]:
-        """Stable token for this selection within one run."""
-        return (id(self.source_sim), id(self.mask))
+    def cache_token(self) -> _SelectionToken:
+        """A shared mask can materialize either global or family-specific fields."""
+        return (id(self.source_sim), id(self.mask), self.family.name if self.family is not None else None)
 
 
 @dataclass(slots=True)
@@ -212,21 +213,21 @@ class NodeInput:
         return self.sim_current
 
     @property
-    def cache_token(self) -> tuple[int, int, tuple[int, int] | None, int | None, int]:
+    def cache_token(self) -> tuple[int, int, _SelectionToken | None, int | None, int]:
         """Input-state token used as part of runtime cache keys."""
         transform_id = id(self.transform.handle) if self.transform is not None else None
         selection_token = self.selection.cache_token if self.selection is not None else None
         return (id(self.sim_raw), id(self.sim_current), selection_token, transform_id, self.mutation_generation)
 
     @property
-    def scope_cache_token(self) -> tuple[int, int, tuple[int, int] | None, int | None]:
+    def scope_cache_token(self) -> tuple[int, int, _SelectionToken | None, int | None]:
         """Input-scope token excluding mutation generations."""
         transform_id = id(self.transform.handle) if self.transform is not None else None
         selection_token = self.selection.cache_token if self.selection is not None else None
         return (id(self.sim_raw), id(self.sim_current), selection_token, transform_id)
 
     @property
-    def observed_scope_cache_token(self) -> tuple[int, int, tuple[int, int] | None]:
+    def observed_scope_cache_token(self) -> tuple[int, int, _SelectionToken | None]:
         """Input-scope token for observer-validated cache entries.
 
         Transform identity is intentionally excluded: observer-derived field

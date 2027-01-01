@@ -129,7 +129,8 @@ def _default_name(identity: tuple[Any, ...], index: int) -> str:
     if len(suffix) >= 2 and suffix[0] == "halo":
         return f"{base}:halo {suffix[1]}"
     if len(suffix) >= 2 and suffix[0] == "subset":
-        return f"{base}:subset {str(suffix[1])[:8]}"
+        family = suffix[1] if len(suffix) == 3 else None
+        return f"{base}:{family or 'subset'} {str(suffix[-1])[:8]}"
     return base
 
 

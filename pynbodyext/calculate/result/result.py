@@ -411,6 +411,8 @@ class Result(Generic[T]):
         True for a result read from a store.
     store_ref : RecordRef or None
         Saved version within the current store when available.
+    publication_pending : bool
+        True when the pinned value was read before confirmation. Recover and fetch it again before saving.
 
     Notes
     -----
@@ -453,6 +455,11 @@ class Result(Generic[T]):
     #: Exact saved/reused version, scoped to the run's store; None without persistence.
     store_ref: RecordRef | None = field(default=None, compare=False, repr=False)
 
+    _pending_operation: str | None = field(default=None, kw_only=True, compare=False, repr=False)
+    # A second save updates store_ref and the bound database, never the evidence source.
+    _source_ref: RecordRef | None = field(default=None, kw_only=True, compare=False, repr=False)
+    _source_database_id: str | None = field(default=None, kw_only=True, compare=False, repr=False)
+
     _save_catalogue: Any = field(default=None, compare=False, repr=False)
     #: Filter memberships and measurement frames captured by this execution.
     #: A value loaded from a ResultStore carries ``None``. A Database archives
@@ -467,6 +474,11 @@ class Result(Generic[T]):
     # A direct engine run may lack a reload description. Keep its original
     # tuple independently of editable provenance, including across replace().
     _execution_input: tuple[Any, ...] | None = field(default=None, kw_only=True, compare=False, repr=False)
+
+    @property
+    def publication_pending(self) -> bool:
+        """Report whether this result still needs confirmation and a fresh read before publication."""
+        return self._pending_operation is not None
 
     def save(self, database: Any = None, *, name: str | None = None) -> RecordRef:
         """Save this result to an explicit, context-local or bound database.

@@ -93,7 +93,8 @@ Pipeline 命名输出的描述放在 `viz_outputs` 中。缺少这些键的旧�
 
 - 浏览[快照对象](objects.py)，用 `db.results.where(...)` 查找[命名输出](result_queries.py)。调用 `snap.load()` 时需要原始粒子数据和相应加载器。
 - 查询一次测量使用的[粒子集合](members.py)，或用 [Study](study.py) 在多个已登记对象上执行同一组测量。
-- 元数据确认失败时，检查 `DatabasePersistenceError.result_ref`。排除故障并确认该版本已写入后，将这份精确回执传给 `db.recover(ref)`。
+- 元数据确认失败时，保留异常携带的两个字段。排除故障并确认版本已写入后，调用 `db.recover(error.result_ref, operation_id=error.operation_id)`。仅凭固定回执只能恢复原生产操作。
+- 用 `db.bind_alias(ref, name="mass")` 为已确认的配方命名，不增加版本。名称跟随刷新，固定回执保留原测量。
 
 按[后端指南](../sql/README.zh-CN.md)选择 SQLite 文件路径或 PostgreSQL URL。
 每个数据库独立维护历史版本。

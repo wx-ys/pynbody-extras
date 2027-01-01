@@ -99,6 +99,7 @@ class Sphere(VolumeFilter, _Sphere):
     """
 
     signature_name = "pynbodyext.filters.Sphere"
+    _static_mask_is_read_only = True
 
     radius: Param[ValueLike] = Param(field_name="pos")
     cen: Param[ArrayLike] = Param(default=(0, 0, 0), field_name="pos")
@@ -234,6 +235,7 @@ class FamilyFilter(FilterBase, _FamilyFilter):
 
     signature_name = "pynbodyext.filters.FamilyFilter"
     signature_version = 1
+    _static_mask_is_read_only = True
 
     family: Param[FamilyLike]
 
@@ -513,6 +515,7 @@ class BandPass(FilterBase, _BandPass):
     """
 
     signature_name = "pynbodyext.filters.BandPass"
+    _static_mask_is_read_only = True
 
     prop: str
     min: Param[ValueLike]
@@ -563,6 +566,7 @@ class HighPass(FilterBase, _HighPass):
     """
 
     signature_name = "pynbodyext.filters.HighPass"
+    _static_mask_is_read_only = True
 
     prop: str
     min: Param[ValueLike]
@@ -612,6 +616,7 @@ class LowPass(FilterBase, _LowPass):
     """
 
     signature_name = "pynbodyext.filters.LowPass"
+    _static_mask_is_read_only = True
 
     prop: str
     max: Param[ValueLike]

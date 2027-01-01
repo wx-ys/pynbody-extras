@@ -19,6 +19,13 @@ same input. Chaining `.filter(a).filter(b)` also forms an intersection.
 If the radius itself depends on the stars, pass `sim.star` to the measurement
 or put the family filter on an outer `Pipeline` and the sphere on its child.
 
+`&` and `|` evaluate the left predicate first. If it keeps a transform with
+`revert=False`, the right predicate reads the changed coordinates. Recipes
+keep this order. Simple read-only predicates with literal arguments, such as
+the example above, can still share a result when reversed. Older recipes
+may have lost the original order. Rebuilding an ambiguous recipe warns, and
+the old pinned value remains available under its original key.
+
 [Geometric and field filters](filt.py) include discs, annuli, cuboids and
 thresholds. `Ellipsoid(a, b, c, axes=frame)` takes three semiaxes and an
 orthonormal matrix with directions in its columns. You can also supply a

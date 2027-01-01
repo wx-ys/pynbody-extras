@@ -28,6 +28,17 @@ class InputIdentity:
     logical: LogicalSnapshotIdentity | None
     kind: str
     root_signature: tuple[Any, ...]
+    family: str | None = None
+
+    @property
+    def legacy_subset(self) -> bool:
+        """Whether the old index digest leaves field access unspecified."""
+        return self.kind == "subset" and len(self.signature) == len(self.root_signature) + 2
+
+    def require_replayable(self) -> None:
+        """Keep old receipts inspectable while refusing to infer a field source."""
+        if self.legacy_subset:
+            raise ValueError("legacy subset has no field access mode. Register the family or generic view again.")
 
     @property
     def loader_id(self) -> str:
@@ -64,9 +75,14 @@ def parse_input_identity(value: LogicalSnapshotIdentity | tuple[Any, ...]) -> In
         root = signature[:2]
     suffix = signature[len(root):]
     kind = "snapshot"
+    family = None
     if suffix:
-        if len(suffix) == 2 and suffix[0] == "subset":
+        if len(suffix) in (2, 3) and suffix[0] == "subset":
             kind = "subset"
+            if len(suffix) == 3:
+                family = suffix[1]
+                if family is not None and (type(family) is not str or not family.strip()):
+                    raise ValueError("subset family must be a nonempty name or None")
         elif len(suffix) == 3 and suffix[0] == "halo" and type(suffix[1]) in (str, int, float, bool):
             kind = "halo"
         else:
@@ -74,7 +90,7 @@ def parse_input_identity(value: LogicalSnapshotIdentity | tuple[Any, ...]) -> In
         if not isinstance(suffix[-1], str) or re.fullmatch(r"[0-9a-f]{16}", suffix[-1]) is None:
             raise ValueError("view requires the existing particle-index digest")
     sim_identity_key(signature)
-    return InputIdentity(signature, logical, kind, root)
+    return InputIdentity(signature, logical, kind, root, family)
 
 
 @dataclass(frozen=True)

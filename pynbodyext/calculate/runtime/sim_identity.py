@@ -16,7 +16,7 @@ trusted:
 
 - a snapshot loaded from a file → ``("sim", <absolute path>)``;
 - a halo of it → ``("sim", <path>, "halo", <number>, <digest>)``;
-- any other sub-snapshot (a filter, a slice) → ``("sim", <path>, "subset", <digest>)``.
+- other particle views → ``("sim", <path>, "subset", <family name or None>, <digest>)``.
 
 The *digest* is a hash of the particle indices the sub-snapshot selects from its
 file, so a halo is matched by its particles and not only by a catalogue number
@@ -39,6 +39,8 @@ from typing import Any, Protocol, TypeAlias
 from uuid import uuid4
 
 import numpy as np
+from pynbody.family import Family
+from pynbody.snapshot.copy_on_access import CopyOnAccessSimSnap
 
 from pynbodyext.calculate.interfaces import SESSION_TAG, STABLE_TAG, is_stable_sim_identity
 from pynbodyext.calculate.result._encoding import _session_token
@@ -120,6 +122,19 @@ def _has_transformations(obj: Any) -> bool:
     return bool(getattr(obj, "_transformations", None))
 
 
+def _unverified_copy(root: Any) -> bool:
+    """A native copy's display name cannot identify its source or frozen frame."""
+    return isinstance(root, CopyOnAccessSimSnap) and not getattr(root, "_pynbodyext_verified_copy", False)
+
+
+def inherit_root_identity(source: Any, isolated: Any) -> None:
+    """Transfer the filename of a loader-owned root to its isolated calculation copy."""
+    isolated._filename = source.filename
+    isolated._pynbodyext_verified_copy = (
+        source is source.ancestor and not _unverified_copy(source) and not _has_transformations(source)
+    )
+
+
 def particle_index_digest(indices: Any) -> str:
     """Canonical digest shared by live views and captured replay definitions."""
     array = np.ascontiguousarray(np.asarray(indices, dtype=np.int64))
@@ -145,7 +160,7 @@ def snapshot_identity(sim: Any) -> tuple[Any, ...]:
     """
     ancestor = getattr(sim, "ancestor", sim)
     filename: Any = getattr(ancestor, "filename", None)
-    if not _is_file_name(filename):
+    if _unverified_copy(ancestor) or not _is_file_name(filename):
         return id_based_sim_identity(sim)
     if _has_transformations(sim) or _has_transformations(ancestor):
         return id_based_sim_identity(sim)
@@ -172,7 +187,8 @@ def _requires_named_loader(root: Any, signature: SimIdentity) -> bool:
 def _effective_identity(sim: Any, provider: SimIdentityProvider) -> SimIdentity:
     """Apply the same replay policy to caller-provided identities as to built-in ones."""
     signature = tuple(provider(sim))
-    if _requires_named_loader(getattr(sim, "ancestor", sim), signature):
+    root = getattr(sim, "ancestor", sim)
+    if _unverified_copy(root) or _requires_named_loader(root, signature):
         return id_based_sim_identity(sim)
     return signature
 
@@ -198,14 +214,22 @@ def _pinned_provider(
 
 def _snapshot_view_identity(sim: Any, ancestor: Any, base: tuple[Any, ...]) -> tuple[Any, ...]:
     """Append the existing halo/subset address to a path or logical root identity."""
-    if _requires_named_loader(ancestor, base):
+    if _unverified_copy(ancestor) or _requires_named_loader(ancestor, base):
         return id_based_sim_identity(sim)
     if sim is ancestor:
         return base
 
-    digest = particle_index_digest(sim.get_index_list(ancestor))
+    # Pynbody propagates an explicit family constraint through further slices.
+    # Never infer one just because every row happens to belong to that family.
+    family = getattr(sim, "_unifamily", None)
     halo_number = getattr(sim, "_halo_number", None)
+    if family is not None and (
+        not isinstance(family, Family) or family not in ancestor.families() or halo_number is not None
+    ):
+        return id_based_sim_identity(sim)
+    digest = particle_index_digest(sim.get_index_list(ancestor))
     if halo_number is not None:
         number = halo_number.item() if isinstance(halo_number, np.generic) else halo_number
         return base + ("halo", number, digest)
-    return base + ("subset", digest)
+    # The old two-component suffix could denote either mode of field access.
+    return base + ("subset", family.name if family is not None else None, digest)

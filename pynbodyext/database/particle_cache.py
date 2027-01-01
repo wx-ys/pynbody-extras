@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 from pynbody.snapshot import SimSnap
 
+from pynbodyext.calculate.runtime.sim_identity import inherit_root_identity
 from pynbodyext.orm.loading import load_snapshot
 from pynbodyext.util._particle_fields import ParticleCopy
 
@@ -59,7 +60,7 @@ def isolated_root(source: Any, *, for_frame: bool = False) -> Any:
     if not for_frame:
         # A full-root fork still denotes the original file. A replayed, transformed
         # frame deliberately keeps pynbody's synthetic name and partial status.
-        root._filename = source.filename
+        inherit_root_identity(source, root)
         root.partial_load = (
             source is not source.ancestor
             or source.partial_load

@@ -37,7 +37,10 @@ class DatabasePersistenceError(RuntimeError):
     def __init__(self, ref: RecordRef | None, operation: str) -> None:
         self.result_ref = ref
         self.operation_id = operation
-        super().__init__(f"could not finish save {operation}; use database.recover(result_ref) when a receipt exists")
+        super().__init__(
+            f"could not finish save {operation}. "
+            "Use database.recover(result_ref, operation_id=operation_id) when a receipt exists"
+        )
 
 
 @dataclass(frozen=True)

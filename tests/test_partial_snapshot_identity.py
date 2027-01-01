@@ -100,7 +100,7 @@ def test_explicit_logical_loader_preserves_partial_replay(tmp_path):
     logical = LogicalSnapshotIdentity("p", "box", "99", loader_id="first-two")
     provider = ConfiguredSnapshotIdentity({full.filename: logical})
     assert provider(part) == logical.signature()
-    assert provider(part[[1]])[:-2] == logical.signature()
+    assert provider(part[[1]])[:-1] == (*logical.signature(), "subset", None)
     path = tmp_path / "results.sqlite"
     calc = ParamSum("mass")
     store = SQLAlchemyResultStore(f"sqlite:///{path}")

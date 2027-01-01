@@ -83,7 +83,12 @@ def _definition(text: str) -> dict[str, Any]:
     if type(kind) is not str:
         raise ValueError("selection kind must be a string")
     field = {"indices": "indices", "family": "family", "filter": "calculator_signature"}.get(kind)
-    if field is None or set(data) != {"schema", "kind", field}:
+    fields = {"schema", "kind", field}
+    if kind == "indices" and "family" in data:
+        if type(data["family"]) is not str or not data["family"].strip():
+            raise ValueError("selection family requires a nonempty string")
+        fields.add("family")
+    if field is None or set(data) != fields:
         raise ValueError("invalid selection kind or definition fields")
     value = data[field]
     if kind == "indices":
@@ -143,11 +148,14 @@ class SelectionSpec:
         object.__setattr__(self, "_text", _json(_definition(self._text)))
 
     @classmethod
-    def indices(cls, indices: list[int]) -> SelectionSpec:
-        """Copy a strict built-in integer list; bounds are checked against a root."""
+    def indices(cls, indices: list[int], *, family: str | None = None) -> SelectionSpec:
+        """Copy ordered root indices, optionally requiring family-specific field access."""
         if type(indices) is not list or any(type(index) is not int or index < 0 for index in indices):
             raise ValueError("selection indices require a list of nonnegative built-in integers")
-        return cls(_json({"schema": SELECTION_SCHEMA, "kind": "indices", "indices": indices}))
+        data: dict[str, Any] = {"schema": SELECTION_SCHEMA, "kind": "indices", "indices": indices}
+        if family is not None:
+            data["family"] = family
+        return cls(_json(data))
 
     @classmethod
     def family(cls, family: str) -> SelectionSpec:
@@ -183,7 +191,7 @@ class SelectionSpec:
         data = json.loads(self._text)
         root = loaded.sim
         if data["kind"] == "indices":
-            return materialize_indices(root, data["indices"])
+            return materialize_indices(root, data["indices"], family=data.get("family"))
         if data["kind"] == "family":
             family = get_family(data["family"], create=False)
             if family not in root.families():
@@ -198,7 +206,7 @@ class SelectionSpec:
         return root[mask]
 
 
-def materialize_indices(root: SimSnap, indices: list[int] | tuple[int, ...]) -> SimSnap:
+def materialize_indices(root: SimSnap, indices: list[int] | tuple[int, ...], *, family: str | None = None) -> SimSnap:
     """Build an exact view from decoded indices, preserving order and duplicates."""
     count = len(root)
     if any(type(i) is not int or not 0 <= i < count for i in indices):
@@ -211,31 +219,47 @@ def materialize_indices(root: SimSnap, indices: list[int] | tuple[int, ...]) -> 
         family_indices = np.searchsorted(boundaries, positions, side="right")
         if np.any(np.diff(family_indices) < 0):
             raise ValueError("selection indices must follow root family-block order; cross-block reordering is unsupported")
-    return root[positions]
+    view = root[positions]
+    if family is not None:
+        requested = get_family(family, create=False)
+        if requested not in families:
+            raise ValueError("selection family is absent from root")
+        view = view[requested]
+        if len(view) != len(positions):
+            raise ValueError("selection indices are not wholly in the requested family")
+    return view
 
 
 def descriptor_key(
     root_input_id: int, expected_count: int, spec: SelectionSpec, *, view_signature: tuple[Any, ...] | None = None
 ) -> str:
-    """Hash the replay definition, retaining existing subset descriptor addresses.
+    """Hash the replay definition, retaining historical descriptors for pinned reads.
 
-    A halo view adds its typed full signature to distinguish halo numbers from
-    each other and from an ordinary subset selecting the same particles.
+    A subset declares its field access independently of its index digest.
+    Re-evaluating a changed filter must still detect a different set of rows.
     """
     if type(expected_count) is not int or expected_count < 0:
         raise ValueError("selection expected_count must be a nonnegative root particle count")
+    definition = json.loads(spec.to_json())
     descriptor = {
         "root_input_id": root_input_id,
         "expected_count": expected_count,
         "schema": SELECTION_SCHEMA,
-        "definition": json.loads(spec.to_json()),
+        "definition": definition,
     }
     if view_signature is not None:
         from pynbodyext.calculate.store.identity import sim_identity_key
 
         from .loading import parse_input_identity
 
-        if parse_input_identity(view_signature).kind != "halo":
-            raise ValueError("only halo replay descriptors accept a view signature discriminator")
-        descriptor["halo_identity"] = sim_identity_key(view_signature)
+        parsed = parse_input_identity(view_signature)
+        if parsed.kind == "halo":
+            descriptor["halo_identity"] = sim_identity_key(view_signature)
+        elif parsed.kind == "subset":
+            if not parsed.legacy_subset:
+                descriptor["field_access"] = parsed.family
+                if definition["kind"] == "indices" and definition.get("family") != parsed.family:
+                    raise ValueError("selection definition conflicts with the view's family")
+        else:
+            raise ValueError("a selection descriptor requires a view signature")
     return hashlib.sha256(_json(descriptor).encode("utf-8")).hexdigest()

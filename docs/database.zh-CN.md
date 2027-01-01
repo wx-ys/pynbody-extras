@@ -293,9 +293,15 @@ version。数据库不归档粒子文件。
 需要用独立的逻辑身份和显式自定义 loader 定义其重载方式；不能沿用完整文件的默认
 身份。支持的变换应放进 Calculator DAG。SQLAlchemy 是可选存储依赖。已有数据库不会自动迁移。
 
-元数据最终关联失败且已有结果引用时，可查看 `DatabasePersistenceError.result_ref`，
-修复原因后调用 `db.recover(ref)`。恢复只验证并关联该精确版本，不重算、不追加
-载荷。原有低层 `store=`/`reuse=` 调用仍可使用，请不要与 Database/mode 参数混用。
+元数据确认失败时保留异常中的回执和操作编号。排除故障且确认回执存在后，
+调用 `db.recover(error.result_ref, operation_id=error.operation_id)`，只完成这次调用，
+不追加载荷。只传固定回执的 `db.recover(ref)` 只处理原生产操作，不结束后续复用。
+可以用 `db.fetch(ref)` 检查未确认的值。若 `publication_pending` 为真，需恢复后重新读取再保存。
+
+用 `db.bind_alias(ref, name="mass")` 给已确认的输入和配方命名，不产生新版本。
+名称跟随刷新后的当前值。要回读原版本请保留固定回执。重新保存取回的结果会创建新版本，
+`db.describe(new_ref)["copied_from"]` 记录父版本以及是否复制成员与参考系证据。
+只有同库且未改动的副本可以继承这些记录。低层 `store=` 和 `reuse=` 调用请与 Database 和 mode 参数分开使用。
 
 完成当前 Notebook 的数据库操作后关闭连接：
 

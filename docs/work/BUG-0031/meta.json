@@ -1,0 +1,24 @@
+{
+  "id": "BUG-0031",
+  "type": "bug",
+  "status": "review",
+  "title_en": "Separate scientifically distinct inputs, execution order and calibrations",
+  "title_zh": "区分影响科学结果的输入、执行顺序与外部标定",
+  "owner": "codex",
+  "issue": 0,
+  "created": "2027-01-01",
+  "updated": "2027-01-01",
+  "completed": null,
+  "promoted": null,
+  "resolution": null,
+  "pr": null,
+  "related": [
+    "BUG-0028",
+    "BUG-0029",
+    "BUG-0030"
+  ],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

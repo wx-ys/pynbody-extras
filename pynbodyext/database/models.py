@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from sqlalchemy import Boolean, ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from pynbodyext.orm.models import Catalogue, CatalogueObject, DataObject, Recipe, Run
+from pynbodyext.sql.publication import pending_receipt, receipt_texts, save_operations
 from pynbodyext.sql.types import INT64
 
 if TYPE_CHECKING:
@@ -36,7 +36,7 @@ class ResultAlias(Base):
 
 
 class SaveOperation(Base):
-    __tablename__ = "pynbodyext_database_saves"
+    __tablename__ = save_operations.name
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     input_id: Mapped[int] = mapped_column(ForeignKey(DataObject.id))
     signature_text: Mapped[str] = mapped_column(Text)
@@ -53,7 +53,7 @@ class SaveOperation(Base):
 
         Reuse never hides an existing result.
         """
-        return cls.completed.is_(False) & cls.reused.is_(False) & cls.ref_json.is_not(None)
+        return pending_receipt(cls)
 
     @staticmethod
     def receipt_texts(ref: RecordRef) -> tuple[str, ...]:
@@ -62,12 +62,7 @@ class SaveOperation(Base):
         Only a halo number can be a float. JSON preserves the sign of zero
         while RecordRef equality deliberately treats both signs as one ID.
         """
-        text = ref.to_json()
-        signature = ref.sim_signature
-        if len(signature) >= 3 and signature[-3] == "halo" and type(signature[-2]) is float and signature[-2] == 0.0:
-            opposite = replace(ref, sim_signature=(*signature[:-2], -signature[-2], signature[-1]))
-            return text, opposite.to_json()
-        return (text,)
+        return receipt_texts(ref)
 
 
 class CatalogueBinding(Base):

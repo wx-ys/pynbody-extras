@@ -31,14 +31,19 @@ from pynbodyext.calculate.study.definition import ObjectRef  # noqa: TC001 - run
 from pynbodyext.calculate.study.table import SavedResultRef
 from pynbodyext.orm import AnalysisRepository
 from pynbodyext.orm.loading import parse_input_identity
-from pynbodyext.orm.models import Base as OrmBase, DataLocation, DataObject, Selection
+from pynbodyext.orm.models import Base as OrmBase, DataLocation, DataObject, ResultLink, Run, Selection
 from pynbodyext.orm.selections import SELECTION_SCHEMA, SelectionSpec, descriptor_key, materialize_indices
 from pynbodyext.sql import CheckpointResult, SQLAlchemyResultStore, SQLBackend, SQLiteFile, backend_for, open_database
 
 from ._query_batch import key_batches
 from ._receipts import DatabasePersistenceError, _CurrentResult
 from .member_models import StagedMemberInput
-from .member_storage import publish_observations, stage_observations
+from .member_storage import (
+    publish_observations,
+    same_measurement,
+    stage_observations,
+    stage_republished_observations,
+)
 from .models import (
     Base,
     DatabaseNamespace,
@@ -118,27 +123,104 @@ def _record_summary(summary: dict[str, Any], record: ResultRecord, codec: ValueC
     return json.dumps(summary)
 
 
+def _verified_summary(session: Any, ref: RecordRef, input_id: int) -> ResultSummary | None:
+    summary = session.get(ResultSummary, ref.version_id)
+    if summary is not None and (
+        summary.input_id != input_id
+        or summary.calculator_hash != ref.calculator_signature_hash
+        or RecordRef.from_json(summary.ref_json) != ref
+    ):
+        raise ValueError("saved result summary conflicts with its receipt")
+    return summary
+
+
+def _operation_ref(op: SaveOperation, expected: RecordRef | None, *, producer_only: bool) -> RecordRef:
+    if op.ref_json is None:
+        raise ValueError("save has no exact receipt")
+    ref = RecordRef.from_json(op.ref_json)
+    if expected is not None and expected != ref:
+        raise ValueError("operation does not match the supplied receipt")
+    if producer_only and op.reused:
+        raise ValueError("a reuse cannot be the producer of this receipt")
+    if op.reused and op.run_id is None:
+        raise ValueError("reuse requires a managed run")
+    return ref
+
+
+def _check_completed(session: Any, op: SaveOperation, ref: RecordRef) -> None:
+    """Check the metadata link without touching payloads or repeating publication."""
+    if _verified_summary(session, ref, op.input_id) is None:
+        raise ValueError("completed operation lacks its result summary")
+    if op.run_id is None:
+        return
+    run = session.get(Run, op.run_id)
+    link = session.get(ResultLink, op.run_id)
+    if (
+        run is None
+        or run.status != "succeeded"
+        or run.reused is not op.reused
+        or run.input_id != op.input_id
+        or run.recipe_hash != ref.calculator_signature_hash
+        or link is None
+        or RecordRef.from_json(link.ref_json) != ref
+    ):
+        raise ValueError("completed operation conflicts with its run or receipt")
+
+
+def _bind_alias_in(
+    session: Any, input_id: int, name: str, key: str, *, create: bool, publishing: bool = False
+) -> None:
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("result alias must be a nonempty string")
+    if not publishing:
+        # A confirmed name is immutable. Do not let a later request strand an
+        # interrupted producer that already has a receipt for this name.
+        reserved = select(SaveOperation.signature_text).where(
+            SaveOperation.input_id == input_id, SaveOperation.name == name, SaveOperation.pending_receipt()
+        )
+        if any(CalculatorSignature.from_json(text).hash != key for text in session.scalars(reserved)):
+            raise ValueError(f"result alias {name!r} is reserved by a pending save")
+    alias = session.get(ResultAlias, (input_id, name))
+    if alias is None:
+        if create:
+            session.add(ResultAlias(input_id=input_id, name=name, calculator_hash=key))
+    elif alias.calculator_hash != key:
+        raise ValueError(f"result alias {name!r} already refers to a different calculator")
+
+
 class _TrackedStore(SQLAlchemyResultStore):
     """Record the already-encoded receipt before the owning store commits bytes."""
 
-    def __init__(self, engine: Any, repo_session: Any, *, codec: ValueCodec | None = None) -> None:
+    def __init__(self, engine: Any, registration: Any, *, codec: ValueCodec | None = None) -> None:
         super().__init__(engine, create=False, codec=codec)
-        self._session = repo_session
-        self.pending: ContextVar[str | None] = ContextVar(f"save_{id(self)}", default=None)
+        self._registration = registration
+        self.pending: ContextVar[tuple[str, ResultRecord | None] | None] = ContextVar(
+            f"save_{id(self)}", default=None
+        )
 
     def _put(self, record: Any) -> RecordRef:
-        operation_id = self.pending.get()
-        if operation_id is not None:
-            with self._session() as session, session.begin():
+        pending = self.pending.get()
+        if pending is not None:
+            operation_id, parent = pending
+            unchanged = parent is not None and same_measurement(parent, record)
+            with self._registration() as session:
                 op = session.get(SaveOperation, operation_id)
                 if op is None:
                     raise ValueError("missing save operation")
+                if op.name is not None:
+                    _bind_alias_in(session, op.input_id, op.name, record.calculator_signature_hash, create=False)
                 op.ref_json = record.ref.to_json()
-                op.summary_json = _record_summary(json.loads(op.summary_json), record, self.codec)
+                summary = json.loads(op.summary_json)
+                summary["producer_operation_id"] = operation_id
+                if parent is not None and unchanged and _verified_summary(session, parent.ref, op.input_id) is not None:
+                    summary["copied_from"]["observations_copied"] = stage_republished_observations(
+                        session, operation_id, parent.version_id
+                    )
+                op.summary_json = _record_summary(summary, record, self.codec)
         try:
             return super()._put(record)
         except Exception as exc:
-            if operation_id is not None:
+            if pending is not None:
                 # The receipt was recorded before the payload transaction. A
                 # failed commit acknowledgment leaves its durability unknown.
                 raise DatabasePersistenceError(record.ref, operation_id) from exc
@@ -221,7 +303,7 @@ class Database:
             self._repo = AnalysisRepository(
                 self._engine, allow_path_inputs=True, loaders={"default": pynbody.load}, create=False
             )
-            self._store = _TrackedStore(self._engine, self._repo.session, codec=codec)
+            self._store = _TrackedStore(self._engine, self._repo._registration, codec=codec)
             schemas = (OrmBase.metadata, Base.metadata, self._store.metadata)
             with self._engine.begin() as connection:
                 tables = set(inspect(connection).get_table_names())
@@ -242,7 +324,7 @@ class Database:
                         connection.execute(
                             self._backend.insert_once(DatabaseNamespace).values(id=1, uuid=str(uuid.uuid4()))
                         )
-            self._repo._bind_store("default", self._store)
+            self._repo._bind_store("default", self._store, database_managed=True)
         except BaseException:
             self._engine.dispose()
             raise
@@ -563,12 +645,13 @@ class Database:
     def _view_descriptor(root: DataObject, desc: SavedInput) -> tuple[str, SelectionSpec, str]:
         if desc.indices is None:
             raise ValueError("particle selection requires exact indices")
-        kind = parse_input_identity(desc.signature).kind
+        parsed = parse_input_identity(desc.signature)
+        kind = parsed.kind
         if kind not in ("halo", "subset") or particle_index_digest(desc.indices) != desc.signature[-1]:
             raise ValueError("particle selection digest conflicts with captured input")
         validate_particle_space(desc)
-        spec = SelectionSpec.indices(list(desc.indices))
-        key = descriptor_key(root.id, desc.root_count, spec, view_signature=desc.signature if kind == "halo" else None)
+        spec = SelectionSpec.indices(list(desc.indices), family=parsed.family)
+        key = descriptor_key(root.id, desc.root_count, spec, view_signature=desc.signature)
         return kind, spec, key
 
     @staticmethod
@@ -669,17 +752,32 @@ class Database:
         result._save_input = desc
         result._save_signature = signature.to_json()
         result._database = self
+        if result.from_store:
+            result._source_database_id = self.database_id
         return result
 
     def _alias_check(self, input_id: int, name: str | None, key: str) -> None:
         if name is None:
             return
-        if not isinstance(name, str) or not name.strip():
-            raise ValueError("result alias must be a nonempty string")
         with self._repo.session() as session:
-            alias = session.get(ResultAlias, (input_id, name))
-            if alias is not None and alias.calculator_hash != key:
-                raise ValueError(f"result alias {name!r} already refers to a different calculator")
+            _bind_alias_in(session, input_id, name, key, create=False)
+
+    def bind_alias(self, ref: RecordRef | SavedResultRef, *, name: str) -> None:
+        """Name a confirmed input and recipe without appending a measurement.
+
+        The name follows refreshes. Keep the pinned receipt to retrieve the original version.
+        """
+        self._check_write()
+        pin = self._owned_ref(ref)
+        if pin.version_id is None or pin not in self._store or self._store.pending_operation(pin) is not None:
+            raise ValueError("an alias requires a confirmed pinned version")
+        with self._repo._registration() as session:
+            input_id = session.scalar(select(DataObject.id).where(
+                DataObject.identity_key == sim_identity_key(pin.sim_signature)
+            ))
+            if input_id is None or _verified_summary(session, pin, input_id) is None:
+                raise ValueError("an alias requires a confirmed result in this database")
+            _bind_alias_in(session, input_id, name, pin.calculator_signature_hash, create=True)
 
     def save_result(self, result: Any, *, name: str | None = None, _run_id: str | None = None) -> RecordRef:
         """Append an immutable result version using facts captured at run time."""
@@ -695,10 +793,23 @@ class Database:
         text = signature.to_json()
         if not signature.stable:
             raise ValueError("persistent results require a stable calculator signature")
+        summary = _value_summary(result, signature)
+        parent = None
+        if result.from_store and result._source_ref is not None:
+            pin = result._source_ref
+            if result._source_database_id == self.database_id:
+                if self._store.pending_operation(pin) is not None:
+                    raise ValueError("cannot publish a pending result")
+                parent = self._store._require_ref(pin, signature).record
+            summary["copied_from"] = {
+                "database_id": result._source_database_id,
+                "ref": pin.to_json(),
+                "observations_copied": False,
+            }
         data = self._record_input(desc)
         recipe = self._repo.register_recipe(signature)
         self._alias_check(data.id, name, recipe.hash)
-        source = self._associate_catalogue(result, data.id)
+        source = None if result.from_store else self._associate_catalogue(result, data.id)
         op_id = str(uuid.uuid4())
         with self._repo._registration() as session:
             session.add(
@@ -710,14 +821,19 @@ class Database:
                     run_id=_run_id,
                     reused=False,
                     completed=False,
-                    summary_json=json.dumps(_value_summary(result, signature)),
+                    summary_json=json.dumps(summary),
                 )
             )
             session.flush()
-            stage_observations(self, session, desc, data.id, result, op_id, source=source)
-        token = self._store.pending.set(op_id)
+            if not result.from_store:
+                stage_observations(self, session, desc, data.id, result, op_id, source=source)
+        token = self._store.pending.set((op_id, parent))
         try:
             ref = self._store.store(result, sim_signature=desc.signature, calculator_signature=signature)
+        except DatabasePersistenceError as exc:
+            original.store_ref = exc.result_ref
+            original._pending_operation = exc.operation_id
+            raise
         finally:
             self._store.pending.reset(token)
         original.store_ref = ref
@@ -725,6 +841,7 @@ class Database:
         try:
             self._finish_save(op_id)
         except Exception as exc:
+            original._pending_operation = op_id
             raise DatabasePersistenceError(ref, op_id) from exc
         return ref
 
@@ -756,29 +873,46 @@ class Database:
             )
         return None
 
-    def _finish_save(self, operation_id: str) -> None:
+    def _finish_save(
+        self, operation_id: str, *, expected: RecordRef | None = None, producer_only: bool = False
+    ) -> None:
         with self._repo.session() as session:
             self._backend.begin_snapshot(session.connection())
             op = session.get(SaveOperation, operation_id)
-            if op is None or op.ref_json is None:
-                raise ValueError("save has no exact receipt")
-            ref = RecordRef.from_json(op.ref_json)
+            if op is None:
+                raise KeyError("unknown save operation in this database")
+            ref = _operation_ref(op, expected, producer_only=producer_only)
             signature = CalculatorSignature.from_json(op.signature_text)
             # Replay validates the registered hierarchy and typed identity as well.
             description = self._description_in(session, op.input_id)
             key = signature.hash
             if self._repo._find_recipe_in(session, key, signature) is None:
                 raise ValueError("saved recipe metadata conflicts with operation")
-        if ref.version_id is None or ref.cache_key != RecordRef(description.signature, key).cache_key:
-            raise ValueError("saved receipt conflicts with input/recipe")
+            if ref.version_id is None or ref.cache_key != RecordRef(description.signature, key).cache_key:
+                raise ValueError("saved receipt conflicts with input/recipe")
+            if op.completed:
+                _check_completed(session, op, ref)
+        if op.completed:
+            if ref not in self._store:
+                raise KeyError("saved payload is absent")
+            return
         # finish_run validates the pinned version against the Run's store, including during recovery.
         if op.run_id is None and ref not in self._store:
             raise KeyError("saved payload is absent")
-        self._alias_check(op.input_id, op.name, key)
         version_id = ref.version_id
 
         def publish(session: Any) -> None:
-            summary = session.get(ResultSummary, version_id)
+            stored = session.get(SaveOperation, operation_id, with_for_update=True)
+            if stored is None or any(
+                getattr(stored, attr) != getattr(op, attr)
+                for attr in ("input_id", "signature_text", "ref_json", "run_id", "reused", "name", "summary_json")
+            ):
+                raise ValueError("save operation changed before publication")
+            summary = _verified_summary(session, ref, op.input_id)
+            if stored.completed:
+                if summary is None:
+                    raise ValueError("completed operation lacks its result summary")
+                return
             if summary is None:
                 session.add(
                     ResultSummary(
@@ -790,14 +924,7 @@ class Database:
                     )
                 )
             if op.name is not None:
-                alias = session.get(ResultAlias, (op.input_id, op.name))
-                if alias is None:
-                    session.add(ResultAlias(input_id=op.input_id, name=op.name, calculator_hash=key))
-                elif alias.calculator_hash != key:
-                    raise ValueError("result alias conflict")
-            stored = session.get(SaveOperation, operation_id)
-            if stored is None:
-                raise ValueError("save operation disappeared")
+                _bind_alias_in(session, op.input_id, op.name, key, create=True, publishing=True)
             session.flush()  # The version summary owns the foreign keys of its observations.
             if not op.reused:
                 publish_observations(self, session, op.id, version_id, description.root_signature)
@@ -807,24 +934,46 @@ class Database:
             stored.completed = True
 
         if op.run_id is not None:
-            self._repo.finish_run(op.run_id, ref, reused=op.reused, _publish=publish)
+            self._repo.finish_run(op.run_id, ref, reused=op.reused, _publish=publish, _operation_id=op.id)
         else:
             with self._repo._registration() as session:
                 publish(session)
 
-    def recover(self, ref: RecordRef | SavedResultRef) -> None:
-        """Finish only operations already associated with this exact saved receipt."""
+    def recover(self, ref: RecordRef | SavedResultRef, *, operation_id: str | None = None) -> None:
+        """Confirm one exact save or cache reuse.
+
+        Supply the error's operation_id to recover a reuse.
+        With only a pinned receipt, select its original producer. Never complete
+        other invocations that happen to use the same version.
+        """
         self._check_write()
-        ref = self._owned_ref(ref)
-        if ref.version_id is None:
+        pin = self._owned_ref(ref)
+        if pin.version_id is None:
             raise ValueError("recovery requires a pinned receipt")
+        if operation_id is None:
+            self._finish_save(self._producer_id(pin), expected=pin, producer_only=True)
+        else:
+            self._finish_save(operation_id, expected=pin)
+
+    def _producer_id(self, pin: RecordRef) -> str:
+        """Use the immutable version summary for confirmed writes, including after many hits."""
         with self._repo.session() as session:
-            receipts = SaveOperation.receipt_texts(ref)
-            ids = list(session.scalars(select(SaveOperation.id).where(SaveOperation.ref_json.in_(receipts))))
-        if not ids:
-            raise KeyError("receipt has no registered save operation in this database")
-        for operation_id in ids:
-            self._finish_save(operation_id)
+            summary = session.get(ResultSummary, pin.version_id)
+            if summary is not None:
+                producer = json.loads(summary.summary_json).get("producer_operation_id")
+                if isinstance(producer, str):
+                    return producer
+            # A pending producer and older databases have no producer pointer.
+            producers = session.scalars(
+                select(SaveOperation.id)
+                .where(SaveOperation.reused.is_(False), SaveOperation.ref_json.in_(SaveOperation.receipt_texts(pin)))
+                .limit(2)
+            ).all()
+            if not producers:
+                raise KeyError("receipt has no registered producer in this database")
+            if len(producers) != 1:
+                raise ValueError("ambiguous receipt, specify the exact operation_id")
+            return producers[0]
 
     def _owned_ref(self, ref: RecordRef | SavedResultRef) -> RecordRef:
         if isinstance(ref, SavedResultRef):
@@ -845,6 +994,7 @@ class Database:
             ref = current.confirmed_ref()
         verified = self._store._require_ref(ref)
         result = verified.to_result(self._store.codec, rebuild_calculator=not scoped)
+        result._pending_operation = self._store.pending_operation(ref)
         with self._repo.session() as session:
             row = session.execute(
                 select(DataObject.id, ResultSummary)
@@ -906,6 +1056,8 @@ class Database:
     def _current_refs(self, addresses: Any) -> dict[str, _CurrentResult]:
         """Select current pinned addresses in one read snapshot, without decoding."""
         pending = {ref.cache_key: ref for ref in addresses}
+        for ref in pending.values():
+            parse_input_identity(ref.sim_signature).require_replayable()
         if not pending:
             return {}
         current, versions = self._store.pointers_table, self._store.versions_table
@@ -951,6 +1103,8 @@ class Database:
     def _load_description(
         self, desc: SavedInput, *, location_id: int | None = None, for_frame: bool = False
     ) -> Any:
+        parsed = parse_input_identity(desc.signature)
+        parsed.require_replayable()
         root_id = self._root_id(sim_identity_key(desc.root_signature))
         cache = self._particle_cache.get()
         loaded = (
@@ -969,8 +1123,7 @@ class Database:
             loaded.sim.physical_units(distance=desc.unit_basis[0], velocity=desc.unit_basis[1], mass=desc.unit_basis[2])
         sim = loaded.sim
         if desc.indices is not None:
-            sim = materialize_indices(loaded.sim, desc.indices)
-            parsed = parse_input_identity(desc.signature)
+            sim = materialize_indices(loaded.sim, desc.indices, family=parsed.family)
             if parsed.kind == "halo":
                 sim._halo_number = desc.signature[-2]
         if sim_identity_key(loaded.sim_identity(sim)) != sim_identity_key(desc.signature):
@@ -1003,12 +1156,15 @@ class Database:
             else session.scalar(
                 select(Selection.id).where(
                     Selection.view_input_id == data.id,
-                    Selection.definition_json == SelectionSpec.indices(list(desc.indices)).to_json(),
+                    Selection.definition_json == SelectionSpec.indices(
+                        list(desc.indices), family=parse_input_identity(desc.signature).family
+                    ).to_json(),
                 )
             )
         )
         return self._repo._begin_run_in(
-            session, data.id, registered.hash, store_name="default", input_location_id=location_id, selection_id=selection_id
+            session, data.id, registered.hash, store_name="default",
+            input_location_id=location_id, selection_id=selection_id, database_managed=True,
         )
 
     def run_calculator(self, calculator: Any, source: Any, *, options: Any, mode: str) -> Any:
@@ -1118,7 +1274,7 @@ class Database:
         except Exception as exc:
             if run_id is None:
                 raise
-            self._repo.fail_run(run_id, exc)
+            self._repo.fail_run(run_id, exc, _database_managed=True)
             if invocation is not None:
                 invocation.failed = True
             raise
@@ -1130,7 +1286,7 @@ class Database:
             return result
         self._attach(result, desc, signature)
         if result.errors:
-            self._repo.fail_run(run_id, RuntimeError(str(result.errors)))
+            self._repo.fail_run(run_id, RuntimeError(str(result.errors)), _database_managed=True)
             if invocation is not None:
                 invocation.failed = True
             return result
@@ -1142,7 +1298,7 @@ class Database:
             # Preserve the direct API's existing failure recording. Study
             # distinguishes a persistence failure from a scientific failure.
             if invocation is None:
-                self._repo.fail_run(run_id, exc)
+                self._repo.fail_run(run_id, exc, _database_managed=True)
             raise
         return result
 
