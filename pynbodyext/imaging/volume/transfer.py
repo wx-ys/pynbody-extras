@@ -40,10 +40,31 @@ def _quantity(value: _Value, name: str, *, positive: bool = False) -> _Value:
     return value
 
 
-def _convert(value: _Value, field: SimArray, name: str, *, positive: bool = False) -> float:
+def _bound_ratio(value: str, target: Any) -> float:
+    """Convert a window edge in one operation for integral subunit ratios."""
+    quantity = units.Unit(value)
+    magnitude = float(quantity)
+    # A pynbody quantity has an optional leading scalar. Retain its units
+    # separately so conversion cannot round both the scale and the endpoint.
+    source = quantity if magnitude == 1 else units.Unit(" ".join(value.split()[1:]) or "1")
+    # Let pynbody verify dimensions before comparing the irreducible scales.
+    # The ordinary ratio multiplies by a rounded reciprocal. Direct division
+    # recovers integral ratios even for compound units such as pc^2 / kpc^2.
+    converted = float(quantity.ratio(target))
+    a, b = float(source.irrep()), float(units.Unit(target).irrep())
+    if 0 < a < np.inf and 0 < b < np.inf:
+        smaller, larger = sorted((a, b))
+        count = larger / smaller
+        if count <= 2**53 and count.is_integer() and count * smaller == larger:
+            return magnitude / count if a < b else magnitude * count
+    return converted
+
+
+def _convert(value: _Value, field: SimArray, name: str, *, positive: bool = False, boundary: bool = False) -> float:
     if isinstance(value, str):
         try:
-            value = float(units.Unit(value).ratio(field.units if units.has_unit(field) else "1"))
+            target = field.units if units.has_unit(field) else "1"
+            value = _bound_ratio(value, target) if boundary else float(units.Unit(value).ratio(target))
         except (units.UnitsException, ZeroDivisionError, OverflowError) as exc:
             raise ValueError(f"Cannot convert {value!r} to the units of {name!r}.") from exc
     if not np.isfinite(value) or (positive and value <= 0):
@@ -166,7 +187,7 @@ class _Layer:
             source = fields[self.field]
             field = np.asarray(source)
             if self.bounds is not None:
-                lo, hi = (_convert(v, source, self.field) for v in self.bounds)
+                lo, hi = (_convert(v, source, self.field, boundary=True) for v in self.bounds)
                 if lo >= hi:
                     raise ValueError("The lower bound must be smaller than the upper bound.")
                 bounds = (lo, hi)

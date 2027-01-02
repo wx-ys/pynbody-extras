@@ -32,7 +32,7 @@ from ._scope import uses_transform
 from .arrays import Field1D, Field2D, Field3D, _FieldT
 from .axes import AxisPropertyFunc, BinAxis, register_bin_algorithm
 from .columns import ColumnKey, PerBin, measured_column, projection
-from .extensions import BinQuery, describe, encode_key, query_method, same_key, validate_query_init
+from .extensions import BinQuery, _uses_inverse_cdf, describe, encode_key, query_method, same_key, validate_query_init
 from .registries import DEFAULT_REGISTRY
 from .result import BinNDResult
 from .science import ScienceQueries
@@ -345,7 +345,9 @@ class _BinNodeBase(CalculatorBase[BinNDResult[_FieldT], BinNDResult[_FieldT]], G
 
     @property
     def _bin_query_version(self) -> int | None:
-        """Distinguish isolated frames while retaining ordinary grid and reduction identities."""
+        """Version the affected reductions and isolated frames within a saved query."""
+        if any(_uses_inverse_cdf(key) for key in self.active):
+            return 4
         if isinstance(self, Bin1D) and any(uses_transform(dep) for dep in self._own_dependencies()):
             # A temporary coordinate or bound transform used to leak into the next measurement.
             return 3

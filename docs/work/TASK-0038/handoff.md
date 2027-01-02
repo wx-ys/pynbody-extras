@@ -35,3 +35,15 @@
   `pyproject.toml` and `uv.lock`. All 66 third-party lock entries stayed unchanged.
 - Env: Windows x64, managed CPython 3.11.15 with MSVC and OpenMP. Tested one wheel
   against locked defaults and a second install using only the wheel and constraints.
+
+## 2027-01-02 — Integrate PR #199
+
+- State: review against `f30c1394`.
+- Done: applied the English development record policy to BUG-0040 and ADR-104.
+  Regenerated the work index and offline catalogue from the combined sources.
+  Verified all 27 source files, tests and usage guides touched by #199 match main.
+- Checks: `scripts/check_docs.py --base f30c1394 --check-retention` found 44 active
+  records and 140 archived. All 420 archived paths resolve. The combined guide,
+  package, sampling and precision selection passed 298 tests, with one case left
+  to the data and slow partition.
+- Next: verify the integrated branch in CI before merging and updating local main.

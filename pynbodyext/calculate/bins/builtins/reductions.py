@@ -753,7 +753,9 @@ def grouped_statistics(
     """Reduce a batch over the same support. SPH weights already include kernel and measure."""
     kinds = {type(s) for s in stats}
     x = np.asarray(values, dtype=float)
-    w = None if weights is None else np.asarray(weights, dtype=float)
+    w = None if weights is None else np.asarray(weights)
+    if w is not None and w.dtype.kind not in "iu":
+        w = w.astype(float, copy=False)
     if x.shape != bins.shape or (w is not None and w.shape != x.shape):
         raise ValueError("Supply one scalar value and optional weight per sample.")
     results: dict[type[BinStatisticBase], np.ndarray] = {}

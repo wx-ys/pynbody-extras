@@ -91,7 +91,7 @@ class StellarKinematics(PropertyBase[StellarFeatures]):
     """
 
     signature_name = "pynbodyext.properties.StellarKinematics"
-    signature_version = 1
+    signature_version = 2
 
     potential: Param[Any] = Param(default=None)
     center: Param[Any] = Param(default=(0.0, 0.0, 0.0), kw_only=True)

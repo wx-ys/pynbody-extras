@@ -13,8 +13,19 @@ from pynbody.array import SimArray
 from pynbodyext.kernels.values import _reject_masked, _unit, _unit_text
 from pynbodyext.util.arrays import array_unit_source, scalar_in_units as _scalar, scaled_values
 
-from ._layout import _PPV_SCALARS, _TAGS, _chunk_size, _Layout, _layout, _Path, _Region
-from .grid import _coordinates, _fits_axes, _fits_card, _fits_unit, _read, _read_layout, _write_image, _write_layout
+from ._layout import _PPV_SCALARS, _TAGS, _chunk_size, _integers_fit_float64, _Layout, _layout, _Path, _Region
+from .grid import (
+    _check_fits_precision,
+    _coordinates,
+    _fits_axes,
+    _fits_card,
+    _fits_unit,
+    _read,
+    _read_field,
+    _read_layout,
+    _write_image,
+    _write_layout,
+)
 
 __all__ = ["write_fields", "read_fields", "sky_coordinates"]
 
@@ -99,7 +110,9 @@ def sky_coordinates(result: _Map, pixels: Any) -> SimArray:
     grid = _layout(result, None)
     sky = _sky(grid, result["sky"])
     _reject_masked(pixels)
-    if isinstance(pixels, (list, tuple)) and any(np.asarray(v).dtype.kind not in "iu" for v in np.asarray(pixels,dtype=object).flat):
+    if isinstance(pixels, (list, tuple)) and any(
+        np.asarray(v).dtype.kind not in "iu" for v in np.asarray(pixels, dtype=object).flat
+    ):
         raise ValueError("Supply in-bounds integer pixel pairs.")
     p = np.asarray(pixels)
     if p.shape[-1:] != (2,) or p.dtype.kind not in "iu" or np.any(p < 0) or np.any(p >= grid.shape[:2]):
@@ -135,16 +148,23 @@ def _columns(source: Any, shape: tuple[int, ...], mask: Any, error: Any) -> dict
     invalid = np.ma.getmaskarray(source).copy()
     if mask is not None:
         _reject_masked(mask)
-        m = np.asarray(mask)
+        m = np.asarray(array_unit_source(mask))
         if m.dtype.kind != "b" or m.shape not in (shape, a.shape):
             raise ValueError("Use a Boolean cell or component mask.")
         invalid |= m[..., None] if m.ndim < a.ndim else m
     # np.ma.array(SimArray(...)) retains units on its .data view only.
     unit = _unit(source.data if np.ma.isMaskedArray(source) and not units.has_unit(source) else source)
     out = {}
-    if mask is not None or invalid.any():
+    missing = invalid.any()
+    if mask is not None or missing:
         out["masks"] = invalid
-        a = np.where(invalid, np.nan, a)
+    if missing:
+        # Scrub hidden labels before testing whether a NaN representation
+        # is lossless for every supported cell.
+        if a.dtype.kind in "iu":
+            a = np.where(invalid, 0, a)
+        if _integers_fit_float64(a):
+            a = np.where(invalid, np.nan, a)
     out["data"] = SimArray(a, unit)
     if error is not None:
         _reject_masked(error)
@@ -204,7 +224,9 @@ def write_fields(
     Use .fits for regular image HDUs and .h5 for chunked arrays. Pass
     fields by name alongside shared axes and edges in bin order. PPVCube
     geometry is also accepted. A True mask denotes a missing cell or
-    component, saved as NaN with a corresponding mask. Uncertainties
+    component. A separate mask accompanies NaN for missing values. If NaN
+    would round valid integers, HDF5 retains the integers with their mask.
+    FITS rejects integer labels that cannot be stored in float64. Uncertainties
     are standard deviations with the field's shape and compatible units.
 
     For an ICRS tangent plane specify sky with center (RA, Dec in degrees),
@@ -288,7 +310,7 @@ def _read_hdf(path: _Path, region: _Region | None, fields: Sequence[str] | None)
         for key in keys:
             if key != grid.field:
                 _read_layout(f, key, allow_vector=True)
-                out[key] = SimArray(f[key][slices], f[key].attrs["units"])
+                out[key] = _read_field(f, key, slices)
             for role in _ROLES[1:]:
                 name = f"_{role}/{key}"
                 if name in f:
@@ -361,6 +383,7 @@ def _write_fits(result: _Map, path: _Path, grid: _Layout, columns: _Map, sky: _M
     dims.extend(_fits_card(f"NAXIS{i}", n) for i, n in enumerate(grid.shape, 1))
     images = []
     for i, (name, role, part, data) in enumerate(_planes(columns, len(grid.axes))):
+        _check_fits_precision(data)
         if i == 0:
             cards = [_fits_card("SIMPLE", True), *dims, _fits_card("EXTEND", True)]
         else:
@@ -562,7 +585,10 @@ def read_fields(path: _Path, region: _Region | None = None, *, fields: Sequence[
 
     Notes
     -----
-    All selected observables are cropped to the same cells.
+    All selected observables are cropped to the same cells. HDF5 fields with
+    missing integer labels that require more than float64 precision return
+    a MaskedArray with units on its underlying SimArray. Consult masks for
+    the full per-field invalidity map.
 
     Select named fields or all fields. Supply a forward slice per grid
     axis to crop. HDF5 reads only requested data. FITS support is limited

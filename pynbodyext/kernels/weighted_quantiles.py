@@ -2,18 +2,35 @@
 
 from __future__ import annotations
 
-from fractions import Fraction
-from math import fsum
-from typing import Any
+from math import frexp
+from sys import float_info
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
 from pynbodyext.util._integers import as_integer
-from pynbodyext.util.arrays import has_negative_weight
+from pynbodyext.util.arrays import array_unit_source, has_negative_weight, required_array
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 
 def _as_float(values: Any) -> np.ndarray:
     return np.asarray(values, dtype=float)
+
+
+def _pairs(values: Any, weights: Any) -> tuple[np.ndarray, np.ndarray]:
+    """Remove pairs together, preserving the original sample addresses and integer masses."""
+    x = np.asarray(array_unit_source(values), dtype=float)
+    w = np.asarray(array_unit_source(weights))
+    if x.shape != w.shape:
+        raise ValueError(f"values and weights must have the same shape, got {x.shape} and {w.shape}.")
+    if w.dtype.kind not in "iu":
+        w = w.astype(float, copy=False)
+    if np.ma.isMaskedArray(values) or np.ma.isMaskedArray(weights):
+        missing = np.ma.getmaskarray(values) | np.ma.getmaskarray(weights)
+        w = np.where(missing, 0, w)
+    return x, w
 
 
 def _flat_samples(values: Any, weights: Any, segments: Any) -> tuple[np.ndarray, np.ndarray, np.ndarray, int]:
@@ -22,14 +39,9 @@ def _flat_samples(values: Any, weights: Any, segments: Any) -> tuple[np.ndarray,
     Accepts one sample (1-D), one per row (2-D), or flat arrays with a length per
     segment; the caller gets the same three things either way.
     """
-    values_array = np.asarray(values, dtype=float)
-    weights_array = np.asarray(weights, dtype=float)
-    if values_array.shape != weights_array.shape:
-        raise ValueError(
-            f"values and weights must have the same shape, got {values_array.shape} and {weights_array.shape}."
-        )
+    values_array, weights_array = _pairs(values, weights)
     if segments is not None:
-        lengths = np.asarray(segments)
+        lengths = np.asarray(required_array(segments, "segments"))
         if (
             values_array.ndim != 1
             or lengths.ndim != 1
@@ -111,9 +123,12 @@ def weighted_percentiles(
     returns its own value.
 
     The inverse CDF uses the first value reaching the requested fraction of the
-    full positive weight. Both methods discard nonfinite pairs and zero weights.
+    full positive weight. A mask on either input excludes the pair before sign
+    checks. Both methods discard nonfinite pairs and zero weights.
     The legacy path drops nonpositive weights, while inverted_cdf rejects finite
-    negative weights. Samples are sorted internally.
+    negative weights. Equal subdivisions at one value are recombined if
+    the parent mass divides back into the same shares. Samples are sorted
+    internally.
 
     Examples
     --------
@@ -144,26 +159,57 @@ def weighted_percentiles(
     return float(out[0]) if single else out
 
 
-def _exact_index(weights: np.ndarray, q: float) -> int:
-    """Resolve a near jump as on camera rays, summing each side separately."""
-    if weights.max() > np.finfo(float).max / len(weights):
-        weights = np.ldexp(weights, -int(np.frexp(weights.max())[1]))
-    level = Fraction(float(q))
-    low, high = 0, len(weights) - 1
-    while low < high:
-        mid = (low + high) // 2
-        before = Fraction(fsum(weights[: mid + 1]))
-        after = Fraction(fsum(weights[mid + 1 :]))
-        if (100 - level) * before >= level * after:
-            high = mid
-        else:
-            low = mid + 1
-    return low
+def _rejoin_splits(x: np.ndarray, weights: np.ndarray) -> np.ndarray:
+    """Reconstruct an atom split into equal floating shares at one coordinate."""
+    tied = x[:-1] == x[1:]
+    if not tied.any():
+        return weights
+    result = weights.copy()
+    changes = np.flatnonzero(np.diff(tied, prepend=False, append=False))
+    for first, last in changes.reshape(-1, 2):
+        shares = result[first : last + 1]
+        piece = float(shares[0])
+        mass = piece * len(shares)
+        if mass / len(shares) == piece and np.all(shares == piece):
+            # Preserve the indexing into x. No other coordinate or unequal
+            # tail at this coordinate contributes to the rounded parent.
+            shares[0] = mass
+            shares[1:] = 0
+    return result
+
+
+def _exact_index(x: np.ndarray, weights: np.ndarray, q: float) -> int:
+    """Compare integer multiples of one binary unit, even across the full float range."""
+    numerator, denominator = float(q).as_integer_ratio()
+    if np.all(weights == weights[0]):
+        return (len(weights) * numerator - 1) // (100 * denominator)
+
+    mass = weights if weights.dtype.kind in "iu" else _rejoin_splits(x, weights)
+
+    # Every positive binary64 in the group is an integer multiple of the
+    # spacing at the smallest weight. Never round a partial sum or rescale a
+    # tiny tail to zero. Two passes avoid storing an array of Python integers.
+    def counts() -> Iterator[int]:
+        if weights.dtype.kind in "iu":
+            yield from map(int, weights)
+            return
+        shift = max(0, float_info.mant_dig - frexp(float(weights.min()))[1])
+        for weight in mass:
+            n, d = float(weight).as_integer_ratio()
+            yield n << (shift - (d.bit_length() - 1))
+
+    target = numerator * sum(counts())
+    cumulative = 0
+    for index, count in enumerate(counts()):
+        cumulative += count
+        if cumulative * (100 * denominator) >= target:
+            return index
+    raise AssertionError("A positive sample must reach its target weight.")
 
 
 def _curve(w: np.ndarray, lengths: np.ndarray, starts: np.ndarray, ends: np.ndarray, inverse: bool) -> np.ndarray:
     """Normalize a cumulative sum independently for every occupied group."""
-    mass = w.copy()
+    mass = w.astype(float, copy=True)
     if not inverse:
         # Starting at zero avoids subtracting a large first weight afterwards.
         mass[starts] = 0.0
@@ -177,6 +223,7 @@ def _curve(w: np.ndarray, lengths: np.ndarray, starts: np.ndarray, ends: np.ndar
 
 
 def _resolve_jumps(
+    x: np.ndarray,
     w: np.ndarray,
     unweighted: bool,
     level: float,
@@ -198,7 +245,8 @@ def _resolve_jumps(
             hi[i] = starts[i] + (int(lengths[i]) * numerator - 1) // (100 * denominator)
     else:
         for i in ambiguous:
-            hi[i] = starts[i] + _exact_index(w[starts[i] : ends[i] + 1], level)
+            group = slice(starts[i], ends[i] + 1)
+            hi[i] = starts[i] + _exact_index(x[group], w[group], level)
 
 
 def grouped_percentiles(
@@ -235,7 +283,7 @@ def grouped_percentiles(
         if inverse:
             # A jump may move by a few ulps after rounding either sum.
             # Resolve close calls with the original weights, never a widened threshold.
-            _resolve_jumps(w, weights is None, level, lengths, starts, ends, curve, lo, hi)
+            _resolve_jumps(x, w, weights is None, level, lengths, starts, ends, curve, lo, hi)
             out[used] = x[hi]
         else:
             # Unweighted interpolation follows NumPy's fractional rank.
@@ -293,7 +341,7 @@ def _bracket(
 
 
 def _sample_ids(sample_of: Any, samples: int, values_array: np.ndarray, weights_array: np.ndarray) -> np.ndarray:
-    sample_all = np.asarray(sample_of)
+    sample_all = np.asarray(required_array(sample_of, "sample_of"))
     if values_array.shape != weights_array.shape or values_array.shape != sample_all.shape:
         raise ValueError(
             "values, weights and sample_of must have the same shape, got "
@@ -344,7 +392,7 @@ def bucketed_weighted_percentiles(
     w_1) and linearly interpolates x at percentile/100. A single supported point
     returns its own value.
 
-    Accumulate a histogram in one pass over finite pairs with positive weights.
+    Accumulate a histogram over unmasked finite pairs with positive weights.
     Refine the target interval using individual values and adjacent support
     instead of taking a bucket centre. Histogram memory scales with samples times
     bins. Endpoints and very unequal weight scales can trigger a full sorted
@@ -360,8 +408,7 @@ def bucketed_weighted_percentiles(
     >>> out = bucketed_weighted_percentiles([3, 8, 1], [3, 2, 1], 50, sample_of=[0, 1, 0], samples=3)
     >>> np.testing.assert_allclose(out, [2, 8, np.nan])
     """
-    values_array = np.asarray(values, dtype=float)
-    weights_array = np.asarray(weights, dtype=float)
+    values_array, weights_array = _pairs(values, weights)
     samples = as_integer(samples, "samples", 0)
     bins = as_integer(bins, "bins")
     if not 0 <= percentile <= 100:
@@ -372,7 +419,7 @@ def bucketed_weighted_percentiles(
     carries = (weights_array > 0.0) & np.isfinite(weights_array) & np.isfinite(values_array)
     sample = sample_all[carries]
     value = values_array[carries]
-    weight = weights_array[carries]
+    weight = weights_array[carries].astype(float, copy=False)
     if not len(sample):
         return out
 
