@@ -15,7 +15,7 @@ from pynbodyext.properties import (
     SurfaceIntegral,
     SurfaceStatistics,
     SurfaceTransport,
-    surface_flux,
+    surface_mass_flux,
     surface_integral,
     surface_statistics,
     surface_transport,
@@ -95,7 +95,7 @@ def test_closed_surface_uniform_field_and_divergence_identity():
 def test_transport_matches_original_and_pressure_work(mesh):
     velocity = SimArray([0, 4, 3], "km s^-1")
     density = SimArray([2, 1], "Msol kpc^-3")
-    original = surface_flux(mesh, velocity, density=density)
+    original = surface_mass_flux(mesh, velocity, density=density)
     result = surface_transport(
         mesh,
         velocity,

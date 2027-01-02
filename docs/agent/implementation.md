@@ -16,7 +16,10 @@ physical unit conversions and an empty selection against a small reference calcu
 Use `@PostprocessorBase.dataclass` and implement only the science hook `process(self, value)`.
 The inherited keyword-only `source` takes one calculator and passes its public value through
 with units unchanged. Keep other settings static and bundle multiple inputs in a named
-`Pipeline`, as for `SurfaceFlux` with `surface`, `velocity` and optional `density`.
+`Pipeline`. For a fixed mapping, declare `required_inputs` on the postprocessor.
+The graph checks the exact names at binding and the availability of each value before
+calling `process`. See `SurfaceVolumeFlux` and `SurfaceMassFlux` for two different
+physical outputs that share geometry. Use `run` to inspect collected failures.
 
 ## post
 

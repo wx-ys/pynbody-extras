@@ -178,7 +178,8 @@ temperature grid to `IsoSurface` with `field="values"`.
 
 ```python
 mesh = p.IsoSurface("2 Msol kpc^-3", source=mass)
-flux = p.SurfaceFlux(source=Pipeline({"surface": mesh, "density": mass, "velocity": speed}))
+volume = p.SurfaceVolumeFlux(source=Pipeline({"surface": mesh, "velocity": speed}))
+flux = p.SurfaceMassFlux(source=Pipeline({"surface": mesh, "density": mass, "velocity": speed}))
 geometry = Pipeline({
     "groups": p.GridClumps([1, 2], source=mass),
     "mesh": mesh, "transport": flux,
@@ -193,8 +194,11 @@ np.testing.assert_allclose(geometry["transport"]["net"].in_units("Msol km s^-1 k
 neighbours. The surface interpolates linearly within tetrahedra, skipping incomplete cells.
 Opposing facets on a zero-thickness ridge cancel. Unwrap periodic regions first.
 Supply custom geometry with `triangular_surface(vertices, faces)` using right-hand vertex order.
-`surface_flux` takes the dot product of the velocity at each centroid with the oriented area vector.
-Supplying density gives mass flux, otherwise volume flux. Inflow is negative and outflow positive.
+`surface_volume_flux(mesh, velocity)` takes the dot product of the velocity at each centroid with the oriented area vector.
+`surface_mass_flux(mesh, velocity, density=rho)` also requires a mass density. Inflow is negative and outflow positive.
+The two calculators check the exact input names before execution. Zero density gives zero mass flux. Missing or
+failed inputs cannot switch the output units. Use `run(errors="collect_partial")` on an outer Pipeline to inspect
+independent successes alongside failures. Direct value access raises on collected errors.
 Check curved surfaces for convergence with finer grids.
 
 A bare threshold uses the field's original scale. Bind a comoving quantity to

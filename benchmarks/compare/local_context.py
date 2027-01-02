@@ -60,7 +60,7 @@ def main() -> None:
     if args.baseline:
         result["baseline"] = structure(args.baseline.resolve())
     result["candidate"] = structure(ROOT)
-    tasks = ("calculator/AbundanceProfile", "calculator/SurfaceFlux", "surface_flux", "SavedResultRef")
+    tasks = ("calculator/AbundanceProfile", "calculator/SurfaceMassFlux", "surface_mass_flux", "SavedResultRef")
     result["tasks"] = {symbol: query_scope(symbol) for symbol in tasks}
     print(json.dumps(result, indent=2))
 

@@ -8,7 +8,8 @@ from pynbody.array import SimArray
 from pynbodyext.properties import (
     angular_momentum_flux,
     iso_surface,
-    surface_flux,
+    surface_mass_flux,
+    surface_volume_flux,
     surface_integral,
     surface_statistics,
     surface_transport,
@@ -32,7 +33,7 @@ def test_input_mutation_cannot_reverse_only_the_face_table():
     v = SimArray([0.0, 0.0, 1.0], "kpc Gyr^-1")
     rebuilt = triangular_surface(mesh["vertices"], mesh["faces"])
     for result in (mesh, rebuilt):
-        np.testing.assert_allclose(surface_flux(result, v)["net"].in_units("kpc^3 Gyr^-1"), 1)
+        np.testing.assert_allclose(surface_volume_flux(result, v)["net"].in_units("kpc^3 Gyr^-1"), 1)
 
 
 @pytest.mark.parametrize("indices", [[[0, 1, 2]], [[0, 2, 1]]])
@@ -61,7 +62,7 @@ def test_hidden_plane_never_generates_extra_contours(hidden):
 @pytest.mark.parametrize(
     "fn",
     [
-        lambda s, v, rho: surface_flux(s, v),
+        lambda s, v, rho: surface_volume_flux(s, v),
         lambda s, v, rho: surface_integral(s, v),
         lambda s, v, rho: surface_statistics(s, {"rho": rho}),
         surface_transport,
@@ -126,7 +127,7 @@ def test_each_closed_shell_must_face_outward_even_when_total_signed_volume_is_po
     assert result["closed"]
     assert result["outward"] == (not reverse)
     # The unit tetrahedron has volume 1 and div(v) = 3. Never silently flip the mesh.
-    rate = surface_flux(mesh, v, density=rho)["net"].in_units("Msol Gyr^-1")
+    rate = surface_mass_flux(mesh, v, density=rho)["net"].in_units("Msol Gyr^-1")
     np.testing.assert_allclose(rate, -3 if reverse else 3)
     if reverse:
         with pytest.raises(ValueError, match="outward"):
@@ -148,7 +149,7 @@ def test_negative_density_cannot_disappear_inside_a_positive_interpolation():
     # x = 2/3 gives a positive interpolation of -1 and 11. A general weight may have either sign.
     signed = surface_integral(mesh, v, weight=grid, weight_field="density")
     np.testing.assert_allclose(signed["net"].in_units("Msol Gyr^-1"), 1)
-    for fn in (surface_flux, surface_transport, angular_momentum_flux, virial_surface):
+    for fn in (surface_mass_flux, surface_transport, angular_momentum_flux, virial_surface):
         with pytest.raises(ValueError, match="nonnegative"):
             fn(mesh, v, density=grid)
     grid["density"] = np.ma.array(grid["density"], mask=[[[True]], [[False]]])
@@ -194,4 +195,4 @@ def test_missing_vertex_coordinates_are_rejected_before_reconstruction(hidden):
     with pytest.raises(ValueError, match="masked"):
         triangular_surface(vertices, faces)
     with pytest.raises(ValueError, match="masked"):
-        surface_flux(dict(mesh, vertices=vertices), SimArray([0.0, 0.0, 1.0], "km s^-1"))
+        surface_volume_flux(dict(mesh, vertices=vertices), SimArray([0.0, 0.0, 1.0], "km s^-1"))

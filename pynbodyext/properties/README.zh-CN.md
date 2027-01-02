@@ -255,8 +255,8 @@ print(summary.population, summary.counts)  # 各箱有 [2 2] 个对象，其中 
 | `clump_catalogue` | [properties/clump_catalogue.py](../extensions/properties/clump_catalogue.py) | 测量粒子团块性质 | `ClumpCatalogue` |
 | `clump_catalogue` | [postprocessors/clump_catalogue.py](../extensions/postprocessors/clump_catalogue.py) | 汇总上游网格团块测量 | `GridClumpCatalogue` |
 | `clump_catalogue` | [kernels/clump_catalogue.py](../kernels/clump_catalogue.py) | 由网格团块数组构建星表 | `grid_clump_catalogue` |
-| `surfaces` | [postprocessors/surfaces.py](../extensions/postprocessors/surfaces.py) | 在上游网格场中求团块、等值面和通量 | `GridClumps`、`IsoSurface`、`SurfaceFlux` |
-| `surfaces` | [kernels/surfaces.py](../kernels/surfaces.py) | 由数组求团块树、三角网格曲面和通量 | `ClumpTree`、`clump_tree`、`grid_clumps`、`iso_surface`、`surface_flux`、`triangular_surface` |
+| `surfaces` | [postprocessors/surfaces.py](../extensions/postprocessors/surfaces.py) | 在上游网格场中求团块、等值面和通量 | `GridClumps`、`IsoSurface`、`SurfaceMassFlux`、`SurfaceVolumeFlux` |
+| `surfaces` | [kernels/surfaces.py](../kernels/surfaces.py) | 由数组求团块树、三角网格曲面和通量 | `ClumpTree`、`clump_tree`、`grid_clumps`、`iso_surface`、`surface_mass_flux`、`surface_volume_flux`、`triangular_surface` |
 | `surface_transport` | [postprocessors/surface_transport.py](../extensions/postprocessors/surface_transport.py) | 多场曲面统计、矢量积分及输运 | `AngularMomentumFlux`、`SurfaceIntegral`、`SurfaceStatistics`、`SurfaceTransport`、`angular_momentum_flux`、`surface_integral`、`surface_statistics`、`surface_transport` |
 | `filaments` | [postprocessors/filaments.py](../extensions/postprocessors/filaments.py) | 从空间网格和图像[提取丝状结构](../../docs/filaments.zh-CN.md) | `FilamentSkeleton`、`filament_skeleton` |
 | `filaments` | [kernels/filaments.py](../kernels/filaments.py) | 分支几何、沿线标架与距离 | `filament_distance`、`filament_frame`、`filament_graph` |

@@ -34,7 +34,8 @@ __all__ = [
     "grid_clumps",
     "iso_surface",
     "triangular_surface",
-    "surface_flux",
+    "surface_mass_flux",
+    "surface_volume_flux",
     "check_group_grid",
     "freeze_grid_cut",
     "checked_surface",
@@ -453,7 +454,7 @@ def triangular_surface(vertices: Any, faces: Any) -> dict[str, Any]:
 
     See Also
     --------
-    surface_flux : Integrate gas crossing rates on these faces.
+    surface_mass_flux : Integrate gas crossing rates on these faces.
 
     Notes
     -----
@@ -683,7 +684,7 @@ def iso_surface(
 
     See Also
     --------
-    surface_flux : Integrate crossing rates on the reconstructed mesh.
+    surface_mass_flux : Integrate crossing rates on the reconstructed mesh.
 
     Notes
     -----
@@ -793,15 +794,13 @@ def _signed_flux(flux: np.ndarray, unit: Any, direction: np.ndarray, valid: np.n
     }
 
 
-def surface_flux(
+def surface_volume_flux(
     surface: Mapping[str, Any],
     velocity: Any,
     *,
-    density: Any = None,
     velocity_field: str = "values",
-    density_field: str = "density",
 ) -> dict[str, SimArray]:
-    """Integrate signed volume or mass flux at triangle centroids.
+    """Integrate signed volume flux at triangle centroids.
 
     Parameters
     ----------
@@ -809,8 +808,58 @@ def surface_flux(
         Oriented mesh from triangular_surface or iso_surface.
     velocity : array-like or mapping
         Velocity with physical xyz components in km/s.
-    density : array-like or mapping, optional
-        Mass density in Msol/kpc³.
+    velocity_field : str, default "values"
+        Velocity key for a grid input.
+
+    Returns
+    -------
+    dict
+        Signed face flux, inflow, outflow and net volume per time in kpc³/yr,
+        with the normal velocity in kpc/yr.
+
+    See Also
+    --------
+    surface_mass_flux : Integrate transport weighted by mass density.
+
+    Notes
+    -----
+    Supply a constant SimArray, one value per face or a deposited grid.
+    The area vector points outwards. Inflow is signed negative.
+
+    Examples
+    --------
+    The triangle has area 1 kpc² and normal +z.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import surface_volume_flux, triangular_surface
+    >>> from pynbody.array import SimArray
+    >>> mesh = triangular_surface([[0, 0, 0], [2, 0, 0], [0, 1, 0]], [[0, 1, 2]])
+    >>> v = SimArray([[0.0, 0.0, 2.0]], "km s^-1")
+    >>> result = surface_volume_flux(mesh, v)
+    >>> np.testing.assert_allclose(result["net"].in_units("km s^-1 kpc^2"), 2)
+    """
+    flux, vn, _ = _volume_flow(surface, velocity, velocity_field)
+    return _flux_totals(flux, vn, "kpc^3 yr^-1")
+
+
+def surface_mass_flux(
+    surface: Mapping[str, Any],
+    velocity: Any,
+    *,
+    density: Any,
+    velocity_field: str = "values",
+    density_field: str = "density",
+) -> dict[str, SimArray]:
+    """Integrate signed mass flux using an explicit density at each triangle centroid.
+
+    Parameters
+    ----------
+    surface : mapping
+        Oriented mesh from triangular_surface or iso_surface.
+    velocity : array-like or mapping
+        Velocity with physical xyz components in km/s.
+    density : array-like or mapping
+        Mass density in Msol/kpc³, including a species mass density if desired.
     velocity_field : str, default "values"
         Velocity key for a grid input.
     density_field : str, default "density"
@@ -819,43 +868,49 @@ def surface_flux(
     Returns
     -------
     dict
-        Signed face and total fluxes with inflow and outflow contributions.
+        Signed face flux, inflow, outflow and net mass per time in Msol/yr,
+        with the normal velocity in kpc/yr.
 
     See Also
     --------
-    surface_transport : Include moving boundaries and energy fluxes.
+    surface_volume_flux : Measure volume transport without density.
 
     Notes
     -----
-    Velocity components use physical xyz order. Supply a constant SimArray,
-    one value per face or a deposited grid for each input. A positive normal
-    velocity gives outflow. Inflow is signed negative. Supplying a mass density
-    (including a species mass density) gives Msol/yr instead of kpc³/yr.
-    Every unmasked density in a supplied spatial grid must be nonnegative
-    before interpolation, including cells outside the sampled triangles.
+    Supply a constant SimArray, one value per face or a deposited grid.
+    Every unmasked density in a supplied grid must be nonnegative before
+    interpolation, including cells outside the sampled triangles. Zero is valid.
 
     Examples
     --------
-    The triangle has area 1 kpc² and normal +z. Give each face a vector in km/s.
+    The triangle has area 1 kpc² and normal +z.
 
     >>> import numpy as np
-    >>> from pynbodyext.properties import surface_flux, triangular_surface
+    >>> from pynbodyext.properties import surface_mass_flux, triangular_surface
     >>> from pynbody.array import SimArray
     >>> mesh = triangular_surface([[0, 0, 0], [2, 0, 0], [0, 1, 0]], [[0, 1, 2]])
-    >>> v = SimArray([[0.0, 0.0, 2.0]], "km s^-1")
-    >>> result = surface_flux(mesh, v)
-    >>> np.testing.assert_allclose(result["net"].in_units("km s^-1 kpc^2"), 2)
+    >>> v = SimArray([0.0, 0.0, 2.0], "kpc Gyr^-1")
+    >>> result = surface_mass_flux(mesh, v, density=SimArray([3.0], "Msol kpc^-3"))
+    >>> np.testing.assert_allclose(result["net"].in_units("Msol Gyr^-1"), 6)
     """
+    if density is None:
+        raise ValueError("mass flux requires a density value")
+    flux, vn, centers = _volume_flow(surface, velocity, velocity_field)
+    flux *= _sample(density, density_field, centers, "Msol kpc^-3", ())
+    return _flux_totals(flux, vn, "Msol yr^-1")
+
+
+def _volume_flow(
+    surface: Mapping[str, Any], velocity: Any, velocity_field: str
+) -> tuple[np.ndarray, np.ndarray, SimArray]:
     surface = checked_surface(surface)
     centers = surface["centroids"]
     speed = _sample(velocity, velocity_field, centers, "kpc yr^-1", (3,))
     vn = np.einsum("ij,ij->i", speed, surface["normals"])
-    flux = vn * np.asarray(surface["face_area"].in_units("kpc^2"))
-    unit = "kpc^3 yr^-1"
-    if density is not None:
-        rho = _sample(density, density_field, centers, "Msol kpc^-3", ())
-        flux *= rho
-        unit = "Msol yr^-1"
+    return vn * np.asarray(surface["face_area"].in_units("kpc^2")), vn, centers
+
+
+def _flux_totals(flux: np.ndarray, vn: np.ndarray, unit: str) -> dict[str, SimArray]:
     return {
         **_signed_flux(flux, unit, vn, np.ones(len(flux), dtype=bool)),
         "normal_velocity": SimArray(vn, "kpc yr^-1"),

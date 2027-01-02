@@ -632,8 +632,9 @@ class _CalculatorRunMixin(_CalculatorContract, Generic[TRaw, TPublic]):
         -------
         TPublic
             Public value returned by this calculator after execution and materialization.
+            Use run to inspect collected errors or partially successful outputs.
         """
-        return self.run(
+        result = self.run(
             sim,
             options=options,
             store=store,
@@ -642,7 +643,9 @@ class _CalculatorRunMixin(_CalculatorContract, Generic[TRaw, TPublic]):
             database=database,
             mode=mode,
             **overrides,
-        ).value
+        )
+        result.raise_if_errors()
+        return result.value
 
     def _resolve_run_options(
         self, options: RunOptions | None = None, **overrides: Unpack[RunOptionKwargs]

@@ -38,14 +38,14 @@ def test_import_evidence_uses_the_architecture_graph_branches():
             "pynbodyext.kernels.abundance",
         ),
         (
-            "pynbodyext.properties.SurfaceFlux",
+            "pynbodyext.properties.SurfaceMassFlux",
             "postprocessor",
             "extensions/postprocessors/surfaces.py",
-            "SurfaceFlux",
+            "SurfaceMassFlux",
             "surfaces",
-            "pynbodyext.kernels.surfaces.surface_flux",
+            "pynbodyext.kernels.surfaces.surface_mass_flux",
         ),
-        ("surface_flux", "function", "kernels/surfaces.py", "surface_flux", "surfaces", None),
+        ("surface_mass_flux", "function", "kernels/surfaces.py", "surface_mass_flux", "surfaces", None),
         ("SavedResultRef", "record", "calculate/study/table.py", "SavedResultRef", "study_receipt_reads", None),
     ],
 )
@@ -66,7 +66,7 @@ def test_owner_ranges_and_local_validation_for_four_changes(query, role, source,
     if dependency:
         assert dependency in result["dependencies"]
         assert f"pynbodyext.properties.{name}" in result["exports"]
-    if name == "surface_flux":
+    if name == "surface_mass_flux":
         assert result["tests"][0] == "tests/test_surfaces.py"
         assert any(site.startswith("pynbodyext/extensions/postprocessors/surfaces.py:") for site in result["callers"])
         assert "pynbodyext.kernels.surfaces._sample" in result["dependencies"]
@@ -90,16 +90,16 @@ def test_owner_ranges_and_local_validation_for_four_changes(query, role, source,
 def test_facade_and_module_aliases_point_back_to_the_implementation():
     from scripts.locate import import_sites
 
-    aliases = {"pynbodyext.kernels.surfaces.surface_flux", "pynbodyext.properties.surface_flux"}
+    aliases = {"pynbodyext.kernels.surfaces.surface_mass_flux", "pynbodyext.properties.surface_mass_flux"}
     tree = ast.parse(
-        "from pynbodyext.properties import surface_flux as flux\n"
+        "from pynbodyext.properties import surface_mass_flux as flux\n"
         "from pynbodyext import properties as p\n"
         "from .kernels import surfaces\n"
-        "from unrelated import surface_flux\n"
+        "from unrelated import surface_mass_flux\n"
         "if TYPE_CHECKING:\n"
-        "    from pynbodyext.properties import surface_flux\n"
-        "p.surface_flux(mesh, v)\n"
-        "surfaces.surface_flux(mesh, v)\n"
+        "    from pynbodyext.properties import surface_mass_flux\n"
+        "p.surface_mass_flux(mesh, v)\n"
+        "surfaces.surface_mass_flux(mesh, v)\n"
     )
     assert set(import_sites(tree, "pynbodyext", aliases)) == {1, 7, 8}
 

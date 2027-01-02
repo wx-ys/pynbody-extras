@@ -20,8 +20,9 @@ the adapter neither starts another run nor converts the source value's units.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from collections.abc import Mapping
 from copy import deepcopy
-from typing import Any, Generic, TypeVar
+from typing import Any, ClassVar, Generic, TypeVar
 
 from pynbody.snapshot import SimSnap  # noqa: TC002 - public calculate annotation
 
@@ -29,6 +30,7 @@ from pynbodyext.calculate.params.fields import Param, collect_param_specs
 from pynbodyext.calculate.result.enums import EffectPolicy
 
 from .base import CalculatorBase
+from .pipeline import Pipeline
 from .properties import PropertyBase
 
 T = TypeVar("T")
@@ -82,6 +84,8 @@ class PostprocessorBase(PropertyBase[T], Generic[T], ABC):
     >>> assert MillionSolarMasses(source=ParamSum("mass"))(sim) == 6e-6
     """
 
+    # Only a method that opts into named roles expects an exact output mapping.
+    required_inputs: ClassVar[tuple[str, ...]] = ()
     _provider_group = "postprocessors"
     source: Param[CalculatorBase[Any, Any]] = Param(kw_only=True)
 
@@ -93,8 +97,13 @@ class PostprocessorBase(PropertyBase[T], Generic[T], ABC):
 
     def _init_dataclass_base(self) -> None:
         super()._init_dataclass_base()
-        if not isinstance(self.source, CalculatorBase):
+        source: Any = self.source
+        if not isinstance(source, CalculatorBase):
             raise TypeError("source must be a CalculatorBase; Result and RecordRef are not supported")
+        if self.required_inputs:
+            if not isinstance(source, Pipeline):
+                raise TypeError("named inputs require a Pipeline source")
+            self._check_inputs(source.outputs)
         specs = {spec.name: spec for spec in collect_param_specs(type(self))}
         source_spec = specs.get("source")
         if source_spec is None or source_spec.kind != "dynamic" or not source_spec.signature:
@@ -104,8 +113,22 @@ class PostprocessorBase(PropertyBase[T], Generic[T], ABC):
         if source_spec.field_name is not None or source_spec.target_units is not None or not source_spec.optional_units:
             raise TypeError("source must pass its value without unit conversion")
 
+    def _check_inputs(self, values: Mapping[str, Any]) -> None:
+        if not isinstance(values, Mapping):
+            raise TypeError("named inputs require a mapping of outputs")
+        required = set(self.required_inputs)
+        if required != values.keys():
+            missing = sorted(required.difference(values))
+            extra = sorted(values.keys() - required)
+            raise ValueError(f"{type(self).__name__} input mismatch: missing {missing}, unexpected {extra}")
+        for role in self.required_inputs:
+            if values[role] is None:
+                raise ValueError(f"{type(self).__name__} requires an available {role} input")
+
     def calculate(self, sim: SimSnap, params: Any = None) -> T:
         """Pass the resolved source value to the scientific authoring hook."""
+        if self.required_inputs:
+            self._check_inputs(params.source)
         source = deepcopy(params.source) if self.effect == EffectPolicy.MUTATING else params.source
         return self.process(source)
 

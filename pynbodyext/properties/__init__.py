@@ -257,7 +257,8 @@ if TYPE_CHECKING:
     from pynbodyext.extensions.postprocessors.surfaces import (
         GridClumps as GridClumps,
         IsoSurface as IsoSurface,
-        SurfaceFlux as SurfaceFlux,
+        SurfaceMassFlux as SurfaceMassFlux,
+        SurfaceVolumeFlux as SurfaceVolumeFlux,
     )
     from pynbodyext.extensions.postprocessors.torque import TorqueMap as TorqueMap, TorqueProfile as TorqueProfile
     from pynbodyext.extensions.postprocessors.velocity_spectrum import (
@@ -429,7 +430,8 @@ if TYPE_CHECKING:
         clump_tree as clump_tree,
         grid_clumps as grid_clumps,
         iso_surface as iso_surface,
-        surface_flux as surface_flux,
+        surface_mass_flux as surface_mass_flux,
+        surface_volume_flux as surface_volume_flux,
         triangular_surface as triangular_surface,
     )
     from pynbodyext.kernels.vectors import spin_angle_deg as spin_angle_deg
