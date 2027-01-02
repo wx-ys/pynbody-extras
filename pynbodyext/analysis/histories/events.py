@@ -9,7 +9,7 @@ import numpy as np
 from pynbody.array import SimArray
 
 from pynbodyext.calculate.study.table import SavedResultRef, StudyTable, TimelineView
-from pynbodyext.kernels.catalogue import quantity_value
+from pynbodyext.kernels.catalogue import column_unit, quantity_value
 from pynbodyext.sublink import Key, SubLinkTree
 from pynbodyext.util._integers import as_integer
 
@@ -131,6 +131,18 @@ class _Point:
     value: Scalar | None
     ref: SavedResultRef | None
     reason: str | None
+    converted: bool = False
+
+    def reaches(self, cut: float, threshold: Any) -> bool:
+        """Account for ratio and product rounding only on converted comparisons."""
+        assert self.value is not None
+        value = float(self.value)
+        if value >= cut:
+            return True
+        converted_cut = isinstance(threshold, str) or (
+            column_unit(threshold) is not None and column_unit(threshold) != column_unit(self.value)
+        )
+        return bool((self.converted or converted_cut) and abs(value - cut) <= 2 * np.finfo(float).eps * abs(cut))
 
 
 _OUTSIDE = _Point(None, None, None, "outside_branch")
@@ -160,7 +172,8 @@ def _series(
         else:
             number = float(column[index])
             value = SimArray(number, unit) if unit is not None else number
-            points.append(_Point(key, value, cell.ref, None))
+            converted = units is not None and unit is not None and column_unit(cell.value) != unit
+            points.append(_Point(key, value, cell.ref, None, converted))
     points.reverse()
     return axis, points, unit
 
@@ -235,8 +248,8 @@ def threshold_crossings(
     for a, b in pairwise(points):
         if a.value is None or b.value is None or _gap(a, b, max_snapshot_gap):
             continue
-        high = float(b.value) >= cut
-        if (float(a.value) >= cut) == high:
+        high = b.reaches(cut, threshold)
+        if a.reaches(cut, threshold) == high:
             continue
         kind = "rising" if high else "falling"
         if direction in ("both", kind):

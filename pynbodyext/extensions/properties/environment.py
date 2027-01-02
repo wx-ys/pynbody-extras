@@ -65,6 +65,7 @@ class NeighbourDensity(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.NeighbourDensity"
+    signature_version = 1
 
     k: int = 5
     box_size: Param[Any] = Param(default=None, target_units="kpc", kw_only=True)

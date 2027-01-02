@@ -82,7 +82,7 @@ local = p.neighbour_density(catalogue, k=1, box_size="10 Mpc", projection="z")
 np.testing.assert_allclose(local["distance"].in_units("Mpc")[0], 1)
 ranked = p.neighbour_environment(catalogue, [1, 2, 3], boxsize="10 Mpc", radius="2 Mpc",
                                  orders=(1,), sightline_axis=2, half_depth="5 Mpc")
-reused = p.neighbour_density(ranked, k=1, projection="z", mean_density="0.03 Mpc^-2")
+reused = p.neighbour_density(ranked, k=1, mean_density="0.03 Mpc^-2")
 np.testing.assert_allclose(reused["overdensity"], local["overdensity"])
 assert wind["count"] == 3
 ```
@@ -91,8 +91,11 @@ assert wind["count"] == 3
 - Supply one catalogue row per object. `neighbour_density` excludes each query itself and uses k/V at the kth neighbour or k/A in projection. The default periodic mean uses the count divided by the box volume or area. Outside a periodic box, supply `mean_density` to request overdensity δ. Zero radius or insufficient neighbours give undefined density. `NeighbourDensity` applies the same calculation to selected particle positions.
 
 Passing a `NeighbourEnvironment` reuses the measured distances in target order.
-Specify the original projection and the mean density for your selected reference
-population and depth. Plain distances without units are interpreted as kpc.
+The ranks retain `sightline_axis`, `half_depth` and `length_unit`. Omitting
+`projection` inherits the measured geometry. An explicit conflict raises an
+error. Supply the mean density for the selected population and depth. Bare
+distances use kpc. Both the aperture and slab include their boundaries.
+The tree finds candidates and the original coordinates determine membership.
 
 ## Extract lines from pixels and sightlines
 

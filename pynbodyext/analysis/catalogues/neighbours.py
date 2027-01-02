@@ -6,7 +6,6 @@ from typing import Any
 
 import numpy as np
 from numpy.typing import ArrayLike
-from scipy.spatial import cKDTree
 
 from pynbodyext.kernels.catalogue import (
     catalogue_ids,
@@ -18,6 +17,7 @@ from pynbodyext.kernels.catalogue import (
     selected_rows,
     with_unit,
 )
+from pynbodyext.kernels.environment import PeriodicSearch
 from pynbodyext.util._integers import as_integer
 
 __all__ = ["NeighbourEnvironment", "neighbour_environment"]
@@ -45,6 +45,12 @@ class NeighbourEnvironment:
         Largest aperture companion mass divided by target mass, NaN for empty apertures.
     isolated : ndarray
         True where no in-aperture ratio reaches the isolation cut.
+    sightline_axis : int or None
+        Dropped coordinate for a projected search, None in three dimensions.
+    half_depth : float or None
+        Applied half-depth in the distance units, including a full-box selection.
+    length_unit : unit or None
+        Original distance unit. Bare ranks are interpreted as kpc by neighbour_density.
 
     See Also
     --------
@@ -69,15 +75,16 @@ class NeighbourEnvironment:
     nearest_distance: np.ndarray
     max_mass_ratio: np.ndarray
     isolated: np.ndarray
+    sightline_axis: int | None = None
+    half_depth: float | None = None
+    length_unit: Any = None
 
 
 def _catalogue(positions: ArrayLike, masses: ArrayLike) -> tuple[np.ndarray, np.ndarray]:
     raw = np.asarray(positions)
     if raw.ndim != 2 or raw.shape[1] != 3 or raw.dtype.kind not in "iuf":
         raise ValueError("Expected a real (N, 3) position array.")
-    # Position wrapping below needs writable storage. Masses are read only.
-    pos = np.array(raw, dtype=float, copy=True)
-    pos[np.ma.getmask(positions)] = np.nan
+    pos = column_values(positions, "positions", vector=False)
     mass = column_values(masses, "masses")
     # The strict mass rank must distinguish adjacent integer masses beyond 2**53.
     raw_mass = np.asarray(masses)
@@ -91,45 +98,29 @@ def _catalogue(positions: ArrayLike, masses: ArrayLike) -> tuple[np.ndarray, np.
 
 
 def _search_space(
-    coordinates: np.ndarray,
-    rows: np.ndarray,
-    ref: np.ndarray,
-    length: float,
-    scale: float,
-    positions: ArrayLike,
-    sightline_axis: int | None,
-    half_depth: Any,
-) -> tuple[np.ndarray, np.ndarray, Callable[[int, np.ndarray], np.ndarray] | None]:
-    """Count eligible objects without materializing the slab for each target."""
+    pos: np.ndarray, rows: np.ndarray, ref: np.ndarray, length: float, axis: int | None, depth: float | None
+) -> tuple[PeriodicSearch, np.ndarray, Callable[[int, np.ndarray], np.ndarray] | None]:
+    """Select the distance chart and count eligible objects without building every pair."""
     member = np.isin(rows, ref)
-    if (sightline_axis is None) != (half_depth is None):
+    if axis is None and depth is None:
+        return PeriodicSearch(pos, ref, length), len(ref) - member, None
+    if axis is None or depth is None:
         raise ValueError("Provide sightline_axis and half_depth together.")
-    if sightline_axis is None:
-        return coordinates, len(ref) - member, None
-    axis = as_integer(sightline_axis, "sightline_axis", 0)
-    depth = cut_in_column(half_depth, positions, "half_depth")
     if axis > 2 or depth <= 0:
         raise ValueError("Use sightline_axis 0, 1 or 2 and a positive half_depth.")
-    projected = np.delete(coordinates, axis, axis=1)
+    projected = PeriodicSearch(np.delete(pos, axis, axis=1), ref, length)
     if depth >= length / 2:
         return projected, len(ref) - member, None
-
-    box, limit = length / scale, depth / scale
-    z = coordinates[:, axis]
-    tree = cKDTree(z[ref, None], boxsize=box)
-    counts = tree.query_ball_point(z[rows, None], limit, p=np.inf, return_length=True)
+    slab = PeriodicSearch(pos[:, [axis]], ref, length)
 
     def in_slab(row: int, candidates: np.ndarray) -> np.ndarray:
-        dz = np.abs(z[candidates] - z[row])
-        return np.minimum(dz, box - dz) <= limit
+        return slab.distances(row, candidates) <= depth
 
-    return projected, counts - member, in_slab
+    return projected, slab.counts(rows, depth) - member, in_slab
 
 
 def _distances(
-    tree: cKDTree,
-    reference: np.ndarray,
-    origin: np.ndarray,
+    search: PeriodicSearch,
     row: int,
     mass: np.ndarray,
     max_mass: float,
@@ -137,27 +128,32 @@ def _distances(
     available: int,
     in_slab: Callable[[int, np.ndarray], np.ndarray] | None,
 ) -> tuple[np.ndarray, int | None, float]:
-    """Expand the k-NN search until the nearest larger object and all ties are known."""
+    """Expand until the requested ranks and all possible massive ties are known."""
+    reference = search.reference
     k = min(order + 1, len(reference))
     while True:
-        distance, local = tree.query(origin, k=k)
-        distance = np.atleast_1d(distance)
+        approximate, local = search.tree.query(search.wrapped[row], k=k)
         found = reference[np.atleast_1d(local)]
-        # The target may be absent. A separate object at the same position counts.
-        farthest = distance[-1]
-        keep = found != row
+        found = found[found != row]
         if in_slab is not None:
-            keep &= in_slab(row, found)
-        distance, found = distance[keep], found[keep]
+            found = found[in_slab(row, found)]
         complete = len(found) == available or k == len(reference)
         larger = mass[found] > mass[row]
-        if larger.any() and (complete or len(found) >= order):
-            first = distance[larger][0]
-            if complete or farthest > first:
-                nearest = np.min(found[larger & (distance == first)])
-                return distance, int(nearest), first
-        if complete or (mass[row] >= max_mass and len(found) >= order):
-            return distance, None, np.nan
+        if complete or (len(found) >= order and (larger.any() or mass[row] >= max_mass)):
+            distance = search.distances(row, found)
+            # Sort once in the original chart. Equal distances prefer original
+            # row identity regardless of input or tree order.
+            indices = np.lexsort((found, distance))
+            distance = distance[indices]
+            heavy = np.flatnonzero(larger[indices])
+            last = min(order, len(found)) - 1
+            if heavy.size:
+                last = max(last, int(heavy[0]))
+            if complete or np.atleast_1d(approximate)[-1] > distance[last] / search.scale + search.padding:
+                if heavy.size:
+                    first = heavy[0]
+                    return distance, int(found[indices[first]]), distance[first]
+                return distance, None, np.nan
         k = min(k * 2, len(reference))
 
 
@@ -281,12 +277,9 @@ def neighbour_environment(
         blank = np.full(len(rows), np.nan)
         return with_unit(blank, unit, source=positions)
 
-    # Exact binary scaling prevents overflow or underflow in squared KD-tree
-    # distances. A tiny negative coordinate can round to L after wrapping.
-    scale = np.ldexp(1.0, np.frexp(length)[1] - 1)
-    pos[used] = ((pos[used] % length) % length) / scale
-    pos, available, in_slab = _search_space(pos, rows, ref, length, scale, positions, sightline_axis, half_depth)
-    tree = cKDTree(pos[ref], boxsize=length / scale)
+    axis = None if sightline_axis is None else as_integer(sightline_axis, "sightline_axis", 0)
+    depth = None if half_depth is None else cut_in_column(half_depth, positions, "half_depth")
+    search, available, in_slab = _search_space(pos, rows, ref, length, axis, depth)
     largest = mass[ref].max(initial=0.0)
     count = np.zeros(len(rows), dtype=np.intp)
     distances = {k: distance_column() for k in ranks}
@@ -296,21 +289,20 @@ def neighbour_environment(
     for i, row in enumerate(rows):
         if not available[i]:
             continue
-        local = tree.query_ball_point(pos[row], min(aperture, length) / scale)
-        close = ref[local]
+        close = search.within(row, aperture)
         close = close[close != row]
         if in_slab is not None:
             close = close[in_slab(row, close)]
         count[i] = len(close)
         if close.size:
             ratio[i] = mass[close].max() / mass[row]
-        found, index, distance = _distances(tree, ref, pos[row], row, mass, largest, max(ranks), available[i], in_slab)
+        found, index, distance = _distances(search, row, mass, largest, max(ranks), available[i], in_slab)
         for k in ranks:
             if k <= len(found):
-                distances[k][i] = found[k - 1] * scale
+                distances[k][i] = found[k - 1]
         if index is not None:
             nearest[i] = keys[index]
-            nearest_distance[i] = distance * scale
+            nearest_distance[i] = distance
     return NeighbourEnvironment(
         tuple(keys[i] for i in rows),
         available,
@@ -320,4 +312,7 @@ def neighbour_environment(
         nearest_distance,
         ratio,
         ~(ratio >= threshold),
+        axis,
+        depth,
+        unit,
     )

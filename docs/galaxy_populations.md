@@ -102,6 +102,12 @@ Both atomic masses must be present. For `ChemicalEvolution` use disjoint element
 
 ## Stacking profiles by mass
 
+Each profile supplies its own cosmological context. `stack_profiles` removes
+the factors of `a` and `h` from the first available field unit and converts
+every field to that physical unit before pooling. For example, 2 a kpc at
+a = 0.5 and 1 a kpc at a = 1 give a median of 1 kpc. If the snapshot is
+about to be released, convert the fields while its context is available.
+
 Use `stack_profiles(table, "mass.sum", label="profile", mass="M", log_edges=[9, 10, 11])` on a reloaded Study. The dimensions are percentile, mass bin, radial bin and any remaining components. `mass_counts` includes eligible objects with missing profiles. `counts` includes only valid entries at each position. `refs` retains row order. Objects have equal weight. For an iterable of measurements supply linear masses in place of the mass label and `None` for missing profiles.
 
 Pass each R₂₀₀ via `scales_kpc`. The resulting edges must match or `coarsen_to` must specify common boundaries on every grid. Coarsening sums additive quantities by default. For linear weighted means supply the original bin weight totals via `weight_field`. For example, reconstruct Σ(MT)/ΣM within each object before taking percentiles across objects. Recompute ratios and log abundances from merged element totals. The function rejects boundaries that split an input bin. Keep frames, selections and field definitions consistent.

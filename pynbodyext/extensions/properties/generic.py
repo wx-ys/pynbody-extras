@@ -6,10 +6,13 @@ from typing import TYPE_CHECKING, Any, Literal, cast
 
 import numpy as np
 from pynbody import units
+from pynbody.analysis.cosmology import rho_crit
 from pynbody.analysis.halo import hybrid_center, shrink_sphere_center, virial_radius
 from pynbody.array import SimArray
 
 from pynbodyext.calculate.nodes.properties import PropertyBase
+from pynbodyext.kernels.radial import overdensity_roots
+from pynbodyext.util.arrays import finite_number
 
 if TYPE_CHECKING:
     from pynbody.snapshot import SimSnap
@@ -310,6 +313,8 @@ class VirialRadius(PropertyBase[float]):
         Overdensity threshold for defining the virial radius.
     rho_def : {"critical", "matter"}, default: "critical"
         Whether the overdensity is relative to the critical density or the mean matter density.
+    root : {"unique", "inner", "outer"}, default: "unique"
+        Require one solution, or choose the smallest or largest admissible radius.
 
     Returns
     -------
@@ -326,6 +331,9 @@ class VirialRadius(PropertyBase[float]):
     the reference density at the snapshot redshift. Supply cosmological
     metadata, unit-bearing masses and positions, and sufficient radial
     coverage. Changing the particle selection changes the enclosed mass.
+    The search spans twice the outermost particle radius. Each discrete
+    mass shell can admit another solution. Multiple roots raise by default.
+    Check the sample coverage independently, especially beyond the last shell.
 
     Examples
     --------
@@ -338,17 +346,62 @@ class VirialRadius(PropertyBase[float]):
     """
 
     signature_name = "pynbodyext.properties.VirialRadius"
+    signature_version = 1
 
     overdensity: float = 178.0
     rho_def: Literal["critical", "matter"] = "critical"
+    root: Literal["unique", "inner", "outer"] = "unique"
 
     def __post_init__(self) -> None:
+        if finite_number(self.overdensity, "overdensity") <= 0:
+            raise ValueError("overdensity must be positive.")
+        if self.root not in ("unique", "inner", "outer"):
+            raise ValueError("root must be unique, inner or outer.")
         if self.rho_def not in ("critical", "matter"):
             raise ValueError(f"Invalid rho_def: {self.rho_def}. Expected one of ['critical', 'matter'].")
 
     def calculate(self, sim: SimSnap, params: Any = None) -> float:
         """Find the radius enclosing the requested mean overdensity relative to the chosen reference density."""
-        return virial_radius(sim, overden=params.overdensity, rho_def=params.rho_def)
+        position, mass = sim["pos"], sim["mass"]
+        if not units.has_units(position) or not units.has_units(mass):
+            raise ValueError("Spherical overdensity requires position and mass units.")
+        context = sim.conversion_context()
+        position.units.ratio("kpc", **context)
+        mass.units.ratio("Msol", **context)
+        z = sim.properties["z"]
+        density_unit = mass.units / position.units**3
+        if params.rho_def == "critical":
+            reference = rho_crit(sim, z=z, unit=density_unit)
+        else:
+            reference = sim.properties["omegaM0"] * rho_crit(sim, z=0, unit=density_unit) * (1 + z) ** 3
+        # Use the same represented radii as pynbody's strict M(<r) test.
+        radii = sim["r"].in_units(position.units)
+        roots, limit = overdensity_roots(radii, mass, params.overdensity * reference)
+        if not len(roots):
+            raise ValueError("No spherical overdensity radius within twice the outermost particle radius.")
+        if len(roots) > 1:
+            if params.root == "unique":
+                candidates = np.array2string(roots[:, 1], precision=12, threshold=12)
+                raise ValueError(
+                    f"Multiple spherical overdensity radii {candidates} in {position.units}. "
+                    "Choose root='inner' or root='outer'."
+                )
+            return float(roots[0 if params.root == "inner" else -1, 1])
+
+        lower, exact, upper = roots[0]
+        if exact == upper:
+            return float(exact)
+        # Bisection assumes monotonicity. An empty central cavity or a jump
+        # can lead away from the unique solution even with sufficient coverage.
+        try:
+            radius = virial_radius(sim, overden=params.overdensity, rho_def=params.rho_def, r_max=limit)
+        except ValueError as exc:
+            if "Bisection algorithm did not converge" not in str(exc):
+                raise
+        else:
+            if lower < radius <= upper and abs((exact / radius) ** 3 - 1) < 1e-3:
+                return float(radius)
+        return float(exact)
 
 
 @PropertyBase.dataclass

@@ -21,7 +21,7 @@ from pynbodyext.kernels.catalogue import (
 from pynbodyext.kernels.catalogue_groups import group_rows, sample_axis
 from pynbodyext.kernels.gas import temperature_cuts
 from pynbodyext.util._integers import as_integer
-from pynbodyext.util.arrays import increasing_edges as _boundaries, linear_percentiles
+from pynbodyext.util.arrays import increasing_edges as _boundaries, linear_percentiles, physical_unit
 
 __all__ = [
     "ConditionalPercentiles",
@@ -391,6 +391,12 @@ def star_forming_sequence(
     log_ssfr[usable & (rates == 0)] = -np.inf
     offsets = np.full(len(rates), np.nan)
     offsets[usable] = log_ssfr[usable] - baseline[index[usable]]
+    # Subtracting two log rates can move an exact dex boundary by one
+    # rounding step of either operand. Never include -inf in this test.
+    measured = usable & positive
+    error = np.abs(np.spacing(log_ssfr[measured])) + np.abs(np.spacing(baseline[index[measured]]))
+    at_cut = np.abs(offsets[measured] - threshold) <= error
+    offsets[np.flatnonzero(measured)[at_cut]] = threshold
     counts = np.bincount(index[usable], minlength=axis.nbins)
     quenched = np.bincount(index[usable & (offsets < threshold)], minlength=axis.nbins)
     fraction = np.divide(quenched, counts, out=np.full(axis.nbins, np.nan), where=counts > 0)
@@ -560,7 +566,9 @@ def _aligned_profiles(
             raise ValueError("A radial grid must contain at least two nonnegative edges.")
         data = _radial_field(profile, field)
         if not samples:
-            unit, cuts, grid, kind = column_unit(data), phases, current if target is None else target, geometry
+            source_unit = column_unit(data)
+            unit = physical_unit(source_unit) if source_unit is not None else None
+            cuts, grid, kind = phases, current if target is None else target, geometry
         if geometry != kind:
             raise ValueError("All profiles require the same radial grid and measurement definition.")
         if grid is None or (
@@ -644,6 +652,8 @@ def stack_profiles(
     in kpc unless divided by a positive radius per input row, e.g. R200.
     All resulting edges, phase cuts and field shapes must agree. Select
     comparable apertures, geometry, directions and weights before stacking.
+    Each field uses its own snapshot to convert a and h factors into the
+    first available field's physical unit. Missing context is an error.
     Percentile is the leading result dimension. Counts exclude masked and
     nonfinite entries at each position, but include genuine zero values.
 

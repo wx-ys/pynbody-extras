@@ -213,3 +213,12 @@ and `refs` on each window. Repeated hits use the closest offset only.
 Concatenate windows from distinct branches for a sample. At each offset
 a branch output contributes once. With `weight_by="galaxy"` each branch
 contributes its median. `counts` and `galaxy_counts` retain coverage.
+
+At the specific SFR threshold a galaxy is active, including equality after
+unit conversion. A repeated output must agree in input, calculation, pinned
+version, validity and physical value. To choose between versions of a single
+calculation, take the desired receipt `ref` from `window.refs[field][i]` and
+pass `versions={(ref.database_id, ref.cache_key): ref.version_id}` to
+`stack_events`. An unavailable version raises an error. For manual windows,
+consistent unpinned duplicates count once. A candidate excluded by time
+matching never contributes.

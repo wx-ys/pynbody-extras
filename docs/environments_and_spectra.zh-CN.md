@@ -81,7 +81,7 @@ local = p.neighbour_density(catalogue, k=1, box_size="10 Mpc", projection="z")
 np.testing.assert_allclose(local["distance"].in_units("Mpc")[0], 1)
 ranked = p.neighbour_environment(catalogue, [1, 2, 3], boxsize="10 Mpc", radius="2 Mpc",
                                  orders=(1,), sightline_axis=2, half_depth="5 Mpc")
-reused = p.neighbour_density(ranked, k=1, projection="z", mean_density="0.03 Mpc^-2")
+reused = p.neighbour_density(ranked, k=1, mean_density="0.03 Mpc^-2")
 np.testing.assert_allclose(reused["overdensity"], local["overdensity"])
 assert wind["count"] == 3
 ```
@@ -89,8 +89,10 @@ assert wind["count"] == 3
 - 将已有的 `ParticleTrajectories` 与快照号到同参考系气体视图的映射传给 `p.orbit_environment(tracks, snapshots, "20 kpc", query_index=0)`。也可传入按快照号加载的函数。保留原顺序和缺测原因，空壳返回 NaN。
 - 星表每行一个目标。`neighbour_density` 排除自身，以第 k 近邻距离求 k/V，沿指定轴投影时用 k/A。周期盒默认用样本数除以盒体积或面积作均值。无周期盒时给定 `mean_density` 才计算过密度 δ。重合造成的零半径和邻居不足时密度未定义。用 `NeighbourDensity` 可对当前粒子选区执行同一测量。
 
-传入 `NeighbourEnvironment` 时，按原目标顺序复用已测距离。应指定与原测量一致的投影方向，
-并给出与参考样本和视深相符的平均数密度。无单位的距离按 kpc 解释。
+传入 `NeighbourEnvironment` 时，按原目标顺序复用已测距离。排名保留
+`sightline_axis`、`half_depth` 与 `length_unit`。省略 `projection` 时沿用原几何，
+显式指定的方向与原测量冲突时会报错。请给出与参考样本和视深相符的平均数密度。
+无单位距离按 kpc 解释。球半径与视线半深均包含边界，树筛选候选后用原坐标复核。
 
 ## 从像素和视线提取谱线
 

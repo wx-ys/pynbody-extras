@@ -14,9 +14,9 @@ from pynbody.array import SimArray
 from pynbodyext.calculate.store.identity import sim_identity_key
 from pynbodyext.calculate.study.definition import ObjectRef
 from pynbodyext.calculate.study.table import SavedResultRef, StudyTable, TimelineView
-from pynbodyext.kernels.catalogue import quantity_value
+from pynbodyext.kernels.catalogue import column_unit, column_values, quantity_value
 from pynbodyext.sublink import Key
-from pynbodyext.util.arrays import finite_number, linear_percentiles, scaled_values
+from pynbodyext.util.arrays import array_unit_source, finite_number, linear_percentiles, physical_unit, scaled_values
 
 from .events import EvolutionEvent, _series
 from .evolution import SpinChange
@@ -353,22 +353,70 @@ def event_windows(
 
 def _common_values(windows: tuple[EventWindow, ...], field: str) -> tuple[np.ndarray, Any]:
     arrays = [window.values[field] for window in windows]
-    sources = [getattr(a, "units", None) for a in arrays]
+    sources = [column_unit(a) for a in arrays]
     target = next((unit for unit in sources if unit is not None), None)
-    if target is None:
-        return np.asarray(arrays), None
+    if target is not None:
+        target = physical_unit(target)
     rows = []
     for array, source in zip(arrays, sources, strict=True):
+        values = column_values(array, field)
         if source is None:
-            if np.isfinite(array).any():
+            if target is not None and np.isfinite(values).any():
                 raise ValueError(f"Mixed unitless and unit-bearing values for {field}.")
-            rows.append(array)
+            rows.append(values)
         else:
+            owner = array_unit_source(array)
+            context = owner.conversion_context() if hasattr(owner, "conversion_context") else {}
             try:
-                rows.append(scaled_values(np.asarray(array), source.ratio(target)))
-            except pu.UnitsException as exc:
+                rows.append(scaled_values(values, source.ratio(target, **context)))
+            except (pu.UnitsException, KeyError) as exc:
                 raise ValueError(f"Incompatible units for {field}.") from exc
     return np.asarray(rows), target
+
+
+def _observations(
+    windows: tuple[EventWindow, ...],
+    field: str,
+    index: int,
+    column: np.ndarray,
+    versions: Mapping[tuple[str, str], str],
+) -> dict[_Galaxy, dict[Key, float]]:
+    """Compare each sampled cell before dropping missing values or pooling branches."""
+    samples: dict[tuple[_Galaxy, Key], dict[SavedResultRef | None, tuple[float, str | None, Any]]] = {}
+    for window, value in zip(windows, column, strict=True):
+        key = window.keys[index]
+        reason = window.reasons[field][index]
+        if key is None or reason in ("outside_branch", "outside_tolerance", "repeated_snapshot"):
+            continue
+        ref = window.refs[field][index]
+        copies = samples.setdefault((window.galaxy, key), {})
+        source = column_unit(window.values[field])
+        if ref in copies:
+            previous, why, unit = copies[ref]
+            same = previous == value or (np.isnan(previous) and np.isnan(value))
+            if not same and source != unit:
+                same = np.isclose(previous, value, rtol=4 * np.finfo(float).eps, atol=0)
+            if reason != why or not same:
+                raise ValueError(f"Conflicting values or validity for {field} at {key}.")
+            continue
+        copies[ref] = (value, reason, source)
+
+    result: dict[_Galaxy, dict[Key, float]] = {}
+    for (galaxy, key), copies in samples.items():
+        addresses = {(r.database_id, r.cache_key) if r is not None else None for r in copies}
+        if len(addresses) != 1:
+            raise ValueError(f"Conflicting input or calculation receipts for {field} at {key}.")
+        address = next(iter(addresses))
+        choices = list(copies.values())
+        if address is not None and address in versions:
+            requested = versions[address]
+            choices = [sample for r, sample in copies.items() if r is not None and r.version_id == requested]
+        if len(choices) != 1:
+            raise ValueError(f"Conflicting or missing version for {field} at {key}. Select one available version.")
+        value, reason, _ = choices[0]
+        if reason is None and np.isfinite(value):
+            result.setdefault(galaxy, {})[key] = value
+    return result
 
 
 def stack_events(
@@ -376,6 +424,7 @@ def stack_events(
     *,
     percentiles: Iterable[float] = (16, 50, 84),
     weight_by: Literal["event", "galaxy"] = "event",
+    versions: Mapping[tuple[str, str], str] | None = None,
 ) -> EventStack:
     """Combine aligned windows from one or more detached histories.
 
@@ -387,6 +436,9 @@ def stack_events(
         Requested percent levels.
     weight_by : {'event', 'galaxy'}, optional
         Unit contributing to the distribution.
+    versions : mapping, optional
+        Choose a pinned version ID by (receipt.database_id, receipt.cache_key).
+        A requested version must be present wherever that address contributes.
 
     Returns
     -------
@@ -402,11 +454,13 @@ def stack_events(
     Event weighting can give branches with frequent changes greater influence.
 
     Concatenate the event windows of several branches to compare galaxies.
-    Each field is converted to the first available unit. Select matching
+    Each field is converted to the first available physical unit. Select matching
     scientific definitions for all branches. At each offset a given output
     on one branch contributes once, even across overlapping events. The
     "galaxy" option takes a median within each branch before evaluating
-    the requested percentiles across branches.
+    the requested percentiles across branches. Duplicates require consistent
+    receipts, values and validity. Different versions of one calculation
+    require explicit selection. Time-rejected candidates do not contribute.
 
     Examples
     --------
@@ -439,11 +493,7 @@ def stack_events(
         counts[label] = np.zeros(len(offsets), dtype=int)
         galaxy_counts[label] = np.zeros(len(offsets), dtype=int)
         for i, column in enumerate(raw.T):
-            by_galaxy: dict[_Galaxy, dict[Key, float]] = {}
-            for w, value in zip(group, column, strict=True):
-                key = w.keys[i]
-                if key is not None and np.isfinite(value):
-                    by_galaxy.setdefault(w.galaxy, {}).setdefault(key, value)
+            by_galaxy = _observations(group, label, i, column, versions or {})
             if by_galaxy:
                 samples = [list(row.values()) for row in by_galaxy.values()]
                 counts[label][i] = sum(map(len, samples))
@@ -533,7 +583,7 @@ def quenching_events(
             continue
         if float(point.value) < 0:
             raise ValueError("Specific SFR must be nonnegative.")
-        active = float(point.value) >= cut
+        active = point.reaches(cut, threshold)
         if confirmed is None or active == confirmed:
             confirmed, start = active, None
             continue
