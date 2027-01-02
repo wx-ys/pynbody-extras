@@ -13,7 +13,9 @@ then too. To inspect queries without running a measurement, replace a bare
 
 A generated range converts a calibrated limit using its own snapshot first.
 For example, a limit of `1 kpc a` at a = 0.5 selects up to 0.5 kpc on a
-physical axis. Calculated coordinates are expressed in the active frame
+physical axis. Conversion to a cosmological axis requires its scale factors
+on the active snapshot. A limit cannot supply a missing target epoch.
+Calculated coordinates are expressed in the active frame
 before generating edges and assigning particles. Explicit `edges`, `lows`
 and `highs` must already match the field unit and calibration. Convert them
 first if they come from a different epoch. Recompute affected products with

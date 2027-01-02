@@ -50,6 +50,30 @@ def test_generated_limits_use_their_own_calibration(frames, target, provider):
         np.testing.assert_array_equal(bins["mass.sum"], [3.0])
 
 
+@pytest.mark.parametrize(("key", "unit"), [("a", "kpc a"), ("h", "kpc h^-1")])
+@pytest.mark.parametrize("limit_unit", ["physical", "native"])
+def test_limit_cannot_supply_a_missing_axis_factor(frames, key, unit, limit_unit):
+    sim, ref = frames
+    sim["pos"].units = unit
+    sim.properties.pop(key)
+    other = "h" if key == "a" else "a"
+    ref.properties[other] = sim.properties[other]
+    limit = SimArray(1.0, "kpc" if limit_unit == "physical" else unit, sim=ref)
+    store = InMemoryResultStore()
+    for calc in replays(Bin1D("x", 0, limit, 1)):
+        with pytest.raises((ValueError, pynbody.units.UnitsException)):
+            calc.run(sim, store=store)
+    assert not store.list_refs()
+
+    # Raw limits require no conversion. A physical target also needs no
+    # target epoch, even if the supplied limit uses one.
+    np.testing.assert_array_equal(Bin1D("x", 0, 1, 1)(sim)["mass.sum"], [4])
+    sim["pos"].units = "kpc"
+    calibrated = SimArray(1.0, unit, sim=ref)
+    for calc in replays(Bin1D("x", 0, calibrated, 1)):
+        np.testing.assert_array_equal(calc(sim)["mass.sum"], [1 if key == "a" else 9])
+
+
 def test_spectrum_selects_the_physical_rows_in_both_orders(frames):
     sim, ref = frames
 
@@ -144,6 +168,22 @@ def test_frozen_calibration_and_mask_do_not_follow_later_edits(frames):
     assert result.hardmask and result.fill_value == -1
     np.testing.assert_array_equal(result.mask, [False, True])
     np.testing.assert_array_equal(result.data.in_units("kpc"), [0.5, 1])
+
+
+@pytest.mark.parametrize("dtype", [np.uint8, np.float32])
+def test_copy_keeps_default_fill_outside_the_storage_dtype(frames, dtype):
+    sim, ref = frames
+    data = SimArray(np.array([1, 2], dtype=dtype), "kpc a", sim=ref)
+    value = np.ma.array(data, mask=[False, True])
+    graph = Pipeline({"x": ConstantProperty(value)})
+    store = InMemoryResultStore()
+    for plan in replays(graph):
+        result = plan.run(sim, store=store, reuse=False)
+        for measured in (result.value["x"], store.fetch(result.store_ref).value["x"]):
+            assert measured.dtype == dtype
+            assert measured.fill_value == value.fill_value
+            np.testing.assert_array_equal(measured.mask, value.mask)
+            np.testing.assert_array_equal(measured.data.in_units("kpc"), [0.5, 1.0])
 
 
 def test_version_separates_derived_measurements_from_prior_pins(frames, monkeypatch):

@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from pynbody.array import IndexedSimArray, SimArray
 
-from pynbodyext.calculate.result._encoding import _array_units, _restore_sim_array
+from pynbodyext.calculate.result._encoding import _array_units, _mask_fill, _restore_sim_array
 from pynbodyext.calculate.result.enums import RevertPolicy
 
 from .input import FilterResult, TransformResult
@@ -158,7 +158,7 @@ def _copy_array(item: np.ndarray) -> np.ndarray:
         detached = np.ma.array(
             _restore_sim_array(np.asarray(data), metadata),
             mask=np.ma.getmask(item).copy(),
-            fill_value=item.fill_value,
+            fill_value=_mask_fill(item),
             hard_mask=item.hardmask,
         )
     else:

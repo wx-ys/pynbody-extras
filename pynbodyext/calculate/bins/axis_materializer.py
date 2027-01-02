@@ -41,14 +41,14 @@ def _finite_minmax(values: Any) -> tuple[float, float]:
     return float(np.min(finite)), float(np.max(finite))
 
 
-def _different_calibration(value: Any, context: dict[str, float]) -> bool:
-    """Compare only independent factors used in this coordinate unit."""
+def _check_calibration(value: Any, context: dict[str, float], *, target: Any = None) -> bool:
+    """Require an active scale for each supplied axis factor and report differences."""
     if not pynbody_units.has_unit(value) or not hasattr(value, "conversion_context"):
         return False
     source = value.conversion_context()
     if not source or source == context:
         return False
-    _, a, h = split_cosmological_unit(value.units)
+    _, a, h = split_cosmological_unit(value.units if target is None else target)
     different = False
     for key, power in (("a", a), ("h", h)):
         if not power or key not in source:
@@ -69,6 +69,8 @@ def _coerce_bound_value(value: Any, source: ResolvedAxisSource) -> float:
         target = source.unit_source.units
         if isinstance(value, pynbody_units.UnitBase):
             return float(value.in_units(target, **source.context))
+        # Never fill a missing target scale from the limit's own snapshot.
+        _check_calibration(value, source.context, target=target)
         value = quantity_values(value, target, **source.context)
     return float(value)
 
@@ -212,7 +214,7 @@ class AxisMaterializer:
         context = sim.conversion_context() if hasattr(sim, "conversion_context") else {}
         unit_source = array_unit_source(values)
         masked = np.ma.is_masked(values)
-        if not isinstance(prop, str) and _different_calibration(unit_source, context):
+        if not isinstance(prop, str) and _check_calibration(unit_source, context):
             scale = quantity_scale(unit_source, unit_source.units, **context)
             mask = np.ma.getmask(values)
             visible = np.where(mask, 0, values_arr) if masked else values_arr
@@ -246,7 +248,7 @@ class AxisMaterializer:
                 pynbody_units.has_unit(value) and (target is None or value.units != target)
             ):
                 raise ValueError(message)
-            if _different_calibration(value, source.context):
+            if _check_calibration(value, source.context):
                 raise ValueError(f"Explicit {name} must use the current calibration of axis {source.alias!r}.")
         return _as_1d_array(bounds, name=name)
 

@@ -132,6 +132,15 @@ def _calibration(factors: tuple[str, ...], context: dict[str, Any]) -> dict[str,
     return result
 
 
+def _mask_fill(value: np.ma.MaskedArray) -> Any:
+    """Keep defaults implicit even when they lie outside the data type's range."""
+    # The masked singleton is read-only and .fill_value would try to cache a default.
+    if value is np.ma.masked:
+        return None
+    fill = value.fill_value
+    return None if np.array_equal(fill, np.ma.default_fill_value(value)) else fill
+
+
 def _array_units(value: np.ndarray) -> dict[str, Any]:
     """Share lossless unit metadata between parameter signatures and result values."""
     label = unit_label_for_storage(getattr(value, "units", None))
@@ -330,10 +339,7 @@ class _Encoder:
         if isinstance(value, np.ma.MaskedArray):
             content = _Encoder.array_payload(value.data, path, inline_bytes, ancestors=ancestors)
             mask = _Encoder.encode_value(np.ma.getmask(value), path + ".mask", inline_bytes)
-            fill = None if value is np.ma.masked else value.fill_value
-            if fill is not None and np.array_equal(fill, np.ma.default_fill_value(value)):
-                fill = None
-            encoded_fill = _Encoder.encode_value(fill, path + ".fill", inline_bytes)
+            encoded_fill = _Encoder.encode_value(_mask_fill(value), path + ".fill", inline_bytes)
             # Historical calculations could consume masked payloads as bare scalars.
             masked = dict(content.value, mask=mask.value, fill=encoded_fill.value, hard=bool(value.hardmask), mask_version=1)
             if masked["storage"] == "opaque":
