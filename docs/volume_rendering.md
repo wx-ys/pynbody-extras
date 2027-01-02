@@ -400,6 +400,11 @@ center and a width in dex. Opacity layers add inverse-kpc absorption, optionally
 using log2(1 + field/reference). These coefficients are illustrative.
 For calibrated, unit-bearing transport use the separate ray_transfer solver.
 
+A top-hat includes its lower bound and excludes its upper bound. For
+example, a layer ending at `"100 pc"` excludes both 100 in a pc field and
+0.1 in a kpc field. A resolved value just below that endpoint remains
+inside the window. Changing the window leaves scalar integrals unchanged.
+
 Each batch gathers fields once per traversed cell. A slab of thickness L
 and optical depth τ contributes its emission rate times L times
 (1 − exp(−τ))/τ, with limit one for the last factor at zero. All nearer

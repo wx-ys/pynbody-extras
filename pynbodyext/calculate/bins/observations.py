@@ -278,7 +278,7 @@ class RenderPlan(ObservationPlan):
     """
 
     signature_name = "pynbodyext.calculate.RenderPlan"
-    signature_version = 1
+    signature_version = 2
 
 
 @dataclass(frozen=True)

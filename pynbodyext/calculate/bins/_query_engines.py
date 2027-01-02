@@ -236,6 +236,7 @@ class StatPipeline:
     def _compute_validated(
         self, field: str, transforms: list[str], terminal_stat: Any, weight: Any, query_key: str | None
     ) -> BinsArray:
+        from .builtins.reductions import InvertedPercentile
         from .statistics import PIPELINE_PARSER, Median, Percentile, _prepare_support
 
         if weight is not None and not isinstance(weight, str) and not callable(weight):
@@ -263,7 +264,9 @@ class StatPipeline:
             indices = self._model.bin_data
             assert indices is not None
             selected = None if weights is None else weights[indices]
-            data, w, units = _prepare_support(values[indices], transforms, selected)
+            data, w, units = _prepare_support(
+                values[indices], transforms, selected, keep_integer_weights=type(terminal_stat) is InvertedPercentile
+            )
             units = terminal_stat.output_units(units, getattr(selected, "units", None))
             out = self._reduce(terminal_stat, data, w)
         else:
@@ -307,7 +310,7 @@ class StatPipeline:
     def _compute_many_validated(
         self, field: str, transforms: list[str], terminals: list[Any], *, weight: str | None, query_keys: list[str]
     ) -> list[BinsArray]:
-        from .builtins.reductions import grouped_statistics
+        from .builtins.reductions import InvertedPercentile, grouped_statistics
         from .statistics import PIPELINE_PARSER, _prepare_support
 
         keys = [
@@ -324,8 +327,13 @@ class StatPipeline:
             assert rows is not None and model.particle_bin is not None
             values, weights = self._particles(field, weight)
             selected = None if weights is None else weights[rows]
-            data, w, units = _prepare_support(values[rows], transforms, selected)
             stats = [stat for stat, _ in pending.values()]
+            data, w, units = _prepare_support(
+                values[rows],
+                transforms,
+                selected,
+                keep_integer_weights=any(type(stat) is InvertedPercentile for stat in stats),
+            )
             reduced = grouped_statistics(stats, data, model.particle_bin[rows], w, model.nbins)
             for (key, (stat, name)), out in zip(pending.items(), reduced, strict=True):
                 self._store(key, name, stat, values, out, stat.output_units(units, getattr(weights, "units", None)))

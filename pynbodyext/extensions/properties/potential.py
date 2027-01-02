@@ -68,6 +68,7 @@ class PotentialExpansion(PropertyBase[PotentialModel]):
     """
 
     signature_name = "pynbodyext.properties.PotentialExpansion"
+    signature_version = 1
 
     scale_radius: Param[Any] = Param(default=None)
     basis: str = Param.static(default="hernquist", kw_only=True)
@@ -338,6 +339,7 @@ class AdaptiveExpansion(PropertyBase[PotentialModel]):
     """
 
     signature_name = "pynbodyext.properties.AdaptiveExpansion"
+    signature_version = 1
 
     targets: Param[Any] = Param(default=None)
     softening: Any = Param.static(default=None, kw_only=True)

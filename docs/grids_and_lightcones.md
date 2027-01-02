@@ -52,7 +52,7 @@ np.testing.assert_allclose(disk["fields"]["temp"]["variance"].in_units("K^2"), 0
 
 ## 2. Exchange fields on a common grid
 
-Store scalars in bin order, with a final xyz axis for vectors. A true mask marks a missing value, stored as NaN. Uncertainties are standard deviations in units compatible with the field. The writer creates a new file. For a subset, use e.g. `read_fields(path, region=(slice(0, 2), slice(None)), fields=("velocity",))`. HDF5 can read just those slices and accepts nonuniform axes.
+Store scalars in bin order, with a final xyz axis for vectors. A true mask marks a missing value. Supply units and masks on whole fields. HDF5 normally stores NaN alongside the mask. If that would round a valid integer, the field keeps its integer type. A slice with missing integer cells returns a masked array with units on `field.data`. Use `field.mask` or the product’s `masks` entry to select valid cells. FITS float64 images reject integers that would lose precision. Use HDF5 for these labels. Uncertainties are standard deviations in units compatible with the field. The writer creates a new file. For a subset, use e.g. `read_fields(path, region=(slice(0, 2), slice(None)), fields=("velocity",))`. HDF5 can read just those slices and accepts nonuniform axes.
 
 FITS requires uniform bins. The optional sky mapping takes an ICRS tangent point in degrees, its physical `origin` in kpc (default zero), and physical kpc per arcsecond, available from `observation_geometry`. Pixel indices start at zero. The first axis points west and the second north. Sky images retain physical coordinates as alternate WCS A. PPV preserves its velocity axis. Vector components use separate images in the original basis. The reader supports this package's uncompressed image HDUs and earlier single-field files.
 
@@ -75,6 +75,8 @@ with TemporaryDirectory() as tmp:
         radec = p.sky_coordinates(maps, [[0, 0], [3, 3]])
         assert radec[0, 0] > radec[1, 0] and radec[0, 1] < radec[1, 1]
 ```
+
+For scalar products, `reduce_product` follows the same axis order for any HDF5 chunk size. Sums, cell means and integrals carry the rounding correction through block boundaries. Integrals include each cell width. A masked or NaN term makes its output missing. Accumulation uses float64 and can still overflow.
 
 ## 3. Inspect an adaptive volume
 
