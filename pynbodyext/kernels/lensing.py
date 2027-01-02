@@ -1,6 +1,7 @@
 """Lensing contrasts and background corrections on annular mass data."""
 
 from collections.abc import Mapping
+from copy import deepcopy
 from typing import Any
 
 import numpy as np
@@ -8,7 +9,7 @@ from pynbody import units
 from pynbody.array import SimArray
 
 from pynbodyext.kernels.catalogue import bin_bounds, column_values
-from pynbodyext.util.arrays import scalar_in_units as _scalar
+from pynbodyext.util.arrays import array_unit_source, quantity_values, required_array, scalar_in_units as _scalar
 
 __all__ = ["lensing_geometry", "lensing_map", "lensing_profile"]
 
@@ -19,10 +20,11 @@ _PREFACTOR = units.c.in_units("km s^-1") ** 2 / (4 * np.pi * units.G.in_units("k
 def _critical(value: Any) -> float:
     if isinstance(value, str) and value == "foreground":
         return np.inf
-    if np.asarray(value).shape == () and np.asarray(value).dtype.kind in "iuf" and np.isposinf(value):
-        if units.has_unit(value):
-            value.units.ratio(_SIGMA)
-        return np.inf
+    value = required_array(value, "sigma_crit")
+    raw = np.asarray(value)
+    if raw.shape == () and raw.dtype.kind == "f" and np.isposinf(raw):
+        # Even a zero-efficiency source needs a valid surface-density scale.
+        return float(quantity_values(value, _SIGMA)) if units.has_unit(value) else np.inf
     critical = _scalar(value, _SIGMA, "sigma_crit")
     if critical <= 0:
         raise ValueError("sigma_crit must be positive.")
@@ -154,7 +156,10 @@ def lensing_map(projection: Mapping[str, Any], sigma_crit: Any, *, background: A
     Select depth, center and orientation upstream. Physical surface density,
     sigma_crit and any uniform background are in Msol/kpc². Conversion
     from comoving positions is handled by ParticleDeposit. A background
-    sheet is subtracted before computing kappa. Missing pixels remain NaN.
+    sheet is subtracted before computing kappa. Missing pixels remain NaN
+    even for foreground sources. The returned area and pixel edges are
+    independent of the input. Infinity still requires surface-density units
+    when an explicit unit is supplied.
 
     Apply kappa = (surface density - background)/sigma_crit after projecting the
     chosen mass and depth. The example uses unit solar masses with one particle
@@ -171,7 +176,7 @@ def lensing_map(projection: Mapping[str, Any], sigma_crit: Any, *, background: A
     >>> out = lensing_map(mass, 10)
     >>> np.testing.assert_allclose(out["kappa"], 0.1)
     """
-    if "density" not in projection or not units.has_unit(projection["density"]):
+    if "density" not in projection or not units.has_unit(array_unit_source(projection["density"])):
         raise ValueError("Supply a total mass deposition with physical density units.")
     raw = column_values(projection["density"], "density", _SIGMA, vector=False)
     if raw.ndim != 2 or np.isinf(raw).any() or np.any(raw < 0):
@@ -179,7 +184,7 @@ def lensing_map(projection: Mapping[str, Any], sigma_crit: Any, *, background: A
     critical = _critical(sigma_crit)
     sheet = _sheet(background)
     sigma = raw - sheet
-    out = {
+    geometry = {
         key: projection[key]
         for key in (
             "axes",
@@ -194,6 +199,8 @@ def lensing_map(projection: Mapping[str, Any], sigma_crit: Any, *, background: A
         )
         if key in projection
     }
+    # One copy keeps aliases such as edges[0] and x_edges consistent.
+    out = deepcopy(geometry)
     out.update(
         sigma_crit=SimArray(critical, _SIGMA),
         background=SimArray(sheet, _SIGMA),
@@ -243,6 +250,8 @@ def lensing_profile(
     When the first edge is positive, provide the mass inside that edge
     or leave enclosed quantities undefined. Masses include any uniform
     background sheet, which is removed from both surface densities.
+    A missing critical density is invalid. A foreground source can use
+    positive infinity with compatible surface-density units.
 
     Examples
     --------

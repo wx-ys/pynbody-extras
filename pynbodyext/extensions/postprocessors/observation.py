@@ -1,6 +1,7 @@
 """Flat-universe survey paths and flux measurements for a present-day observer."""
 
 from collections.abc import Mapping
+from copy import deepcopy
 from typing import Any
 
 import numpy as np
@@ -14,7 +15,7 @@ from pynbodyext.calculate.params.fields import (
     record_init_value,
 )
 from pynbodyext.kernels.catalogue import column_values
-from pynbodyext.kernels.observation import _distance, _positive
+from pynbodyext.kernels.observation import _distance, _positive, source_redshift
 from pynbodyext.util._cosmology import _background
 from pynbodyext.util.arrays import scalar_in_units as _scalar
 
@@ -74,9 +75,7 @@ def observation_geometry(
     >>> geo = observation_geometry(1, angular_diameter_distance=1000)
     >>> np.testing.assert_allclose(geo["luminosity_distance"], 4000)
     """
-    z = _scalar(redshift, "1", "redshift")
-    if z < 0:
-        raise ValueError("Use a nonnegative redshift.")
+    z = source_redshift(redshift)
     if sum(v is not None for v in (luminosity_distance, angular_diameter_distance, angular_scale, cosmology)) != 1:
         raise ValueError("Give exactly one distance, angular scale or cosmology.")
     if cosmology is not None:
@@ -208,10 +207,10 @@ def survey_volume(z_min: float, z_max: float, solid_angle: Any, *, cosmology: An
 
 
 def _observing_distances(geometry: Mapping[str, Any]) -> dict[str, float]:
-    z = _scalar(geometry["redshift"], "1", "redshift")
+    z = source_redshift(geometry["redshift"])
     dl = _positive(geometry["luminosity_distance"], "Mpc", "luminosity_distance")
     da = _positive(geometry["angular_diameter_distance"], "Mpc", "angular_diameter_distance")
-    if z < 0 or not np.isclose(dl, da * (1 + z) ** 2, atol=0, rtol=1e-9):
+    if not np.isclose(dl, da * (1 + z) ** 2, atol=0, rtol=1e-9):
         raise ValueError("Distances must satisfy distance duality for the selected redshift.")
     return {"redshift": z, "luminosity_distance": dl, "angular_diameter_distance": da}
 
@@ -227,7 +226,7 @@ def _footprint(result: Mapping[str, Any], distance: float, aperture: Any, center
     area = column_values(result["pixel_area"], "pixel_area", "kpc^2", vector=False)
     if area.ndim != 2 or not np.isfinite(area).all() or np.any(area <= 0):
         raise ValueError("Require positive finite pixel areas.")
-    out = {key: result[key] for key in ("x_axis", "y_axis", "los_axis", "x_edges", "y_edges")}
+    out = deepcopy({key: result[key] for key in ("x_axis", "y_axis", "los_axis", "x_edges", "y_edges")})
     out["pixel_solid_angle"] = SimArray(area / (distance * _SCALE) ** 2, "arcsec^2")
     if aperture is not None:
         radius = _positive(aperture, "kpc", "aperture")
@@ -245,7 +244,7 @@ def _footprint(result: Mapping[str, Any], distance: float, aperture: Any, center
 def _fluxes(band: Mapping[str, Any], footprint: Mapping[str, Any], dl: float, z: float) -> dict[str, Any]:
     solid_angle = footprint.get("pixel_solid_angle")
     shape = () if solid_angle is None else solid_angle.shape
-    result = {"limits_keV": band["limits_keV"]}
+    result = {"limits_keV": deepcopy(band["limits_keV"])}
     for name, field, unit, factor in (
         ("energy", "luminosity", "erg s^-1", 1),
         ("photon", "photon_luminosity", "s^-1", 1 + z),
@@ -313,6 +312,8 @@ def xray_observation(
     -----
     The energy and photon fluxes use 1/(4 pi DL²) and (1+z)/(4 pi DL²).
     Pixel brightness is per arcsec² in the small-angle approximation.
+    The band and geometry redshifts must agree after conversion to
+    dimensionless values. The result keeps its own band limits and edges.
     An optional circular aperture uses physical kpc and includes pixel
     centers on the boundary, without extrapolation outside the map.
     Supplying effective area by band (cm²) and exposure (s) predicts mean
@@ -335,7 +336,7 @@ def xray_observation(
     """
     distances = _observing_distances(geometry)
     z = distances["redshift"]
-    if not np.isclose(result["redshift"], z, atol=1e-12, rtol=1e-10):
+    if not np.isclose(source_redshift(result["redshift"]), z, atol=1e-12, rtol=1e-10):
         raise ValueError("Geometry redshift must match the XRayBands table redshift.")
     areas, time = _response(effective_area, exposure)
     if areas is not None and areas.keys() != result["bands"].keys():
@@ -387,7 +388,9 @@ class XRayObservation(PostprocessorBase[dict[str, Any]]):
     -----
     Energy flux is luminosity divided by 4 pi D_L². Multiply the photon luminosity
     by 1+z before applying the same dilution. Expected counts assume constant band
-    response without detector noise or absorption.
+    response without detector noise or absorption. The source and
+    geometry must have the same physical redshift. The returned map
+    retains independent pixel edges and observed band limits.
 
     Examples
     --------
@@ -405,6 +408,7 @@ class XRayObservation(PostprocessorBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.XRayObservation"
+    signature_version = 1
     geometry: Mapping[str, Any]
     aperture: Any = None
     center: Any = (0.0, 0.0)

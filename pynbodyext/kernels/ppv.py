@@ -6,16 +6,22 @@ from typing import Any
 import numpy as np
 from pynbody.array import SimArray
 
-from pynbodyext.util.arrays import required_array
+from pynbodyext.util.arrays import array_unit_source, required_array
 
 
 def _collapse(result: Mapping[str, Any], mask: np.ndarray | None, axis: int | tuple[int, int]) -> SimArray:
-    cube = result["cube"]
+    data = result["cube"]
+    cube = array_unit_source(data)
+    if mask is not None:
+        mask = np.asarray(required_array(mask, "Aperture mask"))
+        if mask.dtype.kind != "b" or mask.shape != cube.shape[:2]:
+            raise ValueError("mask must be boolean and match the first two dimensions of the cube.")
+    if np.ma.is_masked(data):
+        missing = np.ma.getmaskarray(data)
+        if mask is None or np.any(missing, where=mask[..., None]):
+            raise ValueError("Cannot integrate masked PPV channels in the selected pixels.")
     if mask is None:
         return cube.sum(axis=axis)
-    mask = np.asarray(required_array(mask, "Aperture mask"))
-    if mask.dtype.kind != "b" or mask.shape != cube.shape[:2]:
-        raise ValueError("mask must be boolean and match the first two dimensions of the cube.")
     return SimArray(np.sum(np.asarray(cube), axis=axis, where=mask[..., None]), cube.units)
 
 
@@ -40,8 +46,10 @@ def ppv_spectrum(result: Mapping[str, Any], mask: np.ndarray | None = None) -> S
 
     Notes
     -----
-    Sum the selected channel integrals without dividing by channel width. The
-    example uses one solar mass per particle.
+    Sum selected channel integrals without dividing by channel width.
+    Missing channels outside the aperture are ignored. A missing selected
+    channel or unknown mask entry prevents a complete spectrum.
+    The example uses one solar mass per particle.
 
     Examples
     --------
@@ -80,8 +88,10 @@ def position_velocity(result: Mapping[str, Any], axis: str | None = None, mask: 
 
     Notes
     -----
-    Sum the selected channel integrals without dividing by channel width. The
-    example uses one solar mass per particle.
+    Sum selected channel integrals without dividing by channel width.
+    Require known mask membership and complete channel data in each
+    selected pixel. Excluded pixels do not contribute to the diagram.
+    The example uses one solar mass per particle.
 
     Examples
     --------

@@ -5935,7 +5935,7 @@
       "keyword_only": [],
       "required_parameters": [],
       "variadic": [],
-      "version": 1
+      "version": 2
     },
     "value.ppv_spectrum": {
       "defaults": {
@@ -5945,7 +5945,7 @@
       "keyword_only": [],
       "required_parameters": [],
       "variadic": [],
-      "version": 1
+      "version": 2
     },
     "value.projected_kinematics": {
       "defaults": {

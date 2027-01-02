@@ -14,7 +14,7 @@ __all__ = ["PPVSpectrum", "PositionVelocity"]
 
 
 @dataclass(frozen=True)
-class PPVSpectrum(Post[dict[str, Any], SimArray], name="ppv_spectrum"):
+class PPVSpectrum(Post[dict[str, Any], SimArray], name="ppv_spectrum", version=2):
     """Sum PPV weights along both spatial axes.
 
     Parameters
@@ -34,8 +34,10 @@ class PPVSpectrum(Post[dict[str, Any], SimArray], name="ppv_spectrum"):
 
     Notes
     -----
-    Sum the selected channel integrals without dividing by channel width. The
-    example uses one solar mass per particle.
+    Sum selected channel integrals without dividing by channel width.
+    Missing channels outside the aperture are ignored. A missing selected
+    channel or unknown mask entry prevents a complete spectrum.
+    The example uses one solar mass per particle.
 
     Examples
     --------
@@ -57,7 +59,7 @@ class PPVSpectrum(Post[dict[str, Any], SimArray], name="ppv_spectrum"):
 
 
 @dataclass(frozen=True)
-class PositionVelocity(Post[dict[str, Any], SimArray], name="position_velocity"):
+class PositionVelocity(Post[dict[str, Any], SimArray], name="position_velocity", version=2):
     """Collapse a measured PPV cube along one spatial direction.
 
     Parameters
@@ -79,8 +81,10 @@ class PositionVelocity(Post[dict[str, Any], SimArray], name="position_velocity")
 
     Notes
     -----
-    Sum the selected channel integrals without dividing by channel width. The
-    example uses one solar mass per particle.
+    Sum selected channel integrals without dividing by channel width.
+    Require known mask membership and complete channel data in each
+    selected pixel. Excluded pixels do not contribute to the diagram.
+    The example uses one solar mass per particle.
 
     Examples
     --------
