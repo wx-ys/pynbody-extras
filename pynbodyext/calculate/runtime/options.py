@@ -30,7 +30,6 @@ class RunOptionKwargs(TypedDict, total=False):
     perf_time: bool
     perf_memory: bool
     observe: bool
-    backend: str
     default_record_policy: RecordPolicy
     errors: ErrorPolicy | str
     cache_small_value_bytes: int
@@ -54,8 +53,6 @@ class RunOptions(InfoView):
     observe : bool, default: True
         Enable diagnostic observation of pynbody snapshot field reads and
         invalidations. Disable this to avoid installing observer patches.
-    backend : str, default: "serial"
-        Backend label reserved for future execution backends.
     default_record_policy : RecordPolicy, default: RecordPolicy.SUMMARY
         Recording policy for nodes without an explicit policy.
     errors : ErrorPolicy or str, default: ErrorPolicy.RAISE
@@ -92,7 +89,6 @@ class RunOptions(InfoView):
     perf_time: bool = True
     perf_memory: bool = False
     observe: bool = True
-    backend: str = "serial"
     default_record_policy: RecordPolicy = RecordPolicy.SUMMARY
     errors: ErrorPolicy | str = ErrorPolicy.RAISE
     cache_small_value_bytes: int = 10_000_000
@@ -114,7 +110,6 @@ class RunOptions(InfoView):
             ("perf_time", "perf time", self.perf_time),
             ("perf_memory", "perf memory", self.perf_memory),
             ("observe", "observe", self.observe),
-            ("backend", "backend", self.backend),
             ("default_record_policy", "record policy", display_value(self.default_record_policy)),
             ("errors", "errors", display_value(self.errors)),
             ("cache_small_value_bytes", "small cache bytes", self.cache_small_value_bytes),

@@ -350,6 +350,9 @@ class ProvenanceInfo(InfoView):
         Human-readable description when available.
     calculator_signature_hash : str or None
         Stored calculator identity digest when available.
+    execution_limits : tuple
+        Producer requests as operation, calculator hash, limit name and integer value.
+        The ceilings describe requested resources. Actual resource use can be lower.
 
     Examples
     --------
@@ -373,6 +376,7 @@ class ProvenanceInfo(InfoView):
     finished_at: float | None = None
     calculator_signature_text: str | None = None
     calculator_signature_hash: str | None = None
+    execution_limits: tuple[tuple[str, str, str, int], ...] = ()
 
     def _display_title(self) -> str:
         return "Provenance"
@@ -384,6 +388,8 @@ class ProvenanceInfo(InfoView):
         elif self.calculator_signature_text is not None:
             rows.append(("calculator", compact_repr(self.calculator_signature_text, max_length=180)))
         rows.append(("sim signature", compact_repr(self.sim_signature, max_length=180)))
+        if self.execution_limits:
+            rows.append(("execution limits", compact_repr(self.execution_limits, max_length=180)))
         if self.finished_at is not None:
             rows.append(("wall time", format_time(self.finished_at - self.started_at)))
         return rows

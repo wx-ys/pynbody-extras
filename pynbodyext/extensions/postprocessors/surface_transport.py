@@ -157,7 +157,7 @@ def surface_integral(
 
     See Also
     --------
-    surface_flux : Obtain conventional volume or mass flow units.
+    surface_mass_flux, surface_volume_flux : Obtain conventional volume or mass flow units.
 
     Notes
     -----
@@ -272,7 +272,7 @@ def surface_transport(
 
     See Also
     --------
-    surface_flux : Integrate only volume or mass flow.
+    surface_mass_flux, surface_volume_flux : Integrate only volume or mass flow.
 
     Notes
     -----

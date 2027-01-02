@@ -782,6 +782,11 @@ class EvalEngine:
             calculator_signature=root_signature.cache_key(),
             calculator_signature_text=root_signature.to_json(),
             calculator_signature_hash=root_signature.hash,
+            execution_limits=tuple(
+                entry
+                for producer in ctx.nodes.registry.values()
+                for entry in producer.run.artifacts.get("execution_limits", ())
+            ),
             sim_signature=ctx.sim_signature,
             started_at=started,
             finished_at=finished,

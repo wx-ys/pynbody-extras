@@ -10,6 +10,7 @@ from pynbody.snapshot import SimSnap
 from pynbodyext.analysis.frequencies import FrequencyMap, frequency_map
 from pynbodyext.calculate.store.measurements import Measurement
 from pynbodyext.kernels import _orbits
+from pynbodyext.kernels._orbit_units import ResolvedField
 from pynbodyext.kernels.orbit_units import ENERGY, FREQUENCY, KPC_PER_MYR, MOMENTUM, SPEED, TIME, physical, vectors
 from pynbodyext.util.arrays import scalar_in_units
 
@@ -23,22 +24,42 @@ class PreparedOrbitField:
     """Share one checked numerical field across many independent integration batches."""
 
     def __init__(self, potential: Any, *, backend: str = "auto") -> None:
-        self.evaluate: Field
+        if not isinstance(backend, str) or backend not in ("auto", "native", "numpy"):
+            raise ValueError("backend must be auto, native or numpy.")
+        self._resolved: ResolvedField
         self.potential_quality: dict[str, Any] | None = None
         if isinstance(potential, PreparedOrbitField):
-            self.evaluate = potential.evaluate
+            self._resolved = potential._resolved
             self.potential_quality = potential.potential_quality
         elif callable(potential):
-            if backend != "auto":
-                raise ValueError("A custom field controls its own numerical backend.")
-            self.evaluate = _orbits.external_field(potential)
+            self._resolved = ResolvedField(_orbits.external_field(potential), ())
         elif callable(getattr(potential, "_field", None)):
             if hasattr(potential, "quality_summary"):
-                # Check the fitted coefficients once, before dispatching batches.
                 self.potential_quality = potential.quality_summary().get("potential_quality")
-            self.evaluate = potential._field() if backend == "auto" else potential._field(backend)
+            resolved = potential._field() if backend == "auto" else potential._field(backend)
+            self._resolved = resolved if isinstance(resolved, ResolvedField) else ResolvedField(resolved, ())
         else:
             raise TypeError("Supply a PotentialModel or a callable returning potential and acceleration.")
+        if backend not in ("auto", self.backend):
+            raise ValueError(f"Requested backend {backend!r} conflicts with the prepared {self.backend!r} field.")
+
+    @property
+    def evaluate(self) -> "Field":
+        """Return the already selected numerical function."""
+        return self._resolved.evaluate
+
+    @property
+    def component_backends(self) -> tuple[str, ...]:
+        """Return the implementations in component order, or an empty tuple for an external callback."""
+        return self._resolved.component_backends
+
+    @property
+    def backend(self) -> str:
+        """Report an actual common implementation, a mixed model or an external field."""
+        names = self.component_backends
+        if not names:
+            return "external"
+        return names[0] if len(set(names)) == 1 else "mixed"
 
 
 def figure_vectors(
@@ -78,6 +99,8 @@ class OrbitTrack(Measurement):
 
     Attributes
     ----------
+    backend, component_backends : str and tuple
+        Actual potential evaluator and ordered component implementations.
     time, dt : SimArray
         Output epochs (T,) and signed integration step, in Myr.
     position, velocity : SimArray
@@ -125,6 +148,8 @@ class OrbitTrack(Measurement):
     """
 
     if TYPE_CHECKING:
+        backend: str
+        component_backends: tuple[str, ...]
         potential_quality: dict[str, Any]
         in_sample_bounds: np.ndarray
         time: SimArray
@@ -286,6 +311,8 @@ def integrate_orbit(
         data[name] = SimArray(data[name], unit)
     return OrbitTrack(
         **data,
+        backend=field.backend,
+        component_backends=field.component_backends,
         dt=SimArray(delta, TIME),
         steps=count,
         stride=skip,

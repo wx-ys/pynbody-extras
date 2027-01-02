@@ -36,7 +36,7 @@ IMPLEMENTATIONS = {
     "grid_rays": "GridRay OffAxisProjection",
     "leaf_grid": "LeafGrid",
     "streamlines": "SPHStreamline Streamline",
-    "surfaces": "GridClumps IsoSurface SurfaceFlux",
+    "surfaces": "GridClumps IsoSurface SurfaceMassFlux SurfaceVolumeFlux",
 }
 
 

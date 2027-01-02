@@ -160,9 +160,17 @@ def test_unmasked_region_keeps_wrapped_units(snapshot):
 
 
 def test_star_wind_and_tracers(snapshot):
-    for family, ids in (("star", [3]), ("wind", [1, 2]), (4, [1, 2, 3])):
-        it = iter_arepo_particles(snapshot, family=family, fields=("ParticleIDs",), chunk_size=1)
+    for family, sample, ids in (
+        ("star", "formed_stars", [3]),
+        (4, "wind", [1, 2]),
+        ("star", None, [1, 2, 3]),
+        (4, None, [1, 2, 3]),
+    ):
+        it = iter_arepo_particles(snapshot, family=family, sample=sample, fields=("ParticleIDs",), chunk_size=1)
         np.testing.assert_array_equal(np.concatenate([b["ParticleIDs"] for b in it]), ids)
+    for family, sample in (("star", "typo"), (0, "formed_stars")):
+        with pytest.raises(ValueError, match="sample"):
+            inspect_arepo(snapshot, family=family, sample=sample, fields=("ParticleIDs",))
     tracer = next(iter_arepo_particles(snapshot, family="tracer", fields=("TracerID", "ParentID")))
     np.testing.assert_array_equal(tracer["ParentID"], [4, 5])
     with pytest.raises(ValueError, match="tracer|Tracer"):
@@ -253,7 +261,7 @@ def test_mapped_shard_columns_preserve_requested_keys_and_selection(tmp_path, re
         np.testing.assert_allclose(block[fields[1]].in_units("km s^-1"), 4.0)
     reads.clear()
     time = "StellarFormationTime" if short else "GFM_StellarFormationTime"
-    stars = list(iter_arepo_particles(tmp_path, family="star", fields=(time, "ParticleIDs")))
+    stars = list(iter_arepo_particles(tmp_path, family="star", sample="formed_stars", fields=(time, "ParticleIDs")))
     assert len(stars) == 2 and len(reads) == 4
     for block in stars:
         np.testing.assert_allclose(block[time], [0.2])

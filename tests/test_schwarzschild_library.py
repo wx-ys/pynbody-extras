@@ -5,7 +5,7 @@ import pytest
 from pynbody.array import SimArray
 
 from pynbodyext.analysis.orbits import integrate_orbit
-from pynbodyext.analysis.potential import fit_cylindrical_potential, fit_potential
+from pynbodyext.analysis.potential import fit_cylindrical_potential, fit_potential, isochrone_potential
 from pynbodyext.analysis.schwarzschild import OrbitLibrary, OrbitSample, build_library, orbit_starts, start_space
 from pynbodyext.calculate import ValueCodec
 from pynbodyext.kernels.orbit_occupation import time_measure
@@ -107,6 +107,7 @@ def test_failure_isolation_and_frozen_field_boundaries():
     s = orbit_starts([[1, 0, 0], [5, 0, 0], [2.9, 0, 0]], [[0, 90, 0], [0, 100, 0], [2000, 0, 0]])
     for backend in "native", "numpy":
         lib = build_library(field, s, dt=0.05, steps=48, backend=backend)
+        assert lib.backend == backend and lib.component_backends == (backend, backend)
         assert lib.reason.tolist() == ["ok", "outside_field", "outside_field"]
         assert lib.valid.tolist() == [True, False, False]
         assert np.all(lib.replay().orbit_index == 0)
@@ -178,3 +179,61 @@ def test_untrusted_inputs_and_frame_mismatch(tmp_path):
 
     with pytest.raises(ValueError, match="invalid user field"):
         build_library(broken, circles(), dt=1, steps=2)
+
+@pytest.mark.parametrize("backend", ["native", "nonexistent_a7", None])
+def test_compiled_backend_conflict_precedes_integration_and_archive(tmp_path, backend):
+    model = isochrone_potential(1e10, 1)
+    prepared = model.compile(backend="numpy")
+    path = tmp_path / "conflict.h5"
+    for field in (model, prepared):
+        with pytest.raises(ValueError, match="backend|analytic"):
+            build_library(field, circles(), dt=0.1, steps=24, backend=backend, path=path)
+        assert not path.exists()
+
+
+def test_prepared_evidence_survives_reuse_and_portable_round_trip(tmp_path):
+    field = isochrone_potential(1e10, 1).compile(backend="numpy")
+    assert field.backend == "numpy" and field.component_backends == ("numpy",)
+    auto = build_library(field, circles(), dt=0.1, steps=24)
+    explicit = build_library(field, circles(), dt=0.1, steps=24, backend="numpy")
+    assert auto.signature == explicit.signature
+    assert auto.field_id == build_library(isochrone_potential(1e10, 1), circles(), dt=0.1, steps=24).field_id
+    assert auto.requested_backend == "auto" and explicit.requested_backend == "numpy"
+    path = tmp_path / "archive.h5"
+    explicit.save(path)
+    for lib in (auto, explicit, OrbitLibrary.load(path)):
+        assert lib.backend == "numpy" and lib.component_backends == ("numpy",)
+    track = integrate_orbit(field, circles().position, circles().velocity, dt=0.1, steps=24)
+    measured = build_library(track)
+    assert measured.field_id == "track" and measured.backend == track.backend == "numpy"
+    callback = build_library(oscillator, circles(), dt=0.1, steps=24)
+    assert callback.backend == "external" and not callback.component_backends
+
+
+def test_auto_reports_each_resolved_component_and_preserves_preparation(monkeypatch):
+    from native_helpers import require_native
+
+    from pynbodyext.kernels import _orbit_units
+
+    require_native()
+    model = isochrone_potential(1e10, 1) + fit_potential([[1, 0, 0]], [1e9], nmax=0, lmax=0)
+    prepared = model.compile()
+    monkeypatch.setattr(_orbit_units, "_native_symbol", lambda name: None)
+    auto = build_library(prepared, circles(), dt=0.1, steps=24)
+    assert auto.backend == "mixed" and auto.component_backends == ("numpy", "native")
+    with pytest.raises(ValueError, match="backend"):
+        build_library(prepared, circles(), dt=0.1, steps=24, backend="numpy")
+    fallback = build_library(model, circles(), dt=0.1, steps=24)
+    assert fallback.backend == "numpy" and fallback.component_backends == ("numpy", "numpy")
+    assert auto.signature != fallback.signature
+
+def test_adaptive_groups_are_numerical_inputs_but_workers_are_not():
+    def library(batch, workers):
+        return build_library(oscillator, circles(), dt=0.1, steps=24, method="dop853", batch_size=batch, workers=workers)
+
+    one = library(2, 1)
+    assert one.adaptive_batch_stops == (2, 4)
+    assert one.signature == library(2, 2).signature
+    other = library(3, 1)
+    assert other.adaptive_batch_stops == (3, 4)
+    assert one.signature != other.signature

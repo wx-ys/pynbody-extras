@@ -12,11 +12,12 @@ from pynbodyext.properties import (
     GridClumps,
     IsoSurface,
     ParticleClumps,
-    SurfaceFlux,
+    SurfaceMassFlux,
     clump_tree,
     grid_clumps,
     iso_surface,
-    surface_flux,
+    surface_mass_flux,
+    surface_volume_flux,
     triangular_surface,
 )
 
@@ -43,7 +44,7 @@ def test_oriented_plane_area_and_exact_grid_ties(level):
     assert len(np.unique(mesh["vertices"], axis=0)) == len(mesh["vertices"])
     flip = iso_surface(plane(), level, outward="increasing")
     np.testing.assert_allclose(flip["normals"][:, 0], -1)
-    flux = surface_flux(mesh, plane(), density=plane(), velocity_field="velocity")
+    flux = surface_mass_flux(mesh, plane(), density=plane(), velocity_field="velocity")
     np.testing.assert_allclose(flux["net"].in_units("Msol yr^-1"), 3 * level * 1.25)
     np.testing.assert_allclose(flux["inflow"], 0)
     np.testing.assert_allclose(flux["net"], flux["outflow"])
@@ -56,7 +57,7 @@ def test_zero_thickness_ridge_cannot_produce_directed_transport():
     assert len(mesh["faces"]) == 0
     velocity = SimArray([1.0, 0.0, 0.0], "kpc yr^-1")
     for level in (1, 1 - 1e-6):
-        flux = surface_flux(iso_surface(grid, level), velocity)
+        flux = surface_volume_flux(iso_surface(grid, level), velocity)
         np.testing.assert_allclose(flux["net"], 0, atol=1.0e-12)
 
 
@@ -77,9 +78,9 @@ def _sphere_flux(step):
     faces = mesh["faces"]
     edges = np.sort(np.concatenate([faces[:, [0, 1]], faces[:, [1, 2]], faces[:, [2, 0]]]), axis=1)
     assert np.all(np.unique(edges, axis=0, return_counts=True)[1] == 2)
-    constant = surface_flux(mesh, SimArray([1, 0, 0], "km s^-1"))
+    constant = surface_volume_flux(mesh, SimArray([1, 0, 0], "km s^-1"))
     np.testing.assert_allclose(constant["outflow"], -constant["inflow"], rtol=1.0e-12)
-    expansion = surface_flux(mesh, SimArray(surface, "kpc Gyr^-1"))
+    expansion = surface_volume_flux(mesh, SimArray(surface, "kpc Gyr^-1"))
     # Linear interpolation gives a polyhedron. Its exact volume follows
     # independently from signed tetrahedra joining the faces to the origin.
     volume = np.linalg.det(np.asarray(mesh["vertices"])[faces]).sum() / 6
@@ -97,13 +98,27 @@ def test_closed_surface_normals_and_divergence_identity():
 
 def test_triangle_orientation_and_per_face_weight():
     mesh = triangular_surface(SimArray([[0.0, 0, 0], [2, 0, 0], [0, 2, 0], [0, 0, 2]], "kpc"), [[0, 1, 2], [0, 1, 3]])
-    result = surface_flux(mesh, SimArray([0, 4, 3], "kpc Gyr^-1"), density=SimArray([2.0, 1.0], "Msol kpc^-3"))
+    result = surface_mass_flux(mesh, SimArray([0, 4, 3], "kpc Gyr^-1"), density=SimArray([2.0, 1.0], "Msol kpc^-3"))
     np.testing.assert_allclose(result["face_flux"].in_units("Msol Gyr^-1"), [12, -8])
     np.testing.assert_allclose(result["net"].in_units("Msol Gyr^-1"), 4)
     with pytest.raises(units.UnitsException):
-        surface_flux(mesh, SimArray([1, 2, 3], "K"))
+        surface_volume_flux(mesh, SimArray([1, 2, 3], "K"))
     with pytest.raises(ValueError):
         triangular_surface(np.eye(3), [[0, 1, 1]])
+
+
+def test_mass_transport_preserves_zero_and_reverses_with_face_orientation():
+    vertices = SimArray([[0., 0., 0.], [2., 0., 0.], [0., 1., 0.]], "kpc")
+    velocity = SimArray([0., 0., 2.], "kpc Gyr^-1")
+    rho = SimArray([3.], "Msol kpc^-3")
+    outward = triangular_surface(vertices, [[0, 1, 2]])
+    inward = triangular_surface(vertices, [[0, 2, 1]])
+    positive = surface_mass_flux(outward, velocity, density=rho)
+    negative = surface_mass_flux(inward, velocity, density=rho)
+    zero = surface_mass_flux(inward, velocity, density=0 * rho)
+    np.testing.assert_allclose(positive["outflow"].in_units("Msol Gyr^-1"), 6)
+    np.testing.assert_allclose(negative["inflow"].in_units("Msol Gyr^-1"), -6)
+    assert zero["net"].in_units("Msol Gyr^-1") == 0
 
 
 def test_outside_masked_and_invalid_grids():
@@ -111,7 +126,7 @@ def test_outside_masked_and_invalid_grids():
     for level in (0, 9):
         mesh = iso_surface(grid, level)
         assert mesh["vertices"].shape == (0, 3) and mesh["area"] == 0
-        assert surface_flux(mesh, SimArray([1.0, 2.0, 3.0], "km s^-1"))["net"] == 0
+        assert surface_volume_flux(mesh, SimArray([1.0, 2.0, 3.0], "km s^-1"))["net"] == 0
     grid["density"][:, 1, :] = np.nan
     assert iso_surface(grid, 3)["area"] == 0
     for bad in (dict(grid, axes=("x", "x", "z")), dict(grid, edges=grid["edges"][:2]), dict(grid, periodic=True)):
@@ -153,7 +168,7 @@ def test_pipeline_with_shared_deposition_and_portable_geometry():
     grid = ParticleDeposit(bins)
     velocity = ParticleDeposit(bins, "vel", weight_field="mass", field_units="kpc yr^-1")
     mesh = IsoSurface("2 Msol kpc^-3", source=grid)
-    flux = SurfaceFlux(source=Pipeline({"surface": mesh, "density": grid, "velocity": velocity}))
+    flux = SurfaceMassFlux(source=Pipeline({"surface": mesh, "density": grid, "velocity": velocity}))
     calc = Pipeline({"clumps": GridClumps([1, 2], source=grid), "mesh": mesh, "flux": flux})
     codec = ValueCodec(portable_only=True)
     data = codec.decode(codec.encode(CalculatorBase.from_key(calc.signature_key)(sim)))

@@ -8,9 +8,15 @@ from pynbodyext.calculate.nodes.base import CalculatorBase  # noqa: F401 - inher
 from pynbodyext.calculate.nodes.postprocessors import PostprocessorBase
 from pynbodyext.calculate.nodes.sequences import freeze_axis
 from pynbodyext.calculate.params.fields import Param, record_init_value  # noqa: F401 - inherited source annotation
-from pynbodyext.kernels.surfaces import freeze_grid_cut, grid_clumps, iso_surface, surface_flux
+from pynbodyext.kernels.surfaces import (
+    freeze_grid_cut,
+    grid_clumps,
+    iso_surface,
+    surface_mass_flux,
+    surface_volume_flux,
+)
 
-__all__ = ["GridClumps", "IsoSurface", "SurfaceFlux"]
+__all__ = ["GridClumps", "IsoSurface", "SurfaceMassFlux", "SurfaceVolumeFlux"]
 
 
 @PostprocessorBase.dataclass
@@ -143,8 +149,8 @@ class IsoSurface(PostprocessorBase[dict[str, Any]]):
 
 
 @PostprocessorBase.dataclass
-class SurfaceFlux(PostprocessorBase[dict[str, SimArray]]):
-    """Measure flux from a Pipeline with surface, velocity and optional density.
+class SurfaceMassFlux(PostprocessorBase[dict[str, SimArray]]):
+    """Measure signed mass flux from a surface, velocity and mass density.
 
     Parameters
     ----------
@@ -153,23 +159,22 @@ class SurfaceFlux(PostprocessorBase[dict[str, SimArray]]):
     density_field : str, default "density"
         Grid key for mass density in Msol/kpc³.
     source : Pipeline
-        Surface and velocity measurements named surface and velocity, optionally
-        density.
+        Exactly three named outputs, surface, velocity and density.
 
     Returns
     -------
     dict
         .run(sim).value contains signed face flux, inflow, outflow and net totals
-        for volume or mass per unit time.
+        in Msol/yr.
 
     See Also
     --------
-    surface_flux : Supply a detached mesh and velocity samples.
+    surface_mass_flux : Supply a detached mesh and velocity samples.
 
     Notes
     -----
     At each triangle centroid multiply area by the velocity component along the
-    oriented normal, then by density if supplied. Reversing the normals changes
+    oriented normal, then by the required density. Reversing the normals changes
     the sign of the net flux.
 
     Examples
@@ -179,27 +184,78 @@ class SurfaceFlux(PostprocessorBase[dict[str, SimArray]]):
     velocities are 10 km/s along +x.
 
     >>> import numpy as np
-    >>> from pynbodyext.properties import SurfaceFlux, ParticleDeposit, IsoSurface
+    >>> from pynbodyext.properties import SurfaceMassFlux, ParticleDeposit, IsoSurface
     >>> from pynbodyext.calculate import Pipeline
     >>> mass = ParticleDeposit(box_bins)
     >>> mesh = IsoSurface(2, source=mass)
     >>> speed = ParticleDeposit(box_bins, "vel", weight_field="mass")
     >>> src = Pipeline({"surface": mesh, "velocity": speed, "density": mass})
-    >>> out = SurfaceFlux(source=src)(layer)
+    >>> out = SurfaceMassFlux(source=src)(layer)
     >>> np.testing.assert_allclose(out["net"].in_units("Msol km s^-1 kpc^-1"), 20)
     """
 
-    signature_name = "pynbodyext.properties.SurfaceFlux"
+    required_inputs = ("surface", "velocity", "density")
+    signature_name = "pynbodyext.properties.SurfaceMassFlux"
     signature_version = 1
     velocity_field: str = "values"
     density_field: str = "density"
 
     def process(self, value: Any) -> dict[str, SimArray]:
-        """Integrate velocity normal to the surface for volume flux or include density for mass flux."""
-        return surface_flux(
+        """Weight the signed normal flow by the measured density."""
+        return surface_mass_flux(
             value["surface"],
             value["velocity"],
-            density=value.get("density"),
+            density=value["density"],
             velocity_field=self.velocity_field,
             density_field=self.density_field,
         )
+
+
+@PostprocessorBase.dataclass
+class SurfaceVolumeFlux(PostprocessorBase[dict[str, SimArray]]):
+    """Measure signed volume flux through an oriented surface.
+
+    Parameters
+    ----------
+    velocity_field : str, default "values"
+        Grid key for xyz velocities in km/s.
+    source : Pipeline
+        Exactly two named outputs, surface and velocity.
+
+    Returns
+    -------
+    dict
+        .run(sim).value contains signed face flux, inflow, outflow and net totals
+        in kpc³/yr.
+
+    See Also
+    --------
+    surface_volume_flux : Integrate detached values.
+    SurfaceMassFlux : Require a density and measure mass transport.
+
+    Notes
+    -----
+    Multiply oriented area by normal velocity. Negative flux denotes inflow.
+
+    Examples
+    --------
+    Use the same two-layer snapshot and grid as SurfaceMassFlux.
+
+    >>> import numpy as np
+    >>> from pynbodyext.properties import SurfaceVolumeFlux, ParticleDeposit, IsoSurface
+    >>> from pynbodyext.calculate import Pipeline
+    >>> mesh = IsoSurface(2, source=ParticleDeposit(box_bins))
+    >>> speed = ParticleDeposit(box_bins, "vel", weight_field="mass")
+    >>> src = Pipeline({"surface": mesh, "velocity": speed})
+    >>> out = SurfaceVolumeFlux(source=src)(layer)
+    >>> np.testing.assert_allclose(out["net"].in_units("km s^-1 kpc^2"), 10)
+    """
+
+    required_inputs = ("surface", "velocity")
+    signature_name = "pynbodyext.properties.SurfaceVolumeFlux"
+    signature_version = 1
+    velocity_field: str = "values"
+
+    def process(self, value: Any) -> dict[str, SimArray]:
+        """Integrate normal flow over the supplied surface."""
+        return surface_volume_flux(value["surface"], value["velocity"], velocity_field=self.velocity_field)

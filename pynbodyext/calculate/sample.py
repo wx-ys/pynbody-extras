@@ -51,6 +51,7 @@ from pynbodyext.calculate.store.base import RecordRef
 from pynbodyext.calculate.store.catalog import SignatureCatalog
 from pynbodyext.calculate.store.codec import ValueCodec
 from pynbodyext.calculate.store.identity import sim_identity_key
+from pynbodyext.util.snapshot_identity import decode_logical_address
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping
@@ -119,10 +120,10 @@ def _default_name(identity: tuple[Any, ...], index: int) -> str:
     """A readable row name: ``snap_103``, ``snap_103:halo 7``, ``snap_103:subset 1a2b3c4d``."""
     if not is_stable_sim_identity(identity) or len(identity) < 2:
         return f"object {index}"
-    if len(identity) >= 7 and identity[1] == "pynbodyext.logical-snapshot/v1":
-        # Escape literal IDs and retain revision/loader distinctions in labels.
-        base = json.dumps(identity[2:7], ensure_ascii=False, separators=(",", ":"))
-        suffix = identity[7:]
+    logical = decode_logical_address(identity)
+    if logical is not None:
+        base = json.dumps(logical.root[2:], ensure_ascii=False, separators=(",", ":"))
+        suffix = logical.view
     else:
         base = os.path.basename(str(identity[1])) or str(identity[1])
         suffix = identity[2:]

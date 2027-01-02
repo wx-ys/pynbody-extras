@@ -99,14 +99,14 @@ def test_explicit_logical_loader_preserves_partial_replay(tmp_path):
     part = _partial(full.filename)
     logical = LogicalSnapshotIdentity("p", "box", "99", loader_id="first-two")
     provider = ConfiguredSnapshotIdentity({full.filename: logical})
-    assert provider(part) == logical.signature()
-    assert provider(part[[1]])[:-1] == (*logical.signature(), "subset", None)
+    assert provider(part) != logical.signature()
+    assert provider(part[[1]])[:-1] == (*provider(part), "subset", None)
     path = tmp_path / "results.sqlite"
     calc = ParamSum("mass")
     store = SQLAlchemyResultStore(f"sqlite:///{path}")
     try:
         first = calc.run(part, store=store, sim_identity=provider)
-        assert first.store_ref.sim_signature == logical.signature()
+        assert first.store_ref.sim_signature == provider(part)
         assert calc.run(full, store=store).value.in_units("Msol") == 10
     finally:
         store.engine.dispose()

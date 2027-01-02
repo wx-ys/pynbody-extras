@@ -167,7 +167,8 @@ np.testing.assert_allclose(sample["temp"]["values"], [1e4])
 
 ```python
 mesh = p.IsoSurface("2 Msol kpc^-3", source=mass)
-flux = p.SurfaceFlux(source=Pipeline({"surface": mesh, "density": mass, "velocity": speed}))
+volume = p.SurfaceVolumeFlux(source=Pipeline({"surface": mesh, "velocity": speed}))
+flux = p.SurfaceMassFlux(source=Pipeline({"surface": mesh, "density": mass, "velocity": speed}))
 geometry = Pipeline({
     "groups": p.GridClumps([1, 2], source=mass),
     "mesh": mesh, "transport": flux,
@@ -181,7 +182,10 @@ np.testing.assert_allclose(geometry["transport"]["net"].in_units("Msol km s^-1 k
 `clump_tree` 同时支持 `ParticleClumps`。网格阈值含等号，可选 6、18、26 邻接。
 等值面用四面体内线性插值，跳过数据不全的单元。零厚度脊上的相反面片相互抵消。周期网格需先展开目标区域。
 也可用 `triangular_surface(vertices, faces)` 输入自定义三角网格，顶点次序按右手定则确定法向。
-`surface_flux` 在面心计算速度与面积矢量的点积。给定密度得到质量通量，否则为体积通量。
+`surface_volume_flux(mesh, velocity)` 在面心计算速度与面积矢量的点积，得到体积通量。
+`surface_mass_flux(mesh, velocity, density=rho)` 还需要质量密度。两种计算器在执行前检查输入名称。
+有效的零密度得到零质量通量。输入缺失或失败时不能切换物理量。需要同时查看独立成功输出与失败信息时，
+在外层 Pipeline 上使用 `run(errors="collect_partial")`。直接取值遇到已收集的错误将抛出异常。
 流入为负，流出为正。弯曲表面应加密网格检查收敛性。
 
 裸阈值沿用场原有尺度。构造 `IsoSurface` 或 `GridClumps` 前，把共动量绑定到自己的快照。

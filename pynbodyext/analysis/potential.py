@@ -17,7 +17,7 @@ from pynbodyext.analysis.orbits import OrbitTrack, PreparedOrbitField, integrate
 from pynbodyext.calculate.store.codec import ValueCodec
 from pynbodyext.calculate.store.measurements import Measurement
 from pynbodyext.kernels import _cylindrical, _scf
-from pynbodyext.kernels._orbit_units import ACCELERATION, ENERGY, GRAVITY, Field, physical, vectors
+from pynbodyext.kernels._orbit_units import ACCELERATION, ENERGY, GRAVITY, Field, ResolvedField, physical, vectors
 from pynbodyext.kernels.expansion import matched_scale
 from pynbodyext.kernels.field_diagnostics import DENSITY, TIDAL, derivatives, inside_sample
 from pynbodyext.kernels.gravity_options import FMM
@@ -69,7 +69,7 @@ def _positive(value: Any, name: str) -> float:
     return number
 
 
-def _compile(c: dict[str, Any], gravity: float, backend: str) -> Field:
+def _compile(c: dict[str, Any], gravity: float, backend: str) -> ResolvedField:
     if isinstance(c, dict) and c.get("kind") == "isochrone":
         if set(c) != {"kind", "mass", "scale_radius", "vertical_scale"}:
             raise ValueError("Invalid analytic potential component.")
@@ -80,7 +80,7 @@ def _compile(c: dict[str, Any], gravity: float, backend: str) -> Field:
         b = scalar_in_units(c["vertical_scale"], None, "vertical_scale")
         if not (a == b == 0 or 0 < b <= a):
             raise ValueError("Require 0 < vertical_scale <= scale_radius or two zero scales.")
-        return _isochrone(mu, a, b)
+        return ResolvedField(_isochrone(mu, a, b), ("numpy",))
     common = {"kind", "mass", "count", "coefficients"}
     if not isinstance(c, dict) or not common <= c.keys():
         raise ValueError("Incomplete potential component.")
@@ -139,7 +139,7 @@ def _field_values(field: Field, flat: np.ndarray) -> tuple[np.ndarray, np.ndarra
     return phi, acc
 
 
-def _combine_fields(fields: list[Field]) -> Field:
+def _combine_fields(fields: list[ResolvedField]) -> ResolvedField:
     """Sum fresh arrays from independently compiled components in input order."""
     if len(fields) == 1:
         return fields[0]
@@ -152,7 +152,7 @@ def _combine_fields(fields: list[Field]) -> Field:
             acc += a
         return phi, acc
 
-    return total
+    return ResolvedField(total, tuple(name for part in fields for name in part.component_backends))
 
 
 def _decode_quality(payload: bytes) -> dict[str, Any]:
@@ -224,7 +224,7 @@ class PotentialModel(Measurement):
         gravity: float
         quality: dict[str, Any]
 
-    def _field(self, backend: str = "auto") -> Field:
+    def _field(self, backend: str = "auto") -> ResolvedField:
         if (
             set(self) not in ({"gravity", "components"}, {"gravity", "components", "quality"})
             or not isinstance(self["components"], tuple)
@@ -293,7 +293,7 @@ class PotentialModel(Measurement):
                 part["coefficients"] = (c + c[:, ::-1]) / 2
         return PotentialModel(gravity=self.gravity, components=components)
 
-    def compile(self, *, backend: str = "auto") -> Callable[[Any], tuple[SimArray, SimArray]]:
+    def compile(self, *, backend: str = "auto") -> "_CompiledPotential":
         """Prepare an independent evaluator for many calls without refitting.
 
         Parameters
@@ -308,7 +308,8 @@ class PotentialModel(Measurement):
             Accepts the same positions and returns the same potential and
             acceleration as evaluate. Prepared weights are independent of
             later edits to the source arrays. Integration preserves the
-            checked fit and the sample envelope. For action quadrature
+            checked fit and the sample envelope. Inspect backend and
+            component_backends for the resolved evaluators. For action quadrature
             specify the numerical method explicitly.
         """
         return _CompiledPotential(self, backend=backend)

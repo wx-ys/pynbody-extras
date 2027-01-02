@@ -11,7 +11,7 @@ import numpy as np
 from pynbody.array import SimArray
 
 from pynbodyext.kernels.neighbourhood import minimum_image
-from pynbodyext.snapshots.arepo import FORMATION_FIELD, ArepoFiles
+from pynbodyext.snapshots.arepo import FORMATION_FIELD, ArepoFiles, particle_type
 from pynbodyext.util._integers import as_integer
 from pynbodyext.util.arrays import lengths_in_kpc, scalar_in_units, scaled_values
 
@@ -48,6 +48,10 @@ class ArepoSnapshot:
         Column data types before scale multiplication.
     constant_mass_msol : float or None
         Common particle mass in Msol if supplied by the header mass table.
+    particle_type : int
+        Raw PartType of the requested rows.
+    sample : str or None
+        Explicit formation cut on type 4, if requested.
 
     See Also
     --------
@@ -82,14 +86,20 @@ class ArepoSnapshot:
     shapes: Mapping[str, tuple[int, ...]]
     dtypes: Mapping[str, np.dtype]
     constant_mass_msol: float | None
+    particle_type: int
+    sample: str | None
 
 
 def _describe(
-    source: ArepoFiles, family: str | int, fields: tuple[str, ...], field_units: Mapping[str, Any] | None
+    source: ArepoFiles,
+    family: str | int,
+    fields: tuple[str, ...],
+    field_units: Mapping[str, Any] | None,
+    sample: str | None,
 ) -> tuple[ArepoSnapshot, dict[str, str]]:
     if not fields or any("/" in name for name in fields):
         raise ValueError("Request distinct AREPO field names.")
-    specs, schema, standard = source.inspect(family, fields, field_units or {})
+    specs, schema, standard = source.inspect(family, fields, field_units or {}, sample)
     header = source.header
     info = ArepoSnapshot(
         source.paths,
@@ -103,12 +113,19 @@ def _describe(
         MappingProxyType({k: schema[standard[k]].shape for k in fields}),
         MappingProxyType({k: schema[standard[k]].dtype for k in fields}),
         source.constant_mass_msol(family),
+        particle_type(family),
+        sample,
     )
     return info, standard
 
 
 def inspect_arepo(
-    path: str | Path, *, family: str | int = "gas", fields: Sequence[str], field_units: Mapping[str, Any] | None = None
+    path: str | Path,
+    *,
+    family: str | int = "gas",
+    sample: str | None = None,
+    fields: Sequence[str],
+    field_units: Mapping[str, Any] | None = None,
 ) -> ArepoSnapshot:
     """Check all shards and requested field metadata without reading particle columns.
 
@@ -117,7 +134,10 @@ def inspect_arepo(
     path : path-like
         Cosmological HDF5 snapshot, shard or snapshot directory.
     family : str or int
-        Particle family name, default gas, or PartType index.
+        Raw PartType index or its AREPO name. The default is gas.
+    sample : str, optional
+        For type 4 only, select formed_stars (positive formation factor)
+        or wind (nonpositive) under the TNG convention. Omit for all rows.
     fields : sequence of str
         Dataset names relative to the family group.
     field_units : mapping, optional
@@ -155,7 +175,7 @@ def inspect_arepo(
     >>> assert meta.boxsize_kpc == 10
     """
     with closing(ArepoFiles(path, streaming=True)) as source:
-        info, _ = _describe(source, family, _names(fields), field_units)
+        info, _ = _describe(source, family, _names(fields), field_units, sample)
         return info
 
 
@@ -180,12 +200,7 @@ def _region(center: Any, radius: Any, width: Any) -> tuple[np.ndarray, np.ndarra
 
 
 def _select(
-    group: Any,
-    rows: slice,
-    family: str | int,
-    info: ArepoSnapshot,
-    region: tuple[np.ndarray, np.ndarray | float] | None,
-    periodic: bool,
+    group: Any, rows: slice, info: ArepoSnapshot, region: tuple[np.ndarray, np.ndarray | float] | None, periodic: bool
 ) -> tuple[np.ndarray | None, dict[str, np.ndarray]]:
     cache = {}
     keep = None
@@ -204,11 +219,11 @@ def _select(
             if periodic:
                 delta[delta == info.boxsize_kpc / 2] = -info.boxsize_kpc / 2
             keep = np.all((delta >= -limit) & (delta < limit), axis=1)
-    if family in ("star", "wind") and (keep is None or keep.any()):
+    if info.sample is not None and (keep is None or keep.any()):
         time = group[FORMATION_FIELD][rows]
         if not np.isfinite(time if keep is None else time[keep]).all():
             raise ValueError("Require finite stellar formation times.")
-        match = time > 0 if family == "star" else time <= 0
+        match = time > 0 if info.sample == "formed_stars" else time <= 0
         keep = match if keep is None else keep & match
         cache[FORMATION_FIELD] = time
     return keep, cache
@@ -218,6 +233,7 @@ def iter_arepo_particles(
     path: str | Path,
     *,
     family: str | int = "gas",
+    sample: str | None = None,
     fields: Sequence[str],
     field_units: Mapping[str, Any] | None = None,
     center: Any = None,
@@ -233,7 +249,10 @@ def iter_arepo_particles(
     path : str or Path
         Snapshot file or shard directory.
     family : str or int, optional
-        Particle type or family.
+        Raw PartType index or its AREPO name. The default is gas.
+    sample : str, optional
+        For type 4 only, select formed_stars (positive formation factor)
+        or wind (nonpositive) under the TNG convention. Omit for all rows.
     fields : sequence of str
         Native dataset names.
     field_units : mapping, optional
@@ -262,8 +281,9 @@ def iter_arepo_particles(
     -----
     Region membership uses centers, so cells partially intersecting a region can be excluded.
 
-    Use gas, dm, lowres, tracer, star, wind, bh or a raw PartType number.
-    Positive formation times select stars. Raw type 4 includes winds.
+    Use gas, dm, lowres, tracer, star, bh or a raw PartType number.
+    The dm alias selects type 1 alone. Type 3 can contain material particles
+    or tracers. Both star and raw type 4 include winds by default.
     Bare lengths are physical kpc. Regions select particle centers with
     r < radius or -width/2 <= offset < width/2, using the nearest periodic
     image by default. Positions retain the absolute simulation frame.
@@ -287,11 +307,11 @@ def iter_arepo_particles(
         raise ValueError("Request at least one AREPO field.")
     keys = (*names, "Coordinates") if region is not None and "Coordinates" not in names else names
     with closing(ArepoFiles(path, streaming=True)) as source:
-        info, standard = _describe(source, family, keys, field_units)
+        info, standard = _describe(source, family, keys, field_units, sample)
         found = False
         for n, columns in source.sources(family, standard):
             for rows in _slices(n, size):
-                keep, cache = _select(columns, rows, family, info, region, periodic)
+                keep, cache = _select(columns, rows, info, region, periodic)
                 count = rows.stop - rows.start if keep is None else int(np.count_nonzero(keep))
                 if not count:
                     continue

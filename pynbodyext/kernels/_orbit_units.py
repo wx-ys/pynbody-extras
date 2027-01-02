@@ -1,6 +1,9 @@
 """Private orbit backend selection and the original unit imports for existing kernels."""
 
+from dataclasses import dataclass
 from typing import Any
+
+import numpy as np
 
 from pynbodyext.kernels.orbit_units import (
     ACCELERATION as ACCELERATION,
@@ -16,6 +19,17 @@ from pynbodyext.kernels.orbit_units import (
     vectors as vectors,
 )
 from pynbodyext.util.deps import _native_symbol, native_import_error
+
+
+@dataclass(frozen=True, slots=True)
+class ResolvedField:
+    """A selected evaluator and the implementations of its components in summation order."""
+
+    evaluate: Field
+    component_backends: tuple[str, ...]
+
+    def __call__(self, points: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        return self.evaluate(points)
 
 
 def operation(name: str, backend: str) -> Any:

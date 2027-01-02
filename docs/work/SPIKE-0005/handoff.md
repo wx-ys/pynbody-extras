@@ -18,3 +18,7 @@
 - State: blocked
 - Done: [PR #64](https://github.com/wx-ys/pynbody-extras/pull/64) merged the comparison. The three readers still have distinct parsing rules.
 - Blockers: A shared decoder needs a maintainer decision. Keep the compatibility evidence above when reviewing the proposal.
+## 2027-01-02 · Target review
+
+- State: review
+- The maintainer confirmed the decoder and loading boundary in A1 and A6. See ADR-108 and FEAT-0099 for the decision and implementation. The full root and view digests above remain controls. The new partial range has its own ordered digest.

@@ -5,7 +5,7 @@ from typing import Any
 import numpy as np
 from scipy.interpolate import CubicSpline
 
-from pynbodyext.kernels._orbit_units import GRAVITY, Field, operation, physical
+from pynbodyext.kernels._orbit_units import GRAVITY, ResolvedField, operation, physical
 from pynbodyext.kernels.gravity_options import check_order
 from pynbodyext.util._integers import as_integer
 from pynbodyext.util.arrays import increasing_edges, scalar_in_units
@@ -143,7 +143,7 @@ def _poly(axis: np.ndarray, x: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.n
     )
 
 
-def cylindrical_field(radii: np.ndarray, heights: np.ndarray, table: np.ndarray, backend: str) -> Field:
+def cylindrical_field(radii: np.ndarray, heights: np.ndarray, table: np.ndarray, backend: str) -> ResolvedField:
     """Compile one tensor product spline and evaluate its analytic derivatives."""
     mmax = table.shape[-1] // 2
     order = np.arange(1, mmax + 1)
@@ -158,7 +158,7 @@ def cylindrical_field(radii: np.ndarray, heights: np.ndarray, table: np.ndarray,
     kernel = operation("cylindrical_evaluate", backend)
     if kernel is not None:
         cells = np.ascontiguousarray(coefficients.transpose(1, 3, 0, 2, 4))
-        return lambda points: kernel(points, radii, heights, cells)
+        return ResolvedField(lambda points: kernel(points, radii, heights, cells), ("native",))
 
     def evaluate_block(points: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         x, y, z = points.T
@@ -200,4 +200,4 @@ def cylindrical_field(radii: np.ndarray, heights: np.ndarray, table: np.ndarray,
             phi[block], acc[block] = evaluate_block(points[block])
         return phi, acc
 
-    return evaluate
+    return ResolvedField(evaluate, ("numpy",))

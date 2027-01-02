@@ -64,6 +64,7 @@ class OrbitOccupations(PostprocessorBase[OrbitLibrary]):
     """
 
     signature_name = "pynbodyext.properties.OrbitOccupations"
+    signature_version = 2
 
     max_samples: int | None = 256
     seed: int = 0

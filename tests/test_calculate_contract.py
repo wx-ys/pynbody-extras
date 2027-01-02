@@ -194,3 +194,11 @@ def test_every_value_kind_has_a_renderer_in_both_printers() -> None:
     assert seen, "no value kinds were collected — the sample builder went stale"
     assert set(SignaturePrinter._VALUE_HANDLERS) == seen
     assert set(TreePrinter._VALUE_HANDLERS) | set(TreePrinter._FALLBACK_VALUE_HANDLERS) == seen
+
+def test_unsupported_runner_labels_cannot_be_silent_execution_claims():
+    from pynbodyext.calculate import RunOptions
+
+    with pytest.raises(TypeError, match="backend"):
+        RunOptions(backend="unavailable")
+    with pytest.raises(TypeError, match="backend|option"):
+        _Sum().run(_sim(), backend="unavailable")

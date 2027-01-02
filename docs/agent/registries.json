@@ -5530,7 +5530,7 @@
       ],
       "required_parameters": [],
       "variadic": [],
-      "version": 4
+      "version": 5
     },
     "image.gini": {
       "defaults": {

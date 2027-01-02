@@ -56,7 +56,9 @@ print(gas_mass, sfr)
 
 - Use `radius` for an open sphere or `width` for a box with one or three full widths. The lower faces are included and the upper faces excluded. Bare lengths are physical kpc. Periodic selection uses the nearest image in the cubic box. Pass `periodic=False` to disable wrapping. Returned positions stay in the absolute physical frame.
 - Selection uses particle centers. A cropped generator list can change Voronoi geometry or exclude overlapping kernels. Provide a larger source region for those calculations. The iterator scans coordinates in blocks of at most `chunk_size` rows, reads remaining fields only in matching blocks and retains source order. An empty region yields one empty typed block. An absent family raises an error.
-- The six types are `gas`, `dm`, `lowres`, `tracer`, raw type 4, and `bh`. Integers 0 through 5 select the corresponding type. For type 4, `star` selects positive GFM_StellarFormationTime values and `wind` selects nonpositive values. Tracers support only TracerID and ParentID without spatial selection. ID columns keep their integer dtype.
+- Streaming takes a raw PartType number from 0 to 5. The names `gas`, `dm`, `lowres`, `star` and `bh` denote types 0, 1, 2, 4 and 5 respectively. The stream's `dm` selects type 1 only. The live `s.dm` may span several raw types.
+- Use `family="star"` or `family=4` for all type 4 rows. Under the TNG convention, add `sample="formed_stars"` for a positive formation factor or `sample="wind"` for a nonpositive one. Selected formation factors must be finite. The inspected counts always refer to raw types.
+- Type 3 with ParticleIDs supports material columns and header masses. Type 3 with TracerID supports only TracerID and ParentID, without spatial selection. The `tracer` alias requires the latter layout. Ambiguous and inconsistent shards fail before streaming. Integer IDs keep their dtype.
 
 ## Units
 
@@ -91,4 +93,4 @@ with Database("results.sqlite") as db:
     result = ParamSum("mNeutral").filter(FamilyFilter("gas")).run(obj)
 ```
 
-For a partial load, bind a separate callable that repeats the exact `take` selection under its own loader ID. Keep inputs and bindings stable within the calculation. Stored results retain the original recipe and units.
+For a partial load, bind a named loader that repeats the same `take` selection. Its name describes the reading rules. A separate digest records the ordered file rows. Reloading different rows fails before calculation. Record a new revision for changed file contents.

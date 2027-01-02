@@ -92,7 +92,8 @@ def test_standalone_scientific_functions_come_from_the_kernel_layer():
         "lensing_profile",
         "streamline",
         "iso_surface",
-        "surface_flux",
+        "surface_mass_flux",
+        "surface_volume_flux",
     ):
         assert getattr(properties, name).__module__.startswith("pynbodyext.kernels."), name
 

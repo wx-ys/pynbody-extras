@@ -8,8 +8,8 @@ only know the capability or contract. Then choose a qualified name or tool ID.
 ```sh
 python scripts/locate.py --find "particle cache"
 python scripts/locate.py calculator/AbundanceProfile
-python scripts/locate.py calculator/SurfaceFlux
-python scripts/locate.py surface_flux
+python scripts/locate.py calculator/SurfaceMassFlux
+python scripts/locate.py surface_mass_flux
 python scripts/locate.py SavedResultRef --json
 python scripts/locate.py TimelineView.cells_for_label
 python scripts/locate.py post/image.smooth

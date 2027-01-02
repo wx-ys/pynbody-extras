@@ -71,6 +71,10 @@ print(bar_library.invariant, bar_library.status_counts)
 
 `build_library` 接受原有的积分选项，包括负步长、输出间隔 `stride`、蛙跳法、四阶 Yoshida 和自适应 DOP853。也可直接压缩已有的 `OrbitTrack`。如需保留粒子 ID 和标签，可传入与轨迹初值逐行一致的 `OrbitStarts`。在计算图中可以共用轨迹。
 
+轨道库用 `requested_backend` 记录本次请求，用 `backend` 记录积分实际使用的求值器。混合势逐分量的选择见 `component_backends`。预先编译的 NumPy 场只接受 `auto` 或 `numpy`，冲突请求会在积分前报错。回调标为 `external`。传入已有轨迹时保留原求值器记录，缺少证据时标为 `track`。缓存命中时看到的是原始计算的记录。
+
+DOP853 在一批轨道内联合控制误差。轨道库用 `adaptive_batch_stops` 保存隔离失败轨道后的各组右端下标，右端不含在组内。数值回放应保持分组，独立工作线程可以并发处理这些组。
+
 ```python
 from pynbodyext.calculate import Pipeline
 

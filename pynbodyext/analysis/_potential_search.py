@@ -12,13 +12,14 @@ from pynbodyext.analysis._potential_sources import Partition
 from pynbodyext.analysis.potential import PotentialModel, _combine_fields, _field_values
 from pynbodyext.analysis.potential_quality import _assess
 from pynbodyext.kernels import expansion
+from pynbodyext.kernels._orbit_units import ResolvedField
 from pynbodyext.kernels.orbit_units import GRAVITY, Field
 
 
 @dataclass
 class _Option:
     model: PotentialModel
-    field: Field
+    field: ResolvedField
     phi: np.ndarray
     force: np.ndarray
     statistics: dict[str, np.ndarray] | None

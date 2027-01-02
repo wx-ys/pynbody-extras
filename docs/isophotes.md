@@ -57,8 +57,11 @@ only when the measurement calls for the same ellipse shape and centre.
 All thread limits retain the same samples, stopping test and pixel sums.
 
 `ImagePlan.fit_isophotes` and `FitIsophotes` accept the same keyword.
-Positive limits are saved for replay. The automatic default preserves
-existing version 4 recipe keys. To compare timings on your machine run
+Version 5 keeps the thread limit out of the scientific recipe. A fresh replay
+uses the automatic limit unless you bind an explicit one. Check
+`result.provenance.execution_limits` for the original producer's request,
+including on a cache hit. A limit does not tell you how many workers ran.
+To compare timings on your machine run
 `uv run --no-sync python benchmarks/compare/isophote_scaling.py` in a
 checkout with the native extension built. The [benchmark](../benchmarks/compare/isophote_scaling.py)
 checks all columns and sample positions against a serial fit.

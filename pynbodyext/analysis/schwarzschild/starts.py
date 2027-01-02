@@ -11,7 +11,7 @@ from pynbody.array import SimArray
 from pynbody.snapshot import SimSnap
 
 from pynbodyext.analysis.orbits import PreparedOrbitField, figure_vectors
-from pynbodyext.analysis.potential import PotentialModel, _ParticleField
+from pynbodyext.analysis.potential import PotentialModel, _CompiledPotential, _ParticleField
 from pynbodyext.analysis.stellar import StellarComponents, StellarFeatures
 from pynbodyext.analysis.stellar_features import stellar_ids
 from pynbodyext.calculate.store.codec import ValueCodec
@@ -228,6 +228,8 @@ def orbit_starts(
 
 def field_identity(potential: Any, field_id: str | None) -> str:
     """Identify a measured or particle model, then fall back to user callback labels."""
+    if isinstance(potential, _CompiledPotential):
+        potential = potential.source_model()
     if isinstance(potential, PotentialModel):
         if field_id is not None:
             raise ValueError("A PotentialModel supplies its own field identity.")
