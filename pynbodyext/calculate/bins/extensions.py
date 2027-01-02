@@ -352,6 +352,14 @@ def _bind_key(key: str | BinQuery[Any], path: tuple[str, ...], bound: dict[str, 
     return recipe
 
 
+def _uses_inverse_cdf(key: Any) -> bool:
+    """Recognize both literal percentile queries and versioned dependencies."""
+    if isinstance(key, tuple) and len(key) == 5 and key[0] == _TAG:
+        return _uses_inverse_cdf(key[1]) or any(_uses_inverse_cdf(dep) for dep in key[4])
+    parts = PIPELINE_PARSER.split(key) if isinstance(key, str) else None
+    return parts is not None and parts[2].lower().startswith("icdf")
+
+
 def _stat_recipe(key: str) -> Any:
     if parsed := parse_pipeline_key(key):
         _, transforms, stat, _ = parsed

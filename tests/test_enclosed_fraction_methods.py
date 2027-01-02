@@ -29,10 +29,11 @@ def test_discrete_radius_is_invariant_under_reordering_tied_particles(weights):
         np.testing.assert_allclose(value.in_units("pc"), 1000.0)
 
 
-def test_historical_recipe_and_discrete_definition_coexist():
+def test_interpolated_and_discrete_definitions_have_distinct_current_recipes():
     s = _sample([1.0, 2.0, 10.0], [100.0, 1.0, 1.0])
     legacy = ParamContain()
-    assert legacy.to_signature().hash == "be0c7920aff15782d84dcabf2228c3ed696a2da98d8970409d9dd69d3665e272"
+    assert legacy.to_signature().payload["version"] == 1
+    assert CalculatorBase.from_key(legacy.signature_key).signature_key == legacy.signature_key
     assert legacy.signature_key == ParamContain(method="legacy").signature_key
     new = ParamContain(method="inverted_cdf")
     assert legacy.signature_key != new.signature_key

@@ -52,7 +52,7 @@ np.testing.assert_allclose(disk["fields"]["temp"]["variance"].in_units("K^2"), 0
 
 ## 2. 交换共用网格的多个场
 
-标量场按分箱轴顺序排列，矢量场在末尾增加 xyz 分量轴。掩码为真的位置视为缺测，值写为 NaN。不确定度用标准差表示，单位须与对应场兼容。写入时使用新文件。局部读取可用 `read_fields(path, region=(slice(0, 2), slice(None)), fields=("velocity",))`。HDF5 支持只读所选切片，也支持非均匀轴。
+标量场按分箱轴顺序排列，矢量场在末尾增加 xyz 分量轴。掩码为真的位置视为缺测。请为整个场指定单位和掩码。HDF5 通常同时保存 NaN 和掩码。如果这样会舍入有效整数，则保留整数类型。读取包含缺测整数的切片时，结果是带掩码的数组，单位在 `field.data` 上。使用 `field.mask` 或产品中的 `masks` 选择有效值。FITS 双精度图像会拒绝无法精确写入的整数，请改用 HDF5 保存此类标签。不确定度用标准差表示，单位须与对应场兼容。写入时使用新文件。局部读取可用 `read_fields(path, region=(slice(0, 2), slice(None)), fields=("velocity",))`。HDF5 支持只读所选切片，也支持非均匀轴。
 
 FITS 要求等宽分箱。可选的天球映射需要 ICRS 切点的赤经、赤纬（度），对应的物理位置 `origin`（kpc，默认零点），以及每角秒对应的物理 kpc 数，后者可由 `observation_geometry` 提供。像素从零编号，第一轴向西、第二轴向北。天球图像在备用 WCS A 中保留物理坐标。PPV 立方体保留速度轴，矢量分量在原坐标系中分图保存。读回支持本包写出的未压缩图像 HDU 和旧版单场文件。
 
@@ -75,6 +75,8 @@ with TemporaryDirectory() as tmp:
         radec = p.sky_coordinates(maps, [[0, 0], [3, 3]])
         assert radec[0, 0] > radec[1, 0] and radec[0, 1] < radec[1, 1]
 ```
+
+对标量产品，`reduce_product` 在各种 HDF5 分块大小下都沿同一轴顺序计算。求和、单元等权平均和积分会把舍入补偿量保留到下一块。积分包含各单元的宽度。掩码或 NaN 会使对应输出缺测。累计使用 float64，仍有溢出的可能。
 
 ## 3. 查询自适应体网格
 

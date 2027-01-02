@@ -9,6 +9,7 @@ from pynbody.array import SimArray
 
 from pynbodyext.kernels.values import _reject_masked, _unit, _unit_bases, _unit_text
 from pynbodyext.util._integers import check_integer
+from pynbodyext.util.arrays import array_unit_source
 
 from ._layout import (
     _PPV_SCALARS,
@@ -17,6 +18,7 @@ from ._layout import (
     _blocks,
     _chunk_size,
     _Chunks,
+    _integers_fit_float64,
     _Layout,
     _layout,
     _Path,
@@ -99,6 +101,7 @@ def write_product(
     source = result[grid.field]
     if not callable(source):
         _reject_masked(source)
+        array_unit_source(source)
         if not hasattr(source, "shape"):
             source = np.asarray(source)
         if source.shape != grid.shape:
@@ -162,9 +165,31 @@ def _coordinates(
         result["pixel_area"] = SimArray(area, "kpc^2")
 
 
-def _read(file: Any, grid: _Layout, slices: _Region) -> dict[str, Any]:
-    ds = file[grid.field]
+def _integer_mask(file: Any, key: str) -> Any:
+    """Integer fields can carry missing cells only through a separate mask."""
+    ds = file[key]
+    name = f"_masks/{key}"
+    if ds.dtype.kind not in "iu" or name not in file:
+        return None
+    mask = file[name]
+    if mask.shape != ds.shape or mask.dtype.kind != "b":
+        raise ValueError("Inconsistent integer field mask.")
+    return mask
+
+
+def _read_field(file: Any, key: str, slices: _Region) -> Any:
+    ds = file[key]
     data = SimArray(ds[slices], ds.attrs["units"])
+    mask = _integer_mask(file, key)
+    if mask is not None:
+        invalid = mask[slices]
+        if invalid.any():
+            return np.ma.array(data, mask=invalid, copy=False)
+    return data
+
+
+def _read(file: Any, grid: _Layout, slices: _Region) -> dict[str, Any]:
+    data = _read_field(file, grid.field, slices)
     edges = tuple(edge[i.start : i.stop + 1] for edge, i in zip(grid.edges, slices, strict=True))
     result: dict[str, Any] = {
         "product_field": grid.field,
@@ -207,7 +232,8 @@ def read_product(path: _Path, region: _Region | None = None, *, field: str | Non
 
     Notes
     -----
-    Cropping retains the original coordinate frame.
+    Cropping retains the original coordinate frame. A crop containing
+    masked integer labels returns a MaskedArray with a SimArray data view.
 
     Supply one forward, unit-step slice per axis in bin order. Retain the
     matching outer cell edges and expose the data as values and its field name.
@@ -280,6 +306,18 @@ def iter_product_chunks(
             yield slices, _read(file, grid, slices)
 
 
+def _accumulate(total: Any, correction: Any, terms: np.ndarray) -> tuple[Any, Any]:
+    """Carry Neumaier's correction along the collapsed axis, across I/O boundaries."""
+    with np.errstate(invalid="ignore"):
+        for value in terms:
+            updated = total + value
+            residual = np.where(np.abs(total) >= np.abs(value), (total - updated) + value, (value - updated) + total)
+            # A finite term following infinity must leave the signed infinity intact.
+            correction = correction + np.where(np.isfinite(updated), residual, 0.0)
+            total = updated
+    return total, correction
+
+
 def reduce_product(
     path: _Path,
     axis: int | str,
@@ -321,7 +359,9 @@ def reduce_product(
 
     Use sum for channel integrals, mean for an unweighted cell mean, and
     integral for samples per unit coordinate. The latter multiplies by each
-    cell width including on nonuniform grids. Non-finite inputs propagate.
+    cell width including on nonuniform grids. Non-finite and masked samples
+    propagate. A compensated float64 sum follows the same axis order across
+    all chunk sizes. It cannot recover overflow or rounding in individual terms.
 
     Examples
     --------
@@ -349,6 +389,8 @@ def reduce_product(
         region = grid.region(region)
         shape = _size(region)
         out = np.zeros(shape[:axis] + shape[axis + 1 :])
+        correction = np.zeros_like(out)
+        mask = _integer_mask(file, grid.field)
         ds = file[grid.field]
         unit = units.Unit(ds.attrs["units"])
         width = np.diff(np.asarray(grid.edges[axis]))
@@ -356,6 +398,8 @@ def reduce_product(
             unit = unit * grid.edges[axis].units
         for block in _blocks(region, _chunk_size(chunks, grid.shape)):
             values = np.asarray(ds[block], dtype=float)
+            if mask is not None:
+                values[mask[block]] = np.nan
             if reduction == "integral":
                 weights = width[block[axis]]
                 values *= weights.reshape(tuple(len(weights) if i == axis else 1 for i in range(len(shape))))
@@ -364,7 +408,8 @@ def reduce_product(
                 for i, (r, b) in enumerate(zip(region, block, strict=True))
                 if i != axis
             )
-            out[target] += values.sum(axis=axis)
+            out[target], correction[target] = _accumulate(out[target], correction[target], np.moveaxis(values, axis, 0))
+        out += correction
         if reduction == "mean":
             out /= shape[axis]
         return SimArray(out, unit)
@@ -441,6 +486,7 @@ def write_fits(result: Mapping[str, Any], path: _Path, *, field: str | None = No
     grid = _layout(result, field)
     source = result[grid.field]
     data = _validate(source, grid.shape)
+    _check_fits_precision(data)
     steps = grid.regular_steps()
     cards = [_fits_card("SIMPLE", True), _fits_card("BITPIX", -64), _fits_card("NAXIS", data.ndim)]
     cards.extend(_fits_card(f"NAXIS{i}", n) for i, n in enumerate(data.shape, 1))
@@ -454,6 +500,11 @@ def write_fits(result: Mapping[str, Any], path: _Path, *, field: str | None = No
     cards.extend(_fits_axes(grid, steps))
     with open(path, "xb") as file:
         _write_image(file, cards, data, factor)
+
+
+def _check_fits_precision(data: np.ndarray) -> None:
+    if not _integers_fit_float64(data):
+        raise ValueError("FITS float64 images cannot preserve these integer values. Use HDF5.")
 
 
 def _fits_axes(grid: _Layout, steps: np.ndarray, *, spectral: bool = False) -> list[str]:

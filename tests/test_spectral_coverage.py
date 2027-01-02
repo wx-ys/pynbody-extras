@@ -130,7 +130,8 @@ def test_spectral_method_versions_and_replay_of_both_post_operations():
 
     sky = Bin1D("x", edges=[0, 1, 2]) @ Bin1D("y", edges=[0, 1])
     cube = PPVCube(sky, [-1, 0, 1])
-    assert PPVSpectrum.version == PositionVelocity.version == SightlineAbsorption.signature_version == 2
+    assert PPVSpectrum.version == PositionVelocity.version == 2
+    assert SightlineAbsorption.signature_version == 3
     for node in (cube.spectrum(), cube.position_velocity(axis="x")):
         assert CalculatorBase.from_key(node.signature_key).signature_key == node.signature_key
 

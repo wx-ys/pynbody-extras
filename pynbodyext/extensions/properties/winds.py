@@ -135,7 +135,7 @@ class WindProfile(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.WindProfile"
-    signature_version = 3
+    signature_version = 4
 
     radial_edges: Param[Any]
     axis: Param[Any] = Param(default=(0.0, 0.0, 1.0), kw_only=True)

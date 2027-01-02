@@ -102,10 +102,27 @@ def _layout(result: Mapping[str, Any], field: str | None) -> _Layout:
 
 def _validate(data: Any, shape: _Chunks) -> np.ndarray:
     _reject_masked(data)
-    array = np.asarray(data)
+    array = np.asarray(array_unit_source(data))
     if array.shape != shape or array.dtype.kind not in "iuf":
         raise ValueError(f"Expected a real scalar field with shape {shape}.")
     return array
+
+
+def _integers_fit_float64(data: np.ndarray) -> bool:
+    """Check round trips in bounded buffers, including values near the integer limits."""
+    if data.dtype.kind not in "iu" or data.dtype.itemsize < 8:
+        return True
+    # Comparing int64 and float64 directly promotes both to float64. Cast
+    # back first. Rounded upper endpoints can fall outside the integer range.
+    with (
+        np.errstate(invalid="ignore"),
+        np.nditer(data, flags=["external_loop", "buffered"], buffersize=65536) as blocks,
+    ):
+        for block in blocks:
+            values = np.asarray(block)
+            if not np.array_equal(values, values.astype(float).astype(data.dtype)):
+                return False
+    return True
 
 
 def _size(region: _Region) -> _Chunks:

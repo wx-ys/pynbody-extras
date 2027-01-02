@@ -100,6 +100,7 @@ class ParamContain(PropertyBase[SimArray]):
     """
 
     signature_name = "pynbodyext.properties.ParamContain"
+    signature_version = 1
 
     frac: Param[float] = Param(default=0.5)
     cal_key: str = "r"
@@ -125,7 +126,7 @@ class ParamContain(PropertyBase[SimArray]):
             valid = np.isfinite(x) & np.isfinite(w) & (w > 0)
             groups = np.zeros(np.count_nonzero(valid), dtype=np.intp)
             levels = [(_percentage(float(f)), True) for f in frac_array]
-            columns = grouped_percentiles(x[valid], groups, w[valid].astype(float), 1, levels)
+            columns = grouped_percentiles(x[valid], groups, w[valid], 1, levels)
             values = np.array([column[0] for column in columns])
         else:
             order = np.argsort(x)

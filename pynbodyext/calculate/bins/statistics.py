@@ -585,7 +585,12 @@ def prepare_statistic(
 
 
 def _prepare_support(
-    values: Any, transforms: list[str], weights: Any, *, borrow_float32: bool = False
+    values: Any,
+    transforms: list[str],
+    weights: Any,
+    *,
+    borrow_float32: bool = False,
+    keep_integer_weights: bool = False,
 ) -> tuple[np.ndarray, np.ndarray | None, Any]:
     """Share transformed columns and their input units across prevalidated reductions."""
 
@@ -602,6 +607,9 @@ def _prepare_support(
         assert isinstance(transformed, SimArray)
         units = transformed.units
         data = np.asarray(transformed)
+    if keep_integer_weights and weights is not None and np.asarray(weights).dtype.kind in "iu":
+        # The inverse CDF may need to compare the original integer masses at a jump.
+        return data, np.asarray(weights), units
     return data, None if weights is None else column(weights), units
 
 

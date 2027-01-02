@@ -28,7 +28,13 @@ def mixed():
 
 
 def test_no_silent_changes_to_legacy_signatures():
-    assert p.PotentialExpansion().signature_key == 'pe1:{"@properties.PotentialExpansion":{}}'
+    # ADR-104 changes the automatic half-mass scale at ambiguous CDF jumps.
+    old = 'pe1:{"@properties.PotentialExpansion":{}}'
+    current = p.PotentialExpansion()
+    assert current.signature_version == 1 and current.signature_key != old
+    with pytest.raises(ValueError, match="signature version"):
+        CalculatorBase.from_key(old)
+    assert CalculatorBase.from_key(current.signature_key).signature_key == current.signature_key
     assert p.CylindricalExpansion([0, 1, 2, 3], [-2, -1, 1, 2], 1).signature_key == (
         'pe1:{"@properties.CylindricalExpansion":{"heights":{"items":[-2,-1,1,2],"type":"tuple"},'
         '"radii":{"items":[0,1,2,3],"type":"tuple"},"softening":1}}'

@@ -165,7 +165,7 @@ class StarFormationHistory(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.StarFormationHistory"
-    signature_version = 4
+    signature_version = 5
 
     time_edges: Param[Any] = Param(target_units="Gyr")
     windows: Param[Any] = Param(default=("10 Myr", "50 Myr", "100 Myr", "500 Myr"), target_units="Gyr", kw_only=True)

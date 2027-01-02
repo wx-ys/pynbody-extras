@@ -297,7 +297,7 @@ class SightlineAbsorption(PostprocessorBase[dict[str, SimArray]]):
     """
 
     signature_name = "pynbodyext.properties.SightlineAbsorption"
-    signature_version = 2
+    signature_version = 3
 
     rest_wavelength: Any
     integrated_cross_section: Any
