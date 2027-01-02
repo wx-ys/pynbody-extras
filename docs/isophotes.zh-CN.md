@@ -47,8 +47,10 @@ limited = image.fit_isophotes(threads=4)
 均可独立测量。仅在测量本身要求各环形状和中心相同时选用固定几何。
 不同的线程数上限保留相同的采样、收敛条件和像素求和顺序。
 
-`ImagePlan.fit_isophotes` 与 `FitIsophotes` 接受相同的参数。正整数上限随计划保存，
-回放时仍然生效。默认自动模式保留版本 4 已有计划的键。在已编译原生扩展的
+`ImagePlan.fit_isophotes` 与 `FitIsophotes` 接受相同的参数。版本 5 将线程上限移出科学配方，
+重建配方时按自动模式执行。需要指定上限时请显式绑定。
+`result.provenance.execution_limits` 保留原始计算请求的上限，缓存命中不会改写它。
+上限无法说明实际使用了多少线程。在已编译原生扩展的
 仓库根目录运行 `uv run --no-sync python benchmarks/compare/isophote_scaling.py`
 可比较本机耗时。[基准脚本](../benchmarks/compare/isophote_scaling.py) 会对照串行结果
 检查全部列和采样位置。

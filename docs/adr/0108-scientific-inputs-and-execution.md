@@ -15,3 +15,9 @@ The numerical owner resolves each potential component when preparing the evaluat
 ## Consequences
 
 Use the existing DAG, typed addresses, result validation and fixed receipts. Do not infer intent from missing values, size alone or a backend label. Allow incompatible definitions before release. Do not rename, upgrade or rewrite scientific results in place. No alternative scheduler or persistence layer is introduced.
+
+## Resource equivalence
+
+For the ordered isophote sweep, version 5 supersedes the positive thread limit rule in [ADR-071](0071-native-isophotes.md). Serial and parallel sweeps retain every measured column and sampled coordinate. A bound operation may mark a nonnegative integer limit as execution-only after establishing that equivalence. Preserve the original producer's operation, recipe digest, option and requested ceiling in provenance. A cache hit has no new execution. A reconstructed recipe uses defaults unless the caller binds a limit. Retain all method and convergence choices in the recipe.
+
+Remove the unused global runner backend label. A solver request is meaningful only at the numerical owner. Keep the actual final adaptive orbit groups in the library identity. Do not split the receiver tree of a symmetric self-gravity calculation to satisfy an execution limit.

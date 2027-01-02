@@ -11,6 +11,8 @@ from typing import TYPE_CHECKING, Any, ClassVar, Generic, TypeVar, cast
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from pynbodyext.calculate.runtime import CalcRuntime
+
 from pynbody.snapshot import SimSnap
 
 from pynbodyext import _assembly
@@ -62,6 +64,19 @@ def _require_static(value: Any) -> None:
     elif isinstance(value, (list, tuple)):
         for item in value:
             _require_static(item)
+
+
+def _execution_limits(op: Any) -> dict[str, int]:
+    """Separate declared resource ceilings after the operation has validated its settings."""
+    limits: dict[str, int] = {}
+    if is_dataclass(op):
+        for setting in fields(op):
+            if setting.metadata.get("post_execution_limit"):
+                limit = getattr(op, setting.name)
+                if type(limit) is not int or limit < 0:
+                    raise ValueError("Post execution limits must be nonnegative integers")
+                limits[setting.name] = limit
+    return limits
 
 
 def _settings(op: Any) -> dict[str, Any]:
@@ -292,16 +307,31 @@ class BoundPost(PostprocessorBase[Out], Generic[Out]):
         # Capture an isolated snapshot for both hashing and execution. Public
         # dicts or arrays can otherwise be mutated after the hash was cached.
         self._config = deepcopy(self._config)
-        record_init_value(self, "_config", self._config)
         self._bound = (self.operation, self.version)
         operation = _operation(self.operation, self.version)(**self.settings)
         if operation._node_type() is not type(self):
             raise ValueError("Incompatible post operation and node type")
+        # An operation may opt in only for limits proven to leave all scientific outputs unchanged.
+        self._execution_limits = _execution_limits(operation)
+        for key in self._execution_limits:
+            self._config.pop(key, None)
+        record_init_value(self, "_config", self._config)
+
+    def compute(self, runtime: CalcRuntime, params: Any) -> Out:
+        """Record requested limits on the producer only, before executing the bound operation."""
+        if self._execution_limits:
+            current = getattr(runtime.ctx, "current_node", None)
+            if current is not None:
+                current.run.artifacts["execution_limits"] = tuple(
+                    (self.operation, self.to_signature().hash, name, limit)
+                    for name, limit in self._execution_limits.items()
+                )
+        return super().compute(runtime, params)
 
     def process(self, value: Any) -> Out:
         """Rebuild the bound operation at its recorded version and apply it to the measured value."""
         name, version = self._bound
-        return _operation(name, version)(**self.settings).apply(value)
+        return _operation(name, version)(**self.settings, **self._execution_limits).apply(value)
 
 
 class PostNamespace:

@@ -488,6 +488,8 @@ class ResultRecord:
                 "started_at": float(result.provenance.started_at),
                 "finished_at": result.provenance.finished_at,
             }
+            if result.provenance.execution_limits:
+                provenance["execution_limits"] = [list(limit) for limit in result.provenance.execution_limits]
 
         value = codec.encode_result(result.value)
         # FULL keeps a named view of each output. Reuse grids and external
@@ -587,6 +589,10 @@ class ResultRecord:
                 sim_signature=tuple(self.provenance.get("sim_signature", self.sim_signature) or self.sim_signature),
                 started_at=float(self.provenance.get("started_at", 0.0)),
                 finished_at=self.provenance.get("finished_at"),
+                execution_limits=tuple(
+                    (operation, digest, name, value)
+                    for operation, digest, name, value in self.provenance.get("execution_limits", ())
+                ),
                 calculator_signature_text=self.calculator_signature_text,
                 calculator_signature_hash=self.calculator_signature_hash,
             )

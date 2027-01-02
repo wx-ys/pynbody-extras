@@ -234,7 +234,7 @@ class Isophote(ImagePost[dict[str, Any]], name="isophote"):
 
 
 @dataclass(frozen=True)
-class FitIsophotes(_Masked, ImagePost[IsophoteList], name="fit_isophotes", version=4):
+class FitIsophotes(_Masked, ImagePost[IsophoteList], name="fit_isophotes", version=5):
     """Fit elliptical isophotes to a scalar image and measure the radial intensity profile.
 
     Use apply(image) for measured pixels or bind to an ImagePlan for replay.
@@ -287,7 +287,7 @@ class FitIsophotes(_Masked, ImagePost[IsophoteList], name="fit_isophotes", versi
         The recipe copies the mask after aligning typed bin grids.
     threads : int, default 0
         Maximum OpenMP workers for this fit. Zero selects automatically,
-        one runs serially. A positive limit is recorded for replay.
+        one runs serially. Runs record this limit separately from the recipe.
 
     Returns
     -------
@@ -352,7 +352,7 @@ class FitIsophotes(_Masked, ImagePost[IsophoteList], name="fit_isophotes", versi
     nclip: int = 0
     sclip: float = 3.0
     mask: MaskLike = None
-    threads: int = field(default=0, metadata={"post_omit_default": True})
+    threads: int = field(default=0, metadata={"post_execution_limit": True})
 
     def __post_init__(self) -> None:
         if not isinstance(self.method, str) or self.method not in ("auto", "classic", "simultaneous"):

@@ -3,10 +3,12 @@
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
+import pynbody
 import pytest
 from native_helpers import require_native
 
 from pynbodyext.calculate import Bin1D, CalculatorBase, FitIsophotes
+from pynbodyext.calculate.store import InMemoryResultStore
 from pynbodyext.imaging.image import ImageData
 
 
@@ -14,14 +16,49 @@ def _plan():
     return (Bin1D("x", 0, 42, 42) @ Bin1D("y", 0, 32, 32))["mass.sum"].image
 
 
-def test_thread_limits_replay_and_preserve_default_version_four_settings():
+def test_thread_limits_do_not_split_scientific_recipes():
     plan = _plan()
     default = plan.fit_isophotes(8)
-    assert default.version == 4 and "threads" not in default.settings
+    assert default.version == 5 and "threads" not in default.settings
     assert default.signature_key == plan.fit_isophotes(8, threads=0).signature_key
     limited = plan.fit_isophotes(8, threads=np.int64(2))
     assert limited.signature_key == FitIsophotes(8, threads=2)(plan).signature_key
-    assert CalculatorBase.from_key(limited.signature_key).settings["threads"] == 2
+    assert default.signature_key == limited.signature_key == plan.fit_isophotes(8, threads=1).signature_key
+    assert "threads" not in CalculatorBase.from_key(limited.signature_key).settings
+
+
+def test_execution_limit_is_applied_and_cache_keeps_the_original_producer(monkeypatch):
+    require_native()
+    from pynbody.array import SimArray
+
+    y, x = np.indices((32, 42))
+    sim = pynbody.new(star=x.size)
+    sim["pos"] = SimArray(np.column_stack((x.ravel() + 0.5, y.ravel() + 0.5, np.zeros(x.size))), "kpc")
+    sim["mass"] = SimArray(np.exp(-((x - 20)**2 + (y - 15)**2) / 48).ravel(), "Msol")
+    source = _plan()
+    settings = {"sma": 8, "x0": 20.5, "y0": 15.5, "fix_center": True, "fix_pa": True, "fix_eps": True}
+    original = ImageData.fit_isophotes
+    calls = []
+
+    def observed(self, *args, **kwargs):
+        calls.append(kwargs["threads"])
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(ImageData, "fit_isophotes", observed)
+    store = InMemoryResultStore()
+    first = source.fit_isophotes(**settings, threads=1)
+    other = source.fit_isophotes(**settings, threads=2)
+    measured = first.run(sim, store=store)
+    evidence = (("image.fit_isophotes", first.to_signature().hash, "threads", 1),)
+    assert measured.provenance.execution_limits == evidence
+    hit = other.run(sim, store=store)
+    assert hit.from_store and hit.provenance.execution_limits == evidence
+    refreshed = other.run(sim, store=store, reuse=False)
+    assert refreshed.provenance.execution_limits[0][-1] == 2
+    assert store.fetch(measured.store_ref).provenance.execution_limits == evidence
+    assert measured.store_ref != refreshed.store_ref
+    assert calls == [1, 2]
+    _assert_same(measured.value, refreshed.value)
 
 
 @pytest.mark.parametrize("threads", [-1, 0.25, None, True, np.bool_(False), 2**40, np.timedelta64(1, "s")])
