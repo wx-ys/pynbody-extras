@@ -26,10 +26,4 @@ save time. No database lookup may be needed to interpret a key.
    Use the selection path and full filter hash for subset reuse. Display
    labels never decide whether two selections match.
 
-用户已确认普通计算器使用自包含的可读键，缓存沿用完整哈希。签名通过原有注册类型和
-版本检查重建。预计算项属于测量定义。保存时在同一网格下记录当时已有的分箱量，读取
-不加载粒子。新增查询后再次保存会产生独立版本。旧签名缺失的预计算项无法反推。
-字段清单复用按版本保存的 ResultSummary。完整调试记录通过具名引用复用主网格。
-子选择缓存使用父路径和完整过滤器哈希，展示名仅供阅读。
-
 [Keys](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0024/en.md) · [Bin values](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0025/en.md)

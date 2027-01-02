@@ -1,6 +1,6 @@
 # ADR-083 · Project measured stellar kinematic components
 
-[简体中文](0083-stellar-maps.zh-CN.md) · FEAT-0091 · Proposed for review
+FEAT-0091 · Proposed for review
 
 ## Decision
 

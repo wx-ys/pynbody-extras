@@ -1,6 +1,6 @@
 # Maintaining shared utilities
 
-[Simplified Chinese](AGENTS.zh-CN.md) · [Package guidelines](../AGENTS.md) · [Usage](README.md)
+[Package guidelines](../AGENTS.md) · [Usage](README.md)
 
 Keep this layer independent of calculator classes and the database.
 

@@ -3,7 +3,6 @@
   "type": "feature",
   "status": "review",
   "title_en": "Calibration and correlated noise for photometric decomposition",
-  "title_zh": "光度分解的检出校准与相关噪声",
   "owner": "codex",
   "issue": 0,
   "created": "2026-12-30",
@@ -11,12 +10,10 @@
   "completed": null,
   "promoted": [
     "docs/adr/0091-photometric-calibration.md",
-    "docs/adr/0091-photometric-calibration.zh-CN.md",
     "docs/photometric_calibration.md",
     "docs/photometric_calibration.zh-CN.md",
     "examples/photometric_calibration.py",
     "benchmarks/photometric_validation.md",
-    "benchmarks/photometric_validation.zh-CN.md",
     "benchmarks/compare/photometric_injections.py",
     "benchmarks/compare/photometric_intervals.py",
     "benchmarks/compare/photometric_noise.py",
@@ -29,9 +26,7 @@
   ],
   "resolution": null,
   "pr": 185,
-  "related": ["FEAT-0092"],
-  "locales": [
-    "en",
-    "zh-CN"
+  "related": [
+    "FEAT-0092"
   ]
 }

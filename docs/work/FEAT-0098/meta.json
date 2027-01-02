@@ -3,7 +3,6 @@
   "type": "feature",
   "status": "review",
   "title_en": "Unified isolated and periodic gravity solvers",
-  "title_zh": "统一孤立与周期边界的引力求解器",
   "owner": "Codex",
   "issue": 0,
   "created": "2026-12-30",
@@ -11,11 +10,9 @@
   "completed": null,
   "promoted": [
     "docs/adr/0088-gravity-solvers.md",
-    "docs/adr/0088-gravity-solvers.zh-CN.md",
     "pynbodyext/gravity/README.md",
     "pynbodyext/gravity/README.zh-CN.md",
     "benchmarks/gravity.md",
-    "benchmarks/gravity.zh-CN.md",
     "docs/fields_and_dynamics.md",
     "docs/fields_and_dynamics.zh-CN.md",
     "docs/tensor_virial.md",
@@ -50,9 +47,5 @@
   "related": [
     "FEAT-0085",
     "FEAT-0093"
-  ],
-  "locales": [
-    "en",
-    "zh-CN"
   ]
 }

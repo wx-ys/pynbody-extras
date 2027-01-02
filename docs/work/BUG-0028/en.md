@@ -1,6 +1,6 @@
 # BUG-0028 · Reject invalid result writes and preserve successful null samples
 
-[简体中文](zh-CN.md) · [Handoff](handoff.md) · [Store contract](../../../pynbodyext/calculate/store/REFERENCE.md) · [Pinned cells](../../adr/0011-sample-cell-references.md)
+[Handoff](handoff.md) · [Store contract](../../../pynbodyext/calculate/store/REFERENCE.md) · [Pinned cells](../../adr/0011-sample-cell-references.md)
 
 ## Scope and reproduction
 

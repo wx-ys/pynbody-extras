@@ -1,6 +1,6 @@
 # 计算器与执行图
 
-[English](README.md) · [包导航](../README.zh-CN.md) · [样本补缺](REFERENCE.zh-CN.md) · [完整英文参考](REFERENCE.md) · [维护指引](AGENTS.zh-CN.md)
+[English](README.md) · [包导航](../README.zh-CN.md) · [样本补缺](REFERENCE.md) · [完整英文参考](REFERENCE.md) · [维护指引](AGENTS.md)
 
 从 `pynbodyext.calculate` 导入节点基类和 `Pipeline`。给定已加载的快照
 `sim`，下面的自定义节点按指定字段求和。两个输出共用同一个质量测量。

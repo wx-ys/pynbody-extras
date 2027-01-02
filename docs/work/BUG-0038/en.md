@@ -1,6 +1,6 @@
 # BUG-0038 · Preserve absorption line widths, spectral coverage and projected observation geometry
 
-[简体中文](zh-CN.md) · [Handoff](handoff.md) · [ADR-102](../../adr/0102-observation-inputs-and-geometry.md)
+[Handoff](handoff.md) · [ADR-102](../../adr/0102-observation-inputs-and-geometry.md)
 
 ## Scope
 

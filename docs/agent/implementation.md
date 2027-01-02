@@ -1,6 +1,6 @@
 # Extending an API by role
 
-[Simplified Chinese](implementation.zh-CN.md) · [Analysis guide](README.md) · [Scientific docstrings](docstrings.md)
+[Analysis guide](README.md) · [Scientific docstrings](docstrings.md)
 
 Use the section matching the API's role. Check the existing inputs, units and examples before adding an operation.
 

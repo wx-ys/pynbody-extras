@@ -1,6 +1,6 @@
 # BUG-0040 · Preserve physical sampling, weighted percentiles and field product precision
 
-[简体中文](zh-CN.md) · [Handoff](handoff.md) · [ADR-104](../../adr/0104-sampling-quantiles-and-field-precision.md)
+[Handoff](handoff.md) · [ADR-104](../../adr/0104-sampling-quantiles-and-field-precision.md)
 
 ## Context and goal
 

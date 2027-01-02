@@ -3,7 +3,6 @@
   "type": "task",
   "status": "done",
   "title_en": "Compact calculator and result displays and validate bin declarations early",
-  "title_zh": "精简计算器和结果展示并提前校验分箱声明",
   "owner": "codex",
   "issue": 0,
   "created": "2026-12-28",
@@ -22,9 +21,5 @@
   ],
   "resolution": "implemented",
   "pr": 178,
-  "related": [],
-  "locales": [
-    "en",
-    "zh-CN"
-  ]
+  "related": []
 }

@@ -1,6 +1,6 @@
 # Architecture and ownership
 
-[中文](architecture.zh-CN.md) · [Design records](README.md) · [Package map](../../pynbodyext/README.md) · [Contracts](../../CONTEXT.md)
+[Design records](README.md) · [Package map](../../pynbodyext/README.md) · [Contracts](../../CONTEXT.md)
 
 To reproduce a figure, identify the input, calculator signature, result version
 and output path before choosing a display style. To remeasure, check particle
@@ -92,7 +92,7 @@ Remove obsolete edges from the inventory when breaking a cycle.
 The scanner resolves named submodules, lazy root names and standard
 `TYPE_CHECKING` guards. It follows both branches of unknown conditions.
 Check dynamic imports, plugin callbacks, implicit package initialization and
-native symbols in fresh interpreters with core and full installations.
+native symbols in fresh interpreters after installing the wheel.
 
 [ADR-029](../adr/0029-implementation-ownership.md) records how responsibilities
 were assigned. [ADR-031](../adr/0031-replay-and-display-boundaries.md) covers
@@ -141,7 +141,7 @@ at the repository root. The test links open the corresponding pytest modules.
 | Render notebook cards and align pixels | [calculate/display.py](../../pynbodyext/calculate/display.py), [calculate/display.css](../../pynbodyext/calculate/display.css), [imaging/image/data.py](../../pynbodyext/imaging/image/data.py), [imaging/image/_arrays.py](../../pynbodyext/imaging/image/_arrays.py), [plot/image/display.py](../../pynbodyext/plot/image/display.py) | [display_styles](../../tests/test_display_styles.py), [plot_image_bins](../../tests/test_plot_image_bins.py), [plot_image_logscale](../../tests/test_plot_image_logscale.py) |
 | Convert gravity inputs and dispatch native kernels | [gravity/pyn_gravity.py](../../pynbodyext/gravity/pyn_gravity.py), [gravity/base.py](../../pynbodyext/gravity/base.py), [cpp/bindings/module.cpp](../../cpp/bindings/module.cpp), [cpp/measurements/](../../cpp/measurements/) | [pyn_gravity](../../tests/test_pyn_gravity.py), [gravity_views](../../tests/test_gravity_views.py), [grid_projection_native](../../tests/test_grid_projection_native.py) |
 | Configure logging and optional dependencies | [log.py](../../pynbodyext/log.py), [util/deps.py](../../pynbodyext/util/deps.py), [util/_type.py](../../pynbodyext/util/_type.py) | [native_availability](../../tests/test_native_availability.py), [bins_import_weight](../../tests/test_bins_import_weight.py) |
-| Build and synchronize both distributions | [__init__.py](../../pynbodyext/__init__.py), [pyproject.toml](../../pyproject.toml), [setup.py](../../setup.py), [scripts/sync_distribution_versions.py](../../scripts/sync_distribution_versions.py) | [installation_contract](../../tests/test_installation_contract.py), [native_build_flags](../../tests/test_native_build_flags.py) |
+| Build and verify the distribution | [__init__.py](../../pynbodyext/__init__.py), [pyproject.toml](../../pyproject.toml), [setup.py](../../setup.py), [artifact checks](../../scripts/check_installation_artifacts.py) | [installation_contract](../../tests/test_installation_contract.py), [native_build_flags](../../tests/test_native_build_flags.py) |
 | Allocate work items and render the index | [scripts/work_items.py](../../scripts/work_items.py), [scripts/render_index.py](../../scripts/render_index.py), [scripts/check_docs.py](../../scripts/check_docs.py) | [docs_work_items](../../tests/test_docs_work_items.py) |
 
 ### Check the boundary before changing it
@@ -184,7 +184,7 @@ only. See [ADR-069](../adr/0069-flat-disclosure.md).
 
 ## Operations and parallel work
 
-- The library offers notebooks, matplotlib and optional SQL storage. Read-only mode, database UUIDs and input ownership constrain access. Recipe reconstruction and custom loaders require trusted project code. Keep credentials and machine-specific paths out of recipes.
+- The library offers notebooks, matplotlib and SQL storage. Read-only mode, database UUIDs and input ownership constrain access. Recipe reconstruction and custom loaders require trusted project code. Keep credentials and machine-specific paths out of recipes.
 - Direct SQLAlchemy imports belong in `sql`, `orm` and `database`. The `postgres` extra provides psycopg 3. pandas and PowerBin load on demand. [Database](../../pynbodyext/database/README.md) coordinates `manual`, `auto` and `refresh`. Keep the exact receipt and original error for explicit recovery. Failed loads stay out of the cache.
 - Use Run for invocation history, summaries for value metadata, [diagnostics](../../pynbodyext/calculate/diagnostics/) for execution traces and timing, and logs for local output.
 - Give each worktree one scope. Reserve IDs through the [work process](../README.md). Edit local declarations first. Regenerate routes, inventories and indexes from the combined source at integration.
@@ -199,5 +199,5 @@ The [workflow](../../.github/workflows/compatibility.yml) runs P0 and P1 in para
 | --- | --- | --- |
 | P0 | Ubuntu, Python 3.11–3.14 | Install dependencies only, check imports, collect the suite and run focused calculator and signature tests. Native-only modules wait for P1 and P2. |
 | P1 | Ubuntu, Python 3.11 | Check the lock, native build, distribution metadata, Ruff, mypy, documentation, catalogue and fast tests. |
-| P2 | Ubuntu 3.11, Windows 3.14, macOS 3.13 | Exercise isolated core installs and all non-data tests. Upload test results and SQLite measurements. |
-| P3 | Ubuntu 3.11, Mondays at 02:23 UTC or on demand | Run all markers with pandas and Gadget/AREPO snapshots. Check PostgreSQL 17 and both installed distributions independently. |
+| P2 | Ubuntu 3.11, Windows 3.14, macOS 3.13 | Exercise isolated default installs and all non-data tests. Upload test results and SQLite measurements. |
+| P3 | Ubuntu 3.11, Mondays at 02:23 UTC or on demand | Run all markers with pandas and Gadget/AREPO snapshots. Check PostgreSQL 17 and the wheel built from the sdist. |

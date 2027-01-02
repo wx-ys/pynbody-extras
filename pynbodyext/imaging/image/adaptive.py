@@ -24,8 +24,7 @@ the axes, so it stays meaningful when the two axes are not commensurable (``kpc`
 against ``K``) or when the bins are unevenly spaced: a region that looks compact
 in the figure is compact, whatever the units say.
 
-PowerBin is an optional dependency: install it with ``pip install
-pynbodyext[image]``.
+PowerBin is installed by default and loaded when the tessellation is requested.
 """
 
 from __future__ import annotations
@@ -108,7 +107,7 @@ class AdaptiveMap(ImageDataView):
     into something that takes any image.
 
     Compare per-bin estimates using bin_value. Counting repeated painted pixels
-    weights larger groups more heavily. The optional PowerBin implementation is
+    weights larger groups more heavily. The PowerBin implementation is
     needed to create the partition.
 
     Examples
@@ -354,8 +353,7 @@ def adaptive_bin_map(
         raise ValueError(f"Unknown method {method!r}; choose from {', '.join(_METHODS)}.")
     if not POWERBIN_AVAILABLE:
         raise ImportError(
-            "Adaptive binning needs the optional dependency 'powerbin'. "
-            "Install it with 'pip install pynbodyext[image]' (or 'pip install powerbin')."
+            "Adaptive binning requires powerbin. Install it with `python -m pip install 'powerbin>=1.1'`."
         )
     from powerbin import PowerBin
 
@@ -474,7 +472,7 @@ def adaptive_map_from_bins(
     Notes
     -----
     Both typed fields are transposed from bin order to [y, x]. Choose a common
-    selection and a positive capacity. The optional PowerBin package builds the
+    selection and a positive capacity. The PowerBin package builds the
     spatial partition.
 
     Examples

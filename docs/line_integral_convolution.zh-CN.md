@@ -157,4 +157,4 @@ Fast LIC 记录每条流线的起始网格和后续网格位移。每个可达�
 
 如果构建时启用了 OpenMP，可以在启动 Python 前设置 `OMP_NUM_THREADS` 比较线程数。经典 LIC、增强 LIC 的两次积分和 OLIC 按像素并行。Fast LIC 并行处理流线，按原顺序累加。FROLIC 串行绘制相互重叠的圆片。UFLIC 最多用四个线程，按固定顺序归并双线性散射的四个分量，保持反馈可复现。耗时取决于探测器大小、积分步数、种子密度和时间子步数。应固定随机种子和掩膜，在显示拉伸前比较数组。不同平台的浮点舍入差别可能影响长流线。
 
-测量、像素处理与显示的分工见 [ADR-056](adr/0056-simulation-imaging-and-figures.zh-CN.md)。
+测量、像素处理与显示的分工见 [ADR-056](adr/0056-simulation-imaging-and-figures.md)。

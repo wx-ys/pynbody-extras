@@ -1,6 +1,6 @@
 # ADR-080 · Native snapshots and scoped particle fields
 
-[简体中文](0080-snapshot-boundary.zh-CN.md) · [Implementation](../../pynbodyext/snapshots/README.md) · [AREPO](../arepo.md) · [Family views](0030-filter-family-views.md)
+[Implementation](../../pynbodyext/snapshots/README.md) · [AREPO](../arepo.md) · [Family views](0030-filter-family-views.md)
 
 Proposed for human review. Applies to pynbody 2.8.0 and h5py 3.16.0 from the workspace lock.
 

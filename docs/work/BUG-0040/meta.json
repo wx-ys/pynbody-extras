@@ -3,7 +3,6 @@
   "type": "bug",
   "status": "review",
   "title_en": "Preserve physical sampling, weighted percentiles and field product precision",
-  "title_zh": "保护空间采样、加权分位数和场产品的物理含义与精度",
   "owner": "codex",
   "issue": 0,
   "created": "2027-01-02",
@@ -12,9 +11,10 @@
   "promoted": null,
   "resolution": null,
   "pr": null,
-  "related": ["BUG-0032", "BUG-0034", "BUG-0035", "BUG-0038"],
-  "locales": [
-    "en",
-    "zh-CN"
+  "related": [
+    "BUG-0032",
+    "BUG-0034",
+    "BUG-0035",
+    "BUG-0038"
   ]
 }

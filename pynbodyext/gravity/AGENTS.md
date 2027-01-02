@@ -1,6 +1,6 @@
 # Maintaining gravity solvers
 
-[Simplified Chinese](AGENTS.zh-CN.md) · [Package guidelines](../AGENTS.md) · [Usage](README.md)
+[Package guidelines](../AGENTS.md) · [Usage](README.md)
 
 - Start with the [solver contract](README.md) and [ADR-088](../../docs/adr/0088-gravity-solvers.md).
   A new method belongs in the [vocabulary](../kernels/gravity_options.py)

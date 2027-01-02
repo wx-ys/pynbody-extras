@@ -1,6 +1,6 @@
 # ADR-060 · A read-only discovery function in core
 
-[简体中文](0060-packaged-disclosure.zh-CN.md) · FEAT-0074 · [Prior pilot](0059-progressive-disclosure.md)
+FEAT-0074 · [Prior pilot](0059-progressive-disclosure.md)
 
 **Historical design. [ADR-069](0069-flat-disclosure.md) supersedes the catalogue interface.** The core package
 retains the lazy, read-only snapshot. For current queries use the [installed reader guide](../agent/disclosure.md).

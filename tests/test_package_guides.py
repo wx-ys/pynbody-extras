@@ -22,10 +22,15 @@ def test_science_index_links_every_topical_guide_in_its_language(suffix):
         assert guide.with_suffix(suffix).name in targets, index.name
 
 
+def markdown_sources():
+    yield from ROOT.glob("*.md")
+    for area in ("pynbodyext", "docs", "tests", "scripts", "benchmarks", "cpp", "examples"):
+        yield from (ROOT / area).rglob("*.md")
+
+
 def test_documentation_links_survive_source_moves_and_archiving():
-    docs = ROOT / "docs"
     broken = []
-    for path in docs.rglob("*.md"):
+    for path in markdown_sources():
         if path.name == "handoff.md":  # Append-only logs describe the checkout at the time.
             continue
         body = re.sub(r"```.*?```|`[^`\n]*`", "", path.read_text(encoding="utf-8"), flags=re.S)
@@ -35,7 +40,7 @@ def test_documentation_links_survive_source_moves_and_archiving():
     assert not broken, broken
 
 
-@pytest.mark.parametrize("filename", ["README.md", "AGENTS.md", "README.zh-CN.md", "AGENTS.zh-CN.md"])
+@pytest.mark.parametrize("filename", ["README.md", "AGENTS.md", "README.zh-CN.md"])
 def test_package_guides_are_reachable_and_links_resolve(filename):
     pending = [ROOT / filename]
     visited = set()
@@ -57,14 +62,15 @@ def test_package_guides_are_reachable_and_links_resolve(filename):
     assert not expected - visited, sorted(str(p.relative_to(ROOT)) for p in expected - visited)
 
 
-def test_english_guides_and_chinese_translations():
-    guides = [ROOT / "AGENTS.md", ROOT / "CONTEXT.md", ROOT / "docs/design/architecture.md"]
-    guides.extend(
-        ROOT / area / "README.md"
-        for area in ("", "examples", "benchmarks", "cpp", "scripts", "tests", "docs", "docs/design")
-    )
-    for filename in ("README.md", "AGENTS.md", "MIGRATION.md"):
-        guides.extend(PACKAGE.rglob(filename))
+def test_translations_cover_readmes_and_usage_guides_only():
+    docs = ROOT / "docs"
+    guides = {
+        p for p in markdown_sources() if p.name == "README.md" and p.parent not in {docs / "design", docs / "history"}
+    }
+    guides.update(p for p in docs.glob("*.md") if not p.name.endswith(".zh-CN.md"))
+    guides.update(docs / "agent" / f"{topic}.md" for topic in ("actions", "bars", "disclosure", "workflows"))
+    translations = {p for p in markdown_sources() if p.name.endswith("zh-CN.md")}
+    assert translations == {p.with_suffix(".zh-CN.md") for p in guides}
     for guide in guides:
         translation = guide.with_suffix(".zh-CN.md")
         english = guide.read_text(encoding="utf-8")
@@ -72,10 +78,18 @@ def test_english_guides_and_chinese_translations():
         chinese = translation.read_text(encoding="utf-8")
         assert f"]({translation.name})" in english, guide
         assert f"]({guide.name})" in chinese, translation
-        # The language switch may use the native name of the language.
-        body = english.replace(f"[中文]({translation.name})", "").replace(f"[简体中文]({translation.name})", "")
-        assert not re.search(r"[\u4e00-\u9fff]", body), guide
         assert re.search(r"^# .*?[\u4e00-\u9fff]", chinese, re.MULTILINE), translation
+
+
+def test_contributor_guides_are_english():
+    guides = [
+        ROOT / "AGENTS.md",
+        ROOT / "CONTEXT.md",
+        ROOT / "docs/design/architecture.md",
+        *PACKAGE.rglob("AGENTS.md"),
+    ]
+    for guide in guides:
+        assert not re.search(r"[\u4e00-\u9fff]", guide.read_text(encoding="utf-8")), guide
 
 
 @pytest.mark.parametrize("filename", ["README.md", "README.zh-CN.md"])
@@ -127,27 +141,17 @@ def test_current_guide_sections_survive_heading_changes():
         return names
 
     broken = []
-    for area in (
-        ROOT,
-        PACKAGE,
-        ROOT / "docs",
-        ROOT / "tests",
-        ROOT / "scripts",
-        ROOT / "benchmarks",
-        ROOT / "cpp",
-        ROOT / "examples",
-    ):
-        for path in area.glob("*.md" if area == ROOT else "**/*.md"):
-            if path.is_relative_to(ROOT / "docs/work") or path.is_relative_to(ROOT / "docs/history"):
+    for path in markdown_sources():
+        if path.is_relative_to(ROOT / "docs/work") or path.is_relative_to(ROOT / "docs/history"):
+            continue
+        for line, outside in markdown_lines(path.read_text(encoding="utf-8").splitlines()):
+            if not outside:
                 continue
-            for line, outside in markdown_lines(path.read_text(encoding="utf-8").splitlines()):
-                if not outside:
+            for link in re.findall(r"\]\(([^)\s]*#[^)\s]+)\)", re.sub(r"`[^`]*`", "", line)):
+                if "://" in link:
                     continue
-                for link in re.findall(r"\]\(([^)\s]*#[^)\s]+)\)", re.sub(r"`[^`]*`", "", line)):
-                    if "://" in link:
-                        continue
-                    filename, _, fragment = unquote(link).partition("#")
-                    target = (path.parent / filename).resolve() if filename else path
-                    if target.suffix == ".md" and (not target.is_file() or fragment not in anchors(target)):
-                        broken.append((path.relative_to(ROOT).as_posix(), link))
+                filename, _, fragment = unquote(link).partition("#")
+                target = (path.parent / filename).resolve() if filename else path
+                if target.suffix == ".md" and (not target.is_file() or fragment not in anchors(target)):
+                    broken.append((path.relative_to(ROOT).as_posix(), link))
     assert not broken, broken

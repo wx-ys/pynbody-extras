@@ -1,6 +1,6 @@
 # 新增科学计算
 
-[English](README.md) · [维护说明](AGENTS.zh-CN.md) · [包导航](../README.zh-CN.md)
+[English](README.md) · [维护说明](AGENTS.md) · [包导航](../README.zh-CN.md)
 
 根据接收数据的接口选择目录。下表六种扩展都有宿主调用入口。直接新增一个公开 Python 文件，新进程首次请求该类扩展时会自动导入并注册。一个文件可以声明多项计算。私有辅助文件用下划线开头。无需指定科学领域。
 
@@ -28,7 +28,7 @@ axes = PrincipalAxes(source=InertiaTensor())
 
 接收数组、测量结果或已选粒子的数值函数放在[数值算法目录](../kernels/README.zh-CN.md)。例如，[剖面棒结构分析](profile_posts/bars.py)和[棒结构后处理](postprocessors/bars.py)各自准备输入，共用[棒结构检测函数](../kernels/bars.py)。
 
-通过[测量接口](../calculate/bins/measurements/)获取实时输入、像素几何和共用科学测量。查询和 Property 均可直接使用同一测量。缓存键必须反映物理配置。Property 返回前复制可变结果。拟合会重选粒子时优先只解析轴。见 [ADR-081](../../docs/adr/0081-composable-grid-measurements.zh-CN.md)。
+通过[测量接口](../calculate/bins/measurements/)获取实时输入、像素几何和共用科学测量。查询和 Property 均可直接使用同一测量。缓存键必须反映物理配置。Property 返回前复制可变结果。拟合会重选粒子时优先只解析轴。见 [ADR-081](../../docs/adr/0081-composable-grid-measurements.md)。
 
 粒子归属和实时网格几何放在[分箱测量](../calculate/bins/_measurements/)，列标识和数据转换放在[适配器](../calculate/bins/_adapters/)。计算器共用的参数处理和数据源检查放在 [_shared](_shared/)。这些目录都不参与自动发现。
 
@@ -96,7 +96,7 @@ assert "post/profile.bar" in profiles and "binnd/derived/A2" in rings
 assert details["details"]["factory"] == "fourier"
 ```
 
-[随包目录](../../docs/adr/0069-flat-disclosure.zh-CN.md)读取发布快照。轴筛选检查声明的几何约束。获取实测网格后，用 `grid.queries.names()` 进一步核对实时条件。发布新工具前，先运行 `python scripts/build_disclosure.py --audit-docs`，按报告修复文档，再运行 `python scripts/refresh_disclosure.py` 并加 `--check` 复查。
+[随包目录](../../docs/adr/0069-flat-disclosure.md)读取发布快照。轴筛选检查声明的几何约束。获取实测网格后，用 `grid.queries.names()` 进一步核对实时条件。发布新工具前，先运行 `python scripts/build_disclosure.py --audit-docs`，按报告修复文档，再运行 `python scripts/refresh_disclosure.py` 并加 `--check` 复查。
 
 ## 其他接口
 
@@ -104,7 +104,7 @@ assert details["details"]["factory"] == "fourier"
 - [InertiaTensor](properties/inertia.py) 负责测量，[PrincipalAxes](postprocessors/inertia.py) 独立处理测量结果，后者通过 `source=` 绑定数据源。可重放计算器应明确声明稳定的 `signature_name`。
 - 通过 `ImagePost.available()` 和 `VolumePost.available()` 分别列出操作。用 `Post.qualified()` 同时查看 `image.smooth` 和 `volume.smooth`。`Post.available()` 只给不同组之间的重名操作加组名前缀。
 
-仅发现随包发布的受信任代码。若模块导入失败或名称冲突，按报错定位源文件，修复后重启。运行中的进程不会重复扫描。已安装发行包的用户需要安装包含新文件的版本。[发布检查](AGENTS.zh-CN.md) 会重新生成静态补全和离线目录。
+仅发现随包发布的受信任代码。若模块导入失败或名称冲突，按报错定位源文件，修复后重启。运行中的进程不会重复扫描。已安装发行包的用户需要安装包含新文件的版本。[发布检查](AGENTS.md) 会重新生成静态补全和离线目录。
 
 ### 选择辅助函数的归属
 

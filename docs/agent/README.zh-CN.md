@@ -49,4 +49,4 @@ window = disclose("calculator/DehnenBar", section="Notes")["content"]
   Dehnen 窗口法需要逐粒子位置、质量和速度，无法仅凭这几列恢复。
 - 根据[输入条件](bars.zh-CN.md#inputs)核对选区、单位和参考系。组合与数值验证见[对照示例](bars.zh-CN.md#verify)。
 
-维护时请查阅 [API 审计](audit.zh-CN.md)、[文档字符串规范](docstrings.zh-CN.md)和[扁平目录架构](../adr/0069-flat-disclosure.zh-CN.md)。
+维护时请查阅 [API 审计](audit.md)、[文档字符串规范](docstrings.md)和[扁平目录架构](../adr/0069-flat-disclosure.md)。

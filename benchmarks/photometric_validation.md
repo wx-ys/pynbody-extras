@@ -1,6 +1,6 @@
 # Validation of photometric searches and refits
 
-[简体中文](photometric_validation.zh-CN.md) · [Guide](../docs/photometric_calibration.md) · [Design](../docs/adr/0091-photometric-calibration.md) · [Scripts](compare/)
+[Guide](../docs/photometric_calibration.md) · [Design](../docs/adr/0091-photometric-calibration.md) · [Scripts](compare/)
 
 These experiments separate the validity of a statistical procedure from
 the cost and numerical accuracy of a solver. All populations here are

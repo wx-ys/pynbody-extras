@@ -1,0 +1,31 @@
+{
+  "id": "TASK-0038",
+  "type": "task",
+  "status": "review",
+  "title_en": "Simplify documentation and default installation",
+  "owner": "codex",
+  "issue": 0,
+  "created": "2027-01-02",
+  "updated": "2027-01-02",
+  "completed": null,
+  "promoted": [
+    "AGENTS.md",
+    "README.md",
+    "README.zh-CN.md",
+    "docs/README.md",
+    "docs/first_measurement.md",
+    "docs/first_measurement.zh-CN.md",
+    "docs/adr/0105-single-distribution.md",
+    "docs/design/installation-matrix.md",
+    "scripts/check_installation_artifacts.py",
+    "tests/test_installation_contract.py",
+    "tests/test_docs_work_items.py",
+    "tests/test_package_guides.py"
+  ],
+  "resolution": null,
+  "pr": null,
+  "related": [
+    "TASK-0035",
+    "TASK-0002"
+  ]
+}

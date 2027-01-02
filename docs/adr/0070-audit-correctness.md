@@ -1,6 +1,6 @@
 # ADR-070 · Preserve scientific identity through evaluation and native dispatch
 
-[简体中文](0070-audit-correctness.zh-CN.md) · TASK-0030
+TASK-0030
 
 Proposed for maintainer review. Keep the current layers and extension owners.
 

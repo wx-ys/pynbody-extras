@@ -57,7 +57,7 @@ Use orthographic depths increasing away from the observer. Provide compatible le
 
 ## Choose a device
 
-Both `pynbodyext-core[gpu]` and `pynbodyext[gpu]` provide optional wgpu support. Follow the [installation guide](../README.md#installation) for the uv workspace. The device also needs a working WebGPU adapter and driver.
+Install `.[gpu]` from the checkout for optional wgpu support. Follow the [installation guide](../README.md#installation) for the project. The device also needs a working WebGPU adapter and driver.
 
 | Keyword on any of the three functions | Behaviour |
 | --- | --- |

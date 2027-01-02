@@ -1,6 +1,6 @@
 # ADR-102 · Spectral support and observation geometry
 
-[简体中文](0102-observation-inputs-and-geometry.zh-CN.md) · BUG-0038 · 2027-01-02
+BUG-0038 · 2027-01-02
 
 ## Decision for review
 

@@ -1,6 +1,6 @@
 # ADR-094 · Recover one managed publication
 
-[简体中文](0094-managed-publications.zh-CN.md) · BUG-0030 · 2027-01-01
+BUG-0030 · 2027-01-01
 
 An immutable receipt identifies a measurement. The operation ID identifies the invocation that produced or reused it. Only Database can finalize its managed Run. The standalone repository can still own other runs and link confirmed results. A read-only projection of the optional save journal keeps SQL and ORM independent of Database imports. The default table prefix participates. Standalone tables and custom prefixes stay independent.
 

@@ -1,6 +1,6 @@
 # Choosing between property calculators, bin queries and postprocessors
 
-[简体中文](MIGRATION.zh-CN.md) · [Bin guide](README.md) · [Property guide](../../properties/README.md) · [Calculator contracts](../REFERENCE.md)
+[Bin guide](README.md) · [Property guide](../../properties/README.md) · [Calculator contracts](../REFERENCE.md)
 
 Choose an entry point based on the data your analysis needs. The word
 `Profile` describes a scientific result. Its data dependencies determine the host.

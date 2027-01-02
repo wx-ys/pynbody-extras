@@ -1,9 +1,9 @@
 # 选择 SQL 后端
 
-[English](README.md) · [包导航](../README.zh-CN.md) · [Database 用法](../database/README.zh-CN.md) · [扩展契约与测试](AGENTS.zh-CN.md)
+[English](README.md) · [包导航](../README.zh-CN.md) · [Database 用法](../database/README.zh-CN.md) · [扩展契约与测试](AGENTS.md)
 
 `Database` 接受本地文件路径、SQLAlchemy URL 字符串或 `sqlalchemy.URL`。
-在仓库中用 `uv sync --locked --package pynbodyext --extra postgres` 安装 PostgreSQL 支持。
+在仓库中用 `uv sync --locked --extra postgres` 安装 PostgreSQL 支持。
 将 `ANALYSIS_DATABASE_URL` 设为已创建的数据库地址，例如
 `postgresql+psycopg://localhost/analysis`。未设置该变量时，示例打开 SQLite。
 
@@ -72,4 +72,4 @@ with Database("analysis.sqlite", backend=SmallBatches()) as db:
 继承 [SQLBackend](base.py)，提供与 URL 匹配的 `dialect` 和相应方法。
 [SQLAlchemyResultStore](store.py) 保存不可变版本和当前指针。
 高层 Database 在同一引擎中联查这些表与元数据。
-独立的非 SQL 存储可直接实现 [ResultStore 的六个原语](../calculate/store/AGENTS.zh-CN.md)。
+独立的非 SQL 存储可直接实现 [ResultStore 的六个原语](../calculate/store/AGENTS.md)。

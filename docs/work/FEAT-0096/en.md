@@ -1,7 +1,5 @@
 # FEAT-0096 · Calibration and correlated noise for photometric decomposition
 
-[简体中文](zh-CN.md)
-
 ## Context and goal
 
 Extend FEAT-0092 on the existing image, fit, comparison, recovery and Study

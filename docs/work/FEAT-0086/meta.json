@@ -3,7 +3,6 @@
   "type": "feature",
   "status": "done",
   "title_en": "Halo density steepening, orbital splashback and particle populations",
-  "title_zh": "暗晕密度最陡斜率、动力学回溅半径与粒子分解",
   "owner": "Codex",
   "issue": 166,
   "created": "2026-12-27",
@@ -12,9 +11,9 @@
   "resolution": "implemented",
   "pr": 170,
   "related": [],
-  "locales": [
-    "en",
-    "zh-CN"
-  ],
-  "promoted": ["docs/adr/0076-halo-boundaries.md", "docs/adr/0076-halo-boundaries.zh-CN.md", "docs/splashback.md", "docs/splashback.zh-CN.md"]
+  "promoted": [
+    "docs/adr/0076-halo-boundaries.md",
+    "docs/splashback.md",
+    "docs/splashback.zh-CN.md"
+  ]
 }

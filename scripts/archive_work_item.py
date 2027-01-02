@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Remove expired records and keep one bilingual index row pointing to Git."""
+"""Remove expired records and keep one index row pointing to Git."""
 
 from __future__ import annotations
 
@@ -28,19 +28,10 @@ def repo_url() -> str:
     return match.group(1).rstrip("/")
 
 
-def header(month: str, *, chinese: bool) -> str:
-    if chinese:
-        return (
-            f"# 历史记录 — {month}\n\n"
-            f"[English]({month}.md) | [简体中文]({month}.zh-CN.md)\n\n"
-            "已归档工作项。Commit 链接指向最后一个仍包含 "
-            "`docs/work/<ID>/` 完整记录的提交。\n\n"
-            "| 日期 | ID | 类型 | 概要 | Commit | 详情 | PR |\n"
-            "|------|----|------|------|--------|------|----|\n"
-        )
+def header(month: str) -> str:
     return (
         f"# History — {month}\n\n"
-        f"[English]({month}.md) | [简体中文]({month}.zh-CN.md)\n\n"
+        "[All months](README.md)\n\n"
         "Archived work items. The commit link is the last commit that contains "
         "the full work item under `docs/work/<ID>/`.\n\n"
         "| Date | ID | Type | Summary | Commit | Details | PR |\n"
@@ -48,9 +39,9 @@ def header(month: str, *, chinese: bool) -> str:
     )
 
 
-def append_row(path: Path, row: str, month: str, *, chinese: bool) -> None:
+def append_row(path: Path, row: str, month: str) -> None:
     if not path.exists():
-        path.write_text(header(month, chinese=chinese), encoding="utf-8")
+        path.write_text(header(month), encoding="utf-8")
     text = path.read_text(encoding="utf-8")
     if not text.endswith("\n"):
         text += "\n"
@@ -87,7 +78,7 @@ def completed_item(folder: Path) -> dict[str, Any]:
         work.validate_promotion(meta)
     except (OSError, ValueError) as exc:
         raise SystemExit(f"refusing to archive {folder.name}: {exc}") from exc
-    for filename in ("en.md", "zh-CN.md", "handoff.md"):
+    for filename in ("en.md", "handoff.md"):
         if not (folder / filename).is_file():
             raise SystemExit(f"refusing to archive: {folder / filename} is missing")
     return meta
@@ -101,12 +92,11 @@ def _snapshot(folder: Path) -> dict[Path, bytes]:
 def _stage_rows(staged: Path, meta: dict[str, Any], head: str) -> dict[Path, bytes | None]:
     item_id = meta["id"]
     month = meta["completed"][:7]
-    en_path, zh_path = work.history_paths(month)
+    ledger = work.HISTORY / f"{month}.md"
     base = repo_url()
     short = head[:7]
     commit_link = f"[{short}]({base}/commit/{head})"
-    details_en = f"[work item]({base}/tree/{head}/docs/work/{item_id})"
-    details_zh = f"[工作项]({base}/tree/{head}/docs/work/{item_id})"
+    details = f"[work item]({base}/tree/{head}/docs/work/{item_id})"
     if meta.get("pr"):
         pr_number = int(meta["pr"])
         pr_link = f"[#{pr_number}]({base}/pull/{pr_number})"
@@ -115,15 +105,11 @@ def _stage_rows(staged: Path, meta: dict[str, Any], head: str) -> dict[Path, byt
         pr_link = f"[#{pr_number}]({base}/issues/{pr_number})"
     else:
         pr_link = "—"
-    originals = {p: p.read_bytes() if p.exists() else None for p in (en_path, zh_path)}
-    for path, chinese, title, details in (
-        (en_path, False, meta["title_en"], details_en),
-        (zh_path, True, meta["title_zh"], details_zh),
-    ):
-        row = work.table_row(meta["completed"], item_id, meta["type"], title, commit_link, details, pr_link)
-        if path.exists():
-            shutil.copyfile(path, staged / path.name)
-        append_row(staged / path.name, row, month, chinese=chinese)
+    originals = {ledger: ledger.read_bytes() if ledger.exists() else None}
+    row = work.table_row(meta["completed"], item_id, meta["type"], meta["title_en"], commit_link, details, pr_link)
+    if ledger.exists():
+        shutil.copyfile(ledger, staged / ledger.name)
+    append_row(staged / ledger.name, row, month)
     for path, text in work.history_navigation(set(work.history_months()) | {month}):
         originals[path] = path.read_bytes()
         (staged / path.name).write_text(text, encoding="utf-8")
@@ -160,8 +146,7 @@ def archive(item_id: str, *, refresh: bool) -> None:
     except (ValueError, KeyError) as exc:
         raise SystemExit(f"refusing to archive: {exc}") from exc
 
-    # Stage both languages before replacing either ledger. Retain the previous
-    # bytes for rollback if the second replacement or source check fails.
+    # Stage the month and navigation together. Roll back either file on publication failure.
     with TemporaryDirectory(dir=work.HISTORY) as stage:
         staged = Path(stage)
         originals = _stage_rows(staged, meta, head)

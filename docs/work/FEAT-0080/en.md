@@ -1,6 +1,6 @@
 # FEAT-0080 · Fit elliptical isophotes on measured and planned images in C++
 
-[简体中文](zh-CN.md) · [Issue #154](https://github.com/wx-ys/pynbody-extras/issues/154)
+[Issue #154](https://github.com/wx-ys/pynbody-extras/issues/154)
 
 ## Context
 

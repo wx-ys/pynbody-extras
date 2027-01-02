@@ -1,6 +1,6 @@
 # BUG-0029 · Restore temporary measurement frames on every exit
 
-[简体中文](zh-CN.md) · [Handoff](handoff.md) · [Pipeline scopes](../../adr/0022-pipeline-transform-scopes.md)
+[Handoff](handoff.md) · [Pipeline scopes](../../adr/0022-pipeline-transform-scopes.md)
 
 ## Scope and reproduction
 

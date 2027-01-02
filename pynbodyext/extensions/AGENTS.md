@@ -1,6 +1,6 @@
 # Maintaining scientific providers
 
-[简体中文](AGENTS.zh-CN.md) · [Authoring](README.md) · [Parent guide](../AGENTS.md) · [ADR-067](../../docs/adr/0067-framework-boundaries.md)
+[Authoring](README.md) · [Parent guide](../AGENTS.md) · [ADR-067](../../docs/adr/0067-framework-boundaries.md)
 
 1. Import the contracts of the receiving host. Avoid importing other provider families or the calculator facade. The [layer check](../../tests/test_package_layers_contract.py) covers function-local imports too.
 2. Put independent numerical routines in [kernels](../kernels/AGENTS.md), shared parameter and source checks in [_shared](_shared/), and computations that require live membership in [bin measurements](../calculate/bins/_measurements/). Use [adapters](../calculate/bins/_adapters/) for column identities and value conversions.

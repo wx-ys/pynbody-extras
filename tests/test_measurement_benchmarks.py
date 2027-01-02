@@ -116,7 +116,8 @@ def test_asv_uninstalls_the_code_owner():
     import re
 
     conf = json.loads(re.sub(r"(?m)^\s*//.*$", "", (ROOT / "asv.conf.json").read_text()))
-    assert "pynbodyext-core" in conf["uninstall_command"][0].format(project=conf["project"])
+    assert conf["project"] == "pynbodyext"
+    assert "pynbodyext" in conf["uninstall_command"][0].format(project=conf["project"]).split()
 
 
 def test_orbital_action_comparison_keeps_sampling_and_force_fit_failures_visible():

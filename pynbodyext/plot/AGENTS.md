@@ -1,6 +1,6 @@
 # Maintaining plots
 
-[简体中文](AGENTS.zh-CN.md) · [Parent](../AGENTS.md) · [Usage](README.md) · [Image display](image/AGENTS.md) · [Numerical imaging](../imaging/AGENTS.md)
+[Parent](../AGENTS.md) · [Usage](README.md) · [Image display](image/AGENTS.md) · [Numerical imaging](../imaging/AGENTS.md)
 
 - Follow [ADR-056](../../docs/adr/0056-simulation-imaging-and-figures.md). Draw measured values without runtime imports of `calculate` or `viz`. [The adapter](_adapters.py) receives explicit display requests from `imaging._display`. [Camera-aware layers](../viz/layers.py) remain in `viz`.
 - [Layout](panels/layout.py) separates panel IDs and fields. Keep the layout options in sync with [viz.panels](../viz/_panels.py). [Geometry](panels/geometry.py) handles regular grids, mosaics and caller-owned axes. Preserve explicit limits and labels.

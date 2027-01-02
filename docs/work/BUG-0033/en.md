@@ -1,6 +1,6 @@
 # BUG-0033 · Keep graph execution, recipe replay and result publication consistent
 
-[简体中文](zh-CN.md) · [Handoff](handoff.md) · [ADR-097](../../adr/0097-execution-and-replay.md)
+[Handoff](handoff.md) · [ADR-097](../../adr/0097-execution-and-replay.md)
 
 ## Scope
 

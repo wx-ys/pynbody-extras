@@ -1,6 +1,6 @@
 # ADR-081 · Composable grid measurements
 
-[简体中文](0081-composable-grid-measurements.zh-CN.md) · FEAT-0089
+FEAT-0089
 
 The owner chose B + A3 + B3 + C1 for P0–P6. The implementation requires review before integration.
 

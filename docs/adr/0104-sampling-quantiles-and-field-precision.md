@@ -1,6 +1,6 @@
 # ADR-104 · Spatial support, weighted percentiles and field precision
 
-[简体中文](0104-sampling-quantiles-and-field-precision.zh-CN.md) · BUG-0040 · 2027-01-02
+BUG-0040 · 2027-01-02
 
 ## Decision for review
 

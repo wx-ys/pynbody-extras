@@ -1,6 +1,6 @@
 # 从数值场到图像
 
-[English](README.md) · [包导航](../README.zh-CN.md) · [绘图](../plot/README.zh-CN.md) · [维护指引](AGENTS.zh-CN.md)
+[English](README.md) · [包导航](../README.zh-CN.md) · [绘图](../plot/README.zh-CN.md) · [维护指引](AGENTS.md)
 
 已有测量数组或脱离模拟的体数据时，可直接使用 `pynbodyext.imaging`。选择粒子、绑定计算器，
 或沿同一批射线测量多个场时，从 [viz](../viz/README.zh-CN.md) 开始。

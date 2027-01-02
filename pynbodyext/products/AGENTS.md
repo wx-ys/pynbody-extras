@@ -1,6 +1,6 @@
 # Maintaining product I/O
 
-[中文](AGENTS.zh-CN.md) · [Package guide](../AGENTS.md) · [Product map](README.md)
+[Package guide](../AGENTS.md) · [Product map](README.md)
 
 - Keep live simulation I/O in [snapshots](../snapshots/AGENTS.md). Consume its checked metadata and native row sources for bounded selections. Keep product schemas and explicit arbitrary HDF5 mappings here.
 - Keep file readers and writers independent of concrete particle measurements and postprocessors. Import file-format dependencies on the relevant execution path. Share [grid layout checks](_layout.py) and [particle chunk validation](_chunks.py).

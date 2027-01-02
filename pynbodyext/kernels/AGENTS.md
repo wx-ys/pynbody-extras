@@ -1,6 +1,6 @@
 # Maintaining numerical kernels
 
-[简体中文](AGENTS.zh-CN.md) · [Parent guide](../AGENTS.md) · [Module map](README.md) · [ADR-067](../../docs/adr/0067-framework-boundaries.md)
+[Parent guide](../AGENTS.md) · [Module map](README.md) · [ADR-067](../../docs/adr/0067-framework-boundaries.md)
 
 1. Work on explicit numerical inputs. Keep imports independent of calculate,
    extensions, imaging, products, visualization and storage. Use the

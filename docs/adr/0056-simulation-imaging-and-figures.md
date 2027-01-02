@@ -1,6 +1,6 @@
 # ADR-056 · Simulation imaging and Matplotlib figures
 
-[简体中文](0056-simulation-imaging-and-figures.zh-CN.md) · SPIKE-0007 · [Evidence](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/SPIKE-0007/handoff.md) · [Issue #118](https://github.com/wx-ys/pynbody-extras/issues/118)
+SPIKE-0007 · [Evidence](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/SPIKE-0007/handoff.md) · [Issue #118](https://github.com/wx-ys/pynbody-extras/issues/118)
 
 **Accepted · 2026-12-23** for FEAT-0068.
 The maintainer approved the layer order, the single deferred display import

@@ -3,7 +3,6 @@
   "type": "feature",
   "status": "review",
   "title_en": "Tensor virial analysis and multicomponent dynamical balance",
-  "title_zh": "张量维里分析与多成分力学平衡诊断",
   "owner": "codex",
   "issue": 0,
   "created": "2026-12-30",
@@ -11,7 +10,6 @@
   "completed": null,
   "promoted": [
     "docs/adr/0092-tensor-virial.md",
-    "docs/adr/0092-tensor-virial.zh-CN.md",
     "docs/tensor_virial.md",
     "docs/tensor_virial.zh-CN.md",
     "examples/tensor_virial.py",
@@ -24,9 +22,5 @@
   ],
   "resolution": null,
   "pr": 187,
-  "related": [],
-  "locales": [
-    "en",
-    "zh-CN"
-  ]
+  "related": []
 }

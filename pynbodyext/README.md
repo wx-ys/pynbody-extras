@@ -29,8 +29,8 @@ and the save. The [ORM](orm/README.md) links the input, recipe and run to a rece
 The [SQL adapter](sql/README.md) writes the payload and updates the current version.
 An exported [StudyTable](calculate/study/table.py) can be read after closing the database.
 
-Calculations and detached tables work without SQLAlchemy. The full installation
-adds database support. See the [import migration](../docs/adr/0032-flat-packages-and-sql-backends.md)
+Database support is included. Calculations and detached tables leave SQLAlchemy
+unloaded. See the [import migration](../docs/adr/0032-flat-packages-and-sql-backends.md)
 for earlier module names and stored recipe identifiers.
 
 ## Source ownership

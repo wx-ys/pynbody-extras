@@ -3,7 +3,6 @@
   "type": "feature",
   "status": "review",
   "title_en": "Orbital actions, guiding centres and stellar radial migration",
-  "title_zh": "轨道作用量、导引中心与恒星径向迁移",
   "owner": "codex",
   "issue": 0,
   "created": "2026-12-30",
@@ -11,7 +10,6 @@
   "completed": null,
   "promoted": [
     "docs/adr/0090-actions-and-migration.md",
-    "docs/adr/0090-actions-and-migration.zh-CN.md",
     "docs/actions.md",
     "docs/actions.zh-CN.md",
     "docs/migration.md",
@@ -35,9 +33,5 @@
   ],
   "resolution": null,
   "pr": 184,
-  "related": [],
-  "locales": [
-    "en",
-    "zh-CN"
-  ]
+  "related": []
 }

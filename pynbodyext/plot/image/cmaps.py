@@ -2,7 +2,7 @@
 
 Use :class:`ColorScheme` to share names across figures, :data:`CMAPS` to
 browse the curated maps and :func:`get_cmap` to resolve any registered name.
-The optional image extra supplies the original yt maps under ``cmyt.*``.
+The original yt maps under ``cmyt.*`` load on first use.
 
 The headline entry is :data:`sauron_cmap` — the **SAURON colormap**: black → blue
 → cyan → green → yellow → red → light grey, with green on zero.  It is the map
@@ -120,7 +120,7 @@ _CMYT = "https://github.com/yt-project/cmyt/blob/v2.0.4/cmyt/colormaps/"
 _MPL = "https://matplotlib.org/stable/users/explain/colors/colormaps.html"
 _VIRIDIS = "Matplotlib, Stéfan van der Walt and Nathaniel Smith"
 
-# Base names only. Keep optional maps discoverable even in a core installation.
+# Base names only. List yt maps without importing cmyt.
 CMAPS = MappingProxyType(
     {
         "sauron": CmapInfo(
@@ -626,7 +626,7 @@ def get_cmap(cmap: Colormap | str | None = None) -> Colormap:
     ValueError
         If a name is not registered with matplotlib.
     ImportError
-        If a yt map is requested without the image extra.
+        If cmyt is missing when a yt map is requested.
 
     See Also
     --------
@@ -659,7 +659,7 @@ def get_cmap(cmap: Colormap | str | None = None) -> Colormap:
         except ModuleNotFoundError as exc:
             if exc.name != "cmyt":
                 raise
-            raise ImportError(f"Colour map {cmap!r} requires cmyt. Install pynbodyext-core[image].") from exc
+            raise ImportError(f"Colour map {cmap!r} requires cmyt. Run python -m pip install 'cmyt>=2,<3'.") from exc
     try:
         return matplotlib.colormaps[cmap]
     except KeyError as exc:

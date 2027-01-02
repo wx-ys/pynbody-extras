@@ -1,6 +1,6 @@
 # BUG-0036 · Keep stellar formation windows and wind budgets independent of batching and row order
 
-[简体中文](zh-CN.md) · [Handoff](handoff.md) · [ADR-100](../../adr/0100-formation-and-wind-budgets.md)
+[Handoff](handoff.md) · [ADR-100](../../adr/0100-formation-and-wind-budgets.md)
 
 ## Scope
 

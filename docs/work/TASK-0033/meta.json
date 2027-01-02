@@ -3,7 +3,6 @@
   "type": "task",
   "status": "done",
   "title_en": "Optimize and parallelize elliptical isophote fitting",
-  "title_zh": "优化椭圆等光度线拟合并支持多线程",
   "owner": "Codex",
   "issue": 159,
   "created": "2026-12-27",
@@ -13,10 +12,6 @@
   "pr": 160,
   "related": [
     "FEAT-0080"
-  ],
-  "locales": [
-    "en",
-    "zh-CN"
   ],
   "promoted": [
     "docs/isophotes.md",

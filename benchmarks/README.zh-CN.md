@@ -1,14 +1,14 @@
 # 性能测量
 
-[English](README.md) · [仓库地图](../README.zh-CN.md#仓库地图) · [原生计算](../cpp/README.zh-CN.md)
+[English](README.md) · [核心导航](../README.zh-CN.md#核心导航) · [原生计算](../cpp/README.zh-CN.md)
 
 | 想比较什么 | 入口 |
 | --- | --- |
 | 作用量精度、相位覆盖与迁移收支 | 运行 [actions.py](compare/actions.py)，传入 `--particles 384 --scan`。实测序列见[重放说明](../docs/migration.zh-CN.md)。 |
 | 静态势的信号恢复和速度 | [解析对照](compare/adaptive_accuracy.py)、[局部力矩](compare/adaptive_angular.py)、[下游对照](compare/adaptive_dynamics.py)、[规模测试](compare/adaptive_scaling.py)和[实测结果](../docs/adaptive_validation.zh-CN.md) |
-| 给定精度下各引力方法的开销 | [相同物理问题、内存、误差与 Pareto 前沿](gravity.zh-CN.md) |
+| 给定精度下各引力方法的开销 | [相同物理问题、内存、误差与 Pareto 前沿](gravity.md) |
 | 多个版本的引力计算耗时 | [ASV 引力测试](bench_gravity.py)、[固定场](bench_gravity_solvers.py)和[配置](../asv.conf.json) |
-| 能检出哪些光度成分 | [复现实验，检查独立对照、区间覆盖、掩膜噪声以及单独的性能验收](photometric_validation.zh-CN.md)。 |
+| 能检出哪些光度成分 | [复现实验，检查独立对照、区间覆盖、掩膜噪声以及单独的性能验收](photometric_validation.md)。 |
 | 二维拟合的时间、内存和可辨识性 | 运行 [photometric_decomposition.py](compare/photometric_decomposition.py) 并传入 `--size 64 --repeats 3 --draws 16`，比较变量投影、联合求解和固定几何，检验纯盘与注入核球。另加 `--sampling` 可测量 25 个亚像素位置的点源误差。 |
 | 恒星特征的精度和矩缓存的性能收益 | 运行 [stellar_decomposition.py](compare/stellar_decomposition.py) 并传入 `--particles 20000 --repeats 3 --auto`，对比后验概率差、耗时中位数和追踪到的峰值内存。 |
 | 绘制已有恒星分解结果的开销 | 运行 [stellar_maps.py](compare/stellar_maps.py) 并传入 `--particles 100000 --repeats 3`，检查质量收支，分别测硬分类与软权重投影、速度矩、轨道坐标平面和整张总览图的渲染。耗时和追踪峰值不含初始测量、拟合及文件写入。 |
@@ -93,7 +93,7 @@ uv run --no-sync python benchmarks/compare/snapshot_io.py --repeat-opens 5 testd
 
 使用 `--all-ids` 逐类型对照原生完整 ID 列与分块流的摘要。这项附加检查需要容纳整列的内存，省略该选项即可限制内存占用。
 
-单独使用 `--repeat-opens` 检查内存残留。预热后交替按正反顺序访问各快照，从根快照和副本分别读至多八个物质粒子 ID，检查回收后快照、副本与 HDF5 句柄是否释放，并报告跟踪到的残留字节数。用同一组输入比较不同版本的趋势。即使只读少量粒子，也会受 [h5py 注册表修复](../docs/adr/0080-snapshot-boundary.zh-CN.md)影响。
+单独使用 `--repeat-opens` 检查内存残留。预热后交替按正反顺序访问各快照，从根快照和副本分别读至多八个物质粒子 ID，检查回收后快照、副本与 HDF5 句柄是否释放，并报告跟踪到的残留字节数。用同一组输入比较不同版本的趋势。即使只读少量粒子，也会受 [h5py 注册表修复](../docs/adr/0080-snapshot-boundary.md)影响。
 
 [快照网格检查](compare/viz_snapshot_mesh.py) 校验列结构后，通过普通 pynbody 读取器使用数据集的 CGS 属性换算坐标、质量、速度与比内能，保留网格参考约定。先检查输入。
 

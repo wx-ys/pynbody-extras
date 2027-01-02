@@ -46,16 +46,9 @@ reporting is outside this increment.
 
 ## Consequences and boundaries
 
-Follow the full [English contract](https://github.com/wx-ys/pynbody-extras/blob/30d8098669518e78514a089fe3aa160aafa18af6/docs/work/FEAT-0008/en.md) and
-[中文合同](https://github.com/wx-ys/pynbody-extras/blob/30d8098669518e78514a089fe3aa160aafa18af6/docs/work/FEAT-0008/zh-CN.md) and their acceptance matrices.
+Follow the [contract](https://github.com/wx-ys/pynbody-extras/blob/30d8098669518e78514a089fe3aa160aafa18af6/docs/work/FEAT-0008/en.md) and its acceptance matrix.
 No additional executor, implicit binding, automatic history GC, legacy database
 migration or external publication is authorized by this decision. API failure
 semantics, typed identity and pinned references remain explicit. SQLite/Linux
 verification does not certify other platforms or SQL dialects. Each increment
-must retain red/green tests, bilingual handoff and honest review status.
-
-## 中文摘要
-
-用户已在本会话明确批准该项完整接口合同。先记录本决定，再按既有 DAG、结果存储与
-ORM 分层逐项实施。具体身份、序列化、异常和恢复语义以上述双语合同为准；不重复
-请求相同批准，不扩大为迁移、发布或自动清理授权。
+must record failing and passing tests, a handoff and the review status.

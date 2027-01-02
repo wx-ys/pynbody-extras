@@ -59,8 +59,8 @@ jobs:
           enable-cache: true
           cache-dependency-glob: uv.lock
           cache-suffix: ${{ env.UV_PYTHON }}
-      - name: Install locked dependencies without compiling the workspace
-        run: uv sync --frozen --all-packages --extra dev --extra image --no-install-workspace
+      - name: Install locked dependencies without compiling the project
+        run: uv sync --frozen --extra dev --no-install-project
       - &verify-python
         name: Verify the selected Python minor
         run: &verify-version >-
@@ -93,18 +93,17 @@ jobs:
           fetch-depth: 2
           persist-credentials: false
       - *uv
-      - name: Check the lock and install the workspace
+      - name: Check the lock and install the project
         # uv checks the registry identity as part of lock freshness.
         run: |
           uv lock --check --default-index https://pypi.tuna.tsinghua.edu.cn/simple
-          uv sync --frozen --all-packages --all-extras
+          uv sync --frozen --all-extras
       - *verify-python
       - &imports
         name: Verify native and database imports
         run: uv run --no-sync python -c "import sqlalchemy; from pynbodyext import Database, _native"
-      - name: Check distribution metadata, lint, typing and documentation
+      - name: Check lint, typing and documentation
         run: |
-          uv run --no-sync python scripts/sync_distribution_versions.py --check
           uv run --no-sync ruff check --no-fix pynbodyext
           uv run --no-sync python -m mypy pynbodyext tests/typing/bin_fields.py
           uv run --no-sync python -m mypy --config-file= --follow-imports=silent --ignore-missing-imports --warn-unused-ignores tests/typing/bin_fields.py
@@ -114,8 +113,8 @@ jobs:
       - name: Run fast tests
         run: uv run --no-sync python -m pytest -q -rs -m "not data and not slow" --durations=10
 
-  installed-core:
-    name: P2 · Installed core · ${{ matrix.os }} · ${{ matrix.python }}
+  installed-package:
+    name: P2 · Default installation · ${{ matrix.os }} · ${{ matrix.python }}
     if: &cross-platform github.event_name == 'workflow_dispatch' && inputs.tier != 'P3'
     strategy: &platforms
       fail-fast: false
@@ -130,15 +129,15 @@ jobs:
     steps:
       - *checkout
       - *uv
-      - name: Verify the installed core without SQLAlchemy
+      - name: Verify a default installation
         env:
-          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/pynbodyext-core
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/pynbodyext
         run: |
-          uv sync --frozen --package pynbodyext-core --no-default-groups --no-editable
-          uv run --no-sync python -I -X utf8 scripts/check_installation_artifacts.py probe core native
+          uv sync --frozen --no-default-groups --no-editable
+          uv run --no-sync python -I -X utf8 scripts/check_installation_artifacts.py probe native
       - name: Verify the isolated interpreter
         env:
-          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/pynbodyext-core
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/pynbodyext
         run: *verify-version
 
   compatibility:
@@ -152,7 +151,7 @@ jobs:
       - *checkout
       - *uv
       - &workspace
-        run: uv sync --frozen --all-packages --all-extras
+        run: uv sync --frozen --all-extras
       - *verify-python
       - *imports
       - name: Test calculators, SQLite, packaging and native code
@@ -215,23 +214,21 @@ jobs:
     steps:
       - *checkout
       - *uv
-      - name: Build both distributions and inspect their contents
+      - name: Build the wheel from the sdist and inspect both
         run: |
-          uv sync --frozen --package pynbodyext-core --no-install-workspace
-          uv build --all-packages
-          uv run --no-sync python scripts/check_installation_artifacts.py pair dist/pynbodyext_core-*.whl dist/pynbodyext-*.whl dist/pynbodyext_core-*.tar.gz --source .
+          uv sync --frozen --no-install-project
+          uv build
+          uv run --no-sync python scripts/check_installation_artifacts.py inspect dist/pynbodyext-*.whl dist/pynbodyext-*.tar.gz --source .
       - *verify-python
-      - name: Probe core alone, then install full with its locked dependencies
+      - name: Probe the wheel with locked default dependencies
         env:
           UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/probe
         run: |
-          uv sync --frozen --package pynbodyext-core --no-install-workspace
+          uv sync --frozen --no-install-project
           py="$UV_PROJECT_ENVIRONMENT/bin/python"
-          uv pip install --python "$py" --no-deps dist/pynbodyext_core-*.whl
-          "$py" -I -X utf8 scripts/check_installation_artifacts.py probe core native
-          uv sync --frozen --package pynbodyext --no-install-workspace
-          uv pip install --python "$py" --no-deps dist/*.whl
-          "$py" -I -X utf8 scripts/check_installation_artifacts.py probe full native
+          uv pip install --python "$py" --no-deps dist/pynbodyext-*.whl
+          uv pip check --python "$py"
+          "$py" -I -X utf8 scripts/check_installation_artifacts.py probe native
 
   postgresql:
     name: P3 · PostgreSQL 17
@@ -254,7 +251,7 @@ jobs:
     steps:
       - *checkout
       - *uv
-      - run: uv sync --frozen --package pynbodyext --extra dev --extra postgres
+      - run: uv sync --frozen --extra dev --extra postgres
       - *verify-python
       - name: Exercise SQL backends against a temporary PostgreSQL database
         env:
@@ -279,9 +276,9 @@ jobs:
       - uses: astral-sh/setup-uv@v7
       - run: uv python install
         working-directory: after
-      - run: uv sync --frozen --all-packages --all-extras
+      - run: uv sync --frozen --all-extras
         working-directory: before
-      - run: uv sync --frozen --all-packages --all-extras
+      - run: uv sync --frozen --all-extras
         working-directory: after
       - name: Run both suites, then repeat database modules in reverse order
         run: >-
@@ -308,7 +305,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@v7
       - run: uv python install
-      - run: uv sync --frozen --all-packages --all-extras
+      - run: uv sync --frozen --all-extras
       - name: Prepare real snapshots before either timed run
         run: >-
           uv run --no-sync python -c

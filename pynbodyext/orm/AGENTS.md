@@ -1,6 +1,6 @@
 # Maintain the metadata repository
 
-[Simplified Chinese](AGENTS.zh-CN.md) · [Package rules](../AGENTS.md) · [Contracts](REFERENCE.md) · [Usage](README.md)
+[Package rules](../AGENTS.md) · [Contracts](REFERENCE.md) · [Usage](README.md)
 
 [AnalysisRepository](repository.py) owns the store and loader bindings.
 Keep mapped types and run receipts accessible through the [public imports](__init__.py).

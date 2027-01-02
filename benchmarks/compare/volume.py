@@ -128,7 +128,7 @@ def main() -> None:
     from pynbodyext.imaging.volume import transfer
 
     if any(transfer._volume_kernel(key) is None for key in required):
-        parser.error("Rebuild pynbodyext-core with the current volume kernels")
+        parser.error("Rebuild pynbodyext with the current volume kernels")
     print(f"{args.snapshot}  OMP_NUM_THREADS={args.threads}  repeats={args.repeats}", flush=True)
     remaining = set(KERNELS)
     for name, call in workloads(args.snapshot):

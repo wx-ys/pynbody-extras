@@ -3,7 +3,6 @@
   "type": "feature",
   "status": "done",
   "title_en": "Line integral convolution on measured vector maps",
-  "title_zh": "二维矢量场图像的线积分卷积",
   "owner": "Codex",
   "issue": null,
   "created": "2026-12-26",
@@ -11,10 +10,12 @@
   "completed": "2026-12-27",
   "resolution": "implemented",
   "pr": 153,
-  "related": ["FEAT-0068"],
-  "locales": [
-    "en",
-    "zh-CN"
+  "related": [
+    "FEAT-0068"
   ],
-  "promoted": ["docs/adr/0056-simulation-imaging-and-figures.md", "docs/adr/0056-simulation-imaging-and-figures.zh-CN.md", "docs/line_integral_convolution.md", "docs/line_integral_convolution.zh-CN.md"]
+  "promoted": [
+    "docs/adr/0056-simulation-imaging-and-figures.md",
+    "docs/line_integral_convolution.md",
+    "docs/line_integral_convolution.zh-CN.md"
+  ]
 }

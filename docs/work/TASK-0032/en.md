@@ -1,6 +1,6 @@
 # TASK-0032: Precompute Fast LIC interpolation and vectorize replay
 
-[简体中文](zh-CN.md) · [FEAT-0079](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0079/en.md)
+[FEAT-0079](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0079/en.md)
 
 ## Context
 

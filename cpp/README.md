@@ -95,7 +95,7 @@ From the repository root, use a C++17 compiler. [setup.py](../setup.py) probes O
 falls back to a serial build. Set `PYNBODYEXT_OPENMP=0` to request a serial build explicitly.
 
 ```sh
-uv sync --frozen --all-packages --all-extras --reinstall-package pynbodyext-core
+uv sync --frozen --all-extras --reinstall-package pynbodyext
 uv run --no-sync python -c "import pynbodyext._native as native; print(native.__file__)"
 uv run --no-sync python -m pytest tests/test_native_build_flags.py tests/test_native_availability.py
 ```

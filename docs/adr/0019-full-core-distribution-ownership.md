@@ -1,7 +1,7 @@
 # ADR-019: Full and lightweight distribution ownership
 
 Date: 2026-11-09
-Status: accepted — user explicitly approved proposal and candidate names
+Status: superseded by [ADR-105](0105-single-distribution.md). The original proposal and names were approved.
 Work items: SPIKE-0001, TASK-0002
 
 ## Decision
@@ -28,9 +28,3 @@ Record each supported platform cell passed/failed/not-run with evidence.
 
 No registry publication or untested cross-platform certification. See the
 [approved proposal and experiment evidence](../design/packaging-decision.md).
-
-## 中文摘要
-
-已批准 pynbodyext-core 独占源码/native/CSS，pynbodyext 为强制依赖同版本 core 与
-SQLAlchemy 的完整元包。保留并转发 extras，同步版本与锁文件。TASK-0002 在隔离
-环境验证实际产物，修复 sdist 头文件缺失；发布与名称保留不在授权范围。

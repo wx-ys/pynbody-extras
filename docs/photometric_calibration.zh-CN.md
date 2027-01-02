@@ -1,6 +1,6 @@
 # 校准投影成分的检出
 
-[English](photometric_calibration.md) · [拟合和渲染](photometric_decomposition.zh-CN.md) · [可运行示例](../examples/photometric_calibration.py) · [验证实验](../benchmarks/photometric_validation.zh-CN.md) · [ADR-091](adr/0091-photometric-calibration.zh-CN.md)
+[English](photometric_calibration.md) · [拟合和渲染](photometric_decomposition.zh-CN.md) · [可运行示例](../examples/photometric_calibration.py) · [验证实验](../benchmarks/photometric_validation.md) · [ADR-091](adr/0091-photometric-calibration.md)
 
 新增的光度成分可能吸收噪声、天光误差或遗漏的结构。通量为零时，它的中心和形状
 可能无法定义。[Protassov 等（2002）](https://arxiv.org/abs/astro-ph/0201547)
@@ -213,13 +213,13 @@ print(fraction.core, fraction.envelope, fraction.contains(injected.truth["Bar/T"
   窗函数和边界。PSF 仍使用包含视场外源像素的线性卷积。
 - FFT 路径对缺失像素求使二次型最小的补全值，或在有效像素较少时直接分解边缘
   协方差。直接补零相当于对缺失像素施加条件。有效像素数与缺失像素数中较小者
-  不得超过 2,048，超出时明确报错。[分块恒等式](adr/0091-photometric-calibration.zh-CN.md)
+  不得超过 2,048，超出时明确报错。[分块恒等式](adr/0091-photometric-calibration.md)
   同时给出有效像素的协方差对数行列式。自由度只计有效像素。
 - 已扣除已知项的数据、所有模板、天光列和残差使用相同的固定白化算子。
   `band.noise` 记录方法、摘要、对数行列式和确定性探针求解误差。FFT 路径还记录
   `spectral_condition` 和 `refined`。有掩膜且谱条件数超过约 6.7 × 10⁷ 时，
   会再投影一次以减轻舍入误差。解读病态网格上的微小分数差之前请查看
-  [条件数实验](../benchmarks/photometric_validation.zh-CN.md)。还需另行检查
+  [条件数实验](../benchmarks/photometric_validation.md)。还需另行检查
   残差的相关结构。数值误差小无法验证噪声模型本身。
 
 不同波段的 PSF 和协方差用映射传入。给定共用几何后假定波段相互独立。协方差
@@ -251,4 +251,4 @@ print(value["fpr"], value["fits"]["bar72"].summary())
 
 `backend="projected_jacobian"` 为线性或高斯变量投影启用半解析导数，
 沿用相同的约束和积分。默认 `auto` 保持原有行为。不同具名后端的计算签名互异。
-选择前先看[计时与精度验证](../benchmarks/photometric_validation.zh-CN.md)。
+选择前先看[计时与精度验证](../benchmarks/photometric_validation.md)。

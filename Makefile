@@ -33,10 +33,10 @@ help:
 	@printf "  $(C_CYAN)test-all$(C_RESET)           Run the whole pytest suite$(C_RESET)\n"
 	@printf "  $(C_CYAN)test-data$(C_RESET)          Run only tests needing testdata$(C_RESET)\n"
 	@printf "  $(C_CYAN)setup$(C_RESET)              Create .venv and install git hooks$(C_RESET)\n"
-	@printf "  $(C_CYAN)docs-check$(C_RESET)         Validate work-item pairs and index$(C_RESET)\n"
+	@printf "  $(C_CYAN)docs-check$(C_RESET)         Validate work items and index$(C_RESET)\n"
 	@printf "  $(C_CYAN)docs-index$(C_RESET)         Refresh the queue and remove expired records$(C_RESET)\n"
 	@printf "  $(C_CYAN)docs-retention$(C_RESET)     Check for overdue work records without writing$(C_RESET)\n"
-	@printf "  $(C_CYAN)work-item$(C_RESET)          Create a bilingual work item$(C_RESET)\n"
+	@printf "  $(C_CYAN)work-item$(C_RESET)          Create a work item$(C_RESET)\n"
 	@printf "  $(C_CYAN)archive-item$(C_RESET)       Archive a done item into docs/history$(C_RESET)\n"
 	@printf "\n"
 	@printf "  $(C_CYAN)bench-check$(C_RESET)        asv check (import/discover only)$(C_RESET)\n"
@@ -52,7 +52,7 @@ help:
 # One-command bootstrap for a fresh clone. `.python-version` pins the interpreter.
 setup:
 	$(UV) python install
-	$(UV) sync --all-packages --all-extras
+	$(UV) sync --locked --all-extras
 	$(VENV)/bin/pre-commit install
 	@printf "Ready. Run 'make check' for the fast loop.\n"
 
@@ -96,13 +96,12 @@ docs-retention:
 	$(PY) scripts/check_docs.py --check-retention
 
 work-item:
-	$(PY) scripts/new_work_item.py --type "$(TYPE)" --title-en "$(TITLE_EN)" --title-zh "$(TITLE_ZH)"
+	$(PY) scripts/new_work_item.py --type "$(TYPE)" --title-en "$(TITLE_EN)"
 
 archive-item:
 	$(PY) scripts/archive_work_item.py --id "$(ID)"
 
 packaging-check:
-	$(PY) scripts/sync_distribution_versions.py --check
 	$(UV) lock --check
 
 check: packaging-check lint typecheck test docs-check disclosure-check

@@ -1,6 +1,6 @@
 # ADR-098 · Scientific decisions under equivalent inputs
 
-[简体中文](0098-scientific-decisions.zh-CN.md) · BUG-0034 · 2027-01-02
+BUG-0034 · 2027-01-02
 
 ## Decision for review
 

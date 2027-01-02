@@ -1,6 +1,6 @@
 # Visualization contributors
 
-[简体中文](AGENTS.zh-CN.md) · [Usage](README.md) · [Parent](../AGENTS.md)
+[Usage](README.md) · [Parent](../AGENTS.md)
 
 Read [ADR-045](../../docs/adr/0045-visualization-and-field-storage.md).
 Keep adapters in this package and calculations in their owning packages.

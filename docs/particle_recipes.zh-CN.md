@@ -1,8 +1,8 @@
 # 从粒子测量到二维图
 
-[English](particle_recipes.md) · [快速开始](../README.zh-CN.md#快速开始) · [分析指南](README.zh-CN.md)
+[English](particle_recipes.md) · [快速开始](../README.zh-CN.md#30-秒快速开始) · [分析指南](README.zh-CN.md)
 
-以下示例可在同一 Python 会话中依次运行。自适应分箱需要 [`image` 扩展](../README.zh-CN.md#安装)。
+以下示例可在同一 Python 会话中依次运行。
 合成快照包含恒星、气体和暗物质，采用相同的粒子质量和固定平滑长度，只用来演示接口。
 换用真实快照时，请先处理周期边界、选定星系中心、扣除系统速度并检查单位。
 二维图沿 z 轴投影。若要正面观察星系盘，请先把盘面转到 xy 平面。
@@ -184,4 +184,3 @@ gas.process.compose.imshow(
 用 `image.cmaps.ColorScheme` [统一配色并查询来源](plot_colors.zh-CN.md)。
 密度图可用 `arepo_cubehelix`，速度图可用 Cappellari 与 Emsellem 设计的
 `sauron` 并设置对称范围，完整周期的角度可用 `twilight_shifted`。
-自适应分箱和 `cmyt.*` 色图需要安装 `image` 可选依赖。

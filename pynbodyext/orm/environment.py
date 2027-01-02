@@ -38,7 +38,7 @@ def execution_context_json(
     that the extension is unavailable. Collection itself never imports it.
     """
     packages: dict[str, str | None] = {}
-    for name in ("pynbodyext-core", "pynbodyext", "numpy", "pynbody"):
+    for name in ("pynbodyext", "numpy", "pynbody"):
         try:
             packages[name] = importlib.metadata.version(name)
         except importlib.metadata.PackageNotFoundError:

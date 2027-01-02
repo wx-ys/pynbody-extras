@@ -49,15 +49,3 @@ reads, current reads, invalidation, detached values, typed reference JSON, failu
 rollback, SQLite reopen and simultaneous writers. Verify engine receipts for
 writes/hits/refresh/no-store and that failed runs save nothing. Run make check and
 make test-all. The user has authorized push, PR and merge; do not bypass protection.
-
-## 中文摘要
-
-用户要求继续实现历史结果不可变的下一阶段，且确认不需要旧数据库兼容迁移。
-无 version_id 的 RecordRef 是当前缓存地址；store() 返回带 UUID 版本号的固定引用。
-fetch(固定引用) 始终读取当次保存版本，get/has/load 读取当前缓存；list_refs 仍只列
-当前地址，list_versions 列历史版本。Result.store_ref 暴露实际写入或命中的固定引用。
-
-写入原子地追加版本并更新缓存指向。删除仅取消缓存；带版本引用仅在仍为当前版本时
-可取消，不影响后来的版本，不删除历史、不自动回退。JSON 引用保留类型和版本，需
-调用方配合 backend 使用。ResultRecord 升为 v4。暂不实现自动 GC、ORM、迁移或去重；
-历史存储会增长。两个后端、事务失败、并发成功写入及完整测试必须验证。

@@ -1,6 +1,6 @@
 # ADR-100 · Stellar formation epochs, signed transport and wind percentiles
 
-[简体中文](0100-formation-and-wind-budgets.zh-CN.md) · BUG-0036 · 2027-01-02
+BUG-0036 · 2027-01-02
 
 ## Decision for review
 

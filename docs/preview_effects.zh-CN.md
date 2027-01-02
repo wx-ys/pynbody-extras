@@ -57,7 +57,7 @@ assert linear.max() > 1
 
 ## 选择设备
 
-`pynbodyext-core[gpu]` 和 `pynbodyext[gpu]` 都提供可选的 wgpu 支持。使用 uv 工作区时请参考[安装指南](../README.zh-CN.md)。设备还需有可用的 WebGPU 适配器和驱动。
+在仓库根目录安装 `.[gpu]` 即可启用可选的 wgpu 支持。请参考[安装指南](../README.zh-CN.md)。设备还需有可用的 WebGPU 适配器和驱动。
 
 | 三个函数通用的关键字 | 行为 |
 | --- | --- |

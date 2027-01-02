@@ -2,9 +2,9 @@
 
 [简体中文](README.zh-CN.md) · [Installation](../README.md#installation) · [Database guide](../docs/database.md)
 
-Run [your first analysis](first_analysis.py) with `uv run --no-sync python examples/first_analysis.py` from the checkout. This core-only example checks enclosed stellar mass, a discrete half-mass radius, principal axes, a mass map and recipe replay without a snapshot file or database.
+Run [your first analysis](first_analysis.py) with `uv run --no-sync python examples/first_analysis.py` from the checkout. This example checks enclosed stellar mass, a discrete half-mass radius, principal axes, a mass map and recipe replay without a snapshot file or database.
 
-Run these commands from the repository root after installing the full workspace.
+Run these commands from the repository root after installing the project.
 Each example in the table builds a [four-particle snapshot](_snapshot.py) in a temporary directory
 and prints the path so you can inspect the files. No simulation download is needed.
 
@@ -230,7 +230,7 @@ uv run --no-sync python examples/zoom_panels.py --bundle .cache/zoom/maps.npz --
 
 ## Compare colours on one spiral disc
 
-With the `image` extra, [compare four density maps](viz_colors.py) at fixed limits alongside velocity and azimuth. The [colour guide](../docs/plot_colors.md) lists sources. Pass `--colors examples/colors.json` to `viz_explore.py` or `viz_arepo.py` to share the [same settings](colors.json).
+[Compare four density maps](viz_colors.py) at fixed limits alongside velocity and azimuth. The [colour guide](../docs/plot_colors.md) lists sources. Pass `--colors examples/colors.json` to `viz_explore.py` or `viz_arepo.py` to share the [same settings](colors.json).
 
 ```sh
 uv run --no-sync python -X utf8 examples/viz_colors.py --output .cache/colors.png
@@ -247,8 +247,7 @@ uv run --no-sync python examples/viz_explore.py --replay view.json --output repl
 
 ## Track galaxies and move the camera
 
-[Track a synthetic disk](viz_tracking.py) across three snapshots with the
-`store` extra. The upper row shows a fixed field of view. Each rectangle
+[Track a synthetic disk](viz_tracking.py) across three snapshots. The upper row shows a fixed field of view. Each rectangle
 marks the lower row's camera, centered on the mass measured by a branch
 Study. The script compares these centers with a SubLink catalogue lookup
 and a tracer identified by particle ID. It reads the saved Bin3D volumes
@@ -318,7 +317,7 @@ uv run --no-sync python examples/viz_mesh.py testdata/arepo/agora_100.hdf5 --out
 [Observe the AGORA disk](viz_observation.py) with one camera. Save surface density,
 density-weighted line-of-sight velocity and linear RGB in SQLite and HDF5. Reopen
 the files and compare Gini measurements after a 450 pc PSF against replayed
-recipes. Use the `store` extra and a new output directory. See the
+recipes. Use a new output directory. See the
 [visualization guide](../pynbodyext/viz/README.md).
 
 ```sh

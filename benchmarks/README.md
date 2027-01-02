@@ -1,6 +1,6 @@
 # Performance measurements
 
-[简体中文](README.zh-CN.md) · [Repository map](../README.md#repository-map) · [Native kernels](../cpp/README.md)
+[简体中文](README.zh-CN.md) · [Navigation](../README.md#navigation) · [Native kernels](../cpp/README.md)
 
 | Question | Entry point |
 | --- | --- |

@@ -1,8 +1,8 @@
 # From particle measurements to two-dimensional maps
 
-[简体中文](particle_recipes.zh-CN.md) · [Quick start](../README.md#quick-start) · [Analysis guides](README.md)
+[简体中文](particle_recipes.zh-CN.md) · [Quick start](../README.md#30-second-quick-start) · [Analysis guides](README.md)
 
-Run the blocks in order in one Python session. Adaptive binning needs the [`image` extra](../README.md#installation).
+Run the blocks in order in one Python session.
 The synthetic snapshot uses equal masses and fixed smoothing lengths for stars, gas and dark matter
 to illustrate the API. For a real snapshot, resolve periodic seams, centre the galaxy, subtract its
 bulk velocity and check the units. The maps project along z. Rotate the disc into the xy plane first
@@ -201,4 +201,4 @@ the conversion in `.ops`. Display calls draw the image. For arrays, use function
 [Choose colours and check their sources](plot_colors.md) with
 `image.cmaps.ColorScheme`. Try `arepo_cubehelix` for density, Cappellari and
 Emsellem's `sauron` with symmetric limits for velocity, and `twilight_shifted`
-for a full period. Install the `image` extra for adaptive binning and `cmyt.*` maps.
+for a full period.

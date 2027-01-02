@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create a new bilingual work item under ``docs/work``."""
+"""Create a new work item under ``docs/work``."""
 
 from __future__ import annotations
 
@@ -32,9 +32,8 @@ def managed_ids() -> set[str]:
         if work.ID_RE.fullmatch(item_id):
             ids.add(item_id)
     for month in work.history_months():
-        for path in work.history_paths(month):
-            if path.exists():
-                ids.update(match.group(0) for match in work.ID_RE.finditer(path.read_text(encoding="utf-8")))
+        path = work.HISTORY / f"{month}.md"
+        ids.update(work.ID_RE.findall(path.read_text(encoding="utf-8")))
     return ids
 
 
@@ -77,7 +76,6 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--type", required=True, choices=sorted(work.PREFIX))
     parser.add_argument("--title-en", required=True)
-    parser.add_argument("--title-zh", required=True)
     args = parser.parse_args()
 
     item_id = reserve_id(args.type)
@@ -96,14 +94,13 @@ def main() -> None:
             "type": args.type,
             "status": "draft",
             "title_en": args.title_en,
-            "title_zh": args.title_zh,
             "created": today,
             "updated": today,
         }
     )
     meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
-    replacements = {"{{ID}}": item_id, "{{TITLE_EN}}": args.title_en, "{{TITLE_ZH}}": args.title_zh, "{{DATE}}": today}
+    replacements = {"{{ID}}": item_id, "{{TITLE_EN}}": args.title_en, "{{DATE}}": today}
     for path in target.glob("*.md"):
         text = path.read_text(encoding="utf-8")
         for needle, value in replacements.items():

@@ -1,6 +1,6 @@
 # 追踪输入、配方和运行记录
 
-[English](README.md) · [包导航](../README.zh-CN.md) · [行为契约](REFERENCE.md) · [维护指引](AGENTS.zh-CN.md)
+[English](README.md) · [包导航](../README.zh-CN.md) · [行为契约](REFERENCE.md) · [维护指引](AGENTS.md)
 
 日常保存与检索从 [Database](../database/README.zh-CN.md) 开始。
 需要自行管理元数据、绑定项目加载器或选择不同的命名[结果存储](../calculate/store/README.zh-CN.md)时，使用 `AnalysisRepository`。

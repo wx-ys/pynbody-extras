@@ -1,6 +1,6 @@
 # ADR-084 · Inferring projected structure from detector pixels
 
-[简体中文](0084-photometric-decomposition.zh-CN.md) · FEAT-0092 · Proposed for review
+FEAT-0092 · Proposed for review
 
 ## Decision
 

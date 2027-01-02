@@ -1,6 +1,6 @@
 # 绘制二维图像
 
-[English](README.md) · [多图排布](../README.zh-CN.md) · [数值成像](../../imaging/README.zh-CN.md) · [图像约定](REFERENCE.zh-CN.md) · [维护指引](AGENTS.zh-CN.md)
+[English](README.md) · [多图排布](../README.zh-CN.md) · [数值成像](../../imaging/README.zh-CN.md) · [图像约定](REFERENCE.md) · [维护指引](AGENTS.md)
 
 [ImageData](../../imaging/image/data.py) 按 `y` 行、`x` 列排列。带类型的分箱结果可直接用
 `bins2d["mass.sum"].image`，自动转置一次，保留几何信息、单位和标签。
@@ -54,4 +54,4 @@ assert clean.ops[-1].name == "subtract"
 ```
 
 `ImageData.views()` 列出已注册的视图，`clean.ops` 记录该图已执行的步骤。
-更多示例见[图像处理与可视化](../../../README.zh-CN.md#图像后处理与可视化)。
+更多示例见[图像处理与可视化](../../../docs/first_measurement.zh-CN.md#图像后处理与可视化)。

@@ -3,7 +3,6 @@
   "type": "feature",
   "status": "review",
   "title_en": "Two-dimensional photometric decomposition and inference",
-  "title_zh": "二维多成分光度结构分解与参数推断",
   "owner": "codex",
   "issue": 0,
   "created": "2026-12-29",
@@ -11,7 +10,6 @@
   "completed": null,
   "promoted": [
     "docs/adr/0084-photometric-decomposition.md",
-    "docs/adr/0084-photometric-decomposition.zh-CN.md",
     "docs/photometric_decomposition.md",
     "docs/photometric_decomposition.zh-CN.md",
     "examples/photometric_decomposition.py",
@@ -25,9 +23,5 @@
   ],
   "resolution": null,
   "pr": 181,
-  "related": [],
-  "locales": [
-    "en",
-    "zh-CN"
-  ]
+  "related": []
 }

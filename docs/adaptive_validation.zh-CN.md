@@ -1,6 +1,6 @@
 # 自适应引力势的数值验证与运行代价
 
-[English](adaptive_validation.md) · [使用指南](adaptive_potential.zh-CN.md) · [方法决策](adr/0089-adaptive-expansion.zh-CN.md)
+[English](adaptive_validation.md) · [使用指南](adaptive_potential.zh-CN.md) · [方法决策](adr/0089-adaptive-expansion.md)
 
 分别检验三个问题。展开能否重现指定的引力规则？从带有噪声的粒子样本能否恢复已知光滑势？
 即使积分器很准确，势偏差会使轨道相位漂移多远？下列公开数据均来自合成样本。

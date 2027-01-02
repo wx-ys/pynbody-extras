@@ -1,6 +1,6 @@
 # 粒子引力
 
-[English](README.md) · [包结构](../README.zh-CN.md) · [维护说明](AGENTS.zh-CN.md) · [可运行示例](../../examples/gravity_solvers.py)
+[English](README.md) · [包结构](../README.zh-CN.md) · [维护说明](AGENTS.md) · [可运行示例](../../examples/gravity_solvers.py)
 
 ## 从快照开始
 
@@ -118,7 +118,7 @@ Plummer 计算保留软化长度以及混合长度的质量加权修正。默认
 位置的相关项。若离散程度或与空间尺度的耦合过大，继续展开节点。
 解析潮汐遍历遇到不同的 Plummer
 配对长度会展开节点。有限开角下，截断的各观测量不一定严格互为导数。
-见 [ADR-075](../../docs/adr/0075-angular-momentum.zh-CN.md)。
+见 [ADR-075](../../docs/adr/0075-angular-momentum.md)。
 
 屏蔽树与 FMM 使用 2 至 5 阶，遇到截断、渐消和软化核分段会展开节点。FMM 平移
 总次数截断的局部多项式。力和潮汐最高分别为 $p-1$ 与 $p-2$ 次。对非空的全体
@@ -190,6 +190,6 @@ Plummer 计算保留软化长度以及混合长度的质量加权修正。默认
 
 选取相同边界和软化的直接求和或 Ewald 作为参考。检查长尾、抵消处的绝对误差、
 有限差分，以及适用场景下的净力。改变源的聚集程度或目标数后重新比较。另见
-[性能测量](../../benchmarks/gravity.zh-CN.md)、[方法依据](../../docs/adr/0088-gravity-solvers.zh-CN.md)、
+[性能测量](../../benchmarks/gravity.md)、[方法依据](../../docs/adr/0088-gravity-solvers.md)、
 [重叠粒子组](../../docs/torque.zh-CN.md)、[张量维里分析](../../docs/tensor_virial.zh-CN.md)
 和[轨道所用的物理场](../../docs/orbits.zh-CN.md)。

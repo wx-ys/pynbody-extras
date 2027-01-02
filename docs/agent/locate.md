@@ -1,6 +1,6 @@
 # Locate a change in the checkout
 
-[简体中文](locate.zh-CN.md) · [Package owners](../../pynbodyext/AGENTS.md) · [Scientific contracts](disclosure.md)
+[Package owners](../../pynbodyext/AGENTS.md) · [Scientific contracts](disclosure.md)
 
 Run [locate.py](../../scripts/locate.py) from the checkout. Search in English if you
 only know the capability or contract. Then choose a qualified name or tool ID.

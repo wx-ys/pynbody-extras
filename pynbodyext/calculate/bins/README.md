@@ -2,7 +2,7 @@
 
 [简体中文](README.zh-CN.md) · [Calculators](../README.md) · [Property migration and conventions](MIGRATION.md) · [ADR-033](../../../docs/adr/0033-bin-measurements-and-posts.md) · [Image operations](../../imaging/README.md) · [Maintenance](AGENTS.md) · [Adding scientific providers](../../extensions/README.md)
 
-Start with the [three-star example](../../../README.md#your-first-two-bins) to try the API without a snapshot file.
+Start with the [three-star example](../../../README.md#30-second-quick-start) to try the API without a snapshot file.
 
 When constructing `Bin1D`, supply one definition per axis. Use a positive integer
 count such as `Bin1D("r", nbins=25)`, explicit `edges`, or both `lows` and `highs`.

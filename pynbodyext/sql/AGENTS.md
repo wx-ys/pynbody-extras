@@ -1,6 +1,6 @@
 # Maintain SQLAlchemy backends
 
-[Simplified Chinese](AGENTS.zh-CN.md) · [Package rules](../AGENTS.md) · [Connection examples](README.md) · [ADR-032](../../docs/adr/0032-flat-packages-and-sql-backends.md)
+[Package rules](../AGENTS.md) · [Connection examples](README.md) · [ADR-032](../../docs/adr/0032-flat-packages-and-sql-backends.md)
 
 ## Select and configure an engine
 

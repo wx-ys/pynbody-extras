@@ -1,6 +1,6 @@
 # BUG-0034 · Preserve scientific decisions across sampling, ordering and execution backends
 
-[简体中文](zh-CN.md) · [Handoff](handoff.md) · [ADR-098](../../adr/0098-scientific-decisions.md)
+[Handoff](handoff.md) · [ADR-098](../../adr/0098-scientific-decisions.md)
 
 ## Scope
 

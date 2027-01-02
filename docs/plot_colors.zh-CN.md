@@ -51,7 +51,7 @@ print(list(cmaps.CMAPS))
 
 ## 运行示例
 
-[cmyt][cmyt] 由 `image` 可选依赖提供。在本仓库开发环境中可以用 `uv sync --all-packages --all-extras` 安装。其余色图只需要核心包。首次使用 `cmaps.get_cmap("cmyt.arbre")` 会加载色图库，返回值可直接传给 Matplotlib 的 `cmap`。缺少依赖时会提示安装方法。
+默认安装已包含 [cmyt][cmyt]。首次使用 `cmaps.get_cmap("cmyt.arbre")` 会加载色图库，返回值可直接传给 Matplotlib 的 `cmap`。缺少依赖时会提示安装方法。
 
 ```sh
 uv run --no-sync python -X utf8 examples/viz_colors.py --output .cache/colors.png

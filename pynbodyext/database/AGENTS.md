@@ -1,6 +1,6 @@
 # Maintain Database workflows
 
-[Simplified Chinese](AGENTS.zh-CN.md) · [Package rules](../AGENTS.md) · [Contracts](REFERENCE.md) · [Usage](README.md)
+[Package rules](../AGENTS.md) · [Contracts](REFERENCE.md) · [Usage](README.md)
 
 [Database](database.py) coordinates calculation and persistence.
 [Public exports](__init__.py) include the exceptions callers use for recovery.

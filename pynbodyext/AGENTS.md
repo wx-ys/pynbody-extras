@@ -1,6 +1,6 @@
 # Choose the owner of a change
 
-[Simplified Chinese](AGENTS.zh-CN.md) · [Repository workflow](../AGENTS.md) · [Package map](README.md) · [Adding scientific providers](extensions/AGENTS.md)
+[Repository workflow](../AGENTS.md) · [Package map](README.md) · [Adding scientific providers](extensions/AGENTS.md)
 
 First [locate a symbol, module or question](../docs/agent/locate.md). Read the matching local guide, contract section and tests.
 

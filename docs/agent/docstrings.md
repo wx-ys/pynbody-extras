@@ -1,9 +1,9 @@
 # Scientific API docstrings
 
-[简体中文](docstrings.zh-CN.md) · [Analysis guide](README.md) · [Audit](audit.md) · [Catalogue decision](../adr/0069-flat-disclosure.md)
+[Analysis guide](README.md) · [Audit](audit.md) · [Catalogue decision](../adr/0069-flat-disclosure.md)
 
-Use English NumPy-style docstrings. Keep guides and worked workflows in paired English
-and Simplified Chinese files. Start with the shortest statement that distinguishes this
+Use English NumPy-style docstrings. Pair user-facing guides and worked examples with
+Simplified Chinese translations. Start with the shortest statement that distinguishes this
 operation from its neighbours. An agent may see only that sentence.
 
 ## Contract for a public entry

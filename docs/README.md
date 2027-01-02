@@ -8,7 +8,7 @@
 
 | What are you analysing? | Guides |
 | --- | --- |
-| First measurement | [Three stars in memory](../README.md#your-first-two-bins) · [Shell flux, shapes, profiles and SPH maps](particle_recipes.md) |
+| First measurement | [From three stars to a mass map](first_measurement.md) · [Shell flux, shapes, profiles and SPH maps](particle_recipes.md) |
 | Snapshot input | [Read an AREPO region](arepo.md) · [Select particles](../pynbodyext/filters/README.md) · [Choose a frame](../pynbodyext/transforms/README.md) |
 | Galaxy structure and evolution | [Spin, binding and radial transport](galaxy_diagnostics.md) · [Disc stability, bar modes and fields](fields_and_dynamics.md) |
 | Particle gravity | [Choose a boundary, solver and softening law](../pynbodyext/gravity/README.md) · [Evaluate a fixed field](../examples/gravity_solvers.py) |
@@ -42,28 +42,40 @@
 
 ## Work items and handoff
 
-Find unfinished work in the [queue](work/INDEX.md). Read only its `meta.json`,
-paired specifications and latest handoff entry. Search [work](work/) for recent
-completions or use the [ID index](history/README.md) to retrieve older detail from Git.
+Use the [queue](work/INDEX.md) to find open items and the [history index](history/README.md)
+for retired IDs. Keep contributor instructions, decisions, work items and history in English.
+Maintain English and Chinese versions of user-facing READMEs and analysis guides.
 
 ### Start or resume
 
-```bash
-make work-item TYPE=bug TITLE_EN="Short English title" TITLE_ZH="<Chinese title>"
+```sh
+make work-item TYPE=bug TITLE_EN="Short English title"
 make docs-index
 ```
 
-- Use an issue or specification and record the issue number if available. The directory name is permanent. The allocator checks retained IDs and both monthly indexes even in a shallow clone. It atomically reserves a number in the shared Git directory before writing. A failed creation can leave a gap.
-- Use the latest main. Separate clones cannot see each other's unpublished reservations. Reconcile additions before integration and allocate a fresh ID on conflict. Never fill gaps or reuse an old ID. Reopen as a new item and put the previous ID in `related`.
-- Update `meta.json` for identity, owner and status. Use `draft`, `ready`, `in-progress`, `blocked` or `review` while work remains. Keep the current goal, relevant facts, next step and acceptance criteria in `en.md` and `zh-CN.md`. Revise both before implementing a changed requirement.
-- Follow the [test and review workflow](../AGENTS.md). Append dated entries to `handoff.md` using the [template fields](work/_template/handoff.md). Include failing and passing checks, next action and blockers. Omit secrets and machine-specific paths.
+- Start from an issue or specification on the latest main in a separate worktree. The allocator
+  reserves permanent IDs across linked worktrees and reads monthly history even in shallow clones.
+  Independent clones can collide. Reconcile IDs before integration and never fill gaps or reuse an ID.
+- Read `meta.json`, `en.md` and the latest `handoff.md` entry. Record the owner, issue and status
+  in metadata. Choose `draft`, `ready`, `in-progress`, `blocked` or `review` for unfinished work.
+  Link a previous item in `related` when reopening it under a fresh ID.
+- Update goals and acceptance criteria in `en.md` before changing requirements. Follow the
+  [review workflow](../AGENTS.md) and append [dated evidence](work/_template/handoff.md)
+  with checks, failures, next steps and blockers. Omit secrets and local paths.
 
 ### Completing and archiving
 
-1. After merge and verification, move durable decisions to the [design record](design/README.md), supported behavior to the owning reference, scientific justification and usage to guides, and reproducible evidence to tests, examples or benchmarks. Record remaining limits and migration advice at the same source. Keep language pairs linked. Use an ID or a fixed commit link for historical context.
-2. Add outcomes to both specifications, close the acceptance criteria and append final evidence. Set `status` to `done` with `completed` (YYYY-MM-DD), `resolution`, `pr` when applicable and `promoted`. List repository-relative paths such as `["docs/database.md", "docs/database.zh-CN.md"]`. Use `[]` only after confirming nothing requires promotion. Commit the complete record.
-3. Keep **seven calendar dates** in UTC+08. Completion on December 21 stays through December 27 and expires on December 28. Only `done` expires. An old `updated` date or a stale completion date cannot close unfinished work.
-4. Run `make docs-index` during normal work. It refreshes the queue and removes expired, clean, committed records, recording only an ID index row per language pointing to Git. Review and commit the paired indexes and deletions together. Resolve uncommitted files or incoming links before retrying. Each successful retirement is independent.
+1. After merge and verification, promote decisions to [design records](design/README.md),
+   behavior to the owning reference and reproducible evidence to tests or examples.
+   Cite temporary items by ID or permanent commit link.
+2. Record the outcome in `en.md` and the final evidence in `handoff.md`. Set `status` to `done`,
+   with `completed` (YYYY-MM-DD), `resolution`, `pr` if applicable and `promoted` listing
+   maintained paths. Use `[]` only after checking that no promotion is needed. Commit the record.
+3. Keep completed records for seven calendar dates in UTC+08. A December 21 completion
+   expires December 28. Only `done` items expire.
+4. Run `make docs-index` to refresh the queue and retire expired, clean, committed items.
+   Commit the monthly index rows and deletions together. Resolve local changes and incoming
+   links before retrying. Each successful retirement is independent.
 
 | Operation | Project interpreter command |
 | --- | --- |

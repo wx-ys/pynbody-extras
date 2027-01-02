@@ -1,6 +1,6 @@
 # ADR-063 · Shared scientific lookups and preparation
 
-[简体中文](0063-scientific-lookups.zh-CN.md) · TASK-0021
+TASK-0021
 
 ## Decision
 

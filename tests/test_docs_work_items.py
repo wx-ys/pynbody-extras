@@ -1,4 +1,4 @@
-"""Keep the bilingual work-item records consistent."""
+"""Keep the work-item queue and monthly history consistent."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ def test_work_index_only_lists_unfinished_items() -> None:
     from scripts.render_index import render
 
     def item(number: int, status: str) -> dict[str, object]:
-        return {"id": f"TASK-{number:04}", "type": "task", "status": status, "title_en": "Work", "title_zh": "任务"}
+        return {"id": f"TASK-{number:04}", "type": "task", "status": status, "title_en": "Work"}
 
     items = [item(i, state) for i, state in enumerate(("draft", "ready", "in-progress", "blocked", "review"), 1)]
     closed = [item(6, "done"), item(7, "archived")]
@@ -45,7 +45,7 @@ def test_index_retry_publishes_the_latest_queue(tmp_path, monkeypatch, winerror)
     def busy_once(pending, target):
         assert target == index and index.read_text(encoding="utf-8") == "previous"
         if not items:
-            items.append({"id": "TASK-0002", "type": "task", "status": "ready", "title_en": "New", "title_zh": "新增"})
+            items.append({"id": "TASK-0002", "type": "task", "status": "ready", "title_en": "New"})
             error = PermissionError("temporarily busy")
             error.winerror = winerror
             raise error
@@ -112,48 +112,43 @@ def row(item_id: str, title: str = "summary") -> str:
     return f"| 2026-11-12 | {item_id} | task | {title} | [abc1234](/commit/abc1234) | details | — |\n"
 
 
-def test_work_item_numbers_and_titles_survive_bilingual_history(ledger: Path, tmp_path: Path) -> None:
-    for suffix in (".md", ".zh-CN.md"):
-        (ledger / f"2026-11{suffix}").write_text(row("TASK-0008", r"a \| b"), encoding="utf-8")
-    args = ("--type", "task", "--title-en", "one | two", "--title-zh", "甲 | 乙")
+def test_work_item_numbers_and_titles_survive_history(ledger: Path, tmp_path: Path) -> None:
+    (ledger / "2026-11.md").write_text(row("TASK-0008", r"a \| b"), encoding="utf-8")
+    args = ("--type", "task", "--title-en", "one | two")
     for command, expected in [
         (("scripts/new_work_item.py",), "TASK-0009"),
         (("-m", "scripts.new_work_item"), "TASK-0010"),
     ]:
         created = run(tmp_path, *command, *args)
         assert created.returncode == 0, created.stderr
-        assert Path(created.stdout.strip()).name == expected
+        folder = Path(created.stdout.strip())
+        assert folder.name == expected
+        assert {p.name for p in folder.iterdir()} == {"meta.json", "en.md", "handoff.md"}
+        meta = json.loads((folder / "meta.json").read_text(encoding="utf-8"))
+        assert meta["title_en"] == "one | two" and not {"title_zh", "locales"} & meta.keys()
     assert run(tmp_path, "-m", "scripts.render_index").returncode == 0
     index = (tmp_path / "docs/work/INDEX.md").read_text(encoding="utf-8")
-    assert r"one \| two | 甲 \| 乙" in index
+    assert r"[one \| two](TASK-0010/en.md)" in index
+    assert "zh-CN" not in index
     result = run(tmp_path, "-m", "scripts.check_docs")
     assert result.returncode == 0, result.stdout + result.stderr
     assert "2 work items, 1 archived" in result.stdout
 
 
-@pytest.mark.parametrize(
-    ("english", "chinese", "message"),
-    [
-        (("TASK-0001", "TASK-0002"), ("TASK-0002", "TASK-0001"), "do not match"),
-        (("TASK-0001", "TASK-0001"), ("TASK-0001", "TASK-0001"), "duplicate archived id"),
-    ],
-    ids=["reordered", "duplicate"],
-)
-def test_history_compares_rows_in_order_without_collapsing_duplicates(
-    ledger: Path, tmp_path: Path, english: tuple[str, ...], chinese: tuple[str, ...], message: str
-) -> None:
-    for suffix, ids in ((".md", english), (".zh-CN.md", chinese)):
-        (ledger / f"2026-11{suffix}").write_text("".join(row(i) for i in ids), encoding="utf-8")
+@pytest.mark.parametrize("repeat_month", [False, True])
+def test_history_rejects_duplicate_ids_within_and_across_months(ledger: Path, tmp_path: Path, repeat_month) -> None:
+    (ledger / "2026-11.md").write_text(row("TASK-0001"), encoding="utf-8")
+    target = ledger / ("2026-11.md" if repeat_month else "2026-12.md")
+    with target.open("a", encoding="utf-8") as out:
+        out.write(row("TASK-0001"))
     result = run(tmp_path, "scripts/check_docs.py")
     assert result.returncode == 1, result.stdout + result.stderr
-    assert message in result.stdout
+    assert "duplicate archived id" in result.stdout
 
 
-def test_archive_round_trip_preserves_one_row_per_language(ledger: Path, tmp_path: Path) -> None:
+def test_archive_round_trip_preserves_one_english_row(ledger: Path, tmp_path: Path) -> None:
     shutil.copyfile(ROOT / "pyproject.toml", tmp_path / "pyproject.toml")
-    created = run(
-        tmp_path, "scripts/new_work_item.py", "--type", "task", "--title-en", "a | b\nc", "--title-zh", "甲 | 乙"
-    )
+    created = run(tmp_path, "scripts/new_work_item.py", "--type", "task", "--title-en", "a | b\nc")
     assert created.returncode == 0, created.stderr
     path = tmp_path / "docs/work/TASK-0001/meta.json"
     meta = json.loads(path.read_text(encoding="utf-8"))
@@ -170,7 +165,7 @@ archive.main()
     saved = run(tmp_path, "-c", script, "--id", "TASK-0001")
     assert saved.returncode == 0, saved.stdout + saved.stderr
     assert r"a \| b c" in (ledger / "2026-11.md").read_text(encoding="utf-8")
-    assert r"甲 \| 乙" in (ledger / "2026-11.zh-CN.md").read_text(encoding="utf-8")
+    assert list(ledger.iterdir()) == [ledger / "2026-11.md"]
     result = run(tmp_path, "scripts/check_docs.py")
     assert result.returncode == 0, result.stdout + result.stderr
     assert "0 work items, 1 archived" in result.stdout
@@ -181,14 +176,12 @@ archive.main()
     [row("TASK-0001", "a | b"), row("TASK-0001").replace(" | details", ""), row("TASK-0001").rstrip() + "|"],
     ids=["extra", "missing", "empty-extra"],
 )
-def test_history_validates_the_column_count_in_both_ledgers(ledger: Path, tmp_path: Path, malformed: str) -> None:
-    for suffix in (".md", ".zh-CN.md"):
-        path = ledger / f"2026-11{suffix}"
-        path.write_text("Notes | Details\n\n" + malformed, encoding="utf-8")
+def test_history_validates_the_column_count(ledger: Path, tmp_path: Path, malformed: str) -> None:
+    path = ledger / "2026-11.md"
+    path.write_text("Notes | Details\n\n" + malformed, encoding="utf-8")
     result = run(tmp_path, "scripts/check_docs.py")
     assert result.returncode == 1, result.stdout + result.stderr
     assert "2026-11.md:3: expected 7 columns" in result.stdout
-    assert "2026-11.zh-CN.md:3: expected 7 columns" in result.stdout
     assert "Notes" not in result.stdout
 
 
@@ -223,7 +216,7 @@ def test_incomplete_folder_keeps_its_number_and_blocks_index_replacement(ledger:
     original = index.read_bytes()
     checked = run(tmp_path, "scripts/check_docs.py")
     assert checked.returncode == 1 and "TASK-0007" in checked.stdout and "meta.json" in checked.stdout
-    created = run(tmp_path, "scripts/new_work_item.py", "--type", "task", "--title-en", "Work", "--title-zh", "任务")
+    created = run(tmp_path, "scripts/new_work_item.py", "--type", "task", "--title-en", "Work")
     assert created.returncode == 0, created.stderr
     assert Path(created.stdout.strip()).name == "TASK-0008"
     rendered = run(tmp_path, "scripts/render_index.py")
@@ -231,19 +224,18 @@ def test_incomplete_folder_keeps_its_number_and_blocks_index_replacement(ledger:
     assert index.read_bytes() == original
 
 
-def test_archived_type_must_match_the_id_in_each_language(ledger: Path, tmp_path: Path) -> None:
-    (ledger / "2026-11.md").write_text(row("TASK-0001"), encoding="utf-8")
-    (ledger / "2026-11.zh-CN.md").write_text(row("TASK-0001").replace("| task |", "| bug |"), encoding="utf-8")
+def test_archived_type_must_match_the_id(ledger: Path, tmp_path: Path) -> None:
+    (ledger / "2026-11.md").write_text(row("TASK-0001").replace("| task |", "| bug |"), encoding="utf-8")
     result = run(tmp_path, "scripts/check_docs.py")
     assert result.returncode == 1, result.stdout + result.stderr
-    assert "2026-11.zh-CN.md" in result.stdout and "TASK-0001" in result.stdout and "bug" in result.stdout
+    assert "2026-11.md" in result.stdout and "TASK-0001" in result.stdout and "bug" in result.stdout
 
 
 @pytest.mark.parametrize("defect", ["wrong-type", "incomplete-neighbour"])
 def test_invalid_identity_fails_before_history_or_index_writes(ledger: Path, tmp_path: Path, defect: str) -> None:
     work = tmp_path / "docs/work"
     shutil.copyfile(ROOT / "pyproject.toml", tmp_path / "pyproject.toml")
-    created = run(tmp_path, "scripts/new_work_item.py", "--type", "task", "--title-en", "Work", "--title-zh", "任务")
+    created = run(tmp_path, "scripts/new_work_item.py", "--type", "task", "--title-en", "Work")
     assert created.returncode == 0, created.stderr
     path = work / "TASK-0001/meta.json"
     meta = json.loads(path.read_text(encoding="utf-8"))
@@ -269,16 +261,16 @@ archive.main()
 
 
 def test_allocator_refuses_to_create_an_unrepresentable_id(ledger: Path, tmp_path: Path) -> None:
-    (ledger / "2026-11.zh-CN.md").write_text(row("TASK-9999"), encoding="utf-8")
-    result = run(tmp_path, "scripts/new_work_item.py", "--type", "task", "--title-en", "Work", "--title-zh", "任务")
+    (ledger / "2026-11.md").write_text(row("TASK-9999"), encoding="utf-8")
+    result = run(tmp_path, "scripts/new_work_item.py", "--type", "task", "--title-en", "Work")
     assert result.returncode == 1 and "TASK" in result.stderr, result.stdout + result.stderr
     assert not list((tmp_path / "docs/work").glob("TASK-*"))
 
 
-@pytest.mark.parametrize("stage", ["git", "render", "ledger", "reopen", "source", "second"])
+@pytest.mark.parametrize("stage", ["git", "render", "ledger", "reopen", "source", "write"])
 def test_archiving_does_not_restore_a_stale_queue_after_git_checks(ledger: Path, tmp_path: Path, stage: str) -> None:
     shutil.copyfile(ROOT / "pyproject.toml", tmp_path / "pyproject.toml")
-    result = run(tmp_path, "scripts/new_work_item.py", "--type", "task", "--title-en", "Work", "--title-zh", "任务")
+    result = run(tmp_path, "scripts/new_work_item.py", "--type", "task", "--title-en", "Work")
     assert result.returncode == 0, result.stderr
     path = tmp_path / "docs/work/TASK-0001/meta.json"
     meta = json.loads(path.read_text(encoding="utf-8"))
@@ -320,12 +312,12 @@ if stage in ("render", "reopen"):
 
 append = archive.append_row
 def append_row(*args, **kwargs):
-    if stage == "second" and kwargs["chinese"]:
+    if stage == "write":
         raise OSError("ledger write failed")
     append(*args, **kwargs)
-    if stage == "source" and kwargs["chinese"]:
+    if stage == "source":
         (archive.work.WORK / "TASK-0001" / "en.md").write_text("uncommitted change", encoding="utf-8")
-    if stage == "ledger" and kwargs["chinese"]:
+    if stage == "ledger":
         publish_task(archive.work.WORK / "TASK-0001")
 
 archive.archive_commit = archive_commit
@@ -333,7 +325,7 @@ archive.append_row = append_row
 archive.main()
 """
     saved = run(tmp_path, "-c", script, stage, "--id", "TASK-0001")
-    if stage in ("source", "second"):
+    if stage in ("source", "write"):
         assert saved.returncode != 0
         assert path.exists()
         if stage == "source":
@@ -362,14 +354,36 @@ def test_reject_invalid_publication_metadata(tmp_path, bad):
         "id": folder.name,
         "completed": "2026-10-31",
         "title_en": "Work",
-        "title_zh": "工作",
         "promoted": [],
     }
     (folder / "meta.json").write_text(json.dumps(meta | bad))
-    for filename in ("en.md", "zh-CN.md", "handoff.md"):
+    for filename in ("en.md", "handoff.md"):
         (folder / filename).write_text("example")
     with pytest.raises(SystemExit):
         completed_item(folder)
+
+
+def test_history_and_source_roll_back_when_navigation_publication_fails(checkout):
+    folder = create(checkout)
+    set_meta(folder, status="done", completed="2001-01-01", promoted=[])
+    history = checkout / "docs/history"
+    navigation = history / "README.md"
+    navigation.write_text("<!-- months -->\n")
+    commit_work(checkout)
+    script = """from scripts import archive_work_item as archive
+publish = archive._publish
+def fail_navigation(pending, target, original):
+    if target.name == "README.md":
+        assert (target.parent / "2001-01.md").exists()
+        raise OSError("navigation write failed")
+    publish(pending, target, original)
+archive._publish = fail_navigation
+archive.main()
+"""
+    result = run(checkout, "-c", script, "--expired")
+    assert result.returncode and "navigation write failed" in result.stderr
+    assert folder.is_dir() and list(history.iterdir()) == [navigation]
+    assert navigation.read_text() == "<!-- months -->\n"
 
 
 def test_one_logical_table_row():
@@ -402,7 +416,7 @@ def git(root, *args):
 
 
 def create(root):
-    result = run(root, "scripts/new_work_item.py", "--type", "task", "--title-en", "Work", "--title-zh", "工作")
+    result = run(root, "scripts/new_work_item.py", "--type", "task", "--title-en", "Work")
     assert result.returncode == 0, result.stderr
     return Path(result.stdout.strip())
 
@@ -431,8 +445,7 @@ def checkout(ledger):
 def test_retention_command_prunes_only_expired_committed_records_and_reserves_ids(checkout):
     from scripts.work_items import today
 
-    for suffix in (".md", ".zh-CN.md"):
-        (checkout / f"docs/history/README{suffix}").write_text("Header\n<!-- months -->\n")
+    (checkout / "docs/history/README.md").write_text("Header\n<!-- months -->\n")
     pending, recent, expired = [create(checkout) for _ in range(3)]
     set_meta(pending, status="blocked", completed="2001-01-01")
     for folder, age in [(recent, 6), (expired, 7)]:
@@ -454,7 +467,7 @@ def test_retention_command_prunes_only_expired_committed_records_and_reserves_id
     assert run(checkout, *prune).returncode == 0
     for monthly in (checkout / "docs/history").glob("20*.md"):
         assert monthly.read_text(encoding="utf-8").count("/commit/" + head) == 1
-        guide = monthly.with_name("README" + monthly.name[7:])
+        guide = monthly.with_name("README.md")
         assert f"]({monthly.name})" in guide.read_text(encoding="utf-8")
     commit_work(checkout)
     clone = checkout / "shallow"
@@ -480,8 +493,7 @@ def test_concurrent_worktrees_reserve_ids_even_if_first_writer_drops_files(check
 def test_old_checkout_observes_fetched_main_even_without_live_worktree(checkout):
     old = commit_work(checkout)
     git(checkout, "switch", "--detach")
-    for suffix in (".md", ".zh-CN.md"):
-        (checkout / f"docs/history/2026-11{suffix}").write_text(row("TASK-0032"), encoding="utf-8")
+    (checkout / "docs/history/2026-11.md").write_text(row("TASK-0032"), encoding="utf-8")
     git(checkout, "update-ref", "refs/remotes/origin/main", commit_work(checkout))
     git(checkout, "switch", "--detach", old)
     assert create(checkout).name == "TASK-0033"
@@ -497,7 +509,7 @@ from scripts import archive_work_item
 replace = Path.replace
 attempts = []
 def busy(self, target):
-    if target.name == '2001-01.zh-CN.md':
+    if target.name == '2001-01.md':
         attempts.append(target)
         if len(attempts) == 1:
             error = PermissionError('locked')
@@ -511,8 +523,7 @@ assert len(attempts) == 2
     result = run(checkout, "-c", script, "--expired")
     assert result.returncode == 0, result.stderr
     assert not folder.exists()
-    for suffix in (".md", ".zh-CN.md"):
-        assert (checkout / f"docs/history/2001-01{suffix}").read_text(encoding="utf-8").count("| TASK-0001 |") == 1
+    assert (checkout / "docs/history/2001-01.md").read_text(encoding="utf-8").count("| TASK-0001 |") == 1
 
 
 @pytest.mark.parametrize("promoted", [None, ["docs/work/TASK-0001/en.md"], ["missing"], ["../outside"]])
@@ -543,8 +554,7 @@ def test_prune_refuses_uncommitted_and_ignored_material(checkout, changed):
 def test_review_comparison_detects_lost_and_reused_claims(checkout, retired):
     path = checkout / "docs/history"
     if retired:
-        for suffix in (".md", ".zh-CN.md"):
-            (path / f"2026-11{suffix}").write_text(row("TASK-0001"), encoding="utf-8")
+        (path / "2026-11.md").write_text(row("TASK-0001"), encoding="utf-8")
     else:
         create(checkout)
     base = commit_work(checkout)
@@ -569,7 +579,7 @@ def test_retention_blocks_incoming_links_but_accepts_fixed_references(checkout):
     prune = ("scripts/archive_work_item.py", "--expired")
     assert "permanent commit" in run(checkout, *prune).stderr and old.is_dir()
     guide.write_text("[old](https://example.invalid/tree/rev/docs/work/TASK-0001/en.md)")
-    (active / "en.md").write_text("[details](../TASK-0001/zh-CN.md)")
+    (active / "en.md").write_text("[details](../TASK-0001/en.md)")
     assert "TASK-0002" in run(checkout, *prune).stderr and old.is_dir()
     (active / "en.md").write_text("Refer to TASK-0001")
     assert run(checkout, *prune).returncode == 0 and not old.exists()

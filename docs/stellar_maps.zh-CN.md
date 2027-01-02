@@ -1,6 +1,6 @@
 # 绘制恒星运动学成分
 
-[English](stellar_maps.md) · [可运行示例](../examples/stellar_maps.py) · [测量定义](stellar_decomposition.zh-CN.md) · [设计](adr/0083-stellar-maps.zh-CN.md)
+[English](stellar_maps.md) · [可运行示例](../examples/stellar_maps.py) · [测量定义](stellar_decomposition.zh-CN.md) · [设计](adr/0083-stellar-maps.md)
 
 ## 从已有结果开始
 

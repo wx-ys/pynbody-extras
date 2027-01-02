@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.metadata
+import json
 import platform
 import random
 import subprocess
@@ -52,7 +53,7 @@ def test_begin_run_context_round_trips_and_copies_metadata(env):
     original = run.execution_context
     assert original["schema"] == "pynbodyext.orm.execution-context/v1"
     assert original["scope"] == "invocation" and original["python"] == platform.python_version()
-    assert set(original["packages"]) == {"pynbodyext-core", "pynbodyext", "numpy", "pynbody"}
+    assert set(original["packages"]) == {"pynbodyext", "numpy", "pynbody"}
     assert original["input"] == {"uri": None, "loader_id": "custom", "revision": "r3"}
     assert original["tool_versions"] == {"script": "r1"} and original["random_seed"] == 42
     metadata["tool_versions"]["script"] = "edited"
@@ -133,27 +134,28 @@ def test_missing_package_versions_are_null_and_snapshotted(env, monkeypatch):
     first = repo.begin_run(data.id, recipe.hash, store_name="results")
     versions["numpy"] = "new"
     second = repo.begin_run(data.id, recipe.hash, store_name="results")
-    assert first.execution_context["packages"] == {"pynbodyext-core": None, "pynbodyext": "a", "numpy": "b", "pynbody": None}
+    assert first.execution_context["packages"] == {"pynbodyext": "a", "numpy": "b", "pynbody": None}
     assert second.execution_context["packages"]["numpy"] == "new"
     assert make().get_run(first.id).execution_context == first.execution_context
 
 
-@pytest.mark.parametrize("full_installed", [False, True])
-def test_code_owner_version_is_recorded_independently_of_full_metadata(env, monkeypatch, full_installed):
+def test_old_distribution_cannot_supply_the_current_version(env, monkeypatch):
     make, identity, _, _ = env
-    versions = {"pynbodyext-core": "1.2.3", "numpy": "2.3.5", "pynbody": "2.8.0"}
-    if full_installed:
-        versions["pynbodyext"] = "1.2.3"
-
-    patch_versions(monkeypatch,versions)
+    versions = {"pynbodyext-core": "1.2.3"}
+    patch_versions(monkeypatch, versions)
     repo = make()
     data = repo.register_input(identity)
     recipe = repo.register_recipe(ParamSum("mass").to_signature())
     run = repo.begin_run(data.id, recipe.hash, store_name="results")
-    assert run.execution_context["packages"]["pynbodyext-core"] == "1.2.3"
-    assert run.execution_context["packages"]["pynbodyext"] == ("1.2.3" if full_installed else None)
-    versions["pynbodyext-core"] = "next"
+    assert run.execution_context["packages"]["pynbodyext"] is None
+    versions["pynbodyext"] = "next"
     assert make().get_run(run.id).execution_context == run.execution_context
+
+
+def test_old_invocations_keep_their_original_package_map():
+    packages = {"pynbodyext-core": "1.2.3", "pynbodyext": None}
+    run = orm.Run(_execution_context_json=json.dumps({"packages": packages}))
+    assert run.execution_context["packages"] == packages
 
 
 def test_context_reads_only_already_loaded_native(env, monkeypatch):

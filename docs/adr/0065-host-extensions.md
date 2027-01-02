@@ -1,6 +1,6 @@
 # ADR-065 · Scientific providers by host
 
-[简体中文](0065-host-extensions.zh-CN.md) · TASK-0023
+TASK-0023
 
 > **Compatibility update.** [ADR-067](0067-framework-boundaries.md) and [ADR-068](0068-scientific-inputs.md) supersede the requirements below to keep legacy module aliases and readers. Use the [package map](../../pynbodyext/README.md) for current imports and extensions.
 

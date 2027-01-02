@@ -17,19 +17,17 @@ def test_guides_have_canonical_sorted_paths_and_real_translations(guides):
     assert all(Path(key).is_file() and "\\" not in key and ".zh-CN." not in key for key in guides)
     required = {
         "README.md",
-        "CONTEXT.md",
         "cpp/README.md",
         "examples/README.md",
         "docs/agent/bars.md",
-        "pynbodyext/calculate/bins/MIGRATION.md",
-        "pynbodyext/plot/image/REFERENCE.md",
     }
     required.update(p.as_posix() for p in Path("pynbodyext").rglob("README.md"))
     required.update(p.as_posix() for p in Path("docs").glob("*.md") if not p.name.endswith(".zh-CN.md"))
     assert all(list(guides[key]) == ["en", "zh-CN"] for key in required)
-    for path in Path("pynbodyext").rglob("REFERENCE.md"):
-        languages = ["en", "zh-CN"] if path.with_name("REFERENCE.zh-CN.md").is_file() else ["en"]
-        assert list(guides[path.as_posix()]) == languages, path
+    english_only = {"CONTEXT.md", "docs/design/architecture.md", "docs/agent/audit.md", "docs/agent/docstrings.md"}
+    for name in ("REFERENCE.md", "MIGRATION.md"):
+        english_only.update(p.as_posix() for p in Path("pynbodyext").rglob(name))
+    assert all(list(guides[key]) == ["en"] for key in english_only)
     assert not any(key.startswith(("docs/work/", "docs/history/", "docs/adr/")) for key in guides)
 
 

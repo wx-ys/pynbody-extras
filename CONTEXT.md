@@ -1,6 +1,6 @@
 # Vocabulary and architecture contracts
 
-[简体中文](CONTEXT.zh-CN.md) · [Package map](pynbodyext/README.md) · [Test guide](tests/README.md)
+[Package map](pynbodyext/README.md) · [Test guide](tests/README.md)
 
 This glossary defines the terms shared by calculators and result stores.
 The [design index](docs/design/README.md) separates implementation records,
@@ -30,29 +30,21 @@ Use the following detailed contracts only for the layers you change.
 | Scene and Observation | A scene adapts a measured value or Calculator. A fixed View defines named scientific maps and optional linear bands. A saved Observation retains the camera and transfer settings. | [Visualization and file storage](pynbodyext/viz/README.md) |
 
 [ADR-032](docs/adr/0032-flat-packages-and-sql-backends.md) records the import
-migration. The calculation package, scientific modules and detached tables can
-run without SQLAlchemy. Database and StudyTable remain lazy root exports.
+migration. Calculator and detached table imports leave SQLAlchemy unloaded.
+Database and StudyTable remain lazy root exports.
 
-## Distribution ownership (ADR-019)
+## Distribution ownership
 
-`pynbodyext-core` is the root distribution and sole owner of all `pynbodyext/**`
-Python, native and CSS files, including optional ORM code. `pynbodyext` is the
-metadata-only full workspace member in `packages/pynbodyext`; it requires exactly
-the same core version and SQLAlchemy >=2.0. Both retain image/store/postgres/dev/bench/gpu
-extras; full forwards each extra to the exact core version. Imports remain
-`pynbodyext.*`. A fresh core installation calculates without SQLAlchemy.
+The root [project](pyproject.toml) builds one distribution, `pynbodyext`, from
+[the package directory](pynbodyext/README.md). It owns all Python, native and resource
+files. Define the version in `pynbodyext/__init__.py`. Keep dependency changes and
+`uv.lock` together. SQLAlchemy, PowerBin and cmyt install by default. The remaining
+extras are `postgres`, `gpu`, `dev` and `bench`.
 
-`pynbodyext/__init__.py:__version__` is the only authored version. After editing it,
-run `python scripts/sync_distribution_versions.py`, then `uv lock`; rebuild both
-projects together. The generated full metadata is self-contained in its sdist.
-uv can omit a version field for the dynamic editable core in its lock; built
-METADATA supplies the actual version, which must match full's exact requirement.
-`make check` validates synchronization; [`test_installation_contract.py`](tests/test_installation_contract.py)
-checks metadata and actual sdists. See the [installation matrix](docs/design/installation-matrix.md)
-for observed platform results and the required old-distribution migration order.
-Run invocation context records both distribution versions independently: the
-code owner `pynbodyext-core` and the full metadata package `pynbodyext`; a missing
-distribution is null rather than inferred from the other installed package.
+See [ADR-105](docs/adr/0105-single-distribution.md) for the upgrade order and
+[installation tests](tests/test_installation_contract.py) for package checks.
+A new execution context captures the installed `pynbodyext` version or null.
+Historical contexts keep their original package versions.
 
 ## Architecture invariants (each one is a test)
 
@@ -68,7 +60,7 @@ working around it silently.
 |-----------|------|
 | A `calculate` module imports only from its own layer or lower layers | [`test_layering_contract.py`](tests/test_layering_contract.py) |
 | Any package module imports only from its own layer or a lower one, and every module has a declared layer | [`test_package_layers_contract.py`](tests/test_package_layers_contract.py) |
-| Startup imports are acyclic. Each directed edge in a deferred cycle is recorded. Optional SQLAlchemy, pandas and PowerBin imports respect their loading boundaries | [`test_package_layers_contract.py`](tests/test_package_layers_contract.py) |
+| Startup imports are acyclic. Each directed edge in a deferred cycle is recorded. Deferred SQLAlchemy, pandas and PowerBin imports respect their loading boundaries | [`test_package_layers_contract.py`](tests/test_package_layers_contract.py) |
 | AnalysisRepository owns store and loader dictionaries. Database delegates binding | [`test_package_layers_contract.py`](tests/test_package_layers_contract.py), [`test_particle_cache.py`](tests/test_particle_cache.py) |
 | Typed replay metadata and receipt lookup obey ADR-006, including signed floating zero and pending writes | [`test_selection_reads.py`](tests/test_selection_reads.py), [`test_study_receipt_reads.py`](tests/test_study_receipt_reads.py), [`test_database_result_queries.py`](tests/test_database_result_queries.py) |
 | SQL batches respect the current connection limit and preserve the caller’s transaction | [`test_database_bind_limits.py`](tests/test_database_bind_limits.py) |
@@ -82,4 +74,4 @@ working around it silently.
 | Run options are declared once, and a misspelt override fails by name | [`test_calculate_contract.py`](tests/test_calculate_contract.py) |
 | The three tree renderers (dependency, node, execution) share one walker and one truncation wording | [`test_calculate_render.py`](tests/test_calculate_render.py) |
 | SubLink imports independently, durable recipe names retain their keys and both SQL backends preserve receipts and read snapshots | [`test_flat_packages.py`](tests/test_flat_packages.py), [`test_sql_backends.py`](tests/test_sql_backends.py), [`test_sql_workflows.py`](tests/test_sql_workflows.py) |
-| Both languages reach every package guide and the measurement indexes agree with the source | [`test_package_guides.py`](tests/test_package_guides.py) |
+| Both languages reach every package README and the measurement indexes agree with the source | [`test_package_guides.py`](tests/test_package_guides.py) |

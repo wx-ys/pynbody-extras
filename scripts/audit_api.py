@@ -279,7 +279,7 @@ def csv_text(rows):
     return stream.getvalue()
 
 
-def report(rows, chinese):
+def report(rows):
     aliases = defaultdict(set)
     by_area, by_role = defaultdict(list), defaultdict(list)
     for row in rows:
@@ -303,7 +303,7 @@ def report(rows, chinese):
         ]
 
     def table(groups, heading):
-        header = ["合计", "显式导出", "无文档", "单行"] if chinese else ["Total", "Exported", "Missing", "One line"]
+        header = ["Total", "Exported", "Missing", "One line"]
         yield "| " + " | ".join([heading, *header, "Parameters", "Returns", "Attributes", "Notes", "Examples"]) + " |"
         yield "|" + "---|" * 10
         for name, group in sorted(groups.items()):
@@ -314,8 +314,6 @@ def report(rows, chinese):
     scopes = Counter(row["role"] for row in rows)
     paths = sum(len(r["exports"].split()) for r in rows)
     counts_line = f"{scopes['module']} modules · {paths} export paths · {vis['export']} export records · {vis['candidate']} candidates · {vis['unlisted']} unlisted · {vis['member']} members"
-    if chinese:
-        counts_line = f"{scopes['module']} 个模块 · {paths} 条导出路径 · {vis['export']} 条导出记录 · {vis['candidate']} 个候选定义 · {vis['unlisted']} 个未列出定义 · {vis['member']} 个成员"
     yield counts_line
     yield ""
     explicit = [r for r in rows if r["exports"] and r["role"] != "module" and r["documentation"] != "n/a"]
@@ -326,20 +324,20 @@ def report(rows, chinese):
             "unlisted": [r for r in rows if r["visibility"] == "unlisted"],
             "member": [r for r in rows if r["visibility"] == "member"],
         },
-        "范围" if chinese else "Scope",
+        "Scope",
     )
     yield ""
-    yield from table(by_area, "源码所属区域" if chinese else "Source area")
+    yield from table(by_area, "Source area")
     yield ""
-    yield from table(by_role, "角色" if chinese else "Role")
+    yield from table(by_role, "Role")
     yield ""
-    yield "### 同名但定义不同的导出" if chinese else "### Distinct definitions with a shared export name"
+    yield "### Distinct definitions with a shared export name"
     yield ""
     for _, definitions in sorted(aliases.items()):
         if len(definitions) > 1:
             yield "- " + " · ".join(f"`{key}`" for key in sorted(definitions))
     yield ""
-    yield "### 与子模块同路径的函数" if chinese else "### Functions sharing a path with a submodule"
+    yield "### Functions sharing a path with a submodule"
     yield ""
     modules = {row["definition"] for row in rows if row["role"] == "module"}
     for row in rows:
@@ -356,11 +354,10 @@ def main():
     rows = audit()
     outputs = {TARGET / "inventory.csv": csv_text(rows)}
     start, end = "<!-- api-audit -->", "<!-- /api-audit -->"
-    for chinese, name in ((False, "audit.md"), (True, "audit.zh-CN.md")):
-        path = TARGET / name
-        before, rest = path.read_text(encoding="utf-8").split(start)
-        _, after = rest.split(end)
-        outputs[path] = before + start + "\n\n" + "\n".join(report(rows, chinese)) + "\n\n" + end + after
+    path = TARGET / "audit.md"
+    before, rest = path.read_text(encoding="utf-8").split(start)
+    _, after = rest.split(end)
+    outputs[path] = before + start + "\n\n" + "\n".join(report(rows)) + "\n\n" + end + after
     for path, content in outputs.items():
         if args.check:
             if not path.is_file() or path.read_text(encoding="utf-8") != content:

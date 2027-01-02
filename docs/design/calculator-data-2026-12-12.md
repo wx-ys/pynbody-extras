@@ -1,6 +1,6 @@
 # Calculation, persistence and discovery
 
-[中文](calculator-data-2026-12-12.zh-CN.md) · [Examples](../database.md) · [ADR-025](../adr/0025-readable-keys-and-bin-values.md) · [ADR-026](../adr/0026-particle-overlap-and-sublink.md) · [ADR-027](../adr/0027-study-timeline-and-batches.md)
+[Examples](../database.md) · [ADR-025](../adr/0025-readable-keys-and-bin-values.md) · [ADR-026](../adr/0026-particle-overlap-and-sublink.md) · [ADR-027](../adr/0027-study-timeline-and-batches.md)
 
 > **Design review from 2026-12-12.** The proposals at the end reflect that revision.
 > For implemented features see [particle ID matching](../../pynbodyext/util/README.md),

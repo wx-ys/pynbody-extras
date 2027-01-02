@@ -1,6 +1,6 @@
 # ADR-101 · Aperture crossings, composition and feedback decisions
 
-[简体中文](0101-crossings-and-feedback.zh-CN.md) · BUG-0037 · 2027-01-02
+BUG-0037 · 2027-01-02
 
 ## Decision for review
 

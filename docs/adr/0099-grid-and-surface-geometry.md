@@ -1,6 +1,6 @@
 # ADR-099 · Cell membership and oriented triangular surfaces
 
-[简体中文](0099-grid-and-surface-geometry.zh-CN.md) · BUG-0035 · 2027-01-02
+BUG-0035 · 2027-01-02
 
 ## Decision for review
 

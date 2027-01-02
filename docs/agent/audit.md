@@ -1,6 +1,6 @@
 # Public API audit
 
-[简体中文](audit.zh-CN.md) · [Navigation](README.md) · [Inventory](inventory.csv) · [Registered operations](registries.json)
+[Navigation](README.md) · [Inventory](inventory.csv) · [Registered operations](registries.json)
 
 ## How to read the current inventory
 

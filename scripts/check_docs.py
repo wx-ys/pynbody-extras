@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate the bilingual work-item layout and the generated index."""
+"""Validate the work-item layout and the generated index."""
 
 from __future__ import annotations
 
@@ -21,9 +21,9 @@ STATUSES = {"draft", "ready", "in-progress", "blocked", "review", "done", "archi
 RESOLUTIONS = {"fixed", "implemented", "wontfix", "duplicate", "obsolete"}
 
 
-def history_pairs(path: Path, errors: list[str]) -> list[tuple[str, str]]:
-    """Preserve order and duplicate rows when checking the two ledgers."""
-    found: list[tuple[str, str]] = []
+def history_ids(path: Path, errors: list[str]) -> list[str]:
+    """Keep repeated IDs visible for validation."""
+    found: list[str] = []
     for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
         if not line.strip().startswith("|"):
             continue
@@ -31,7 +31,7 @@ def history_pairs(path: Path, errors: list[str]) -> list[tuple[str, str]]:
         if len(cells) != 7:
             errors.append(f"{path.name}:{number}: expected 7 columns, got {len(cells)}")
             continue
-        if (cells[0] in {"Date", "日期"} and cells[1] == "ID") or all(re.fullmatch(r":?-+:?", cell) for cell in cells):
+        if (cells[0] == "Date" and cells[1] == "ID") or all(re.fullmatch(r":?-+:?", cell) for cell in cells):
             continue
         date, item_id, item_type, _summary, commit, details, _pr = cells
         if not work.valid_date(date):
@@ -46,7 +46,7 @@ def history_pairs(path: Path, errors: list[str]) -> list[tuple[str, str]]:
             continue
         if "/tree/" in details and f"/tree/{match[1]}/docs/work/{item_id})" not in details:
             errors.append(f"{path.name}:{number}: details must point to the same commit and ID")
-        found.append((item_id, match.group(1)))
+        found.append(item_id)
     return found
 
 
@@ -83,13 +83,11 @@ def check_active(errors: list[str]) -> dict[str, dict[str, object]]:
             not isinstance(related, list) or any(not work.ID_RE.fullmatch(str(item)) for item in related)
         ):
             errors.append(f"{meta_path}: related must be a list of work-item IDs")
-        if meta.get("locales") != ["en", "zh-CN"]:
-            errors.append(f"{meta_path}: locales must be ['en', 'zh-CN']")
         for key in ("created", "updated"):
             if not work.valid_date(meta.get(key)):
                 errors.append(f"{meta_path}: {key} must be YYYY-MM-DD")
 
-        for filename in ("en.md", "zh-CN.md", "handoff.md"):
+        for filename in ("en.md", "handoff.md"):
             path = folder / filename
             if not path.is_file() or not path.read_text(encoding="utf-8").strip():
                 errors.append(f"{path}: missing or empty")
@@ -105,15 +103,7 @@ def check_history(seen: set[str], errors: list[str]) -> set[str]:
     for path, _ in work.history_navigation(set(months)):
         errors.append(f"{path}: stale monthly navigation")
     for month in months:
-        en_path, zh_path = work.history_paths(month)
-        if not en_path.exists() or not zh_path.exists():
-            errors.append(f"{work.HISTORY}: monthly English/Chinese files do not pair: {month}")
-            continue
-        en_pairs = history_pairs(en_path, errors)
-        zh_pairs = history_pairs(zh_path, errors)
-        if en_pairs != zh_pairs:
-            errors.append(f"{work.HISTORY / month}: English and Chinese rows do not match")
-        for item_id, _sha in en_pairs:
+        for item_id in history_ids(work.HISTORY / f"{month}.md", errors):
             if item_id in archived:
                 errors.append(f"{month}.md: duplicate archived id {item_id!r}")
             archived.add(item_id)

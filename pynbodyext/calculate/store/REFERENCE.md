@@ -1,6 +1,6 @@
 # ResultStore contracts
 
-[Write contract in Chinese](REFERENCE.zh-CN.md) · [Overview](README.md) · [Maintenance](AGENTS.md) · [Shared vocabulary](../../../CONTEXT.md)
+[Overview](README.md) · [Maintenance](AGENTS.md) · [Shared vocabulary](../../../CONTEXT.md)
 
 Paths in this glossary are relative to the calculate package.
 

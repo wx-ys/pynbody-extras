@@ -1,6 +1,6 @@
 # BUG-0035 · Keep grid selections and surface fluxes tied to their physical geometry
 
-[简体中文](zh-CN.md) · [Handoff](handoff.md) · [ADR-099](../../adr/0099-grid-and-surface-geometry.md)
+[Handoff](handoff.md) · [ADR-099](../../adr/0099-grid-and-surface-geometry.md)
 
 ## Scope
 

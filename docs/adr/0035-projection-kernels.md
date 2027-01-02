@@ -1,6 +1,6 @@
 # ADR-035 · Cartesian ray and spectral projection kernels
 
-Original proposal / 原提案 · FEAT-0046 · Implementation merged / 实现已合并 · [PR #86](https://github.com/wx-ys/pynbody-extras/pull/86)
+Original proposal · FEAT-0046 · Implementation merged · [PR #86](https://github.com/wx-ys/pynbody-extras/pull/86)
 
 ## Decision
 

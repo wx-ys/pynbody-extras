@@ -1,6 +1,6 @@
 # ADR-091 · Calibrating projected component searches
 
-[简体中文](0091-photometric-calibration.zh-CN.md) · FEAT-0096 · Proposed for review
+FEAT-0096 · Proposed for review
 
 ## Decision
 

@@ -1,6 +1,6 @@
 # FEAT-0088 · Equilibrium gas ions, cooling and hydrogen partition
 
-[简体中文](zh-CN.md) · [Issue #169](https://github.com/wx-ys/pynbody-extras/issues/169) · [Handoff](handoff.md)
+[Issue #169](https://github.com/wx-ys/pynbody-extras/issues/169) · [Handoff](handoff.md)
 
 ## Context
 

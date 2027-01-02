@@ -1,6 +1,6 @@
-# ADR-032 · Flat feature packages and SQL backends / 功能包与 SQL 后端
+# ADR-032 · Flat feature packages and SQL backends
 
-2026-12-20 · FEAT-0033 · 维护者已选择移除 core 目录、不兼容旧导入路径，并要求实测两个后端。实现已合并至 [PR #72](https://github.com/wx-ys/pynbody-extras/pull/72)。
+2026-12-20 · FEAT-0033 · The maintainer chose to remove the core directory and old import paths and requested tests on both backends. Merged in [PR #72](https://github.com/wx-ys/pynbody-extras/pull/72).
 
 ## Package ownership
 
@@ -8,8 +8,8 @@ Merge the short calculate module and the implementation package into
 `pynbodyext.calculate`. Move SubLink to `pynbodyext.sublink`. Move
 `SQLAlchemyResultStore` to `pynbodyext.sql`. Keep the ResultStore contract,
 in-memory implementation and codec in calculate. Both ORM and Database depend
-on the SQL adapter. No SQL dependency belongs in scientific code. The distribution
-name `pynbodyext-core` and its ownership of all code remain unchanged.
+on the SQL adapter. No SQL dependency belongs in scientific code. [ADR-105](0105-single-distribution.md)
+now assigns all installed files to the root `pynbodyext` distribution.
 
 Consolidate the runtime entry in engine (SPIKE-0004) and give Study and Database
 shared receipt types so neither module has to import the other in a cycle.
@@ -50,6 +50,3 @@ Their resolver maps the identifiers to the new package without recreating
 the old Python import path. A class that uses its module path as
 its default signature name can have a new key after the move. No implicit
 rewriting of historical recipes, references or databases is performed.
-
-本次调整的是源码路径。原有 SQLite 文件入口、历史回执与独立提交机制保留。
-依赖旧模块全名的脚本、序列化对象与配方需自行迁移。发布包名沿用 ADR-019。

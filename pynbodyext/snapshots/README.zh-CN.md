@@ -1,6 +1,6 @@
 # 快照读取与气体派生字段
 
-[English](README.md) · [包导航](../README.zh-CN.md) · [维护指引](AGENTS.zh-CN.md) · [AREPO 输入](../../docs/arepo.zh-CN.md)
+[English](README.md) · [包导航](../README.zh-CN.md) · [维护指引](AGENTS.md) · [AREPO 输入](../../docs/arepo.zh-CN.md)
 
 常规格式使用 `pynbody.load(path)`。宇宙学 AREPO 快照如需校验单位、合并分片并按需加载字段，可选用 `load_arepo(path, take=...)`。两者均返回原生快照。已有快照或选区可以通过 `with_gas_fields(sim)` 获得按访问复制的独立快照，使用期间保持源数据不变。新建数据时可直接指定快照类。
 

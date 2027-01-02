@@ -1,6 +1,6 @@
 # 按变更查找测试
 
-[English](README.md) · [仓库指南](../AGENTS.zh-CN.md) · [包维护导航](../pynbodyext/AGENTS.zh-CN.md) · [架构](../docs/design/architecture.zh-CN.md)
+[English](README.md) · [仓库指南](../AGENTS.md) · [包维护导航](../pynbodyext/AGENTS.md) · [架构](../docs/design/architecture.md)
 
 在开发环境的仓库根目录运行 pytest。先找与功能最接近的 `test_<feature>.py`，
 再结合测量所跨越的接口补充契约测试。

@@ -5,14 +5,12 @@
 用 Calculator 计算，用 Result 查看输出，用 Database 保存和查找。Database 在
 SQLite 或 PostgreSQL 中保存结果和输入描述。粒子文件仍在原位置。
 
-完整的 `pynbodyext` 安装包含 SQLAlchemy。使用轻量 `pynbodyext-core` 时，需要启用
-`store` extra 才能使用 Database。纯计算不需要 SQLAlchemy。仓库开发环境可通过
-`make setup` 准备虚拟环境。
+默认安装已包含 SQLAlchemy，可直接使用本地 SQLite 文件。单独运行计算器不会加载 SQLAlchemy。
 
 ## 选择后端
 
 本地文件直接用 `Database("analysis.sqlite")`。使用 PostgreSQL 时安装 `postgres` 扩展，
-例如在仓库运行 `uv sync --locked --package pynbodyext --extra postgres`。
+例如在仓库运行 `uv sync --locked --extra postgres`。
 将环境变量 `ANALYSIS_DATABASE_URL` 指向已创建的数据库，例如
 `postgresql+psycopg://localhost/analysis`。首次可写打开会在选定的 schema 中建表，需要相应权限。
 
@@ -29,7 +27,7 @@ with Database(os.environ["ANALYSIS_DATABASE_URL"]) as db:
 切换连接目标不会复制数据。更多示例见 [SQL 后端与插件](../pynbodyext/sql/README.zh-CN.md)。
 
 打开已有分析库时，即使只读也要求具备当前版本的全部表。缺表会抛出 `RuntimeError`。
-请保留原库，用原始快照在新库中重新计算已不支持的记录。详见 [ADR-068](adr/0068-scientific-inputs.zh-CN.md)。
+请保留原库，用原始快照在新库中重新计算已不支持的记录。详见 [ADR-068](adr/0068-scientific-inputs.md)。
 
 从下面的首次计算到登记自定义加载器，各段 Notebook 代码复用同一个打开的 `db`。
 请换成你的快照路径和文件名。若想直接运行自建数据示例，可用 [save_results.py](../examples/save_results.py)。
@@ -91,7 +89,7 @@ matching = db.results.where(calculator=key)
 签名的 JSON 格式为 `pynbodyext.calculator.signature/v2`。签名数据只读，可用
 `aperture.to_signature().as_dict(full=True)` 获取可编辑的副本。使用 v1 签名或已移除
 计算器路径的配方，需要根据可信定义重新构建。只要数据库和载荷格式仍受支持，
-仍能通过 `db.fetch(ref)` 读取固定版本的结果。详见 [ADR-067](adr/0067-framework-boundaries.zh-CN.md)。
+仍能通过 `db.fetch(ref)` 读取固定版本的结果。详见 [ADR-067](adr/0067-framework-boundaries.md)。
 
 ## 分次保存同一条径向剖面
 
@@ -134,7 +132,7 @@ saved_map.imshow("count", cmap="viridis")
 缓存命中返回脱离粒子的 `SavedBins`。未声明预计算项且尚未查询时，自动保存可能只有坐标。
 手上还有实时结果时，继续查询后再次保存即可。只有存档时，可用手动模式重跑，
 也可用 `with_active` 明确声明所需字段。改变预计算列表或顺序会改变身份。旧签名没有
-记录的预计算项无法反推。参见[架构与批量分析说明](design/calculator-data-2026-12-12.zh-CN.md)。
+记录的预计算项无法反推。参见[架构与批量分析说明](design/calculator-data-2026-12-12.md)。
 
 ## 让重复计算使用数据库
 

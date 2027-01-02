@@ -2,7 +2,7 @@
 
 [English](README.md) · [安装](../README.zh-CN.md#安装) · [数据库指南](../docs/database.zh-CN.md)
 
-[第一次分析](first_analysis.py)只需核心包。在仓库根目录运行 `uv run --no-sync python examples/first_analysis.py`。示例会核对球内恒星质量、离散半质量半径、主轴、质量图及配方回放，无需快照或数据库。
+[第一次分析](first_analysis.py)使用默认安装即可。在仓库根目录运行 `uv run --no-sync python examples/first_analysis.py`。示例会核对球内恒星质量、离散半质量半径、主轴、质量图及配方回放，无需快照或数据库。
 
 安装完整开发环境后，在仓库根目录执行下列命令。下表中的示例都在临时目录生成
 [四粒子快照](_snapshot.py)，并打印路径供检查，不需要下载模拟数据。
@@ -196,7 +196,7 @@ uv run --no-sync python examples/zoom_panels.py --bundle .cache/zoom/maps.npz --
 
 ## 在同一张旋涡星系盘上比较配色
 
-安装 `image` 扩展后，可固定色标范围[比较四种密度配色](viz_colors.py)，同时查看速度和方位角。来源见[配色指南](../docs/plot_colors.zh-CN.md)。给 `viz_explore.py` 或 `viz_arepo.py` 传入 `--colors examples/colors.json` 即可[共用配置](colors.json)。
+可固定色标范围[比较四种密度配色](viz_colors.py)，同时查看速度和方位角。来源见[配色指南](../docs/plot_colors.zh-CN.md)。给 `viz_explore.py` 或 `viz_arepo.py` 传入 `--colors examples/colors.json` 即可[共用配置](colors.json)。
 
 ```sh
 uv run --no-sync python -X utf8 examples/viz_colors.py --output .cache/colors.png
@@ -213,7 +213,7 @@ uv run --no-sync python examples/viz_explore.py --replay view.json --output repl
 
 ## 星系跟拍与相机运动
 
-安装 `store` 扩展后，可以[自动跟拍合成星系盘](viz_tracking.py)，无需下载模拟数据。
+可以[自动跟拍合成星系盘](viz_tracking.py)，无需下载模拟数据。
 上排展示固定视野，方框标出下排相机的拍摄范围。相机跟随主分支 Study 测得的质心。
 脚本将三个快照的质心与按 SubLink 目录坐标查得的中心、按粒子 ID 追踪的示踪粒子位置
 进行比较，再从临时数据库读取已保存的 Bin3D 体数据。
@@ -276,7 +276,7 @@ uv run --no-sync python examples/viz_mesh.py testdata/arepo/agora_100.hdf5 --out
 
 用同一台相机[观测 AGORA 气体盘](viz_observation.py)。将面密度、密度加权视向速度
 和线性 RGB 保存到 SQLite 与 HDF5。重新打开后，比较施加 450 pc PSF 后的
-Gini 与配方重放结果。请使用 `store` 扩展和新的输出目录。
+Gini 与配方重放结果。请使用新的输出目录。
 详见[可视化指南](../pynbodyext/viz/README.zh-CN.md)。
 
 ```sh

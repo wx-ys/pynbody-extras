@@ -1,6 +1,6 @@
 # TASK-0006 · Validate a SubLink main branch and Study timeline on a TNG cutout
 
-[中文](zh-CN.md) · [FEAT-0027](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0027/en.md) · [FEAT-0028](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0028/en.md) · [Handoff](handoff.md)
+[FEAT-0027](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0027/en.md) · [FEAT-0028](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0028/en.md) · [Handoff](handoff.md)
 
 ## Context
 

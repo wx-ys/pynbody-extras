@@ -1,6 +1,6 @@
 # ADR-038 · Ownership of arrays at the pybind11 boundary
 
-Original proposal / 原提案 · FEAT-0049 · Implementation merged / 实现已合并 · [PR #89](https://github.com/wx-ys/pynbody-extras/pull/89)
+Original proposal · FEAT-0049 · Implementation merged · [PR #89](https://github.com/wx-ys/pynbody-extras/pull/89)
 
 Extends [ADR-034](0034-particle-measurement-kernels.md) through
 [ADR-037](0037-bin-assignment-and-direct-gravity.md).
@@ -47,11 +47,3 @@ A single blanket no-copy policy would expose stale tree data, mutate snapshots
 during unit conversion or change rounding at cell boundaries. Keep those
 copies that isolate a persistent object or are required by the estimator.
 For reproduction and measured tradeoffs see the [handoff](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0049/handoff.md).
-
-## 中文摘要
-
-保留 pybind11。单次计算在调用期间借用输入，并将结果直接写进 NumPy 数组。
-调用结束前，调用方不能并发写入或重新分配底层存储。长期持有的求解器和八叉树
-各自拥有源数据。可复用求解器现在也会复制传入的软化数组，避免直接求和与已缓存
-的树看到不同的数据。需要更换源粒子或软化长度时请重建求解器。
-保留物理单位换算、非连续选择、周期平移、排序和数值回退所需的存储。

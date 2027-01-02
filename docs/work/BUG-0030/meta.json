@@ -3,7 +3,6 @@
   "type": "bug",
   "status": "review",
   "title_en": "Confirm managed results and recover one publication at a time",
-  "title_zh": "统一托管结果的确认状态并按单次操作恢复",
   "owner": "codex",
   "issue": 0,
   "created": "2027-01-01",
@@ -12,9 +11,8 @@
   "promoted": null,
   "resolution": null,
   "pr": null,
-  "related": ["BUG-0028", "BUG-0029"],
-  "locales": [
-    "en",
-    "zh-CN"
+  "related": [
+    "BUG-0028",
+    "BUG-0029"
   ]
 }

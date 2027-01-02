@@ -1,6 +1,6 @@
 # 六维相空间密度与混合
 
-[English](phase_space.md) · [测量索引](../pynbodyext/properties/README.zh-CN.md) · [示例](../examples/phase_space.py) · [设计决策](adr/0074-phase-space.zh-CN.md)
+[English](phase_space.md) · [测量索引](../pynbodyext/properties/README.zh-CN.md) · [示例](../examples/phase_space.py) · [设计决策](adr/0074-phase-space.md)
 
 两个速度流可以穿过同一空间位置，速度空间中间却存在低密度区。测量单位
 $d^3x\,d^3v$ 内的质量便能分辨这种间隙。空间密度和 $\rho/\sigma^3$

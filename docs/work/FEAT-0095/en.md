@@ -1,7 +1,5 @@
 # FEAT-0095 · Schwarzschild orbit libraries and fixed-potential stellar dynamics
 
-[简体中文](zh-CN.md)
-
 ## Context and goal
 
 At the initial baseline 34a3f2fb, OrbitIntegration and ProjectedKinematics operate on individual tracks or live particles. Locating OrbitLibrary returns no source. Connect measured potentials, test particles, frequency evidence, stellar features and projections to infer a discrete distribution in an assumed field. Use the updated main dcd09fde for delivery and regenerate the shared inventories there.

@@ -1,6 +1,6 @@
 # ADR-095 · Distinguish field access, filter order and parameter calibration
 
-[简体中文](0095-reuse-identities.zh-CN.md) · BUG-0031 · 2027-01-01
+BUG-0031 · 2027-01-01
 
 The reuse key must retain the facts used to choose fields, order observable operations and interpret calibrated physical quantities. The following changes apply to future computations. Pinned values remain historical evidence.
 

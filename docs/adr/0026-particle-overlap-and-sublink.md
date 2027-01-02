@@ -29,15 +29,8 @@
    and [tangos directed links](https://tangos.readthedocs.io/en/latest/reference/data_model.html).
    Neither runtime matching nor a new external graph dependency is required.
 
-粒子重叠以同库、同版本快照的精确成员为依据，区分集合关系与有序序列。
-用户已指定允许读取 SubLink。主前驱沿原始指针，不从重叠率推断。树中编号用于连边，
-快照号与 SubfindID 用于定位目录中的子晕。版本化的树和目录绑定独立于既有宿主关系。
-
 ### Study export on Windows (BUG-0017)
 
 The existing no-overwrite contract in ADR-021 applies on all three platforms.
 Close the staged file before publishing or cleaning it up. Use Windows rename
 or POSIX link for a new file, and replace only with explicit overwrite consent.
-
-Study 导出沿用 ADR-021。先关闭同目录临时文件，再发布或清理。默认在 Windows
-用重命名、在 POSIX 用硬链接防止覆盖。仅在显式允许覆盖时替换目标文件。
