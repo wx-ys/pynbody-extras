@@ -83,6 +83,46 @@ def test_session_alias_retains_origin_and_pins_the_resave_address(store, particl
     assert store.fetch(first).value is None and store.fetch(second).value is None
 
 
+@pytest.mark.parametrize("fault", ["address", "unpinned", "provenance"])
+def test_fetched_input_and_address_survive_receipt_substitution(store, particles, fault, monkeypatch):
+    calc = ParamSum("mass")
+    signature = calc.to_signature()
+    first = {"sim_signature": IDENTITY, "calculator_signature": signature}
+    second = {**first, "sim_signature": ("sim", "two-gas", (1, 1))}
+    # Python tuple equality alone would alias the bool and integer coordinates.
+    assert first["sim_signature"] == second["sim_signature"]
+    particles["mass"][:] = [6, 3]
+    a = store.store(calc.run(particles), **first)
+    particles["mass"][:] = [1, 3]
+    b = store.store(calc.run(particles), **second)
+    loaded = store.fetch(a)
+    if fault == "provenance":
+        altered = replace(loaded, provenance=replace(loaded.provenance, sim_signature=IDENTITY))
+        destination = first
+    elif fault == "unpinned":
+        altered = replace(loaded, store_ref=replace(a, version_id=None))
+        destination = first
+    else:
+        altered = replace(loaded, store_ref=b)
+        destination = second
+
+    with monkeypatch.context() as patch:
+        patch.setattr(store.codec, "encode_result", lambda _: pytest.fail("encoded a conflicting re-save"))
+        with pytest.raises(ValueError, match="receipt|input"):
+            store.store(altered, **destination)
+
+    for address, pin, expected in ((first, a, 9), (second, b, 4)):
+        assert store.list_versions(pin) == [pin]
+        assert store.get(**address).store_ref == pin
+        assert float(store.fetch(pin).value.in_units("Msol")) == expected
+
+    copy = store.store(loaded, **first)
+    latest = replace(loaded, store_ref=copy)
+    again = store.store(latest, **first)
+    assert store.list_versions(a) == [a, copy, again]
+    assert float(store.fetch(again).value.in_units("Msol")) == 9
+
+
 def test_full_record_keeps_a_retained_null_named_output(store, particles):
     calc = Pipeline({"mass": ParamSum("mass"), "empty": ConstantProperty(None)})
     result = calc.run(particles, store=store, sim_identity=lambda _: IDENTITY, default_record_policy="full")

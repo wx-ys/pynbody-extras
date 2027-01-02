@@ -1,0 +1,22 @@
+{
+  "id": "BUG-0042",
+  "type": "bug",
+  "status": "review",
+  "title_en": "Keep saved inputs and calibrated bin membership consistent across replay",
+  "owner": "codex",
+  "issue": 0,
+  "created": "2027-01-02",
+  "updated": "2027-01-02",
+  "completed": null,
+  "promoted": null,
+  "resolution": null,
+  "pr": null,
+  "related": [
+    "BUG-0028",
+    "BUG-0030",
+    "BUG-0031",
+    "BUG-0032",
+    "BUG-0033",
+    "BUG-0041"
+  ]
+}

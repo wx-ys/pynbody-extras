@@ -39,6 +39,7 @@ from pynbodyext.calculate.interfaces import make_node
 from pynbodyext.calculate.result._encoding import (
     _array_units,
     _extended_scalar,
+    _mask_fill,
     _restore_extended_scalar,
     _restore_sim_array,
     _scalar_from_array,
@@ -306,16 +307,12 @@ class ValueCodec:
         if viz_kind in _VISUAL_VALUES:
             return {"__kind": viz_kind, "data": self._encode(value.to_dict())}
         if np.ma.isMaskedArray(value):
-            # NumPy's default fill may exceed the dtype's range (e.g. uint8).
-            # Reconstruct it as a default, avoiding a lossy explicit cast.
-            # Reading .fill_value tries to cache the default on NumPy's read-only masked singleton.
-            fill = np.asarray(np.ma.default_fill_value(value) if value is np.ma.masked else value.fill_value)
-            default = np.array_equal(fill, np.ma.default_fill_value(value))
+            fill = _mask_fill(value)
             masked = {
                 "__kind": "masked_array_v1",
                 "data": self._encode(value.data),
                 "mask": self._encode(np.ma.getmask(value)),
-                "fill": self._encode(None if default else fill),
+                "fill": self._encode(None if fill is None else np.asarray(fill)),
                 "hard": bool(value.hardmask),
             }
             # Study columns carry their unit on the mask wrapper. A wrapped

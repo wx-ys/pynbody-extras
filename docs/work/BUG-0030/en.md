@@ -14,3 +14,7 @@ L15.42 stage 1C covers W08, W11 and T01–03. Reproduce an interruption between 
 - [x] Preserve recorded member and frame evidence for an unchanged confirmed same-database copy. Record the parent and unavailable evidence for other copies. Do not infer new observations from an equal scalar. Offer alias binding without creating a measurement.
 
 Maintain separate payload and metadata transactions. Preserve pinned history, typed identities and the standalone ORM contract. No changes to scientific calculations, retry scheduling or general storage migration. Run focused interruption and concurrency tests before integration checks and the full suite.
+
+## Integration
+
+Merged in [#190](https://github.com/wx-ys/pynbody-extras/pull/190) at `045a35bf`. An independent reader cannot reuse an unconfirmed result. Only a matching operation and version can complete recovery. See the [integrated checks](../../design/measurement-replay.md).

@@ -1,16 +1,20 @@
 {
   "id": "BUG-0036",
   "type": "bug",
-  "status": "review",
+  "status": "done",
   "title_en": "Keep stellar formation windows and wind budgets independent of batching and row order",
   "owner": "codex",
   "issue": 0,
   "created": "2027-01-02",
   "updated": "2027-01-02",
-  "completed": null,
-  "promoted": null,
-  "resolution": null,
-  "pr": null,
+  "completed": "2027-01-02",
+  "promoted": [
+    "docs/adr/0100-formation-and-wind-budgets.md",
+    "tests/test_stellar_window_inputs.py",
+    "tests/test_transport_budgets.py"
+  ],
+  "resolution": "fixed",
+  "pr": 195,
   "related": [
     "BUG-0034",
     "BUG-0035"

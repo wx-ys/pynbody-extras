@@ -27,3 +27,7 @@ Preserve the execution input even when the direct engine has no reload descripti
 [ResultRecord](../../../pynbodyext/calculate/store/base.py) checks the execution and address before invoking the codec. [Database](../../../pynbodyext/database/database.py) runs the same checks before staging metadata. [SampleTable](../../../pynbodyext/calculate/sample.py) uses the value mapping and recorded failures to decide whether to fill a cell. A measured null needs no new sentinel or schema. The checks cannot authenticate arbitrary payload edits or correct a collision between two valid recipes.
 
 See [write regressions](../../../tests/test_result_writes.py), [member recovery](../../../tests/test_database_member_recovery.py) and [sample recovery](../../../tests/test_sample_recovery.py). The owner delegated this contract decision to the implementer under the approved refactoring plan. Adopt the contract above and gate integration on the checks. No independent human code review is recorded.
+
+## Integration
+
+Merged in [#188](https://github.com/wx-ys/pynbody-extras/pull/188) at `e28811a5`. Both stores reject inconsistent writes before encoding. A successful null remains available to a recovered sample. See the [integrated checks](../../design/measurement-replay.md).

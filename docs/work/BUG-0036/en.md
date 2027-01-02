@@ -29,3 +29,7 @@ All 50 new controls and 700 focused checks passed, including graph replay and po
 ## PR review
 
 In mixed precision, count the position rounding in both the radial projection and expansion, and the velocity rounding only in the projection. Compare alternate parent masses with the precision of both stored columns in a common unit. Keep zero mass exact and reject resolved tracer differences. Put the standalone projection and grouped sum in the radial and moments kernels. Exercise both directly and through the scientific providers.
+
+## Integration
+
+Merged in [#195](https://github.com/wx-ys/pynbody-extras/pull/195) at `de577b98`. The tested formation windows and wind budgets agree across equivalent orderings and batches. See the [integrated checks](../../design/measurement-replay.md).

@@ -439,14 +439,18 @@ class ResultRecord:
             raise ValueError("calculator signature conflicts with the execution root")
 
         origin = sim_identity_key(source.sim_signature)
+        if result._execution_input is None or sim_identity_key(result._execution_input) != origin:
+            raise ValueError("execution input conflicts with provenance")
         if result.from_store:
-            if result.store_ref is None:
-                raise ValueError("a stored result requires its original receipt")
-        else:
-            if result._execution_input is None or sim_identity_key(result._execution_input) != origin:
-                raise ValueError("execution input conflicts with provenance")
-            if result._save_input is not None and sim_identity_key(result._save_input.signature) != origin:
-                raise ValueError("captured input conflicts with execution provenance")
+            # Saving again can advance the receipt version at the same address.
+            # Only the original pin identifies where this measurement came from.
+            pin, latest = result._source_ref, result.store_ref
+            if pin is None or latest is None or pin.version_id is None or latest.version_id is None:
+                raise ValueError("a stored result requires pinned source and destination receipts")
+            if pin.cache_key != latest.cache_key:
+                raise ValueError("saved receipt conflicts with the original input address")
+        elif result._save_input is not None and sim_identity_key(result._save_input.signature) != origin:
+            raise ValueError("captured input conflicts with execution provenance")
         if result.store_ref is not None and result.store_ref.cache_key != _record_key(
             sim_signature, source.calculator_signature_hash
         ):
@@ -606,6 +610,7 @@ class ResultRecord:
             from_store=True,
             store_ref=self.ref,
             _source_ref=self.ref,
+            _execution_input=provenance.sim_signature if provenance is not None else None,
         )
 
     def to_json(self) -> str:

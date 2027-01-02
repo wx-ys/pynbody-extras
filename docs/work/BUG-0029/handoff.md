@@ -38,3 +38,7 @@
 - Decision: Keep each temporary native step on its own stack entry. The review's compound predecessor path occurs on direct delivery failure. A normal managed chain has no such predecessor link. Preserve edits through the native inverse and restore unchanged rows exactly. A failed fully tracked direct compound handoff rolls back to its entry values.
 - Evidence: Verified each managed step consumes only its own backup, the outer handle stays active after a large float32 translation, and an edited field survives a two-step inverse. Added during-measurement assertions for the translation, the two target rows and both unaffected rows. Clarified enclosing Pipeline and output lifetimes in both languages. All 69 focused exit and restoration tests passed.
 - Review boundary: The project owner delegated the decision. The checks above are automated and no independent human approval is claimed.
+
+## 2027-01-02 — Codex / integration
+
+Verified [#189](https://github.com/wx-ys/pynbody-extras/pull/189) (`1ff98bd9`) in the history of `1c9f09d0`. The integrated rerun passed [the transform exit safety tests](../../../tests/test_transform_exit_safety.py) and [the measurement frames tests](../../../tests/test_measurement_frames.py). Closed at the documented scope.

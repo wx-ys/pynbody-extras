@@ -589,15 +589,16 @@ class Bin1D(_BinNodeBase[Field1D]):
     vmin, vmax : scalar, unit-like or calculator, optional
         Range of the generated edges, inferred from finite extrema when omitted.
         Bare numbers use the field units. Unit strings such as "30 kpc" are
-        converted to those units.
+        converted to those units. A calibrated limit uses its own a and h
+        before conversion to the active frame.
     nbins : int, callable or calculator, optional
         Positive interval count, required when generating edges.
     mode : str or callable, default "linear"
         Edge algorithm, including linear, lin, log, equaln, quantile and
         registered names.
     edges : array-like or calculator, optional
-        Strictly increasing contiguous boundaries in field units. Do not combine
-        with range, count or interval pairs.
+        Strictly increasing contiguous boundaries in current field units and
+        calibration. Do not combine with range, count or interval pairs.
     lows, highs : array-like or calculator, optional
         Paired lower and upper boundaries for explicit intervals, including gaps.
         Use in place of edges or a generated range.
@@ -662,7 +663,7 @@ class Bin1D(_BinNodeBase[Field1D]):
     """
 
     signature_name = "pynbodyext.calculate.Bin1D"
-    signature_version = 1
+    signature_version = 2
 
     # Editors outside this project do not load the calculator Param plugin.
     if TYPE_CHECKING:

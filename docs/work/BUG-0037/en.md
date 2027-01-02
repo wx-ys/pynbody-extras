@@ -30,3 +30,7 @@ All 66 new controls and 773 focused checks passed. Across 606 modules the full r
 ## Review checks
 
 Require exact conversion of sampled integer position and velocity components in the same range as physical scalar fields. A composition needs distinct names for its elemental fractions and optional total metallicity. Exercise nonfinite inputs to every transition parameter at both public entry points. Document how to reproduce the membership decision and where the sampled masks lose physical information.
+
+## Integration
+
+Merged in [#196](https://github.com/wx-ys/pynbody-extras/pull/196) at `333e88cf`. Crossing brackets, chemical inputs and the two feedback states match the independent controls. See the [integrated checks](../../design/measurement-replay.md).

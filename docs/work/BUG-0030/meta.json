@@ -1,16 +1,20 @@
 {
   "id": "BUG-0030",
   "type": "bug",
-  "status": "review",
+  "status": "done",
   "title_en": "Confirm managed results and recover one publication at a time",
   "owner": "codex",
   "issue": 0,
   "created": "2027-01-01",
-  "updated": "2027-01-01",
-  "completed": null,
-  "promoted": null,
-  "resolution": null,
-  "pr": null,
+  "updated": "2027-01-02",
+  "completed": "2027-01-02",
+  "promoted": [
+    "docs/adr/0094-managed-publications.md",
+    "tests/test_publication_recovery.py",
+    "tests/test_shared_publication.py"
+  ],
+  "resolution": "fixed",
+  "pr": 190,
   "related": [
     "BUG-0028",
     "BUG-0029"

@@ -12,7 +12,14 @@ from pynbody.array import SimArray
 from pynbodyext.calculate.nodes.base import CalculatorBase
 from pynbodyext.calculate.runtime.transform_scope import PipelineTransformScope
 from pynbodyext.util._integers import as_integer
-from pynbodyext.util.arrays import array_unit_source, boundary_values
+from pynbodyext.util.arrays import (
+    array_unit_source,
+    boundary_values,
+    quantity_scale,
+    quantity_values,
+    scaled_values,
+    split_cosmological_unit,
+)
 
 from ._axis_edges import _equaln_edges
 from ._query_forms import query_form
@@ -34,21 +41,37 @@ def _finite_minmax(values: Any) -> tuple[float, float]:
     return float(np.min(finite)), float(np.max(finite))
 
 
-def _coerce_bound_value(value: Any, reference_values: Any, sim: Any) -> float:
-    """Convert a bound value (possibly a unit string or UnitBase) to a float.
+def _check_calibration(value: Any, context: dict[str, float], *, target: Any = None) -> bool:
+    """Require an active scale for each supplied axis factor and report differences."""
+    if not pynbody_units.has_unit(value) or not hasattr(value, "conversion_context"):
+        return False
+    source = value.conversion_context()
+    if not source or source == context:
+        return False
+    _, a, h = split_cosmological_unit(value.units if target is None else target)
+    different = False
+    for key, power in (("a", a), ("h", h)):
+        if not power or key not in source:
+            continue
+        if key not in context:
+            raise ValueError(f"Axis calibration requires the active snapshot's {key}.")
+        different |= source[key] != context[key]
+    return different
 
-    When *reference_values* carries pynbody units and *sim* supplies a
-    conversion context, unit strings such as ``"13.8 Gyr"`` are converted
-    to the same units as the axis values before being returned as a float.
-    """
+
+def _coerce_bound_value(value: Any, source: ResolvedAxisSource) -> float:
+    """Convert scalar ranges through their own physical scale into the active axis."""
     if isinstance(value, str):
         value = pynbody_units.Unit(value)
-    if isinstance(value, pynbody_units.UnitBase) or getattr(value, "units", None) is not None:
-        if hasattr(reference_values, "units"):
-            context = sim.conversion_context() if hasattr(sim, "conversion_context") else {}
-            return float(value.in_units(reference_values.units, **context))
+    if isinstance(value, pynbody_units.UnitBase) or pynbody_units.has_unit(value):
+        if not pynbody_units.has_unit(source.unit_source):
+            raise ValueError("A physical bin limit requires an axis with units.")
+        target = source.unit_source.units
         if isinstance(value, pynbody_units.UnitBase):
-            return float(SimArray(1.0).in_units(value))
+            return float(value.in_units(target, **source.context))
+        # Never fill a missing target scale from the limit's own snapshot.
+        _check_calibration(value, source.context, target=target)
+        value = quantity_values(value, target, **source.context)
     return float(value)
 
 
@@ -139,6 +162,7 @@ class ResolvedAxisSource:
     values: Any
     values_arr: np.ndarray
     unit_source: Any
+    context: dict[str, float]
 
 
 class AxisMaterializer:
@@ -159,7 +183,7 @@ class AxisMaterializer:
             return self._materialize_from_edges(spec, source)
         if plan.lows is not None:
             return self._materialize_from_bounds(spec, source)
-        return self._materialize_generated(spec, sim, source)
+        return self._materialize_generated(spec, source)
 
     def _resolve_source(
         self,
@@ -185,13 +209,23 @@ class AxisMaterializer:
         if len(values_arr) != len(sim):
             raise ValueError(f"axis {alias!r} prop length must match active sim length.")
 
-        # Keep the original row alignment for assignment, but never train an
-        # edge generator on a masked payload, including custom algorithms.
-        if np.ma.is_masked(values):
+        # A calculated coordinate can come from a different epoch. The grid
+        # and its saved axes always belong to the active particle frame.
+        context = sim.conversion_context() if hasattr(sim, "conversion_context") else {}
+        unit_source = array_unit_source(values)
+        masked = np.ma.is_masked(values)
+        if not isinstance(prop, str) and _check_calibration(unit_source, context):
+            scale = quantity_scale(unit_source, unit_source.units, **context)
+            mask = np.ma.getmask(values)
+            visible = np.where(mask, 0, values_arr) if masked else values_arr
+            values_arr = scaled_values(visible, scale)
+            unit_source = SimArray(values_arr, unit_source.units, sim=sim)
+            values = np.ma.array(unit_source, mask=mask) if masked else unit_source
+
+        # Keep row alignment for assignment. Only train on observed coordinates.
+        if masked:
             values_arr = values_arr[~np.ma.getmaskarray(values)]
-        return ResolvedAxisSource(
-            alias=alias, values=values, values_arr=values_arr, unit_source=array_unit_source(values)
-        )
+        return ResolvedAxisSource(alias, values, values_arr, unit_source, context)
 
     @staticmethod
     def _explicit_bounds(spec: _AxisSpec, source: ResolvedAxisSource, name: str, bounds: Any) -> np.ndarray:
@@ -214,6 +248,8 @@ class AxisMaterializer:
                 pynbody_units.has_unit(value) and (target is None or value.units != target)
             ):
                 raise ValueError(message)
+            if _check_calibration(value, source.context):
+                raise ValueError(f"Explicit {name} must use the current calibration of axis {source.alias!r}.")
         return _as_1d_array(bounds, name=name)
 
     def _build_axis(self, spec: _AxisSpec, source: ResolvedAxisSource, *, mins: Any, maxs: Any) -> tuple[BinAxis, Any]:
@@ -246,7 +282,7 @@ class AxisMaterializer:
         return self._build_axis(spec, source, mins=lows, maxs=highs)
 
     @query_form("axes", "algorithms")
-    def _materialize_generated(self, spec: _AxisSpec, sim: Any, source: ResolvedAxisSource) -> tuple[BinAxis, Any]:
+    def _materialize_generated(self, spec: _AxisSpec, source: ResolvedAxisSource) -> tuple[BinAxis, Any]:
         """Choose linear, logarithmic or quantile spacing for bin edges.
 
         Notes
@@ -275,8 +311,8 @@ class AxisMaterializer:
             low, high = _finite_minmax(source.values_arr)
             vmin = low if vmin is None else vmin
             vmax = high if vmax is None else vmax
-        vmin = _coerce_bound_value(vmin, source.unit_source, sim)
-        vmax = _coerce_bound_value(vmax, source.unit_source, sim)
+        vmin = _coerce_bound_value(vmin, source)
+        vmax = _coerce_bound_value(vmax, source)
         if vmin >= vmax:
             raise ValueError("vmin must be smaller than vmax.")
 
