@@ -34,6 +34,9 @@ def test_one_graph_field_track_frequency_and_occupation_replay():
     result = store.fetch(run.store_ref).value
     value = result["library"]
     assert isinstance(value, sc.OrbitLibrary)
+    assert value.backend == result["track"].backend in ("native", "numpy")
+    hit = recipe.run(sim, store=store)
+    assert hit.from_store and hit.value["library"].component_backends == value.component_backends
     assert len(value.dwell) == 64
     np.testing.assert_allclose(value.omega, result["frequencies"].omega, equal_nan=True)
     np.testing.assert_array_equal(value.family, result["frequencies"].family)

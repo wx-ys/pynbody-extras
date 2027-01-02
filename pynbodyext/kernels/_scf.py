@@ -7,7 +7,7 @@ import numpy as np
 from scipy.special import eval_gegenbauer
 
 from pynbodyext.kernels._mode_statistics import mode_filter
-from pynbodyext.kernels._orbit_units import Field, operation
+from pynbodyext.kernels._orbit_units import ResolvedField, operation
 from pynbodyext.util._integers import as_integer
 
 MAX_ORDER = 64
@@ -350,7 +350,7 @@ def _weights(coefficients: np.ndarray, l: int) -> tuple[np.ndarray, np.ndarray]:
     return a, grad
 
 
-def scf_field(coefficients: np.ndarray, scale: float, gravity: float, backend: str, basis: str) -> Field:
+def scf_field(coefficients: np.ndarray, scale: float, gravity: float, backend: str, basis: str) -> ResolvedField:
     """Compile angular weights, then evaluate Phi and -grad Phi together in physical units."""
     lmax = int(np.sqrt(coefficients.shape[1])) - 1
     core = basis == "plummer"
@@ -358,7 +358,7 @@ def scf_field(coefficients: np.ndarray, scale: float, gravity: float, backend: s
     if kernel is not None:
         norms = np.concatenate([_angular_norm(l) for l in range(lmax + 1)])
         native_weights = np.ascontiguousarray((coefficients * norms).T)
-        return lambda points: kernel(points, native_weights, scale, gravity)
+        return ResolvedField(lambda points: kernel(points, native_weights, scale, gravity), ("native",))
     n = np.arange(len(coefficients))[:, None]
     weights = [_weights(coefficients, l) for l in range(lmax + 1)]
 
@@ -389,4 +389,4 @@ def scf_field(coefficients: np.ndarray, scale: float, gravity: float, backend: s
         acc = (gradient * t + direction.T * radial) * (gravity / scale**2 * t**2)
         return -gravity / scale * t * phi, acc.T
 
-    return evaluate
+    return ResolvedField(evaluate, ("numpy",))

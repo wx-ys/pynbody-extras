@@ -623,7 +623,7 @@ class _CalculatorRunMixin(_CalculatorContract, Generic[TRaw, TPublic]):
             applicable db.use context, otherwise auto with a database and manual without.
         **overrides
             Any :class:`RunOptions` field, by name — ``cache``, ``progress``,
-            ``perf_time``, ``perf_memory``, ``observe``, ``backend``,
+            ``perf_time``, ``perf_memory``, ``observe``,
             ``default_record_policy``, ``errors``, ``cache_small_value_bytes``,
             ``auto_record_cached_values``, ``auto_record_small_value_bytes``.  Each
             option is documented on :class:`RunOptions`.

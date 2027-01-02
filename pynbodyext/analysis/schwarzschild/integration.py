@@ -334,7 +334,9 @@ def reduce_library(
         integration=opts,
         controls=controls,
         field_id=field_id,
-        backend=backend,
+        requested_backend=backend,
+        backend=field.backend if field is not None else track.get("backend", "track"),
+        component_backends=field.component_backends if field is not None else track.get("component_backends", ()),
         time=SimArray(time, TIME),
         batch_size=batch,
     )
@@ -385,11 +387,15 @@ def _reduce(
     )
 
     def blocks() -> Iterator[Block]:
+        # DOP853 scales the error over a batch. Keep terminal groups after failure isolation.
+        adaptive_stops: list[int] = []
         phases = hashlib.sha256()
         indices = hashlib.sha256()
         chunks = (slice(i, min(n, i + batch)) for i in range(0, n, batch))
         for group in _ordered(work, chunks, workers):
             for rows, result in group:
+                if field is not None and opts["method"] == "dop853":
+                    adaptive_stops.append(rows.stop)
                 size = rows.stop - rows.start
                 samples = np.full((size, k, 6), np.nan)
                 arrays = {"phase": samples}
@@ -406,12 +412,15 @@ def _reduce(
                         samples[..., offset : offset + 3] = values
                 phases.update(samples.data)
                 yield rows, arrays
+        record["adaptive_batch_stops"] = tuple(adaptive_stops)
         _finish(record, potential, field)
         _verify_launch(starts, data)
         # Include realised samples for callable fields and adaptive ensemble dependence.
         record["signature"] = signature(
             record["field_id"],
             record["backend"],
+            record["component_backends"],
+            record["adaptive_batch_stops"],
             record["starts_signature"],
             opts,
             controls,

@@ -71,6 +71,10 @@ The sampler solves for the speed on the energy or Jacobi surface. With `lz` supp
 
 `build_library` accepts the existing integration options, including negative timesteps, output `stride`, leapfrog, fourth-order Yoshida and adaptive DOP853. It can also reduce an existing `OrbitTrack`, optionally with matching `OrbitStarts` to preserve IDs and tags. In a calculator graph the track can be shared.
 
+The library records the request in `requested_backend` and the evaluator used for integration in `backend`. Inspect `component_backends` for the ordered choices in a mixed potential. A NumPy field prepared in advance accepts `auto` or `numpy`. A conflicting explicit request fails before integration. Callbacks report `external`. A supplied track retains its recorded evaluator, or reports `track` when that evidence is unavailable. The choices describe the original calculation on a cache hit.
+
+DOP853 controls error jointly within an integration batch. The library records the exclusive ends of the final groups after failure isolation in `adaptive_batch_stops`. Use the same grouping for numerical replay. Independent workers may process those groups concurrently.
+
 ```python
 from pynbodyext.calculate import Pipeline
 

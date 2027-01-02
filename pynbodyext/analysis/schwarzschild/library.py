@@ -60,6 +60,12 @@ class OrbitLibrary(OrbitStorage, Measurement):
         Eligible orbits and per-column reasons. Failed columns retain their index.
     dwell, time : ndarray and SimArray
         Occupation weights and the original output clock in Myr.
+    requested_backend, backend, component_backends : str, str and tuple
+        Library request, actual potential evaluator and ordered implementations.
+        For a measured track, retain the producer's evidence when available.
+    adaptive_batch_stops : tuple
+        Exclusive ends of DOP853 integration groups after failure isolation.
+        Empty for fixed steps or supplied tracks.
     mean_radius, mean_lz : SimArray
         Full-clock mean spherical radius and signed axial angular momentum.
     circularity, epsilon : ndarray
@@ -100,6 +106,10 @@ class OrbitLibrary(OrbitStorage, Measurement):
 
     if TYPE_CHECKING:
         starts: OrbitStarts
+        requested_backend: str
+        backend: str
+        component_backends: tuple[str, ...]
+        adaptive_batch_stops: tuple[int, ...]
         n_columns: int
         valid: np.ndarray
         reason: np.ndarray
@@ -268,7 +278,8 @@ def build_library(
         Bound the number of orbits per integration and concurrent batches.
         Use thread-safe callbacks. Adaptive error control is per batch.
     backend : {"auto", "native", "numpy"}, optional
-        Select the existing potential evaluator.
+        Select the potential evaluator. A specific request must match every
+        prepared component. External callbacks and measured tracks require auto.
     field_id : str, optional
         Version and parameters of a callback, matching any start_space
         label. A prepared particle field also includes the source and
