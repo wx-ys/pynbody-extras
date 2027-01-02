@@ -46,12 +46,12 @@ class ArepoSnapshot:
         Per-particle dimensions of each field.
     dtypes : mapping
         Column data types before scale multiplication.
+    constant_mass_msol : float or None
+        Common particle mass in Msol if supplied by the header mass table.
     particle_type : int
         Raw PartType of the requested rows.
     sample : str or None
         Explicit formation cut on type 4, if requested.
-    constant_mass_msol : float or None
-        Common particle mass in Msol if supplied by the header mass table.
 
     See Also
     --------

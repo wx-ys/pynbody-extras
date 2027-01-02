@@ -1,7 +1,7 @@
 {
   "id": "FEAT-0099",
   "type": "feature",
-  "status": "in-progress",
+  "status": "review",
   "title_en": "Validate scientific inputs, snapshot selection and orbit execution evidence",
   "owner": "codex",
   "issue": 0,

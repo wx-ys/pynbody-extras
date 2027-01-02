@@ -1,6 +1,6 @@
 # ADR-108 · Physical inputs and execution evidence
 
-[FEAT-0099](../work/FEAT-0099/en.md) · Reviewed target architecture, first implementation group
+FEAT-0099 · Reviewed target architecture, first implementation group
 
 ## Decision
 

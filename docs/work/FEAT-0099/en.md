@@ -27,3 +27,14 @@ The full Post migration, product codecs, study scheduling and resource coordinat
 ## 中文说明
 
 本批分别声明质量与体积通量，统一逻辑快照身份的基础解析，记录部分读取范围并核对重载，验证模拟样本与字段含义，区分轨道计算请求和真实实现。以零密度、无效输入、交换选区顺序、重开数据库和已编译势场为验收对照。允许变更未发布接口，保留历史结果。
+
+## Implementation under review
+
+- The mass and volume calls each own their required roles and units. Use `run` to inspect partially successful graphs. Value-only calls surface collected failures.
+- Runtime, row labels and database reloads consume one logical address grammar. A named partial root carries the digest of ordered file rows. An isolated copy keeps that scope. A local view appends its own membership.
+- Streaming type 4 keeps all rows unless a TNG formation sample is explicit. Resolve type 3 from the contributing shards before exposing material masses or tracer columns.
+- Prepared potentials carry ordered implementation evidence. Track reductions preserve the original evaluator, and direct adaptive integrations include final group boundaries. Remove the reserved run backend. Keep proven equivalent isophote thread limits in producer provenance.
+
+## 验收边界
+
+直接调用只返回成功值。需要检查独立分支时用 `run`。重载验证选区，文件内容变更仍由调用者提供新修订号。分块读取 `star` 默认保留风粒子。等光度线线程上限随生产记录保存，重建配方时可另行指定。FMM 的接收树几何和 DOP853 的联合误差控制保持原有科学约束。
