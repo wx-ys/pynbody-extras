@@ -35,3 +35,7 @@ Standard reflection now resolves the five missing annotations. Offline discovery
 The signed sums and ray corner examples already passed on the merged base. The added public integral tests and existing corner tests protect those results. The Python expansion bounds have one owner. Removed the unused study binding, the pixel-width helper’s count parameter, the smoothing argument to the pair search, `NodeInput.scope_cache_token` and the `_precomputed_structured_sig` argument. The dynamic column factory, subscribed callbacks and actual cache identities remain in use.
 
 See the [verification record](handoff.md) for the numerical references, installation checks and limits.
+
+## Integration
+
+Merged in [#201](https://github.com/wx-ys/pynbody-extras/pull/201) at `1c9f09d0`. Runtime annotations resolve. Nearly circular apertures agree across the tested backends, including cases where no angle is defined. See the [integrated checks](../../design/measurement-replay.md).

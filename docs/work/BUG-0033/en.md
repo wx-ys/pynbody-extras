@@ -21,3 +21,7 @@ Serialize concurrent access by adapters sharing a SQLite StaticPool. Roll back c
 Test a saved total followed by a request for an intermediate value through both a standalone store and database auto mode. Preserve the first pin and the ordinary cache hit.
 
 Retain the existing acceptance controls for confirmed database receipts, historical pins and input calibration. No new scientific formula, remapping of old values or general database migration.
+
+## Integration
+
+Merged in [#192](https://github.com/wx-ys/pynbody-extras/pull/192) at `1644c849`. Replay and failure tests confirm the execution identity and check the state visible after a failed publication. See the [integrated checks](../../design/measurement-replay.md).

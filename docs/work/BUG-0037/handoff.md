@@ -23,3 +23,7 @@
 - All twelve nonfinite parameter controls already passed. The four threshold parameters reach scalar_in_units through quantity_value. Retain this shared guard and exercise both array and measurement calls. No additional method versions within this unreleased change.
 - The new aperture examples exercise absence and unit conversion. The initial list assignment created a floating ID field in pynbody. With an explicit integer array all 19 doctest statements passed. All 88 focused file cases and 795 integration cases passed, as did the 101 optional pandas checks. Lock, distribution, Ruff, both typing checks, package boundaries, guides and the regenerated catalogue passed.
 - State review. Record the repeated full-suite results in PR #196 and verify hosted checks at the reviewed commit before merging. External PostgreSQL remains untested.
+
+## 2027-01-02 — Codex / integration
+
+Verified [#196](https://github.com/wx-ys/pynbody-extras/pull/196) (`333e88cf`) in the history of `1c9f09d0`. The integrated rerun passed [the crossing precision tests](../../../tests/test_crossing_precision.py) and [the chemical feedback inputs tests](../../../tests/test_chemical_feedback_inputs.py). Closed at the documented scope.

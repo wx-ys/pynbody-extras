@@ -17,3 +17,7 @@
 - Three float32 cohort tests selected none of the expected 32 IDs in Gyr, Myr and dimensionless units. ParticleSample v1 retains a scale for each promoted scalar and the timeline maps it into each stacked column's units. Cohorts and migration recover the stored precision. Older promoted doubles require fresh samples or a known original migration unit. Native doubles remain doubles.
 - Existing initial-state recording, full migration history validation and the declared linear spectral velocity map passed the new counterexamples. Kept those controls. Made the compiled adapter private and documented the shared ray reducer at its owning module, including direct tests.
 - 668 focused checks passed. Verify the final full local run and hosted checks before merging. Read the updated ADR-098 table for the additional sample version.
+
+## 2027-01-02 — Codex / integration
+
+Verified [#193](https://github.com/wx-ys/pynbody-extras/pull/193) (`232af3c4`) in the history of `1c9f09d0`. The integrated rerun passed [the orbit validity tests](../../../tests/test_orbit_validity.py) and [the stellar clock consistency tests](../../../tests/test_stellar_clock_consistency.py). Closed at the documented scope.

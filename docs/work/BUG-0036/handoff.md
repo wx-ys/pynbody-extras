@@ -20,3 +20,7 @@
 - Reproduced the lost expansion sign on either side of a cancellation and false parent-mass failures in both geometries. The original bound counted velocity rounding in both terms. Expansion now includes only position input uncertainty. Keep velocity and position precision for the dot product. Compare the original mass representations with each column's rounding allowance and no absolute floor.
 - Moved the two array routines to kernels.radial and kernels.moments under the existing package boundaries. Test both direct calls and live measurements, including unoccupied groups and invalid or masked samples.
 - Before edits 11 checks failed including the missing kernel imports. All 64 new controls and all 767 focused checks now pass. Full suite 10986 passed, 11 optional pandas skips. All six pandas modules passed separately (101 tests). Both typing passes, Ruff, import and documentation checks and the 410-tool audit passed. External PostgreSQL was not run. No further version bump within this unreleased change.
+
+## 2027-01-02 — Codex / integration
+
+Verified [#195](https://github.com/wx-ys/pynbody-extras/pull/195) (`de577b98`) in the history of `1c9f09d0`. The integrated rerun passed [the stellar window inputs tests](../../../tests/test_stellar_window_inputs.py) and [the transport budgets tests](../../../tests/test_transport_budgets.py). Closed at the documented scope.

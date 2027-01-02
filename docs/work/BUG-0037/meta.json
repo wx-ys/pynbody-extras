@@ -1,16 +1,20 @@
 {
   "id": "BUG-0037",
   "type": "bug",
-  "status": "review",
+  "status": "done",
   "title_en": "Stabilize particle crossings, abundance budgets and black hole feedback decisions",
   "owner": "codex",
   "issue": 0,
   "created": "2027-01-02",
   "updated": "2027-01-02",
-  "completed": null,
-  "promoted": null,
-  "resolution": null,
-  "pr": null,
+  "completed": "2027-01-02",
+  "promoted": [
+    "docs/adr/0101-crossings-and-feedback.md",
+    "tests/test_crossing_precision.py",
+    "tests/test_chemical_feedback_inputs.py"
+  ],
+  "resolution": "fixed",
+  "pr": 196,
   "related": [
     "BUG-0033",
     "BUG-0036"

@@ -1,16 +1,20 @@
 {
   "id": "BUG-0034",
   "type": "bug",
-  "status": "review",
+  "status": "done",
   "title_en": "Preserve scientific decisions across sampling, ordering and execution backends",
   "owner": "codex",
   "issue": 0,
   "created": "2027-01-02",
   "updated": "2027-01-02",
-  "completed": null,
-  "promoted": null,
-  "resolution": null,
-  "pr": null,
+  "completed": "2027-01-02",
+  "promoted": [
+    "docs/adr/0098-scientific-decisions.md",
+    "tests/test_orbit_validity.py",
+    "tests/test_stellar_clock_consistency.py"
+  ],
+  "resolution": "fixed",
+  "pr": 193,
   "related": [
     "BUG-0032",
     "BUG-0033"

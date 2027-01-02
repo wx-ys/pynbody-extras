@@ -38,3 +38,7 @@
 - Reproduced an overlapping StaticPool checkout during a pending write, a leaked factory namespace after interrupted publication and reuse of incomplete records in direct, database and Study execution. Both Study columns were planned for reuse even when only one could reuse a total. A full default policy now forces execution, including on a bound Study column. Ordinary reads and detached historical reads retain their contracts.
 - Serialize checkout through pool return for sibling StaticPool adapters. Protect shortcut installation and table commit together. The numeric-type report did not reproduce. Built-in numbers were already encoded as native scalars. Added an independent payload and reconstruction check alongside the typed arithmetic and store controls.
 - All 176 targeted tests, package typing, Ruff and private import checks passed. The maintainer accepted the direction and delegated follow-up. Check the final revision on CI before merge.
+
+## 2027-01-02 — Codex / integration
+
+Verified [#192](https://github.com/wx-ys/pynbody-extras/pull/192) (`1644c849`) in the history of `1c9f09d0`. The integrated rerun passed [the replay integrity tests](../../../tests/test_replay_integrity.py) and [the publication atomicity tests](../../../tests/test_publication_atomicity.py). Closed at the documented scope.

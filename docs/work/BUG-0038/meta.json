@@ -1,16 +1,20 @@
 {
   "id": "BUG-0038",
   "type": "bug",
-  "status": "review",
+  "status": "done",
   "title_en": "Preserve absorption line widths, spectral coverage and projected observation geometry",
   "owner": "codex",
   "issue": 0,
   "created": "2027-01-02",
   "updated": "2027-01-02",
-  "completed": null,
-  "promoted": null,
-  "resolution": null,
-  "pr": null,
+  "completed": "2027-01-02",
+  "promoted": [
+    "docs/adr/0102-observation-inputs-and-geometry.md",
+    "tests/test_observation_inputs.py",
+    "tests/test_spectral_coverage.py"
+  ],
+  "resolution": "fixed",
+  "pr": 197,
   "related": [
     "BUG-0032",
     "BUG-0034",

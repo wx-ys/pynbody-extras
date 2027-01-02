@@ -27,3 +27,7 @@ The initial 28 controls contained 21 failures. Sparse storage hid a 0.0201 kpc p
 Before PR review the locked environment passed 599 focused cases and 10867 tests across the full suite. The 11 optional pandas skips were covered in a separate run of all six modules. No external PostgreSQL run. See the [handoff](handoff.md) for execution details.
 
 Review the decision and impact table in ADR-098. Use the original scientific inputs to recompute affected recipes. Keep the pinned historical values for comparison.
+
+## Integration
+
+Merged in [#193](https://github.com/wx-ys/pynbody-extras/pull/193) at `232af3c4`. The orbit and stellar clock checks preserve validity decisions across the tested numerical paths. See the [integrated checks](../../design/measurement-replay.md).

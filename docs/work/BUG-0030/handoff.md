@@ -19,3 +19,7 @@
 - Decision: Follow SQLite's ASCII identifier rules, retain exact matching for other dialects, expose confirmation as read-only and check alias claims when recording a receipt under the existing registration writer. Keep incomplete saves without a receipt out of the claim set. No automatic release of a receipt with uncertain durability.
 - Verification: The revised publication and workflow selection passed 200 cases with one optional pandas skip. Cross-connection tests cover conflicts before and after receipt registration.
 - Next: Run combined checks before submission.
+
+## 2027-01-02 — Codex / integration
+
+Verified [#190](https://github.com/wx-ys/pynbody-extras/pull/190) (`045a35bf`) in the history of `1c9f09d0`. The integrated rerun passed [the publication recovery tests](../../../tests/test_publication_recovery.py) and [the shared publication tests](../../../tests/test_shared_publication.py). Closed at the documented scope.

@@ -21,3 +21,7 @@
 - Checked all five review threads. Four regression cases reproduced writable detached cuts on original or replayed plans. The signature and execution guards already detected changed values. Direct process calls still saw the changes. Levels and sequence elements now reject edits in place.
 - Existing lengths_in_kpc and check_integer guards rejected missing positions and reserved groups on the baseline. Tests now exercise both geometry entry points and all three tree queries. Updated result field documentation. Made the within-kernel alignment helper private and declared the four cross-package numerical routines at the owning kernel, with worked examples.
 - All 46 grid and surface regression cases and all 605 focused checks passed. Use the PR for full rerun totals and hosted checks. No recipe version change relative to this branch. Next step is integration after checks.
+
+## 2027-01-02 — Codex / integration
+
+Verified [#194](https://github.com/wx-ys/pynbody-extras/pull/194) (`86d62f0d`) in the history of `1c9f09d0`. The integrated rerun passed [the grid membership tests](../../../tests/test_grid_membership.py) and [the surface geometry tests](../../../tests/test_surface_geometry.py). Closed at the documented scope.

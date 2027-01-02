@@ -27,3 +27,7 @@ Reproduce on the merged baseline before changing implementations. Use analytical
 The 6563 Å example now has the same velocity width for both input units, corresponding to 27 Å under the adopted linear convention. In a two-pixel lens, editing a source area leaves the recovered mass at 3 solar masses. An unknown projected density remains unknown even for a foreground source.
 
 All 103 new tests and 814 focused checks passed. The full local suite passed 11177 cases with 11 optional pandas skips, covered separately. See the [handoff](handoff.md) for the physical controls and limits. No external PostgreSQL run or instrumental calibration.
+
+## Integration
+
+Merged in [#197](https://github.com/wx-ys/pynbody-extras/pull/197) at `86ec610f`. The synthetic tests retain the intended spectral coverage and projected geometry. See the [integrated checks](../../design/measurement-replay.md).

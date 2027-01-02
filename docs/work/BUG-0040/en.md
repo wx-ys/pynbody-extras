@@ -38,3 +38,7 @@ The three geometric controls remained correct. Both Python and native coefficien
 Masked input leaves the equal-weight legacy median at 5 and inverse CDF at 0. Weights [2⁵³, 2⁵³, 1] select 10. The existing equal-subdivision convention applies at a single coordinate. Independent positions and unequal weights retain the positive tail. Advance the affected calculator classes together across configurations, including default containment and interpolated wind speeds. Pre-release keys have no compatibility guarantee. The [decision](../../adr/0104-sampling-quantiles-and-field-precision.md) lists the revised addresses.
 
 A nested field fails before an eager write or leaves an incomplete stream. HDF5 preserves adjacent signed and unsigned labels and returns a masked array where NaN would round valid integers. FITS rejects those labels before file creation. For the cancellation example all four block lengths return 2. See the [handoff](handoff.md) for tests and limits.
+
+## Integration
+
+Merged in [#199](https://github.com/wx-ys/pynbody-extras/pull/199) at `f30c1394`. The transfer and quantile tests retain short sampled segments and the support of weighted percentiles. See the [integrated checks](../../design/measurement-replay.md).

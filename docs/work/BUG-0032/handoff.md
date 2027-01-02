@@ -38,3 +38,7 @@
 - Reproduced an ordinary PPV call hitting a pre-change cache entry, and a supported temperature at a different epoch failing its table bounds check. Advanced the affected recipe versions. Kept the masked and calibrated payload checks for other inputs.
 - A previous pinned PPV result stays readable and a second current call hits the new entry. Direct, reconstructed and detached X-ray measurements use the source calibration for values and support. One step outside the density table remains outside. The focused physical-input and X-ray suites passed 30 tests.
 - The maintainer accepted this direction and delegated technical review and merge after green checks. See ADR-096 for the decision and its scope. No independent GitHub approval is implied.
+
+## 2027-01-02 — Codex / integration
+
+Verified [#191](https://github.com/wx-ys/pynbody-extras/pull/191) (`3d149027`) in the history of `1c9f09d0`. The integrated rerun passed [the physical inputs tests](../../../tests/test_physical_inputs.py) and [the measurement membership tests](../../../tests/test_measurement_membership.py). Closed at the documented scope.

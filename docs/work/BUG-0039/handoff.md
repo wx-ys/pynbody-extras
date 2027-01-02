@@ -25,3 +25,7 @@
 - Ran the Makefile equivalents with uv. All 611 test modules, including data and slow cases, ran in four disjoint groups. a-d 2438 passed, e-o 3081 passed, p-r 2164 passed, s-z 3541 passed. Total 11224 passed, 11 optional pandas skips. With the installed optional pandas dependency all six affected modules passed separately (101 checks).
 - Formatting initially left a stale source location. Regenerated disclosure and repeated its audit and equality check. A concurrent comparison with the packaged catalogue during the final radius revision also failed. After generation settled, a node-by-node comparison matched and the entire affected test group passed. Packaging, lock, Ruff, both mypy checks, imports, 410 tool documentation records, generated routes, kernel doctests and bilingual docs passed.
 - Limits include a centred sample, finite radial support, a common reference population and the available time cadence. No external PostgreSQL run or new TNG tree validation. TASK-0006 retains the separate real-tree comparison. Next step is hosted checks and review of [ADR-103](../../adr/0103-catalogue-and-history-boundaries.md).
+
+## 2027-01-02 — Codex / integration
+
+Verified [#198](https://github.com/wx-ys/pynbody-extras/pull/198) (`d9a824ac`) in the history of `1c9f09d0`. The integrated rerun passed [the catalogue boundaries tests](../../../tests/test_catalogue_boundaries.py) and [the history boundaries tests](../../../tests/test_history_boundaries.py). Closed at the documented scope.

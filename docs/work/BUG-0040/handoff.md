@@ -18,3 +18,7 @@
 - First integration runs caught equal subdivision and the containment and spectral version expectations. Updated the cases as described above. Reran the final branch including data and slow tests in four disjoint groups across 614 modules. a-d 2438 passed, e-o 3081 passed, p-r 2229 passed, s-z 3572 passed. Total 11320 passed and 11 optional pandas cases skipped. All 101 tests in those six modules passed separately with pandas and the same branch source.
 - Used the Makefile equivalents through uv. Checked locked dependencies, distribution metadata, Ruff, both mypy runs, import boundaries, generated disclosure and the 410-tool documentation audit. Generated the active index independently of the unrelated expired items.
 - Limits include floating-point overflow, the representable precision of stored inputs and products already rounded by previous writers. No external PostgreSQL run or production incidence estimate. Next step is hosted verification and review of [ADR-104](../../adr/0104-sampling-quantiles-and-field-precision.md).
+
+## 2027-01-02 — Codex / integration
+
+Verified [#199](https://github.com/wx-ys/pynbody-extras/pull/199) (`f30c1394`) in the history of `1c9f09d0`. The integrated rerun passed [the transfer boundaries tests](../../../tests/test_transfer_boundaries.py) and [the quantile support tests](../../../tests/test_quantile_support.py). Closed at the documented scope.

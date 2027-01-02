@@ -1,16 +1,20 @@
 {
   "id": "BUG-0029",
   "type": "bug",
-  "status": "review",
+  "status": "done",
   "title_en": "Restore temporary measurement frames on every exit",
   "owner": "codex",
   "issue": 0,
   "created": "2027-01-01",
-  "updated": "2027-01-01",
-  "completed": null,
-  "promoted": null,
-  "resolution": null,
-  "pr": null,
+  "updated": "2027-01-02",
+  "completed": "2027-01-02",
+  "promoted": [
+    "docs/adr/0093-measurement-frames.md",
+    "tests/test_transform_exit_safety.py",
+    "tests/test_measurement_frames.py"
+  ],
+  "resolution": "fixed",
+  "pr": 189,
   "related": [
     "BUG-0028"
   ]

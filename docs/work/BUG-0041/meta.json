@@ -1,15 +1,19 @@
 {
   "id": "BUG-0041",
   "type": "bug",
-  "status": "review",
+  "status": "done",
   "title_en": "Resolve public annotations and stabilize projected position angles",
   "owner": "codex",
   "issue": 0,
   "created": "2027-01-02",
   "updated": "2027-01-02",
-  "completed": null,
-  "promoted": null,
-  "resolution": null,
-  "pr": null,
+  "completed": "2027-01-02",
+  "promoted": [
+    "docs/adr/0106-public-annotations-and-aperture-axes.md",
+    "tests/test_public_property_hints.py",
+    "tests/test_kinematic_axes.py"
+  ],
+  "resolution": "fixed",
+  "pr": 201,
   "related": ["BUG-0034", "BUG-0040", "TASK-0035", "TASK-0038"]
 }

@@ -53,3 +53,7 @@ All 47 new cases and the 922 focused checks including them passed. Across 611 te
 ## Open questions
 
 Real-tree validation remains with TASK-0006.
+
+## Integration
+
+Merged in [#198](https://github.com/wx-ys/pynbody-extras/pull/198) at `d9a824ac`. Catalogue cuts, neighbour selections and event identities match the controlled histories. TASK-0006 retains the real-tree validation. See the [integrated checks](../../design/measurement-replay.md).

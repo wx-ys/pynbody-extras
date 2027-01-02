@@ -38,6 +38,7 @@ ID in history to recover an earlier checkout.
 
 ## Reproduce a scientific result
 
+- Start with the [measurement and replay checks](measurement-replay.md) for a physical control, execution order and pinned versions. Each area links to its decision and focused tests.
 - Before interpreting a new TNG50 timeline, compare the main branch, missing points and pinned versions with an independently checked cutout. [TASK-0006](../work/INDEX.md) tracks this validation. See [SubLink and overlap](../adr/0026-particle-overlap-and-sublink.md) and [timelines and batches](../adr/0027-study-timeline-and-batches.md).
 - Before reusing older results, check [gas fields in family views](../adr/0030-filter-family-views.md), [nondefault gravity settings](https://github.com/wx-ys/pynbody-extras/pull/63) and [input revisions](../adr/0062-scientific-consistency.md). Keep pinned observations. If a reader rejects an old schema or the cache identity is uncertain, remeasure from the original inputs in a new database. See [support boundaries](../adr/0068-scientific-inputs.md#support-boundaries).
 

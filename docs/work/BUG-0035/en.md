@@ -27,3 +27,7 @@ Review the version table in ADR-099. Keep historical pins and recompute groups b
 ## PR review
 
 Keep detached array cuts read-only on both surface and clump plans, including quantities supplied as a sequence. Verify masked vertices and reserved group IDs before indexing. Document the returned layout and calibration metadata on the calculators. Distinguish private kernel implementation from shared numerical routines used by postprocessors.
+
+## Integration
+
+Merged in [#194](https://github.com/wx-ys/pynbody-extras/pull/194) at `86d62f0d`. The same selected cells and the expected flux signs survive changes of units, layout and orientation. See the [integrated checks](../../design/measurement-replay.md).

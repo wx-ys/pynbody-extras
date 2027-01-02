@@ -15,3 +15,7 @@
 - Windows, Python 3.11.15 with the locked extras and native extension. All 616 modules including data and slow tests ran in four disjoint groups. a-d 2440 passed, e-o 3098 passed, p-r 2234 passed, s-z 3572 passed. Total 11344 passed with 11 optional pandas skips. All 101 tests in those six modules passed separately with pandas 3.1.2. A separate non-editable default installation on Windows Python 3.14.7 passed the native package probe, all 331 annotation checks and the three aperture controls on both backends.
 - Used the Makefile equivalents with uv. Verified the lock, Ruff, both mypy runs, import boundaries against origin/main, generated disclosure, all 410 tool documents, work index and retention. No external PostgreSQL run or estimate of production impact. Exact refinement works on represented values and adds sorting and integer arithmetic for nearly circular maps.
 - Next review the decision and hosted checks before integration.
+
+## 2027-01-02 — Codex / integration
+
+Verified [#201](https://github.com/wx-ys/pynbody-extras/pull/201) (`1c9f09d0`) in the history of `1c9f09d0`. The integrated rerun passed [the public property hints tests](../../../tests/test_public_property_hints.py) and [the kinematic axes tests](../../../tests/test_kinematic_axes.py). Closed at the documented scope.

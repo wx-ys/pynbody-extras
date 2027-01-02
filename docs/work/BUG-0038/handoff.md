@@ -14,3 +14,7 @@
 - State review. Python 3.11.15, NumPy 2.3.5 and pynbody 2.8.0 with the locked workspace and a fresh native build. The full suite included slow and data tests in four disjoint groups across 608 modules. a-d 2413 passed, e-o 3072 passed, p-r 2164 passed, s-z 3528 passed. Total 11177 passed with 11 optional pandas skips. All six affected modules passed separately with pandas (101 checks).
 - Used the Makefile equivalents through uv. Distribution and lock, Ruff, both mypy passes, package and private import checks, generated routes, installed catalogue and the 410-tool documentation audit passed. Corrected the durable decision to reference BUG-0038 by ID so archival cannot break the link. The bilingual documentation check passed on rerun.
 - Limits include a single lens plane, known geometry, finite spectral support and the supplied response assumptions. No external PostgreSQL test, new instrument calibration or inference about real absorption systems. Next step is hosted checks and review of [ADR-102](../../adr/0102-observation-inputs-and-geometry.md).
+
+## 2027-01-02 — Codex / integration
+
+Verified [#197](https://github.com/wx-ys/pynbody-extras/pull/197) (`86ec610f`) in the history of `1c9f09d0`. The integrated rerun passed [the observation inputs tests](../../../tests/test_observation_inputs.py) and [the spectral coverage tests](../../../tests/test_spectral_coverage.py). Closed at the documented scope.

@@ -45,3 +45,7 @@
 - State: review
 - Reproduction: The full run and a focused rerun found an obsolete assertion that the database reference had only an English edition.
 - Done: Check every package reference against the translation files on disk, including English-only references. Keep the English default-language test intact.
+
+## 2027-01-02 — Codex / integration
+
+Verified [#188](https://github.com/wx-ys/pynbody-extras/pull/188) (`e28811a5`) in the history of `1c9f09d0`. The integrated rerun passed [the result writes tests](../../../tests/test_result_writes.py) and [the sample recovery tests](../../../tests/test_sample_recovery.py). Closed at the documented scope.
