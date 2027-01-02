@@ -548,12 +548,16 @@ _SPECIAL_DECODERS: dict[str, Any] = {
 }
 
 
+# Branches and reversible measurement scopes share the array detachment step.
+_FRAME_VERSION = 2
+
+
 def _method_versions(kind: str, node: Any) -> dict[str, int]:
     """Declare execution methods once for both signing and replay."""
     expected: dict[str, Any] = {}
     if kind == "scoped":
         if node.scope.should_revert and any(step._requires_frame() for step in node.scope.transforms):
-            expected["measurement_scope_version"] = 1
+            expected["measurement_scope_version"] = _FRAME_VERSION
     else:
         if kind == "op_property" and node.op_name in _ORDERED_METHODS:
             expected["arithmetic_version"] = 1
@@ -562,9 +566,9 @@ def _method_versions(kind: str, node: Any) -> dict[str, int]:
             if version is not None:
                 expected["bin_query_version"] = version
         if node._manages_output_scopes:
-            expected["branch_scope_version"] = 1
+            expected["branch_scope_version"] = _FRAME_VERSION
         if node._owns_transform_inputs():
-            expected["measurement_scope_version"] = 1
+            expected["measurement_scope_version"] = _FRAME_VERSION
     return expected
 
 

@@ -60,7 +60,7 @@ def test_branch_owning_a_bare_dependency_does_not_reuse_lossy_restoration():
     recipe = Pipeline({"probe": query, "mass": aperture})
     payload = recipe.to_signature().as_dict()["payload"]
     group = payload["outputs"][0]["value"]["init"]["source"]
-    assert group.pop("measurement_scope_version") == 1
+    assert group.pop("measurement_scope_version") == 2
     legacy = CalculatorSignature(payload)
     identity = ("sim", "lossy-frame")
     store = InMemoryResultStore()
@@ -99,12 +99,25 @@ def test_temporary_scope_propagates_through_pipeline_and_mixed_chain():
         assert calculator_from_signature(signature.to_json()).to_signature() == signature
 
 
+def test_branch_revision_separates_managed_copies_from_the_previous_address():
+    recipe = Pipeline({"x": ParamSum("x")})
+    current = recipe.to_signature()
+    payload = current.as_dict()["payload"]
+    assert payload["branch_scope_version"] == 2
+    payload["branch_scope_version"] = 1
+    previous = CalculatorSignature(payload)
+    assert previous.hash == "6e22eeef090c3a0fea096eae7e4965501247149911f9983b616d209fb168938c"
+    assert current.hash != previous.hash
+    with pytest.raises(ValueError, match="branch_scope_version"):
+        calculator_from_signature(previous)
+    assert calculator_from_signature(current).to_signature() == current
+
+
 @pytest.mark.parametrize(
     ("build", "previous"),
     [
         (lambda x, t: x, "0a2f522720df7e8e733b16680b6532d52c40d036255d43aee598c4d397c025e1"),
         (lambda x, t: x.filter(Disc(3, 0.1)), "13999e7a7ef17b159f48422bc2139f760884bb13186877de0c8c4c5ff4b4cbb0"),
-        (lambda x, t: Pipeline({"x": x}), "6e22eeef090c3a0fea096eae7e4965501247149911f9983b616d209fb168938c"),
         (lambda x, t: t, "e929d7322a6028584566b423f6a3e5dd019ecd391da0de7281b04c7303ae204a"),
         (lambda x, t: x.transform(t, revert=False), "8ec3305df064747898713b40b7fcbafd03124481a1d13330968ee1e1393fecf7"),
         (lambda x, t: x.transform(t.revert(False)), "0fa77bd8cfd8533343472496ca09ab5c30b6e9ea1ecf341030ce26340b469154"),
@@ -117,7 +130,7 @@ def test_temporary_scope_propagates_through_pipeline_and_mixed_chain():
             "f5ca5bda8bd1821f12c7d79ff6cc33e8d554ce707fc12461d2021ce155688321",
         ),
     ],
-    ids=["plain", "filter", "pipeline", "direct", "scope", "step", "chain", "all-steps"],
+    ids=["plain", "filter", "direct", "scope", "step", "chain", "all-steps"],
 )
 def test_unaffected_recipes_keep_their_addresses(build, previous):
     assert build(ParamSum("x"), ShiftPosTo("com")).to_signature().hash == previous

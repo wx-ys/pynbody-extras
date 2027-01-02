@@ -11,6 +11,14 @@ finite values at execution. A count supplied by a calculator or callable is chec
 then too. To inspect queries without running a measurement, replace a bare
 `Bin1D("r")` with `Bin1D("r", nbins=1).queries` and use its `names()` or `describe()`.
 
+A generated range converts a calibrated limit using its own snapshot first.
+For example, a limit of `1 kpc a` at a = 0.5 selects up to 0.5 kpc on a
+physical axis. Calculated coordinates are expressed in the active frame
+before generating edges and assigning particles. Explicit `edges`, `lows`
+and `highs` must already match the field unit and calibration. Convert them
+first if they come from a different epoch. Recompute affected products with
+`Bin1D` version 2. Previously saved pins retain their original values.
+
 Masked coordinates do not contribute to inferred limits, quantiles or cell
 membership. `equaln` and `quantile` use the same final endpoint convention as
 assignment. An unknown boolean particle or bin selection raises an error.

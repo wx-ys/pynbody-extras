@@ -517,7 +517,7 @@ pynbodyext.calculate.bins.axes.has_axis,export,function,pynbodyext.calculate.bin
 pynbodyext.calculate.bins.axis_materializer,source,module,,pynbodyext/calculate/bins/axis_materializer.py,,,,,one-line,Materialise :class:`BinAxis` objects from a simulation and a :class:`Bin1D` spec.
 pynbodyext.calculate.bins.axis_materializer.AxisMaterializer,candidate,class,,pynbodyext/calculate/bins/axis_materializer.py,,,,,missing,
 pynbodyext.calculate.bins.axis_materializer.AxisMaterializer.materialize,member,method,,pynbodyext/calculate/bins/axis_materializer.py,,plan sim ctx input index edge_prefix,,,one-line,"Resolve an axis source and construct bins from edges, paired bounds or generated limits."
-pynbodyext.calculate.bins.axis_materializer.ResolvedAxisSource,candidate,record,,pynbodyext/calculate/bins/axis_materializer.py,,alias values values_arr unit_source,alias values values_arr unit_source,,missing,
+pynbodyext.calculate.bins.axis_materializer.ResolvedAxisSource,candidate,record,,pynbodyext/calculate/bins/axis_materializer.py,,alias values values_arr unit_source context,alias values values_arr unit_source context,,missing,
 pynbodyext.calculate.bins.axis_materializer.infer_alias,candidate,function,,pynbodyext/calculate/bins/axis_materializer.py,,prop alias index,,,missing,
 pynbodyext.calculate.bins.builtins,source,module,,pynbodyext/calculate/bins/builtins/__init__.py,,,,,one-line,Lightweight definitions registered by the bin package facade.
 pynbodyext.calculate.bins.builtins.basic,source,module,,pynbodyext/calculate/bins/builtins/basic.py,,,,,one-line,Structural bin columns registered through the public derived hook.

@@ -10,8 +10,9 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
-from pynbody.array import IndexedSimArray
+from pynbody.array import IndexedSimArray, SimArray
 
+from pynbodyext.calculate.result._encoding import _array_units, _restore_sim_array
 from pynbodyext.calculate.result.enums import RevertPolicy
 
 from .input import FilterResult, TransformResult
@@ -146,16 +147,34 @@ def freeze_array_views(value: Any) -> Any:
     return _freeze(value, {})
 
 
+def _copy_array(item: np.ndarray) -> np.ndarray:
+    """Keep a mask's physical scale when NumPy detaches its data from pynbody."""
+    if not isinstance(item, np.ma.MaskedArray):
+        return item.copy()
+    data = item.data
+    metadata = _array_units(data) if isinstance(data, SimArray) else {}
+    if metadata.get("conversion_context"):
+        # Use the same detached representation as a reopened measurement.
+        detached = np.ma.array(
+            _restore_sim_array(np.asarray(data), metadata),
+            mask=np.ma.getmask(item).copy(),
+            fill_value=item.fill_value,
+            hard_mask=item.hardmask,
+        )
+    else:
+        detached = item.copy()
+    if hasattr(item, "units"):
+        detached.units = item.units
+    return detached
+
+
 def _freeze(item: Any, copies: _Copies) -> Any:
     key = id(item)
     if isinstance(item, np.ndarray) and item.dtype != object:
         if item.base is None:
             return item
         if key not in copies:
-            detached: Any = item.copy()
-            if np.ma.isMaskedArray(item) and hasattr(item, "units"):
-                detached.units = item.units
-            copies[key] = (item, detached)
+            copies[key] = (item, _copy_array(item))
         return copies[key][1]
     if type(item) in (bool, int, float, complex, str, bytes, type(None)):
         return item

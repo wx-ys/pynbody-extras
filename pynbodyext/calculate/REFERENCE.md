@@ -18,6 +18,9 @@ Use these terms exactly. Don't drift to synonyms.
   reversible transforms before its sibling runs. On exit the Pipeline restores
   its caller's frame, including a native transform handle already active on
   entry. Borrowed numerical arrays retain their measured values and units.
+  Detaching a masked SimArray preserves its mask, fill policy and the a and h
+  factors used by its unit. Branch and measurement scope revision 2 separates
+  these calculations from earlier copies that could lose the calibration.
   After reversion a Bin retains measured columns. A new particle read requires
   the original binning frame. Use `select` or `with_active` before reversion.
   [ADR-081](../../docs/adr/0081-composable-grid-measurements.md) restricts

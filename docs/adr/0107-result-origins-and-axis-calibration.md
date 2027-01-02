@@ -15,3 +15,9 @@ A grid records the active snapshot's conversion context. Resolve calibrated scal
 An explicit edge or pair of bounds already declares the raw partition in the field units under [ADR-043](0043-volume-kernels-and-image-views.md). Reject conflicting calibration before stripping its units, including custom algorithm outputs. Consider only factors actually used by the unit. Bare boundaries and quantities with no independent calibration use the active frame. The final endpoint and gap conventions stay unchanged.
 
 Advance Bin1D to recipe version 2. This also separates composed grids and measurements that consume their geometry. Recompute affected selections and products from their source data. Do not migrate old keys or move existing pins. Two identical spectra produced by a calculation and its replay only establish reproducibility. Verify the selected rows and channel masses independently.
+
+## Borrowed arrays in a graph
+
+A mask can wrap a live SimArray. NumPy's ordinary masked copy can retain its unit while losing its conversion factors. On a target with h = 1, a fully valid 2500 m/s/h measurement from h = 0.5 then becomes 2.5 km/s instead of 5 km/s. This also changes which particles a calculated coordinate selects.
+
+Capture the underlying conversion factors when detaching a calibrated mask, reusing the existing representation for detached results. Copy the data and mask independently while preserving fill and hard-mask policy. Use the same execution revision for branches and owned measurement frames because both use this copy step. Advance branch_scope_version and measurement_scope_version to 2. Earlier pins remain readable and old method revisions cannot be silently reused.

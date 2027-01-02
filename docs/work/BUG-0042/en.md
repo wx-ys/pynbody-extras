@@ -12,9 +12,12 @@ L15.42 closes the integrated review on 1c9f09d0 after #201. Revisit publication,
 - On gas at x = 0.25, 0.75 and 1.5 kpc, with masses 1, 3 and 5 solar masses, take one generated bin from 0 to 1 kpc a calibrated at a = 0.5. The target has a = 1. Both the live and rebuilt axes end at 1 kpc and contain two rows. At velocities −5, 5, 5 km/s and a systemic velocity of 5000 m/s the spectrum on [−10, 0, 10] km/s is [1, 3]. A physical upper limit of 0.5 kpc gives one row and [1, 0].
 - A calculated column [0.5, 1.5, 3] kpc a at a = 0.5 represents the same positions. A 1 kpc cut selects one row instead of two. Explicit bounds carrying the same label but another epoch can silently relabel the bins.
 
+- In the first integration run one masked calculated column still selected the wrong rows. A copy inside a managed frame dropped the calibration. A fully valid masked 2500 m/s/h scalar at h = 0.5 gave 5 km/s alone, 2.5 km/s in a pipeline and 5 km/s after reconstruction.
+
 ## Acceptance
 
 - [ ] Validate the independent execution input and original pinned address on a re-save. Cover mismatched inputs, unpinned substitutes, unchanged history, legitimate session aliases, repeated saves, successful nulls and failed or partial runs.
+- [ ] Keep calibrated masks independent of the input during scoped evaluation. Check the measured velocity and the actual channels. Version the affected execution paths.
 - [ ] Honour scalar calibration, retain masked coordinate alignment, reject explicit bounds with conflicting units or calibration and advance the bin recipe. Test direct, composed and rebuilt measurements with physical references.
 - [ ] Verify both computation orders, forced recomputation, warm hits and historical pins across reopening and independent readers. Check representative costs and repeated use on the same inputs.
 - [ ] Run the 21 review modules, relevant integration tests, the full local suite, package checks and disclosure checks. Record matched merge commits and durable evidence for the integrated batches.
