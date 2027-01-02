@@ -14,6 +14,8 @@ from pynbodyext.util import deps
 from pynbodyext.util.arrays import increasing_edges as _boundaries, required_array
 
 _SPEED = "km s^-1"
+_AXIS_RESOLUTION = 10**12  # Reciprocal of the minimum relative eigenvalue split.
+_EPS = np.finfo(float).eps
 
 
 def _quantity(value: Any, unit: str, name: str) -> float:
@@ -30,15 +32,68 @@ def _angle(x: float, y: float, factor: float = 1.0) -> float:
     return 0.0 if angle == 180 else angle
 
 
+def _binary_integers(values: np.ndarray) -> Iterator[int]:
+    """Express a finite vector in common binary units without rounding."""
+    scale = max(float(v).as_integer_ratio()[1] for v in values)
+    for v in values:
+        numerator, denominator = float(v).as_integer_ratio()
+        yield numerator * (scale // denominator)
+
+
+def _elliptical_radius(x: np.ndarray, y: np.ndarray, q: float, c: float, s: float) -> np.ndarray:
+    return np.hypot(x * c + y * s, (y * c - x * s) / q)
+
+
+def _refine_axes(
+    x: np.ndarray, y: np.ndarray, flux: np.ndarray, limits: np.ndarray, q: float, c: float, s: float
+) -> np.ndarray:
+    """Resolve small eigenvalue splits from exact moments of the stored pixels."""
+    result = np.full(len(limits), np.nan)
+    i, j = np.nonzero(flux > 0)
+    radii = _elliptical_radius(x[i], y[j], q, c, s)
+    selected = np.flatnonzero(radii <= limits[-1])
+    if selected.size < 2:
+        return result
+    order = selected[np.argsort(radii[selected])]
+    stops = np.searchsorted(radii[order], limits, side="right")
+    rows, cols = i[order], j[order]
+    weights = _binary_integers(flux[rows, cols])
+    # Both coordinates need the same scale. The flux scale cancels independently.
+    centres = list(_binary_integers(np.concatenate((x, y))))
+    xs, ys = centres[: len(x)], centres[len(x) :]
+
+    total = sx = sy = sxx = sxy = syy = start = 0
+    for k, stop in enumerate(stops):
+        for p in range(start, stop):
+            u, v, w = xs[rows[p]], ys[cols[p]], next(weights)
+            total += w
+            sx += w * u
+            sy += w * v
+            sxx += w * u * u
+            sxy += w * u * v
+            syy += w * v * v
+        start = stop
+        # Multiply each centred moment by total. The split test remains
+        # strict at equality and at zero trace, even for displaced grids.
+        xx, yy = total * sxx - sx * sx, total * syy - sy * sy
+        diff, cross, trace = xx - yy, 2 * (total * sxy - sx * sy), xx + yy
+        if (diff * diff + cross * cross) * _AXIS_RESOLUTION**2 > trace * trace:
+            result[k] = _angle(diff / trace, cross / trace, 0.5)
+    return result
+
+
 def _position_angles(x: np.ndarray, y: np.ndarray, weight: np.ndarray, v: np.ndarray) -> tuple[float, float]:
     """Undirected angles of the weighted spatial major axis and best-fit velocity gradient."""
     xy = np.column_stack((x, y))
-    xy -= np.average(xy, axis=0, weights=weight)
+    centre = np.average(xy, axis=0, weights=weight)
+    xy -= centre
     root = np.sqrt(weight)
     coords = xy * root[:, None]
     (xx, xy_term), (_, yy) = coords.T @ coords
     photometric = np.nan
-    if np.hypot(xx - yy, 2 * xy_term) > 1e-12 * (xx + yy):
+    trace = xx + yy
+    # As in the native accumulator, leave uncertain axes for _refine_axes.
+    if np.hypot(xx - yy, 2 * xy_term) > np.sqrt(_EPS) * trace and _EPS * weight.sum() * (centre @ centre) < trace:
         photometric = _angle(xx - yy, 2 * xy_term, 0.5)
     kinematic = np.nan
     if len(v) >= 3 and np.ptp(v) > 0:
@@ -55,7 +110,7 @@ def _numpy_apertures(
 ) -> np.ndarray:
     """Use centred SVD on full apertures, including any ill-conditioned native rows."""
     xx, yy = np.meshgrid(x, y, indexing="ij")
-    elliptical = np.hypot(xx * c + yy * s, (yy * c - xx * s) / q)
+    elliptical = _elliptical_radius(xx, yy, q, c, s)
     projected = np.hypot(xx, yy)
     flux, velocity, dispersion, area = maps
     values = np.full((len(limits), 5), np.nan)
@@ -85,7 +140,7 @@ def _apertures(data: Mapping[str, Any], radii: np.ndarray) -> dict[str, np.ndarr
     if not radii.size:
         # An elliptical norm on a rectangle attains its maximum at a corner.
         u, t = x[[0, -1], None], y[[0, -1]]
-        radii = np.array([np.hypot(u * c + t * s, (t * c - u * s) / q).max()])
+        radii = np.array([_elliptical_radius(u, t, q, c, s).max()])
     limits = radii * (1 + 8 * np.finfo(float).eps)
     maps = tuple(np.asarray(data[k]) for k in ("weight", "velocity", "dispersion", "pixel_area"))
     native = deps._native_symbol("kinematic_apertures")
@@ -98,6 +153,9 @@ def _apertures(data: Mapping[str, Any], radii: np.ndarray) -> dict[str, np.ndarr
         retry = values[:, 5] != 0
         if retry.any():
             values[retry, :5] = _numpy_apertures(x, y, maps, limits[retry], q, c, s)
+    refine = (values[:, 0] > 0) & np.isnan(values[:, 3])
+    if refine.any():
+        values[refine, 3] = _refine_axes(x, y, maps[0], limits[refine], q, c, s)
     names = ("lambda_r", "v_over_sigma", "photometric_pa_deg", "kinematic_pa_deg")
     output = {name: values[:, i] for i, name in enumerate(names, start=1)}
     delta = np.abs(output["photometric_pa_deg"] - output["kinematic_pa_deg"])

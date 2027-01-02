@@ -5968,7 +5968,7 @@
         "los_dispersion"
       ],
       "variadic": [],
-      "version": 1
+      "version": 2
     },
     "value.projection_image": {
       "defaults": {

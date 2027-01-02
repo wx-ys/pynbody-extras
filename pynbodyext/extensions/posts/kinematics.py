@@ -52,7 +52,7 @@ def _matrix(values: np.typing.ArrayLike, name: str) -> tuple[tuple[Any, ...], ..
 
 
 @dataclass(frozen=True)
-class KinematicsPost(Post["SavedBins", KinematicsResult], name="projected_kinematics", version=1):
+class KinematicsPost(Post["SavedBins", KinematicsResult], name="projected_kinematics", version=2):
     """Merge detached velocity distributions and measure centred apertures.
 
     Centre and orient the particles before creating a Cartesian plane.

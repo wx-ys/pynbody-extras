@@ -138,9 +138,12 @@ Apertures are cumulative, with semi-major radii in kpc, `axis_ratio`
 and `pa_deg` measured from the first grid axis towards the second.
 Pixel centres determine membership. The projected spin proxy is
 Σ FR|V| / Σ FR√(V²+σ²) using circular projected radius R and pixel
-weight F. V/σ is √(Σ FV² / Σ Fσ²). The photometric axis uses the spatial
-second moments. The kinematic axis uses a weighted linear velocity gradient.
-Degenerate angles and undefined ratios are NaN.
+weight F. V/σ is √(Σ FV² / Σ Fσ²). The photometric axis follows the larger
+eigenvalue of the flux-weighted, centred spatial second moments. Its direction
+is defined only when the eigenvalue difference **exceeds** 10⁻¹² times their sum.
+Otherwise the photometric angle and misalignment are NaN. The kinematic
+axis uses a separate weighted linear velocity gradient. Degenerate angles and
+undefined ratios are NaN.
 
 Use [Kinemetry](kinemetry.md) for the receding side, axis ratio and odd
 velocity harmonics at each radius. Bind
