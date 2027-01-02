@@ -17,12 +17,16 @@ L15.42 closes the integrated review on 1c9f09d0 after #201. Revisit publication,
 
 ## Acceptance
 
-- [ ] Validate the independent execution input and original pinned address on a re-save. Cover mismatched inputs, unpinned substitutes, unchanged history, legitimate session aliases, repeated saves, successful nulls and failed or partial runs.
-- [ ] Keep calibrated masks independent of the input during scoped evaluation. Preserve default and custom fills through recipe and store round trips. Check the measured velocity and the actual channels. Version the affected execution paths.
-- [ ] Require the active factors needed to translate a calibrated limit into a cosmological axis. Honour scalar calibration, retain masked coordinate alignment, reject explicit bounds with conflicting units or calibration and advance the bin recipe. Test direct, composed and rebuilt measurements with physical references.
-- [ ] Verify both computation orders, forced recomputation, warm hits and historical pins across reopening and independent readers. Check representative costs and repeated use on the same inputs.
-- [ ] Run the 21 review modules, relevant integration tests, the full local suite, package checks and disclosure checks. Record matched merge commits and durable evidence for the integrated batches.
+- [x] Validate the independent execution input and original pinned address on a re-save. Cover mismatched inputs, unpinned substitutes, unchanged history, legitimate session aliases, repeated saves, successful nulls and failed or partial runs.
+- [x] Keep calibrated masks independent of the input during scoped evaluation. Preserve default and custom fills through recipe and store round trips. Check the measured velocity and the actual channels. Version the affected execution paths.
+- [x] Require the active factors needed to translate a calibrated limit into a cosmological axis. Honour scalar calibration, retain masked coordinate alignment, reject explicit bounds with conflicting units or calibration and advance the bin recipe. Test direct, composed and rebuilt measurements with physical references.
+- [x] Verify both computation orders, forced recomputation, warm hits and historical pins across reopening and independent readers. Check representative costs and repeated use on the same inputs.
+- [x] Run the 21 review modules, relevant integration tests, the full local suite, package checks and disclosure checks. Record matched merge commits and durable evidence for the integrated batches.
 
 ## Outcome
 
-Pending verification.
+Re-saving a fetched measurement now checks the original typed input and pinned address before encoding. A refreshed version can still be published at the same address. Generated limits and calculated coordinates retain their physical calibration. An explicit partition with conflicting calibration is rejected. Managed copies preserve masks, fill policy and the factors needed to convert the data.
+
+Bin1D and both execution scope revisions advance to 2. In the cross-version SQLite control the old pins retain [1, 3] solar masses and 2.5 km/s. The new addresses hold [1, 0] solar masses and 5 km/s for the two respective controls. Recompute affected measurements from original inputs. No old result is rewritten.
+
+The [decision map and controls](../../design/measurement-replay.md) cover the merged batches. See the [verification record](handoff.md) for test counts, resource measurements and limits. This is a review of the specified paths. Production deployment and a stable release require independent validation.
