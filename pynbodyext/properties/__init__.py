@@ -273,10 +273,7 @@ if TYPE_CHECKING:
     from pynbodyext.extensions.posts.ppv import PositionVelocity as PositionVelocity, PPVSpectrum as PPVSpectrum
     from pynbodyext.extensions.properties._dehnen_result import DehnenResult as DehnenResult
     from pynbodyext.extensions.properties.abundance import AbundanceProfile as AbundanceProfile
-    from pynbodyext.extensions.properties.accretion import (
-        BlackHoleAccretion as BlackHoleAccretion,
-        black_hole_accretion as black_hole_accretion,
-    )
+    from pynbodyext.extensions.properties.accretion import BlackHoleAccretion as BlackHoleAccretion
     from pynbodyext.extensions.properties.bar_pattern_speed import DehnenBar as DehnenBar
     from pynbodyext.extensions.properties.base import (
         ParamContain as ParamContain,
@@ -396,6 +393,7 @@ if TYPE_CHECKING:
         xray_band_table as xray_band_table,
         xray_emissivity as xray_emissivity,
     )
+    from pynbodyext.kernels.accretion import black_hole_accretion as black_hole_accretion
     from pynbodyext.kernels.bars import bar_structure as bar_structure
     from pynbodyext.kernels.clump_catalogue import grid_clump_catalogue as grid_clump_catalogue
     from pynbodyext.kernels.dynamics import epicyclic_frequency as epicyclic_frequency

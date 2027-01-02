@@ -409,7 +409,7 @@ PROPERTIES = {
     "apec_band_table": "pynbodyext.extensions.properties.xray",
     "assembly_history": "pynbodyext.analysis.histories.assembly",
     "bar_structure": "pynbodyext.kernels.bars",
-    "black_hole_accretion": "pynbodyext.extensions.properties.accretion",
+    "black_hole_accretion": "pynbodyext.kernels.accretion",
     "build_library": "pynbodyext.analysis.schwarzschild.library",
     "chunked_profile": "pynbodyext.extensions.properties.particle_chunks",
     "clump_tree": "pynbodyext.kernels.surfaces",

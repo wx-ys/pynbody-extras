@@ -75,6 +75,8 @@ def validate(settings: Any) -> None:
         raise ValueError("source_fields must be a tuple of distinct field names separate from both elements.")
     atomic_masses(settings.numerator, settings.denominator, settings.atomic_masses)
     if settings.solar_ratio is not None:
+        if np.ma.is_masked(settings.solar_ratio):
+            raise ValueError("solar_ratio cannot be masked.")
         value = np.asarray(settings.solar_ratio)
         if value.shape != () or value.dtype.kind not in "iuf" or not 0 < value < np.inf:
             raise ValueError("solar_ratio must be a finite positive number ratio.")

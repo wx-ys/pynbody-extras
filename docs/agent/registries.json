@@ -206,7 +206,7 @@
       "requires": [],
       "scope": "derived",
       "selector": "abundance(\"O\", \"H\", solar_ratio=4.9e-4, source_fields=(\"O_II\",)).count",
-      "version": 1
+      "version": 2
     },
     "abundance_denominator_mass": {
       "allow_sph": false,
@@ -235,7 +235,7 @@
       "requires": [],
       "scope": "derived",
       "selector": "abundance(\"O\", \"H\", solar_ratio=4.9e-4, source_fields=(\"O_II\",)).denominator_mass",
-      "version": 1
+      "version": 2
     },
     "abundance_log": {
       "allow_sph": false,
@@ -264,7 +264,7 @@
       "requires": [],
       "scope": "derived",
       "selector": "abundance(\"O\", \"H\", solar_ratio=4.9e-4, source_fields=(\"O_II\",)).log_abundance",
-      "version": 1
+      "version": 2
     },
     "abundance_number_ratio": {
       "allow_sph": false,
@@ -293,7 +293,7 @@
       "requires": [],
       "scope": "derived",
       "selector": "abundance(\"O\", \"H\", solar_ratio=4.9e-4, source_fields=(\"O_II\",)).number_ratio",
-      "version": 1
+      "version": 2
     },
     "abundance_numerator_mass": {
       "allow_sph": false,
@@ -322,7 +322,7 @@
       "requires": [],
       "scope": "derived",
       "selector": "abundance(\"O\", \"H\", solar_ratio=4.9e-4, source_fields=(\"O_II\",)).numerator_mass",
-      "version": 1
+      "version": 2
     },
     "abundance_relative": {
       "allow_sph": false,
@@ -351,7 +351,7 @@
       "requires": [],
       "scope": "derived",
       "selector": "abundance(\"O\", \"H\", solar_ratio=4.9e-4, source_fields=(\"O_II\",)).relative_abundance",
-      "version": 1
+      "version": 2
     },
     "abundance_source_fraction": {
       "allow_sph": false,
@@ -380,7 +380,7 @@
       "requires": [],
       "scope": "derived",
       "selector": "abundance(\"O\", \"H\", solar_ratio=4.9e-4, source_fields=(\"O_II\",)).source_fraction[\"O_II\"]",
-      "version": 1
+      "version": 2
     },
     "abundance_source_mass": {
       "allow_sph": false,
@@ -409,7 +409,7 @@
       "requires": [],
       "scope": "derived",
       "selector": "abundance(\"O\", \"H\", solar_ratio=4.9e-4, source_fields=(\"O_II\",)).source_mass[\"O_II\"]",
-      "version": 1
+      "version": 2
     },
     "abundance_weight": {
       "allow_sph": false,
@@ -438,7 +438,7 @@
       "requires": [],
       "scope": "derived",
       "selector": "abundance(\"O\", \"H\", solar_ratio=4.9e-4, source_fields=(\"O_II\",)).weight",
-      "version": 1
+      "version": 2
     },
     "angle1": {
       "allow_sph": false,

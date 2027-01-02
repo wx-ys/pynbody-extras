@@ -344,7 +344,7 @@ _CHEM_EXAMPLE = ColumnGroup(
 def _chemical_column(key: str) -> Callable[..., BinQuery[BinsArray]]:
     @derived(
         name=_LOG_FIELDS.get(key, f"abundance_{key}"),
-        version=1,
+        version=2,
         ndim=1,
         axis=("r", "rxy"),
         particles=("mass",),

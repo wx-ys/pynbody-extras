@@ -7,7 +7,7 @@ from pynbody.snapshot import SimSnap
 from pynbodyext.calculate.bins.measurements import optional_particle_inputs, owned, stellar
 from pynbodyext.calculate.bins.result import BinNDResult
 from pynbodyext.calculate.nodes.properties import PropertyBase
-from pynbodyext.calculate.params.fields import Param
+from pynbodyext.calculate.params.fields import Param, record_init_value
 from pynbodyext.extensions.properties._axes import _same_frame
 from pynbodyext.kernels import abundance
 
@@ -89,6 +89,7 @@ class AbundanceProfile(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.AbundanceProfile"
+    signature_version = 1
 
     numerator: str
     denominator: str
@@ -101,6 +102,9 @@ class AbundanceProfile(PropertyBase[dict[str, Any]]):
 
     def __post_init__(self) -> None:
         stellar.validate_abundance(self)
+        if self.atomic_masses is not None:
+            self.atomic_masses = abundance.atomic_masses(self.numerator, self.denominator, self.atomic_masses)
+            record_init_value(self, "atomic_masses", self.atomic_masses)
         abundance.validate_fit_range(self.fit_range_kpc)
         if self.fit_range_kpc is not None and self.bins is None:
             raise ValueError("fit_range_kpc requires bins and increasing nonnegative bounds.")

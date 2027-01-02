@@ -115,6 +115,8 @@ assert corr.count[0] == 1 and red.fraction[0] == 0.5
 
 ## 黑洞功率、吸收线与柱密度分布
 
+对双态反馈，请比较 `selection_ratio` 与 `threshold`。`at_transition` 标记数值上无法分辨的临界样本，这些样本按含等号的规则进入高态。跨标定比较功率前先检查 `high_state`。Bondi 选态比可以与始终使用实测流入率的 `eddington_ratio` 不同。详见[ADR-101](adr/0101-crossings-and-feedback.zh-CN.md)。
+
 ```python
 import numpy as np
 from pynbodyext.properties import (

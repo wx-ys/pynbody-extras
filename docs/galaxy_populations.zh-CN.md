@@ -98,6 +98,8 @@ np.testing.assert_array_equal(stack.counts, [1, 1, 1])
 
 省略 `bins` 得到积分丰度。梯度对 `fit_range_kpc` 内有效箱中心等权线性拟合，至少需要两个不同半径。若有来源字段，例 `source_fields=("O_II", "O_Ia")`，每个字段表示该来源的氧质量占粒子总质量的比例。`source_mass` 与 `source_fraction` 分别给出各来源氧质量及其占氧总质量的比例。允许只给部分来源，逐粒子校验总和。氧输运沿用 `RadialTransport` 的 `metal_mass_flux`，向外为正。
 
+两项原子质量标定都必须有效。`ChemicalEvolution` 使用同一母体质量下互不重叠的元素分数。若提供总金属分数 Z，每颗粒子都要满足 Fe + O ≤ Z 和 H + Z ≤ 1。未提供 Z 时检查 H + Fe + O ≤ 1。允许存在未测的其他元素。即使用同一太阳参考，逐粒对数的质量加权均值也可能与合计数目比的对数不同。详见[ADR-101](adr/0101-crossings-and-feedback.zh-CN.md)。
+
 ## 按质量叠加剖面
 
 可用 `stack_profiles(table, "mass.sum", label="profile", mass="M", log_edges=[9, 10, 11])` 处理已回读的 Study。结果维度依次为分位数、质量箱、半径箱和剩余分量。`mass_counts` 包含有质量但缺剖面的对象，`counts` 只数每个位置的有效值，`refs` 保留原表顺序。各对象等权。普通数组用线性质量替代列名，缺少的剖面填 `None`。

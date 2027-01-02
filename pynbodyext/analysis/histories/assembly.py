@@ -13,7 +13,7 @@ from pynbodyext.sublink import Key
 
 from .events import _series
 from .timeline import SnapshotAxis, snapshot_axis
-from .trajectories import ParticleTrajectories, aperture_distances, validate_tracks
+from .trajectories import ParticleTrajectories
 
 __all__ = ["AssemblyHistory", "FirstCrossing", "InfallHistory", "assembly_history", "first_infall"]
 
@@ -371,7 +371,9 @@ def first_infall(
     missing output. Only a StudyTable source can supply saved references.
 
     Test r(t) < R(t) at the outer radius and at inner_fraction times that
-    radius. Equality is outside. Boundary growth alone can cause entry.
+    radius. Equality and numerically unresolved points count as outside.
+    Inspect tracks.aperture_membership for the sample masks. Boundary
+    growth alone can cause entry.
     A resolved crossing has ``reason=None`` and spans the last outside and
     first inside samples without interpolation. With continuous coverage,
     ``left_censored`` means already inside at the start (upper bound only)
@@ -406,10 +408,9 @@ def first_infall(
     fraction = quantity_value(inner_fraction, "1", "inner_fraction")
     if not 0 < fraction < 1:
         raise ValueError("inner_fraction must lie in (0, 1).")
-    validate_tracks(tracks)
+    membership = tracks.aperture_membership(radius_kpc, inner_fraction=fraction)
     snaps = tracks.snapshots
     axis = snapshot_axis(snaps, tracks.reasons, tracks.refs, times_gyr, max_snapshot_gap)
-    distance, radii = aperture_distances(tracks, radius_kpc)
     temp = None
     if temperature_field is not None:
         temp = _field(tracks, temperature_field, "K")
@@ -419,8 +420,8 @@ def first_infall(
         raise ValueError("sfr_field requires temperature_field.")
 
     gaps = first_index(~tracks.present | np.array([reason is not None for reason in axis.reasons])[:, None])
-    outer_hits = first_index(tracks.present & (distance < radii[:, None]))
-    inner_hits = first_index(tracks.present & (distance < (radii * fraction)[:, None]))
+    outer_hits = first_index(membership["inside"])
+    inner_hits = first_index(membership["inner_inside"])
     result = []
     for row, particle_id in enumerate(tracks.ids):
         gap = int(gaps[row]) if gaps[row] < len(snaps) else None

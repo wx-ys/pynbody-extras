@@ -142,7 +142,8 @@ boundary still runs on the current input.
 | `star_formation` | [properties/star_formation.py](../extensions/properties/star_formation.py) | Formation history, recent rates and gas and star formation surface densities | `StarFormationHistory`, `StarFormationLaw`, `StarFormationRate` |
 | `abundance` | [properties/abundance.py](../extensions/properties/abundance.py) | Element masses, number ratios, relative abundances and gradients | `AbundanceProfile` |
 | `chemistry` | [properties/chemistry.py](../extensions/properties/chemistry.py) | Metal budgets, abundance gradients and stellar ages | `ChemicalEvolution` |
-| `accretion` | [properties/accretion.py](../extensions/properties/accretion.py) | Black hole accretion, Eddington ratios and feedback power | `BlackHoleAccretion`, `black_hole_accretion` |
+| `accretion` | [properties/accretion.py](../extensions/properties/accretion.py) | Black hole accretion, Eddington ratios and feedback power | `BlackHoleAccretion` |
+| `accretion` | [kernels/accretion.py](../kernels/accretion.py) | Black hole luminosities and feedback decisions from arrays | `black_hole_accretion` |
 | `equilibrium` | [properties/equilibrium.py](../extensions/properties/equilibrium.py) | Baryon retention, hydrostatic mass and cooling | `HaloEquilibrium` |
 | `freefall` | [properties/freefall.py](../extensions/properties/freefall.py) | Free-fall and cooling times | `FreeFallProfile` |
 | `jeans` | [properties/jeans.py](../extensions/properties/jeans.py) | Resolve gravitational collapse in a particle sample | `JeansAnalysis` |
