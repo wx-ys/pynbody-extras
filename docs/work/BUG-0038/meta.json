@@ -1,0 +1,20 @@
+{
+  "id": "BUG-0038",
+  "type": "bug",
+  "status": "review",
+  "title_en": "Preserve absorption line widths, spectral coverage and projected observation geometry",
+  "title_zh": "保持吸收线宽、光谱覆盖与投影观测几何的一致性",
+  "owner": "codex",
+  "issue": 0,
+  "created": "2027-01-02",
+  "updated": "2027-01-02",
+  "completed": null,
+  "promoted": null,
+  "resolution": null,
+  "pr": null,
+  "related": ["BUG-0032", "BUG-0034", "BUG-0037"],
+  "locales": [
+    "en",
+    "zh-CN"
+  ]
+}

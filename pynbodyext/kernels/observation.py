@@ -11,6 +11,36 @@ from pynbodyext.util.arrays import scalar_in_units as _scalar
 _C = units.c.in_units("km s^-1")
 
 
+def source_redshift(value: Any) -> float:
+    """Read a finite nonnegative source redshift in physical dimensionless units.
+
+    Parameters
+    ----------
+    value : scalar
+        Redshift relative to the present observer, optionally with a unit.
+
+    Returns
+    -------
+    float
+        Redshift after converting any dimensionless scale.
+
+    Notes
+    -----
+    Zero denotes a local source. Missing values and dimensionful inputs
+    cannot calibrate an observed band or a distance.
+
+    Examples
+    --------
+    >>> from pynbody.array import SimArray
+    >>> from pynbodyext.kernels.observation import source_redshift
+    >>> assert source_redshift(SimArray(1.0, "0.1")) == 0.1
+    """
+    z = _scalar(value, "1", "redshift")
+    if z < 0:
+        raise ValueError("redshift must be finite and nonnegative.")
+    return z
+
+
 def _distance(start: float, stop: float, background: tuple[float, float]) -> float:
     """Radial comoving separation in Mpc, including for close redshift pairs."""
     h, m = background

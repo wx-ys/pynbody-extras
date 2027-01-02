@@ -55,6 +55,8 @@ The intrinsic table already selects the corresponding rest-frame band. Energy fl
 
 Expected counts assume a constant effective area within each band and the stated exposure. Apply the existing image PSF and noise tools separately as appropriate. There is no spectral redistribution. Pass `path["delta_x"]` to `column_density_distribution`, or supply observed ΔX directly. Coverage is the fraction of absorption distance observed. Sum disjoint intervals for redshift gaps. Survey volume is comoving.
 
+The redshift in the band table and the distance model must agree after conversion to a dimensionless value. For example, a value of 1 in units of 0.1 corresponds to z = 0.1. The observation keeps its own copies of the projected edges and band limits.
+
 ## 2. Single-plane weak lensing
 
 Orient and center the particles and choose a line-of-sight depth before measuring. The example uses all particles in the cube. For a full simulation select all relevant mass components. Supply physical Σcrit in Msol/kpc² or compute it from the lens and source redshifts.
@@ -72,6 +74,8 @@ assert not unknown["inner_known"] and np.isnan(unknown["delta_sigma"][0])
 ```
 
 The flat model uses D_ls = (χ_s − χ_l)/(1+z_s) for background sources. Foreground or coincident sources have zero efficiency. The convergence map is Σ/Σcrit after optional uniform background subtraction. Each radial estimate subtracts annulus-averaged Σ from the interior average at the outer edge. The reported shear is ΔΣ/Σcrit. The profile includes particles interior to the first edge. With detached annular masses and a positive first edge, give `inner_mass` to obtain enclosed quantities. A uniform sheet cancels in ΔΣ.
+
+The map retains the pixel areas and edges used for the measurement. Editing the source map later leaves the mass integral above unchanged. Missing densities yield NaN even in the foreground. A positive infinite critical density with an explicit unit still requires surface-density dimensions. A masked critical density cannot define a lens. See [ADR-102](adr/0102-observation-inputs-and-geometry.md) for replay and migration.
 
 ## 3. Disc magnetic fields and cosmic ray pressure
 

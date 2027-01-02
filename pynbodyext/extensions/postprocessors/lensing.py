@@ -40,7 +40,9 @@ class LensingMap(PostprocessorBase[dict[str, Any]]):
     -----
     Apply kappa = (surface density - background)/sigma_crit after projecting the
     chosen mass and depth. The example uses unit solar masses with one particle
-    per square kpc.
+    per square kpc. Pixel areas and edge arrays belong to the returned
+    map. Missing surface densities give unknown convergence. Use a valid
+    surface-density scale even for a foreground source.
 
     Examples
     --------
@@ -54,6 +56,7 @@ class LensingMap(PostprocessorBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.LensingMap"
+    signature_version = 1
     sigma_crit: Any
     background: Any = 0.0
 

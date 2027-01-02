@@ -3492,6 +3492,7 @@ pynbodyext.kernels.neighbourhood.in_compact_chart,candidate,function,,pynbodyext
 pynbodyext.kernels.neighbourhood.minimum_image,candidate,function,,pynbodyext/kernels/neighbourhood.py,,delta box_size,,,multi-line,Wrap Cartesian displacements in the same units as the supplied sides.
 pynbodyext.kernels.neighbourhood.periodic_offset,candidate,function,,pynbodyext/kernels/neighbourhood.py,,points origin box_size,,,multi-line,Form precise minimum-image displacements between two sets of coordinates.
 pynbodyext.kernels.observation,source,module,,pynbodyext/kernels/observation.py,,,,,one-line,Flat-universe survey paths and flux measurements for a present-day observer.
+pynbodyext.kernels.observation.source_redshift,candidate,function,,pynbodyext/kernels/observation.py,,value,,Parameters|Returns|Notes|Examples,multi-line,Read a finite nonnegative source redshift in physical dimensionless units.
 pynbodyext.kernels.orbit_occupation,source,module,,pynbodyext/kernels/orbit_occupation.py,,,,,one-line,Time quadrature and dimensionless coverage diagnostics for finite orbit samples.
 pynbodyext.kernels.orbit_occupation.coverage,candidate,function,,pynbodyext/kernels/orbit_occupation.py,,q v dwell,,,multi-line,"Measure full-clock radius, rotation and a half-crossing duration proxy."
 pynbodyext.kernels.orbit_occupation.strata,candidate,function,,pynbodyext/kernels/orbit_occupation.py,,dwell count size rng,,,one-line,Draw one quadrature node per equal-time stratum independently for each orbit.
@@ -3525,6 +3526,7 @@ pynbodyext.kernels.radial.spherical_membership,candidate,function,,pynbodyext/ke
 pynbodyext.kernels.radial.validate_annuli,candidate,function,,pynbodyext/kernels/radial.py,,lo hi,,,one-line,Apply identical radial checks to live geometry and detached profiles.
 pynbodyext.kernels.sampling,source,module,,pynbodyext/kernels/sampling.py,,,,,one-line,Sample several particle fields with a common neighbourhood search.
 pynbodyext.kernels.spectra,source,module,,pynbodyext/kernels/spectra.py,,,,,one-line,Integrate spectral channels on explicit velocity and weight arrays.
+pynbodyext.kernels.spectra.absorption_percentiles,candidate,function,,pynbodyext/kernels/spectra.py,,velocity weights coordinate edge_precision,,Parameters|Returns|Notes|Examples,multi-line,"Locate the first 5, 50 and 95 percent crossings of an absorption profile."
 pynbodyext.kernels.spherical_actions,source,module,,pynbodyext/kernels/spherical_actions.py,,,,,one-line,"Exact spherical actions, including independent anomaly and quadrature paths."
 pynbodyext.kernels.spherical_actions.Coordinates,candidate,class,,pynbodyext/kernels/spherical_actions.py,,actions angles frequencies,actions angles frequencies,,one-line,"Canonical columns in radial, signed azimuthal and vertical order."
 pynbodyext.kernels.spherical_actions.analytic,candidate,function,,pynbodyext/kernels/spherical_actions.py,,p v j energy mu b,,,one-line,"Use the eccentric anomaly of sqrt(r²+b²), with time zero at pericentre."

@@ -46,6 +46,8 @@ class LensingProfile(PropertyBase[dict[str, Any]]):
     pipeline. Include all mass inside the innermost annulus in that view.
     The inner mass is measured even when the radial axis starts above zero.
     Use lensing_profile for annular data with unknown inner coverage.
+    Positive infinity denotes foreground only after checking availability
+    and the units of the critical surface density.
 
     Divide annular mass by annular area and subtract the specified sheet before
     dividing by sigma_crit. Interpret tangential shear as a contrast with the
@@ -64,6 +66,7 @@ class LensingProfile(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.LensingProfile"
+    signature_version = 1
     bins: Param[BinNDResult]
     sigma_crit: Any
     background: Any = Param.static(default=0.0, kw_only=True)

@@ -14,7 +14,8 @@ from pynbodyext.calculate.nodes.postprocessors import PostprocessorBase
 from pynbodyext.calculate.params.fields import Param  # noqa: F401 - inherited source annotation
 from pynbodyext.kernels.catalogue import column_values, edge_values, quantity_value
 from pynbodyext.kernels.catalogue_groups import sample_axis
-from pynbodyext.kernels.weighted_quantiles import grouped_percentiles
+from pynbodyext.kernels.spectra import absorption_percentiles
+from pynbodyext.util.arrays import array_unit_source, quantity_scale, storage_roundoff
 
 __all__ = ["SightlineAbsorption", "absorption_line", "column_density_distribution", "sightline_absorption"]
 
@@ -38,43 +39,38 @@ def _channel(values: ArrayLike, name: str, unit: str, edges: np.ndarray) -> np.n
     return data
 
 
+def _edge_precision(values: Any, unit: str) -> float:
+    """Budget the source rounding and a round trip between physical units."""
+    source = array_unit_source(values)
+    precision = storage_roundoff(source)
+    if units.has_unit(source) and quantity_scale(source, unit) != 1.0:
+        precision += np.finfo(float).eps
+    return precision
+
+
 def _measure(
     edges: np.ndarray,
     depth: np.ndarray,
     tau: np.ndarray,
-    widths: np.ndarray,
+    coordinate: np.ndarray,
+    *,
     rest_scale: float,
     stretch: float,
     weight: str,
+    edge_precision: float,
+    column: np.ndarray | None = None,
 ) -> dict[str, SimArray]:
     if weight not in ("depth", "optical_depth"):
         raise ValueError("weight must be depth or optical_depth.")
     if weight == "optical_depth" and not np.isfinite(tau).all():
         raise ValueError("Optical-depth weighting of saturated pixels requires a finite optical depth.")
-    ew = math.fsum(depth * (widths * rest_scale))
-    density = tau if weight == "optical_depth" else depth
-    active = np.flatnonzero(density > 0)
-    velocity = np.full(3, np.nan)
-    if active.size:
-        # A constant per-channel density gives a linear CDF inside each
-        # channel. Drop empty bins to avoid interpolating across gaps.
-        # A change of spectral coordinate is linear. Accumulate in the
-        # original coordinate to avoid subtracting rounded velocity edges.
-        # Rescale by an exact power of two to avoid introducing new ties.
-        exponent = int(np.frexp(density[active].max())[1])
-        areas = np.ldexp(density[active], -exponent) * widths[active]
-        levels = (5, 50, 95)
-        k = np.array(
-            grouped_percentiles(
-                np.arange(len(active)), np.zeros(len(active), dtype=int), areas, 1, [(level, True) for level in levels]
-            ),
-            dtype=int,
-        ).ravel()
-        targets = np.array(levels) * (math.fsum(areas) / 100)
-        before = np.array([math.fsum(areas[:i]) for i in k])
-        fraction = np.clip((targets - before) / areas[k], 0, 1)
-        begin = active[k]
-        velocity = edges[begin] + np.diff(edges)[begin] * fraction
+    ew = math.fsum(depth * (np.diff(coordinate) * rest_scale))
+    if weight == "optical_depth" and column is not None:
+        # The common integrated cross section cancels in the normalized CDF.
+        velocity = absorption_percentiles(edges, column)
+    else:
+        density = tau if weight == "optical_depth" else depth
+        velocity = absorption_percentiles(edges, density, coordinate=coordinate, edge_precision=edge_precision)
     return {
         "rest_ew": SimArray(ew, _ANGSTROM),
         "observed_ew": SimArray(ew * stretch, _ANGSTROM),
@@ -130,7 +126,9 @@ def absorption_line(
     widths and is divided by 1+z for the rest frame. Velocities use the
     linear optical convention about the redshifted line. The 5th, 50th
     and 95th percentiles use 1-flux or optical depth times channel width.
-    Zero absorption gives zero EW and undefined velocity percentiles.
+    A plateau uses the first edge reaching the target, accounting for
+    coordinate storage and conversion at a gap. Zero absorption gives
+    zero EW and undefined velocity percentiles.
 
     Examples
     --------
@@ -158,7 +156,16 @@ def absorption_line(
         depth = -np.expm1(-tau)
     center = wave * stretch
     velocity = (edges - center) * (_C / center)
-    result = _measure(velocity, depth, tau, np.diff(edges), 1 / stretch, stretch, weight)
+    result = _measure(
+        velocity,
+        depth,
+        tau,
+        edges,
+        rest_scale=1 / stretch,
+        stretch=stretch,
+        weight=weight,
+        edge_precision=_edge_precision(wavelength_edges, _ANGSTROM),
+    )
     if flux is not None:
         result["normalized_flux"] = SimArray(transmission.copy(), "1")
     return result
@@ -201,7 +208,9 @@ def sightline_absorption(
     -----
     The velocity-integrated line cross section is in cm² km/s. Each
     channel's optical depth is its column times this cross section divided
-    by its width. Broadening belongs in the upstream column profile. This
+    by its width. Optical-depth percentiles use the integrated columns
+    directly. At a gap the earliest crossing is retained. Broadening
+    belongs in the upstream column profile. This
     approximation assumes uniform optical depth within each channel and
     includes only the velocities covered by that profile.
 
@@ -226,7 +235,17 @@ def sightline_absorption(
     tau = column * strength / widths
     if not np.isfinite(tau).all():
         raise ValueError("Expected a finite channel optical depth.")
-    return _measure(edges, -np.expm1(-tau), tau, widths, wave / _C, stretch, weight)
+    return _measure(
+        edges,
+        -np.expm1(-tau),
+        tau,
+        edges,
+        rest_scale=wave / _C,
+        stretch=stretch,
+        weight=weight,
+        edge_precision=_edge_precision(result["velocity_edges"], _SPEED),
+        column=column,
+    )
 
 
 @PostprocessorBase.dataclass
@@ -278,7 +297,7 @@ class SightlineAbsorption(PostprocessorBase[dict[str, SimArray]]):
     """
 
     signature_name = "pynbodyext.properties.SightlineAbsorption"
-    signature_version = 1
+    signature_version = 2
 
     rest_wavelength: Any
     integrated_cross_section: Any

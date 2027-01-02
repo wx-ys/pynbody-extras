@@ -17,9 +17,10 @@ from pynbodyext.calculate.nodes.properties import PropertyBase
 from pynbodyext.calculate.params.fields import Param, record_init_value
 from pynbodyext.extensions._shared.species import check_gas_input
 from pynbodyext.extensions.properties._axes import _same_frame
+from pynbodyext.kernels.observation import source_redshift
 from pynbodyext.util._integers import is_integer
 from pynbodyext.util._particle_fields import gas_scalar, gas_volume, particle_field
-from pynbodyext.util.arrays import array_unit_source, quantity_scale, required_array, scalar_in_units
+from pynbodyext.util.arrays import array_unit_source, quantity_scale, required_array
 
 __all__ = ["XRayBands", "apec_band_table", "xray_band_table", "xray_emissivity"]
 
@@ -63,9 +64,7 @@ def _support(field: Any, target: str, grid: np.ndarray | None, **context: float)
     return grid[[0, -1]] * units.Unit(target).ratio(source.units, **context)
 
 
-def _align(
-    values: np.ndarray, raw: np.ndarray, support: np.ndarray | None, grid: np.ndarray | None
-) -> np.ndarray:
+def _align(values: np.ndarray, raw: np.ndarray, support: np.ndarray | None, grid: np.ndarray | None) -> np.ndarray:
     """Anchor exact source endpoints without clipping a genuine excursion."""
     if support is None or grid is None:
         return values
@@ -155,9 +154,7 @@ def _compress(
     t = _axis(temperature, "K", "temperature")
     e = _axis(energy_edges, "keV", "energy_edges")
     nh = None if hydrogen_density is None else _axis(hydrogen_density, "cm^-3", "hydrogen_density")
-    redshift = scalar_in_units(redshift, "1", "redshift")
-    if redshift < 0:
-        raise ValueError("redshift must be finite and nonnegative.")
+    redshift = source_redshift(redshift)
     if bands is None:
         bands = {"soft": (0.5, 2.0), "hard": (2.0, 8.0)}
     if not bands or not isinstance(bands, Mapping):
@@ -540,6 +537,9 @@ class XRayBands(PropertyBase[dict[str, Any]]):
     tables with metals. Supply a Cartesian grid for intrinsic brightness
     per steradian. No distance, attenuation, response or dimming is applied.
     Hardness is (hard-soft)/(hard+soft) for the selected pair of band names.
+    The recipe retains the dimensionless, nonnegative redshift used to
+    compress the observed bands. Changing that calibration requires a
+    new band table.
 
     Sum n_e n_H times the integrated band coefficient times the particle volume
     mass/rho. Select gas with positive density and temperatures within the table.
@@ -558,7 +558,7 @@ class XRayBands(PropertyBase[dict[str, Any]]):
     """
 
     signature_name = "pynbodyext.properties.XRayBands"
-    signature_version = 1
+    signature_version = 2
 
     table: Mapping[str, Any]
     bins: Param[BinNDResult | None] = Param(default=None, kw_only=True)
@@ -584,7 +584,8 @@ class XRayBands(PropertyBase[dict[str, Any]]):
             or any(name not in self.table["bands"] for name in self.hardness)
         ):
             raise ValueError("Specify hardness=(soft_name,hard_name) from the bands or None.")
-        self.table = deepcopy(self.table)
+        z = source_redshift(self.table.get("redshift"))
+        self.table = deepcopy({**self.table, "redshift": z})
         record_init_value(self, "table", self.table)
 
     def image(self, band: str, *, field: str = "surface_brightness") -> ImagePlan:
@@ -640,7 +641,9 @@ class XRayBands(PropertyBase[dict[str, Any]]):
             if bins is None:
                 sums = values.sum()
             else:
-                sums = np.bincount(indices, weights=values[inside], minlength=int(np.prod(pixel_shape))).reshape(pixel_shape)
+                sums = np.bincount(indices, weights=values[inside], minlength=int(np.prod(pixel_shape))).reshape(
+                    pixel_shape
+                )
             if not np.isfinite(sums).all():
                 raise ValueError("Non-finite luminosity.")
             return SimArray(np.asarray(sums, dtype=float), unit)
