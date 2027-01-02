@@ -8,6 +8,14 @@ It recovers an inner truncation at 110 kpc and a total slope minimum near
 204 kpc. A separate set of 144 eccentric orbits gives a first-apocentre
 75th percentile near 17 kpc.
 
+For a spherical overdensity boundary, use `VirialRadius(overdensity=200,
+rho_def="critical")` on a centred sample. The search extends to twice the
+largest particle radius. Check coverage before interpreting an exterior
+root. If several shells solve the density equation, inspect the reported
+radii and explicitly request `root="inner"` or `root="outer"`. The recipe
+records this choice. Report it separately from the three measurements below.
+See [ADR-103](adr/0103-catalogue-and-history-boundaries.md).
+
 | Question | Input | Measurement |
 | --- | --- | --- |
 | Where does the selected density decline fastest? | Complete spherical shells at one epoch | `density_steepening(...).radius`, $R_{\rm steep}=\arg\min d\ln\rho/d\ln r$ |

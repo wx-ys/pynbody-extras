@@ -40,7 +40,8 @@ def neighbour_density(
     mean_density : scalar, optional
         Reference number per cubic or square kpc for the overdensity.
     projection : {'x', 'y', 'z'}, optional
-        Line of sight. Omit for a spherical aperture.
+        Line of sight. Omit for a spherical aperture on raw positions
+        or to inherit the original geometry of measured ranks.
 
     Returns
     -------
@@ -66,7 +67,7 @@ def neighbour_density(
     Without a box supply mean_density in kpc^-3 (projected kpc^-2) for delta.
 
     Alternatively pass a NeighbourEnvironment with order k already measured.
-    Keep the original projection, omit box_size and provide the appropriate
+    A supplied projection must match. Omit box_size and provide the appropriate
     mean density for the selected reference population and depth.
 
     Examples
@@ -82,6 +83,11 @@ def neighbour_density(
             raise ValueError("A measured catalogue already includes its box geometry.")
         if k not in positions.distances:
             raise ValueError(f"Missing neighbour order {k} in the measured catalogue.")
+        axis = positions.sightline_axis
+        measured = None if axis is None else "xyz"[axis]
+        if projection is not None and projection != measured:
+            raise ValueError("The projection conflicts with the measured neighbour geometry.")
+        projection = measured
         ranked = positions.distances[k]
         context = ranked.conversion_context() if isinstance(ranked, SimArray) else {}
         distance = np.asarray(_physical(ranked, "kpc", **context), dtype=float)

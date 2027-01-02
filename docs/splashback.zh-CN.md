@@ -7,6 +7,12 @@
 示例恢复出 110 kpc 的内部分量截断尺度，总密度斜率在约 204 kpc 处最陡。
 另一组独立的 144 条偏心轨道给出的首次远心半径第 75 百分位约为 17 kpc。
 
+测量球形过密度边界时，在已居中的样本上调用
+`VirialRadius(overdensity=200, rho_def="critical")`。搜索上限取最远粒子中心距的两倍，
+解释外部解前应核查径向覆盖。若多个壳层满足密度方程，检查报出的候选半径，
+再明确指定 `root="inner"` 或 `root="outer"`。配方会记录选根方式。
+请与下表三种测量分开报告，详见 [ADR-103](adr/0103-catalogue-and-history-boundaries.zh-CN.md)。
+
 | 要回答的问题 | 所需数据 | 测量量 |
 | --- | --- | --- |
 | 所选物质的密度在哪里下降最快？ | 同一时刻的完整球壳 | `density_steepening(...).radius`，$R_{\rm steep}=\arg\min d\ln\rho/d\ln r$ |

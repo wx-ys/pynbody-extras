@@ -206,7 +206,7 @@ def _eligible_controls(columns: Mapping[str, Any], limits: Mapping[str, tuple[An
 def _draw(
     rows: np.ndarray,
     values: np.ndarray,
-    exact_columns: dict[int, np.ndarray],
+    sources: tuple[np.ndarray, ...],
     target: int,
     scale: np.ndarray,
     bounds: np.ndarray,
@@ -215,10 +215,29 @@ def _draw(
     rng: np.random.Generator,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     delta = values[rows] - values[target]
-    for j, column in exact_columns.items():
-        # Subtract Python integers before rounding to float or dividing by a scale.
-        delta[:, j] = column[rows].astype(object) - int(column[target])
-    within = np.all(np.abs(delta) <= bounds, axis=1)
+    inside = np.abs(delta) <= bounds
+    for j, column in enumerate(sources):
+        limit = float(bounds[j])
+        if column.dtype.kind in "iu":
+            if column.dtype.itemsize == 8:
+                # Compare Python integers before casting offsets for the metric.
+                exact = column[rows].astype(object) - int(column[target])
+                inside[:, j] = np.abs(exact) <= limit
+                delta[:, j] = exact
+            continue
+        if not 0 < limit < np.inf:
+            continue
+        missed = ~inside[:, j]
+        if missed.any():
+            # Both endpoints may round outwards. Measure the spacing towards
+            # the other endpoint in the stored precision, before promotion.
+            a, b = column[rows[missed]], column[target]
+            da = np.abs(a - np.nextafter(a, b)).astype(float)
+            db = np.abs(b - np.nextafter(b, a)).astype(float)
+            error = 0.5 * da + 0.5 * db + np.finfo(float).eps * limit
+            excess = np.abs(delta[missed, j]) - limit
+            inside[missed, j] = (np.maximum(da, db) <= limit) & (excess <= error)
+    within = np.all(inside, axis=1)
     rows, delta = rows[within], delta[within]
     # Repeated hypot avoids losing a small coordinate or overflowing a square.
     distance = np.hypot.reduce(delta / scale, axis=1)
@@ -354,11 +373,7 @@ def match_controls(
     controls_mask &= _eligible_controls(columns, limits, size)
 
     values = np.column_stack([column_values(columns[key], key) for key in scales])
-    exact_columns = {
-        j: col
-        for j, col in enumerate(np.asarray(columns[key]) for key in scales)
-        if col.dtype.kind in "iu" and col.dtype.itemsize == 8
-    }
+    sources = tuple(np.asarray(columns[key]) for key in scales)
     valid = np.isfinite(values).all(axis=1)
     categories = []
     for key in exact:
@@ -376,7 +391,7 @@ def match_controls(
             for labels in categories:
                 mask &= labels == labels[i]
             rows, offsets, distances = _draw(
-                np.flatnonzero(mask), values, exact_columns, i, scale, bounds, count, method, rng
+                np.flatnonzero(mask), values, sources, i, scale, bounds, count, method, rng
             )
             if not reuse:
                 controls_mask[rows] = False
