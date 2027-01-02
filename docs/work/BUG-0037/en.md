@@ -26,3 +26,7 @@ Run `uv run --no-sync python -m pytest tests/test_crossing_precision.py tests/te
 A missing atomic mass no longer yields a spurious zero. A metal surplus on one particle is rejected even when a bin has enough total metal mass. With the example efficiencies, changing the input rate unit at the threshold previously changed power by a factor of 40. The new calculation marks the transition and consistently uses the inclusive high state. See [ADR-101](../../adr/0101-crossings-and-feedback.md) for method versions and interpretation limits.
 
 All 66 new controls and 773 focused checks passed. Across 606 modules the full run passed 11052 cases with 11 optional pandas skips, covered separately. No external PostgreSQL run. See the [handoff](handoff.md).
+
+## Review checks
+
+Require exact conversion of sampled integer position and velocity components in the same range as physical scalar fields. A composition needs distinct names for its elemental fractions and optional total metallicity. Exercise nonfinite inputs to every transition parameter at both public entry points. Document how to reproduce the membership decision and where the sampled masks lose physical information.

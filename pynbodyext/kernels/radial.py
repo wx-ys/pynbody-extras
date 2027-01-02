@@ -14,9 +14,44 @@ def spherical_membership(
 ) -> dict[str, np.ndarray]:
     """Classify sampled positions relative to one outer radius per frame.
 
-    Use common length units. The mask has shape (frames, queries), with
-    positions appending three coordinates. Unavailable rows have no membership.
-    Treat unresolved equality as outside and retain a separate boundary flag.
+    Parameters
+    ----------
+    position : ndarray
+        Centred Cartesian coordinates of shape (frames, queries, 3).
+    present : ndarray
+        Boolean availability mask of shape (frames, queries).
+    radius : ndarray
+        Outer radius per frame in the same length unit as position.
+    relative_error : ndarray
+        Nonnegative relative precision bound per frame for the radial cut.
+    inner_fraction : float, optional
+        Also evaluate this fraction of the outer radius, strictly between zero and one.
+
+    Returns
+    -------
+    dict
+        Boolean inside and boundary masks aligned with present. The optional
+        inner sphere adds inner_inside and inner_boundary.
+
+    Notes
+    -----
+    Compare the Euclidean distance from the origin to the radius. Exact
+    equality and offsets within the specified relative error count as outside
+    and set the boundary flag. Both masks are false for missing samples.
+    Observed distances must be finite and observed radii finite and positive.
+    The masks do not interpolate times or apply periodic wrapping.
+
+    Examples
+    --------
+    A point at radius five is on the surface. The absent query has no status.
+
+    >>> import numpy as np
+    >>> from pynbodyext.kernels.radial import spherical_membership
+    >>> xyz = np.array([[[3., 4., 0.], [1., 0., 0.], [0., 0., 0.]]])
+    >>> present = np.array([[True, True, False]])
+    >>> masks = spherical_membership(xyz, present, np.array([5.]), np.zeros(1))
+    >>> assert masks["inside"].tolist() == [[False, True, False]]
+    >>> assert masks["boundary"].tolist() == [[True, False, False]]
     """
     if any(np.ma.is_masked(x) for x in (position, present, radius, relative_error)):
         raise ValueError("Use explicit sample presence for missing positions.")

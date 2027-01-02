@@ -168,3 +168,18 @@ def test_angular_reordering_and_unobserved_rows_directly_in_the_kernel():
     result = spherical_membership(positions, presence, np.array([13.0, 13.0]), np.zeros(2))
     np.testing.assert_array_equal(result["boundary"], [[True, False], [True, False]])
     np.testing.assert_array_equal(result["inside"], [[False, False], [False, True]])
+
+
+@pytest.mark.parametrize("name,unit", [("pos", "kpc"), ("vel", "km s^-1")])
+@pytest.mark.parametrize("sign,dtype", [(1, np.uint64), (-1, np.int64)])
+def test_integer_vector_components_are_checked_before_conversion(name, unit, sign, dtype):
+    sim = frame([1, 0, 0])
+    del sim[name]
+    sim[name] = SimArray(np.array([[0, sign * 2**53, 0]], dtype=dtype), unit)
+    sample = ParticleSample([17], include_velocity=name == "vel")
+    key = "position" if name == "pos" else "velocity"
+    assert int(sample(sim)[key][0, 1]) == sign * 2**53
+    sim[name][0, 1] = sign * (2**53 + 1)
+    with pytest.raises(ValueError, match=f"{name}.*exact integer"):
+        sample(sim)
+    assert not ParticleSample([99], include_velocity=name == "vel")(sim)["present"][0]

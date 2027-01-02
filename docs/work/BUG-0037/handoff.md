@@ -16,3 +16,10 @@
 - Full suite with slow tests and data across 606 modules. a-d 2391 passed, e-o 3032 passed, p-r 2164 passed, s-z 3465 passed. Total 11052 passed, 11 optional skips. All six affected modules passed separately with pandas (101 tests). No external PostgreSQL run.
 - Pinned historical measurements remain intact. Resample a rounded host key from its integer source. Old frames may lack the original position precision. Use the new membership flags before attributing a marginal crossing to motion. Verify the composition convention and selector separately. Model power does not measure deposited energy.
 - Next step is hosted checks and review of the [decision and version table](../../adr/0101-crossings-and-feedback.md). No local blockers.
+
+## 2027-01-02 — Codex, PR #196 review
+
+- Against f7845c8e the 22 review controls gave 10 failures and 12 passes. Sampled integer vector components outside the continuous exact range of float64 could be rounded. Reject them before conversion, including velocities, while leaving unselected rows alone. Reject the six possible pairs of duplicate composition fields before making a recipe.
+- All twelve nonfinite parameter controls already passed. The four threshold parameters reach scalar_in_units through quantity_value. Retain this shared guard and exercise both array and measurement calls. No additional method versions within this unreleased change.
+- The new aperture examples exercise absence and unit conversion. The initial list assignment created a floating ID field in pynbody. With an explicit integer array all 19 doctest statements passed. All 88 focused file cases and 795 integration cases passed, as did the 101 optional pandas checks. Lock, distribution, Ruff, both typing checks, package boundaries, guides and the regenerated catalogue passed.
+- State review. Record the repeated full-suite results in PR #196 and verify hosted checks at the reviewed commit before merging. External PostgreSQL remains untested.

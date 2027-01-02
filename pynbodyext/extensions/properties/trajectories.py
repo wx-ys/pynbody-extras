@@ -50,6 +50,7 @@ class ParticleSample(PropertyBase[dict[str, Any]]):
         plus extra fields of length N. Missing physical values are NaN.
         keys holds exact integer arrays. Use them only where present is true.
         Missing rows have zero padding, which is also a legal observed key.
+        Integer components of sampled physical fields must lie in [-2**53, 2**53].
         position_error bounds relative input rounding for aperture decisions.
         single_scales records the multiplier from the original float32
         unit to the requested unit for each single-precision scalar field.
@@ -138,8 +139,9 @@ class ParticleSample(PropertyBase[dict[str, Any]]):
                 raise ValueError(f"Expected a real {'vector' if shape else 'scalar'} per particle in {name!r}.")
             # A float64 can identify adjacent integer keys only through 2**53.
             native = raw[source]
-            if not shape and native.dtype.kind in "iu" and (np.any(native > 2**53) or np.any(native < -(2**53))):
-                raise ValueError(f"{name} exceeds the exact integer range of physical fields. Use key_fields for IDs.")
+            if native.dtype.kind in "iu" and (np.any(native > 2**53) or np.any(native < -(2**53))):
+                hint = "" if shape else " Use key_fields for IDs."
+                raise ValueError(f"{name} exceeds the exact integer range of physical fields.{hint}")
             selected = native.astype(float, copy=False)
             factor = float(field.units.ratio(target, **context)) if target != "1" or units.has_unit(field) else 1.0
             if shape and name == "pos":

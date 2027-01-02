@@ -159,6 +159,32 @@ class ParticleTrajectories:
             query. Equality and unresolved points count as outside. Absent
             samples have both flags false. Requesting an inner aperture adds
             inner_inside and inner_boundary.
+
+        Notes
+        -----
+        Use centred, consistently wrapped coordinates. The strict distance
+        cut includes the recorded precision of positions and the conversion
+        of lengths. Older frames can lack the original storage precision.
+        Observed frames need a finite positive aperture. Always check present
+        before reading a mask. A changing radius can move a stationary query
+        across the surface, and a gap leaves its path unobserved.
+
+        Examples
+        --------
+        Sample the origin and a point exactly two kpc away.
+
+        >>> import numpy as np
+        >>> import pynbody
+        >>> from pynbodyext.properties import ParticleSample, particle_trajectories
+        >>> sim = pynbody.new(gas=2)
+        >>> sim["iord"] = np.array([10, 11])
+        >>> sim["pos"].units = "kpc"
+        >>> sim["x"][:] = [0., 2.]
+        >>> sample = ParticleSample([10, 11], include_velocity=False)(sim)
+        >>> track = particle_trajectories({0: sample})
+        >>> masks = track.aperture_membership("0.002 Mpc")
+        >>> assert masks["inside"].tolist() == [[True, False]]
+        >>> assert masks["boundary"].tolist() == [[False, True]]
         """
         validate_tracks(self)
         radii = lengths_kpc(self.snapshots, self.reasons, radius_kpc, "radius_kpc")

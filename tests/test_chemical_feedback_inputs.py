@@ -143,3 +143,34 @@ def test_unitful_and_bare_accretion_inputs_keep_different_contracts():
     with pytest.raises(ValueError, match="units"):
         BlackHoleAccretion("M", "rate", **BASE)(sim)
     assert black_hole_accretion([1.0e8], [1.0], **BASE)["feedback_power"][0] > 0
+
+
+@pytest.mark.parametrize(
+    "override",
+    [
+        {"hydrogen_field": "Fe"},
+        {"oxygen_field": "H"},
+        {"iron_field": "O"},
+        {"metallicity_field": "Fe"},
+        {"metallicity_field": "O"},
+        {"metallicity_field": "H"},
+    ],
+)
+def test_element_names_are_distinct_before_building_a_recipe(override):
+    with pytest.raises(ValueError, match="distinct"):
+        ChemicalEvolution([0, 2], family="gas", **override)
+
+
+@pytest.mark.parametrize("index", range(4))
+@pytest.mark.parametrize("invalid", [np.nan, np.inf, -np.inf])
+def test_transition_requires_finite_scalars_in_kernel_and_measurement(index, invalid):
+    transition = list(MODE["transition"])
+    transition[index] = invalid
+    mode = {**MODE, "transition": tuple(transition)}
+    with pytest.raises(ValueError, match="transition.*finite"):
+        black_hole_accretion([1.0e8], [1.0], **BASE, **mode)
+    sim = pynbody.new(dm=1)
+    sim["M"] = SimArray([1.0e8], "Msol")
+    sim["rate"] = SimArray([1.0], "Msol yr^-1")
+    with pytest.raises(ValueError, match="transition.*finite"):
+        BlackHoleAccretion("M", "rate", **BASE, **mode)(sim)

@@ -113,6 +113,7 @@ class ChemicalEvolution(PropertyBase[dict[str, Any]]):
     fe_h and o_fe are mass-weighted means in dex. A zero fraction excludes
     only the affected logarithms, with coverage given by fe_h_count and
     o_fe_count. All particles contribute to linear mass budgets in Msol.
+    Use distinct field names for H, Fe, O and optional total metallicity.
     Supplying metallicity_field adds metal_mass and the linear mean
     metallicity. Gradients fit individual log abundances (including log10 Z
     when available) versus radius with mass weights and a free intercept.
@@ -164,9 +165,12 @@ class ChemicalEvolution(PropertyBase[dict[str, Any]]):
             raise ValueError("age_edges requires the star family.")
         if self.now is not None and self.age_edges is None:
             raise ValueError("Supply age_edges when specifying now.")
-        _check_names(self.time_field, self.mass_field, self.hydrogen_field, self.iron_field, self.oxygen_field)
+        composition = [self.hydrogen_field, self.iron_field, self.oxygen_field]
         if self.metallicity_field is not None:
-            _check_names(self.metallicity_field)
+            composition.append(self.metallicity_field)
+        _check_names(self.time_field, self.mass_field, *composition)
+        if len(set(composition)) != len(composition):
+            raise ValueError("Element fractions and total metallicity require distinct field names.")
         for ratio in (self.solar_fe_h, self.solar_o_fe):
             if (
                 np.ma.is_masked(ratio)
