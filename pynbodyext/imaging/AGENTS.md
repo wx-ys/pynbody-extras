@@ -1,6 +1,6 @@
 # Maintaining numerical imaging
 
-[简体中文](AGENTS.zh-CN.md) · [Parent](../AGENTS.md) · [Usage](README.md) · [Plotting](../plot/AGENTS.md)
+[Parent](../AGENTS.md) · [Usage](README.md) · [Plotting](../plot/AGENTS.md)
 
 Read [ADR-056](../../docs/adr/0056-simulation-imaging-and-figures.md).
 Keep measurement values and numerical algorithms here. The [bin layer](../calculate/bins/AGENTS.md)

@@ -1,6 +1,6 @@
 # Maintaining result stores
 
-[Simplified Chinese](AGENTS.zh-CN.md) · [Calculator guide](../AGENTS.md) · [Store contracts](REFERENCE.md) · [Usage](README.md)
+[Calculator guide](../AGENTS.md) · [Store contracts](REFERENCE.md) · [Usage](README.md)
 
 - Subclass [ResultStore](base.py) and implement `_put`, `_get_by_key`, `_delete`, `_list`, `_get_version` and `_list_versions`. Use the in-memory implementation as an example. [SQL](../../sql/AGENTS.md) owns drivers and dialects.
 - Each successful save atomically appends a version and advances the current pointer. Deletion invalidates only that pointer. The [version tests](../../../tests/test_result_versions.py) cover pinned receipts, rollback and reopening.

@@ -51,7 +51,7 @@ The scheme is immutable. Pass a name explicitly to `density.display.draw(cmap=co
 
 ## Run the examples
 
-Install the `image` extra for [cmyt][cmyt], for example with `uv sync --all-packages --all-extras` in this development checkout. The other maps work with core alone. `cmaps.get_cmap("cmyt.arbre")` loads the provider on first use and also works as a direct Matplotlib `cmap` argument. A missing provider raises an installation hint.
+[cmyt][cmyt] is installed by default. `cmaps.get_cmap("cmyt.arbre")` loads the provider on first use and also works as a direct Matplotlib `cmap` argument. A missing provider raises an installation hint.
 
 ```sh
 uv run --no-sync python -X utf8 examples/viz_colors.py --output .cache/colors.png

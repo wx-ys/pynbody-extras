@@ -62,11 +62,3 @@ Test relocation/reload, field separation, no-revision refresh with old pinned
 receipts, subsets/order/halo IDs, transform fallback, unknown paths, configuration
 conflicts and JSON across processes. Verify memory and SQLite reads, SQLite reopen,
 SampleTable integration, original tests, make check and make test-all.
-
-## 中文摘要
-
-逻辑身份由项目、模拟、时间步、可选 revision 和加载设置标识组成，位置仅用于配置
-查找。用户明确选择 revision 可省略；省略时通过 reuse=False 逐项刷新，不自动检测
-内容或粒子顺序变化。原有路径/session fallback 保留，外部变换仍拒绝持久化身份。
-配置冲突及非法 JSON 早期报错。无扫描、ORM、依赖变更或迁移；结果 version_id 与数据
-revision 含义不同。身份配置只声明等价，不证明文件内容相同。

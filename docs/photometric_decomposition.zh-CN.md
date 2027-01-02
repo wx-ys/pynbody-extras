@@ -1,6 +1,6 @@
 # 拟合投影光度和质量分布
 
-[English](photometric_decomposition.md) · [可运行示例](../examples/photometric_decomposition.py) · [方法选择与文献](adr/0084-photometric-decomposition.zh-CN.md) · [检出校准与区间](photometric_calibration.zh-CN.md)
+[English](photometric_decomposition.md) · [可运行示例](../examples/photometric_decomposition.py) · [方法选择与文献](adr/0084-photometric-decomposition.md) · [检出校准与区间](photometric_calibration.zh-CN.md)
 
 用 `fit` 拟合已测量的图像，用 `render` 产生对应的预测图。先在相同像素上比较少量
 候选模型。下面的例子叠加两个成分，卷积 PSF，加入已知背景，再抽样高斯噪声。
@@ -199,7 +199,7 @@ result = fit(image, {"disk": disk}, mask=good, variance=var, psf=kernel)
 
 报告检出之前，应[用独立样本校准](photometric_calibration.zh-CN.md)，对每份对照和注入
 重新执行完整的搜索。可用 `bootstrap` 求条件重拟合区间。需要半解析投影雅可比时
-指定 `backend="projected_jacobian"`，先核对[精度与计时](../benchmarks/photometric_validation.zh-CN.md)。
+指定 `backend="projected_jacobian"`，先核对[精度与计时](../benchmarks/photometric_validation.md)。
 
 对于计数率或数字化读数，先核对曝光、增益、零偏和天空的约定。只有实际测量量
 为整数计数时才使用相应的泊松模型。重采样通量图取整无法得到独立计数。有显著

@@ -1,6 +1,6 @@
 # 固定势中的 Schwarzschild 轨道叠加
 
-[English](schwarzschild.md) · [可运行示例](../examples/schwarzschild.py) · [性能和对照实验](schwarzschild_performance.zh-CN.md) · [设计决策](adr/0085-orbit-superposition.zh-CN.md)
+[English](schwarzschild.md) · [可运行示例](../examples/schwarzschild.py) · [性能和对照实验](schwarzschild_performance.zh-CN.md) · [设计决策](adr/0085-orbit-superposition.md)
 
 给定引力势和示踪星族，哪些非负轨道混合能再现数据？先积分一次，用每条轨道在各个格子里的驻留时间构造线性模型的一列。随后可以单独改变投影、示踪量或权重假设。
 

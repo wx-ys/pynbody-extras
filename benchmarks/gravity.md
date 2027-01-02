@@ -1,6 +1,6 @@
 # Gravity accuracy and cost
 
-[简体中文](gravity.zh-CN.md) · [Benchmarks](README.md) · [Gravity guide](../pynbodyext/gravity/README.md)
+[Benchmarks](README.md) · [Gravity guide](../pynbodyext/gravity/README.md)
 
 ## Reproduce a comparison
 

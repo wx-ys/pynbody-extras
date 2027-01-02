@@ -1,6 +1,6 @@
 # 数值算法
 
-[English](README.md) · [包结构](../README.zh-CN.md) · [维护指南](AGENTS.zh-CN.md)
+[English](README.md) · [包结构](../README.zh-CN.md) · [维护指南](AGENTS.md)
 
 实时测量与已存数据分析共用同一套数值算法。处理独立数组时可以直接导入函数。
 导入这些模块不会注册计算器，也不需要执行任何分箱查询。

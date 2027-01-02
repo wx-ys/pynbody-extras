@@ -1,6 +1,6 @@
 # Maintaining bin measurements
 
-[Simplified Chinese](AGENTS.zh-CN.md) · [Calculator guide](../AGENTS.md) · [Examples](README.md) · [ADR-033](../../../docs/adr/0033-bin-measurements-and-posts.md) · [Adding scientific providers](../../extensions/AGENTS.md)
+[Calculator guide](../AGENTS.md) · [Examples](README.md) · [ADR-033](../../../docs/adr/0033-bin-measurements-and-posts.md) · [Adding scientific providers](../../extensions/AGENTS.md)
 
 ## Finding the implementation
 

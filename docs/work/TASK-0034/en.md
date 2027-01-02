@@ -1,6 +1,6 @@
 # TASK-0034 · Verify shared particle histories across halo, torque and gas measurements
 
-[简体中文](zh-CN.md) · [Halo measurements](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0086/en.md) ·
+[Halo measurements](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0086/en.md) ·
 [Torque budgets](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0085/en.md) · [Gas thermochemistry](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0088/en.md)
 
 ## Context

@@ -3,7 +3,6 @@
   "type": "bug",
   "status": "draft",
   "title_en": "{{TITLE_EN}}",
-  "title_zh": "{{TITLE_ZH}}",
   "owner": "",
   "issue": 0,
   "created": "{{DATE}}",
@@ -12,6 +11,5 @@
   "promoted": null,
   "resolution": null,
   "pr": null,
-  "related": [],
-  "locales": ["en", "zh-CN"]
+  "related": []
 }

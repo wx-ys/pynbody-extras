@@ -1,6 +1,6 @@
 # ADR-090 · Actions, circular orbits and migration in explicit reference fields
 
-[简体中文](0090-actions-and-migration.zh-CN.md) · FEAT-0094 · Proposed for review
+FEAT-0094 · Proposed for review
 
 ## Decision
 

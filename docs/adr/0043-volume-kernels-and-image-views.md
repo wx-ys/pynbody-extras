@@ -1,6 +1,6 @@
 # ADR-043 · Ordered volume kernels and image postprocessing
 
-Original proposal / 原提案 · FEAT-0054 · Implementation merged / 实现已合并 · [PR #96](https://github.com/wx-ys/pynbody-extras/pull/96)
+Original proposal · FEAT-0054 · Implementation merged · [PR #96](https://github.com/wx-ys/pynbody-extras/pull/96)
 
 Extends [ADR-039](0039-cartesian-volume-rendering.md) through
 [ADR-042](0042-conservative-stellar-rendering.md).
@@ -37,10 +37,3 @@ Old archives cannot reveal discarded boundary units. Recompute affected bins
 from particles after correcting the inputs. Check masks before freezing
 camera parameters as plain recipe values. Resolve non-string widths through
 the same kpc conversion as Camera, including scalar pynbody units.
-
-## 中文摘要
-
-可选 C++ 内核分别处理逐射线中点、梯度采样、分段积分、气体传递系数和到恒星深度的前景消光。
-沿用原有数值模型、配方与回退路径。计算层和绘图层都加载后，通过轻量通知注册
-同一图像后处理视图。分箱前检查显式笛卡尔边界的单位，冻结投影参数前检查掩码。
-历史归档无法恢复已丢失的边界单位，受影响的测量需要更正输入后重算。

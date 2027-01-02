@@ -52,11 +52,3 @@ fingerprint/loader implementation in this increment.
 References: SQLAlchemy 2 [relationships](https://docs.sqlalchemy.org/en/20/orm/basic_relationships.html)
 and [sessions](https://docs.sqlalchemy.org/en/20/orm/session_basics.html);
 [SQLite RETURNING](https://www.sqlite.org/lang_returning.html).
-
-## 中文摘要
-
-用户选择元数据/载荷可分离并显式恢复。新 orm 层建立模拟→时间步→输入对象→运行→
-流程/固定结果引用的关联；不复制载荷，不替换执行器。先登记 running，再计算保存，
-最后原子提交运行终态和引用。失败/中断可查询，finish_run 校验后显式补关联；候选
-版本不是归属证明，不自动挑选或删除。revision 可省略；位置不作为身份；SQLite
-外键启用。完整安装打包方案继续作为独立事项，无旧数据库迁移。

@@ -141,7 +141,7 @@ class AnalysisRepository:
     in process; reopen with equivalent bindings. Loader callables accept one local
     absolute path/prefix and return a root SimSnap; pre-bind options in project
     code. No implicit loader, serialized callable or credentials stored in SQL.
-    Explicitly importing this package requires the existing ``store`` extra.
+    Importing this package loads SQLAlchemy.
 
     Parameters
     ----------

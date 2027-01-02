@@ -1,6 +1,6 @@
 # 一次计算如何执行
 
-[English](README.md) · [计算器](../README.zh-CN.md) · [维护指引](AGENTS.zh-CN.md)
+[English](README.md) · [计算器](../README.zh-CN.md) · [维护指引](AGENTS.md)
 
 调用 `calc(sim)` 得到数值。需要了解执行过程时使用 `calc.run(sim)`。
 

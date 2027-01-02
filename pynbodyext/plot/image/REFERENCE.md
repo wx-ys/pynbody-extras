@@ -1,6 +1,6 @@
 # Image contracts
 
-[简体中文](REFERENCE.zh-CN.md) · [Examples](README.md) · [Maintenance](AGENTS.md) · [Shared vocabulary](../../../CONTEXT.md)
+[Examples](README.md) · [Maintenance](AGENTS.md) · [Shared vocabulary](../../../CONTEXT.md)
 
 ## Array and detector geometry
 

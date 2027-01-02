@@ -127,7 +127,7 @@ assert cycle.duration_bounds_gyr == (2, 4)
 
 若粒子宿主随时间变化，可使用 `ParticleSample(ids, key_fields=("ParentID",))`。逐帧关联宿主目录时，只读取 `tracks.present` 为真的 `tracks.keys["ParentID"]`。零也可能是有效标识。跨帧仍用相同的粒子或示踪 ID。
 
-通过 `tracks.aperture_membership(radius_kpc)` 核对逐帧孔径、`inside` 和 `boundary` 掩码。首次落入和循环均把球面及无法数值分辨的样本视作球外。移动孔径可以产生几何循环，物质未必回落。解释时请记录定心、周期处理、孔径演化和实际时刻。详见[ADR-101](adr/0101-crossings-and-feedback.zh-CN.md)。
+通过 `tracks.aperture_membership(radius_kpc)` 核对逐帧孔径、`inside` 和 `boundary` 掩码。首次落入和循环均把球面及无法数值分辨的样本视作球外。移动孔径可以产生几何循环，物质未必回落。解释时请记录定心、周期处理、孔径演化和实际时刻。详见[ADR-101](adr/0101-crossings-and-feedback.md)。
 
 ## 比较并合前后的标量测量
 

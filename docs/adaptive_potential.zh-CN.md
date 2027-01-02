@@ -1,6 +1,6 @@
 # 按科研任务选择静态引力势
 
-[English](adaptive_potential.md) · [完整示例](../examples/adaptive_potential.py) · [验证与代价](adaptive_validation.zh-CN.md) · [方法决策](adr/0089-adaptive-expansion.zh-CN.md)
+[English](adaptive_potential.md) · [完整示例](../examples/adaptive_potential.py) · [验证与代价](adaptive_validation.zh-CN.md) · [方法决策](adr/0089-adaptive-expansion.md)
 
 先确定**目标位置、引力规则和影响结论的误差**。总加速度均方根误差很小时仍可能漏掉整根棒。
 内盘拟合良好也无法保证晕轨道的精度。

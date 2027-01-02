@@ -1,6 +1,6 @@
 # ADR-071 · Fit radial isophotes at the image boundary
 
-[简体中文](0071-native-isophotes.zh-CN.md) · FEAT-0080 · [User guide](../isophotes.md)
+FEAT-0080 · [User guide](../isophotes.md)
 
 Proposed for human review. Retain [image ownership](0056-simulation-imaging-and-figures.md)
 and [native array lifetimes](0038-native-array-ownership.md).

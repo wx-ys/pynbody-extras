@@ -61,7 +61,7 @@ Python 负责粒子选择、单位换算和配方定义，C++ 处理数值数组
 
 ## SPH 行块
 
-[ADR-058](../docs/adr/0058-centre-sampled-sph.zh-CN.md) 只适用于二维中心采样。
+[ADR-058](../docs/adr/0058-centre-sampled-sph.md) 只适用于二维中心采样。
 至少 4096 个粒子图像、至少 8 个行块且预计活跃比例低于一半时，才尝试按事件顺序更新位集。
 按原序号取出图像，保留不同的周期副本。索引在批次结束时释放。
 内置加总类批次在至少 4096 个粒子图像时可单独启用融合归约。
@@ -91,7 +91,7 @@ Python 负责粒子选择、单位换算和配方定义，C++ 处理数值数组
 若探测失败，将编译单线程版本。也可显式设置 `PYNBODYEXT_OPENMP=0` 以使用单线程。
 
 ```sh
-uv sync --frozen --all-packages --all-extras --reinstall-package pynbodyext-core
+uv sync --frozen --all-extras --reinstall-package pynbodyext
 uv run --no-sync python -c "import pynbodyext._native as native; print(native.__file__)"
 uv run --no-sync python -m pytest tests/test_native_build_flags.py tests/test_native_availability.py
 ```

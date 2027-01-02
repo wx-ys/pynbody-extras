@@ -1,6 +1,6 @@
 # 数组、依赖探测与性能分析
 
-[English](README.md) · [包导航](../README.zh-CN.md) · [维护指引](AGENTS.zh-CN.md)
+[English](README.md) · [包导航](../README.zh-CN.md) · [维护指引](AGENTS.md)
 
 [数组工具](arrays.py)通过 `sim[name]` 读取已存储的字段和按需派生的字段。
 用 `get_array(sim, "smooth")` 获取数值，用 `has_array` 检查字段是否可用。

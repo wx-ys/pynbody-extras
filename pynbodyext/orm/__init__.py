@@ -1,4 +1,4 @@
-"""SQLAlchemy metadata associations; explicitly import with the ``store`` extra.
+"""Manage metadata associations with SQLAlchemy.
 
 The calculator core does not import this package. Result payloads stay in a
 named ResultStore; AnalysisRepository manages relationships and run lifecycle.

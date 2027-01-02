@@ -1,6 +1,6 @@
 # BUG-0030 · Confirm managed results and recover one publication at a time
 
-[简体中文](zh-CN.md) · [Handoff](handoff.md) · [Publication](../../../pynbodyext/database/REFERENCE.md)
+[Handoff](handoff.md) · [Publication](../../../pynbodyext/database/REFERENCE.md)
 
 ## Scope
 

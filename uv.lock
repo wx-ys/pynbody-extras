@@ -2,12 +2,6 @@ version = 1
 revision = 5
 requires-python = ">=3.11"
 
-[manifest]
-members = [
-    "pynbodyext",
-    "pynbodyext-core",
-]
-
 [[package]]
 name = "asv"
 version = "0.6.6"
@@ -1385,53 +1379,14 @@ wheels = [
 
 [[package]]
 name = "pynbodyext"
-version = "0.0.1"
-source = { editable = "packages/pynbodyext" }
-dependencies = [
-    { name = "pynbodyext-core" },
-    { name = "sqlalchemy" },
-]
-
-[package.optional-dependencies]
-bench = [
-    { name = "pynbodyext-core", extra = ["bench"] },
-]
-dev = [
-    { name = "pynbodyext-core", extra = ["dev"] },
-]
-gpu = [
-    { name = "pynbodyext-core", extra = ["gpu"] },
-]
-image = [
-    { name = "pynbodyext-core", extra = ["image"] },
-]
-postgres = [
-    { name = "pynbodyext-core", extra = ["postgres"] },
-]
-store = [
-    { name = "pynbodyext-core", extra = ["store"] },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "pynbodyext-core", editable = "." },
-    { name = "pynbodyext-core", extras = ["bench"], marker = "extra == 'bench'", editable = "." },
-    { name = "pynbodyext-core", extras = ["dev"], marker = "extra == 'dev'", editable = "." },
-    { name = "pynbodyext-core", extras = ["gpu"], marker = "extra == 'gpu'", editable = "." },
-    { name = "pynbodyext-core", extras = ["image"], marker = "extra == 'image'", editable = "." },
-    { name = "pynbodyext-core", extras = ["postgres"], marker = "extra == 'postgres'", editable = "." },
-    { name = "pynbodyext-core", extras = ["store"], marker = "extra == 'store'", editable = "." },
-    { name = "sqlalchemy", specifier = ">=2.0" },
-]
-provides-extras = ["gpu", "image", "store", "postgres", "dev", "bench"]
-
-[[package]]
-name = "pynbodyext-core"
 source = { editable = "." }
 dependencies = [
+    { name = "cmyt" },
     { name = "h5py" },
     { name = "matplotlib" },
+    { name = "powerbin" },
     { name = "pynbody" },
+    { name = "sqlalchemy" },
 ]
 
 [package.optional-dependencies]
@@ -1449,26 +1404,18 @@ dev = [
 gpu = [
     { name = "wgpu" },
 ]
-image = [
-    { name = "cmyt" },
-    { name = "powerbin" },
-]
 postgres = [
     { name = "psycopg", extra = ["binary"] },
-    { name = "sqlalchemy" },
-]
-store = [
-    { name = "sqlalchemy" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "asv", marker = "extra == 'bench'", specifier = ">=0.6.4" },
-    { name = "cmyt", marker = "extra == 'image'", specifier = ">=2,<3" },
+    { name = "cmyt", specifier = ">=2,<3" },
     { name = "h5py", specifier = ">=3.8.0,!=3.15.0,!=3.15.1" },
     { name = "matplotlib" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.17" },
-    { name = "powerbin", marker = "extra == 'image'", specifier = ">=1.1" },
+    { name = "powerbin", specifier = ">=1.1" },
     { name = "pre-commit", marker = "extra == 'dev'" },
     { name = "psycopg", extras = ["binary"], marker = "extra == 'postgres'", specifier = ">=3.1" },
     { name = "py-cpuinfo", marker = "extra == 'bench'", specifier = ">=9.0.0" },
@@ -1476,11 +1423,10 @@ requires-dist = [
     { name = "pynbody", specifier = ">=2.8.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.4" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.11" },
-    { name = "sqlalchemy", marker = "extra == 'postgres'", specifier = ">=2.0" },
-    { name = "sqlalchemy", marker = "extra == 'store'", specifier = ">=2.0" },
+    { name = "sqlalchemy", specifier = ">=2.0" },
     { name = "wgpu", marker = "extra == 'gpu'", specifier = ">=0.31,<0.32" },
 ]
-provides-extras = ["gpu", "image", "store", "postgres", "dev", "bench"]
+provides-extras = ["gpu", "postgres", "dev", "bench"]
 
 [[package]]
 name = "pyparsing"

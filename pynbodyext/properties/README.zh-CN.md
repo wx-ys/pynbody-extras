@@ -1,6 +1,6 @@
 # 物理量测量
 
-[English](README.md) · [包导航](../README.zh-CN.md) · [维护指引](AGENTS.zh-CN.md) · [属性迁移对照表](../calculate/bins/MIGRATION.zh-CN.md)
+[English](README.md) · [包导航](../README.zh-CN.md) · [维护指引](AGENTS.md) · [属性迁移对照表](../calculate/bins/MIGRATION.md)
 
 从 [`pynbodyext.properties`](__init__.py) 导入公开接口。属性计算器读取选定参考系中的粒子，
 后处理器通过 `source=` 接收已测量的值。例如，在已居中且带长度和质量单位的快照 `sim` 上，

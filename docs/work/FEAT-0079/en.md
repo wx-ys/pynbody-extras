@@ -1,6 +1,6 @@
 # FEAT-0079: Line integral convolution on measured vector maps
 
-[简体中文](zh-CN.md) · [Imaging boundary](../../adr/0056-simulation-imaging-and-figures.md)
+[Imaging boundary](../../adr/0056-simulation-imaging-and-figures.md)
 
 ## Context
 

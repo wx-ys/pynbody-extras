@@ -1,6 +1,6 @@
 # 保存、复用和恢复结果
 
-[English](README.md) · [包导航](../README.zh-CN.md) · [完整用法](../../docs/database.zh-CN.md) · [保存契约](REFERENCE.zh-CN.md) · [完整英文参考](REFERENCE.md) · [维护指引](AGENTS.zh-CN.md)
+[English](README.md) · [包导航](../README.zh-CN.md) · [完整用法](../../docs/database.zh-CN.md) · [保存契约](REFERENCE.md) · [完整英文参考](REFERENCE.md) · [维护指引](AGENTS.md)
 
 给定从文件完整加载的快照 `sim`，先保存总质量，再验证第二次调用复用了同一版本。
 [独立示例](../../examples/save_results.py)会自行创建快照。
@@ -17,7 +17,7 @@ with Database("analysis.sqlite") as db:
     original = db.fetch(first)
 ```
 
-打开已有分析数据库时，需要具备当前版本要求的表。已确认的 Pipeline 结果必须有覆盖全部声明输出的配方索引。缺少必要信息时会明确报错。请保留原文件，将不再支持的结果从原始快照重新计算并写入新库。详见 [ADR-068](../../docs/adr/0068-scientific-inputs.zh-CN.md)。
+打开已有分析数据库时，需要具备当前版本要求的表。已确认的 Pipeline 结果必须有覆盖全部声明输出的配方索引。缺少必要信息时会明确报错。请保留原文件，将不再支持的结果从原始快照重新计算并写入新库。详见 [ADR-068](../../docs/adr/0068-scientific-inputs.md)。
 
 名称 `"mass"` 绑定到当前输入的一条计算器签名。重开后，
 `db.snapshots[key].results["mass"]` 返回当前版本。即使刷新过结果，

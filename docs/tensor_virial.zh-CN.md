@@ -1,6 +1,6 @@
 # 张量维里分析
 
-[English](tensor_virial.md) · [可运行示例](../examples/tensor_virial.py) · [推导和文献](adr/0092-tensor-virial.zh-CN.md) · [引力矩](torque.zh-CN.md)
+[English](tensor_virial.md) · [可运行示例](../examples/tensor_virial.py) · [推导和文献](adr/0092-tensor-virial.md) · [引力矩](torque.zh-CN.md)
 
 以恒定图样速度旋转的棒，在固定轴上的质量二阶矩仍会变化。稳定气流也会持续把动量带过静止边界。只看标量维里比可能漏掉这些信息。先明确要追踪什么。
 

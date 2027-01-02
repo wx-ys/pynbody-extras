@@ -3,7 +3,6 @@
   "type": "feature",
   "status": "review",
   "title_en": "Stellar kinematic decomposition and particle histories",
-  "title_zh": "恒星动力学成分分解和粒子演化",
   "owner": "codex",
   "issue": 0,
   "created": "2026-12-29",
@@ -11,7 +10,6 @@
   "completed": null,
   "promoted": [
     "docs/adr/0082-stellar-decomposition.md",
-    "docs/adr/0082-stellar-decomposition.zh-CN.md",
     "docs/stellar_decomposition.md",
     "docs/stellar_decomposition.zh-CN.md",
     "examples/stellar_decomposition.py",
@@ -24,9 +22,5 @@
   ],
   "resolution": null,
   "pr": 179,
-  "related": [],
-  "locales": [
-    "en",
-    "zh-CN"
-  ]
+  "related": []
 }

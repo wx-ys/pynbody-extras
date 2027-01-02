@@ -1,6 +1,6 @@
 # 已测量数据的分析
 
-[English](README.md) · [包导航](../README.zh-CN.md) · [维护指引](AGENTS.zh-CN.md) · [测量索引](../properties/README.zh-CN.md)
+[English](README.md) · [包导航](../README.zh-CN.md) · [维护指引](AGENTS.md) · [测量索引](../properties/README.zh-CN.md)
 
 这些函数接受星表列、研究结果和已测量的数组。可以直接导入，也可以使用测量索引里的公开入口。
 

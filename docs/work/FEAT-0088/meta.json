@@ -3,7 +3,6 @@
   "type": "feature",
   "status": "done",
   "title_en": "Equilibrium gas ions, cooling and hydrogen partition",
-  "title_zh": "气体平衡电离、冷却与氢物种分配",
   "owner": "Codex",
   "issue": 169,
   "created": "2026-12-27",
@@ -12,9 +11,11 @@
   "resolution": "implemented",
   "pr": 172,
   "related": [],
-  "locales": [
-    "en",
-    "zh-CN"
-  ],
-  "promoted": ["docs/adr/0078-thermochemistry.md", "docs/adr/0078-thermochemistry.zh-CN.md", "docs/thermochemistry.md", "docs/thermochemistry.zh-CN.md", "benchmarks/compare/thermochemistry/validate.py", "benchmarks/compare/thermochemistry/observations.py"]
+  "promoted": [
+    "docs/adr/0078-thermochemistry.md",
+    "docs/thermochemistry.md",
+    "docs/thermochemistry.zh-CN.md",
+    "benchmarks/compare/thermochemistry/validate.py",
+    "benchmarks/compare/thermochemistry/observations.py"
+  ]
 }

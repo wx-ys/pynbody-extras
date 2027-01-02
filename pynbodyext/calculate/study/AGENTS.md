@@ -1,6 +1,6 @@
 # Detached studies
 
-[简体中文](AGENTS.zh-CN.md) · [Framework](../AGENTS.md) · [Database contracts](../../database/REFERENCE.md#database-studies-adr-021)
+[Framework](../AGENTS.md) · [Database contracts](../../database/REFERENCE.md#database-studies-adr-021)
 
 [Definitions](definition.py) own ordered objects, labels and digests. Check [frozen studies](../../../tests/test_database_study.py).
 [Tables](table.py) own detached cells, masks and portable serialization. Check [table round trips](../../../tests/test_study_table.py) and [timeline gaps](../../../tests/test_branch_study.py).

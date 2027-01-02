@@ -1,6 +1,6 @@
 # BUG-0031 · Separate scientifically distinct inputs, execution order and calibrations
 
-[简体中文](zh-CN.md) · [Handoff](handoff.md) · [Identity](../../../pynbodyext/calculate/store/REFERENCE.md)
+[Handoff](handoff.md) · [Identity](../../../pynbodyext/calculate/store/REFERENCE.md)
 
 ## Scope
 

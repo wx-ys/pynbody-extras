@@ -6,8 +6,8 @@
 
 An explicitly imported layer above `calculate`, with SQLAlchemy 2 models and an
 `AnalysisRepository`. Importing/running pure calculators does not import this
-package or require SQLAlchemy. Install the full distribution or use the `store` or
-`postgres` extra on pynbodyext-core.
+package or load SQLAlchemy. SQLite is available by default. For PostgreSQL, add
+the `postgres` extra.
 
 - **Simulation / Timestep** — logical project/simulation and timestep hierarchy.
   `Simulation.logical_id` is the provider's simulation_id;

@@ -3,7 +3,6 @@
   "type": "task",
   "status": "review",
   "title_en": "Delegate snapshot I/O and particle fields to pynbody",
-  "title_zh": "统一使用 pynbody 快照读取和粒子派生字段",
   "owner": "codex",
   "issue": 0,
   "created": "2026-12-28",
@@ -11,7 +10,6 @@
   "completed": null,
   "promoted": [
     "docs/adr/0080-snapshot-boundary.md",
-    "docs/adr/0080-snapshot-boundary.zh-CN.md",
     "docs/arepo.md",
     "docs/arepo.zh-CN.md",
     "docs/thermochemistry.md",
@@ -25,9 +23,5 @@
   ],
   "resolution": null,
   "pr": 176,
-  "related": [],
-  "locales": [
-    "en",
-    "zh-CN"
-  ]
+  "related": []
 }

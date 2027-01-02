@@ -1,8 +1,8 @@
 # 分箱、曲线与图像
 
-[English](README.md) · [计算器](../README.zh-CN.md) · [属性迁移与科学约定](MIGRATION.zh-CN.md) · [测量与后处理决策](../../../docs/adr/0033-bin-measurements-and-posts.md) · [图像操作](../../imaging/README.zh-CN.md) · [维护指引](AGENTS.zh-CN.md) · [按框架添加科学扩展](../../extensions/README.zh-CN.md)
+[English](README.md) · [计算器](../README.zh-CN.md) · [属性迁移与科学约定](MIGRATION.md) · [测量与后处理决策](../../../docs/adr/0033-bin-measurements-and-posts.md) · [图像操作](../../imaging/README.zh-CN.md) · [维护指引](AGENTS.md) · [按框架添加科学扩展](../../extensions/README.zh-CN.md)
 
-可以先运行[三颗恒星的示例](../../../README.zh-CN.md#第一次分箱)，无需快照文件。
+可以先运行[三颗恒星的示例](../../../README.zh-CN.md#30-秒快速开始)，无需快照文件。
 
 每个 `Bin1D` 轴在构造时须选定一种分箱方式。可以指定正整数箱数，如
 `Bin1D("r", nbins=25)`，也可以传入 `edges`，或成对传入 `lows` 和 `highs`。
@@ -12,7 +12,7 @@
 
 缺测坐标不参与范围推断、分位数计算和分箱。`equaln` 和 `quantile` 采用最终分箱的右端点约定。
 按粒子或箱做布尔选择时，若有未知项会报错。选择前请显式处理未知项。
-详见 [ADR-096](../../../docs/adr/0096-measurement-boundaries.zh-CN.md)。
+详见 [ADR-096](../../../docs/adr/0096-measurement-boundaries.md)。
 
 轴预览只列首个下界与末个上界。可通过 `axis.mins` 和 `axis.maxs` 检查区间之间的空隙。
 已保存网格只预览部分列名，用 `saved.keys()` 查看完整列表。

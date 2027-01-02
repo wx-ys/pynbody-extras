@@ -6,15 +6,13 @@ Use a calculator to compute, a Result to inspect the output, and a Database to
 save and find it. Database stores results and input descriptions in SQLite or
 PostgreSQL. Particle files stay at their original locations.
 
-A full `pynbodyext` installation includes SQLAlchemy. With the lightweight
-`pynbodyext-core` distribution, enable its `store` extra to use Database. Pure
-calculations do not require SQLAlchemy. In a repository checkout, `make setup`
-prepares the project virtual environment.
+The default installation includes SQLAlchemy and supports local SQLite files.
+Pure calculations leave SQLAlchemy unloaded.
 
 ## Choose a backend
 
 Use `Database("analysis.sqlite")` for a local file. For PostgreSQL, install the
-`postgres` extra, for example with `uv sync --locked --package pynbodyext --extra postgres`.
+`postgres` extra, for example with `uv sync --locked --extra postgres`.
 Set `ANALYSIS_DATABASE_URL` to an existing database such as
 `postgresql+psycopg://localhost/analysis`. The first writable open creates tables
 in the selected schema. Use a role with the appropriate permissions.

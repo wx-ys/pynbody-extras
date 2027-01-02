@@ -1,6 +1,6 @@
 # 角动量去了哪里？
 
-[English](torque.md) · [可运行示例](../examples/torque_budget.py) · [测量索引](../pynbodyext/properties/README.zh-CN.md) · [方法和参考文献](adr/0075-angular-momentum.zh-CN.md)
+[English](torque.md) · [可运行示例](../examples/torque_budget.py) · [测量索引](../pynbodyext/properties/README.zh-CN.md) · [方法和参考文献](adr/0075-angular-momentum.md)
 
 先明确测量对象。5 kpc 内气体所受的某项力矩为负，说明在**这个时刻**该力使气体沿
 指定轴的角动量减少。下一时刻区域内的角动量还取决于哪些物质进入、离开或改变质量。
@@ -109,7 +109,7 @@ np.testing.assert_allclose(rings.mass.sum(), t.mass.sum())
   长度。混合长度按长度平方上下限的中点展开，加入质量加权修正，从 2 阶起还
   计入与位置有关的项。接受节点前同时检查离散范围、目标长度下限及空间尺度。
   θ 低于 0.5 时，继续减小 θ 也会收紧这一判据。长度差异大、目标少时，直接求和
-  有可能更快。误差界与适用范围见 [ADR-075](adr/0075-angular-momentum.zh-CN.md)。
+  有可能更快。误差界与适用范围见 [ADR-075](adr/0075-angular-momentum.md)。
   请改变这些参数和源选区大小做收敛检验。很小的加速度误差也可能主导产生力矩的
   切向分量。`check=N` 用种子零无放回抽取至多 N 个目标，`check_indices` 记录当前视图
   行号。`errors[name]` 保留逐目标的绝对误差、相对误差、均方根误差以及整个样本的

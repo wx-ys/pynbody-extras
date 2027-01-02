@@ -1,10 +1,10 @@
 # Database contracts
 
-[Save contract in Chinese](REFERENCE.zh-CN.md) · [Overview](README.md) · [Maintenance](AGENTS.md) · [Shared vocabulary](../../CONTEXT.md)
+[Overview](README.md) · [Maintenance](AGENTS.md) · [Shared vocabulary](../../CONTEXT.md)
 
 ## Database interface (ADR-020)
 
-`pynbodyext.Database(path)` is the lazy, optional SQLAlchemy entry point above ORM.
+`pynbodyext.Database(path)` is the lazy SQLAlchemy entry point above ORM.
 The user interface is `cc.run(sim)`, `res.save(db, name=...)`,
 `db.snapshots[key].results[cc | alias]`, and database-object `.load()`.
 `manual` computes only, `auto` reuses or computes/saves, and `refresh` always

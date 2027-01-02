@@ -6,11 +6,10 @@ import tracemalloc
 
 import matplotlib
 import numpy as np
+import powerbin
 import pytest
 
 from pynbodyext.imaging.image.adaptive import AdaptiveMap, adaptive_bin_map, adaptive_map_from_bins
-
-powerbin = pytest.importorskip("powerbin", reason="PowerBin is an optional dependency of the image layer")
 
 
 def blob_map(shape: tuple[int, int] = (40, 40)) -> tuple[np.ndarray, np.ndarray]:

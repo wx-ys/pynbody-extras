@@ -71,7 +71,7 @@ np.testing.assert_allclose(result["cgm"]["candidate_radius"], [1, 1])
 - **引力与冷却**　给 `FreeFallProfile` 包含所有引力组分的选区。默认按 M(<r) 和平均包围密度计算 √(3π/32Gρ̄)，`boundary="inclusive"` 使用 M(≤r)，`definition="local"` 使用 √(2r³/GM)。省略边界可返回逐粒子结果。分箱时 `cooling_to_free_fall` 为质量加权冷却时间除以箱中心的自由落体时间。`mean_cooling_to_free_fall` 和 `ratio_of_means` 分别为逐粒子比的均值与均值之比，后两项使用两种时间都有定义的相同气体样本。
 - **解绑**　`IterativeUnbinding` 使用已有的原生引力求解器，适用于已展开的孤立候选系统。每轮对保留成员重算质心速度和自势，以完整比势、质心系比动能和可选的气体比内能之和判定。同步去除比能非负的成员，直至稳定、全部移除或达到迭代上限。检查 `converged`、`removed_at` 和 `specific_energy`。临界成员可用直接求和复查。
 - **流率**　`WindProfile` 的第二维依次是双极锥和赤道带。速度阈值取 `vmin` 与 `min_v200 × v200` 的较大值。默认不加哈勃流，按需给 `hubble_rate`。流入质量为负，流出为正，动量通量均为正或零。出流速度分位数分别按质量和 m vᵣ 加权。`line_of_sight` 另返回同一选区的有符号视线速度分位数。
-  默认 `percentile_method="inverted_cdf"` 取累计权重达到目标比例的第一个速度。选 `"interpolated"` 可用平移后的累积权重插值。两者都先合并同速权重。按球壳和角区读取 `uncertain_count` 与 `uncertain_mass`（Msol）可核对速度筛选前投影符号未分辨的样本。详见 [ADR-100](adr/0100-formation-and-wind-budgets.zh-CN.md)。
+  默认 `percentile_method="inverted_cdf"` 取累计权重达到目标比例的第一个速度。选 `"interpolated"` 可用平移后的累积权重插值。两者都先合并同速权重。按球壳和角区读取 `uncertain_count` 与 `uncertain_mass`（Msol）可核对速度筛选前投影符号未分辨的样本。详见 [ADR-100](adr/0100-formation-and-wind-budgets.md)。
 - **方向**　`DirectionalCGM` 将气体分配至最近的指定方向，按质量求各壳各方向均值。给定立体角决定覆盖率和候选边界票数。默认找最强相邻倍数跳变，`threshold` 模式找首次跨越。不会跨过空壳。候选边界仍需其他物理量确认是否为激波。
 - **孔径**　`GasAperture` 接收 `GasProjection`，离线用 `gas_aperture`。假设像素内均匀，按圆与像素相交面积分摊已有 X 射线光度，对 y 和有符号的 ΔT/T 乘物理面积后求和。热和运动学 SZ 积分单位为 kpc²。峰位取面亮度最大像素的中心，质心用相交区域的一阶矩。运动学信号仅在定位时取绝对值。可用 `r500` 归一化偏移。无覆盖与零信号分开处理，不外推未覆盖面积。
 
@@ -115,7 +115,7 @@ assert corr.count[0] == 1 and red.fraction[0] == 0.5
 
 ## 黑洞功率、吸收线与柱密度分布
 
-对双态反馈，请比较 `selection_ratio` 与 `threshold`。`at_transition` 标记数值上无法分辨的临界样本，这些样本按含等号的规则进入高态。跨标定比较功率前先检查 `high_state`。Bondi 选态比可以与始终使用实测流入率的 `eddington_ratio` 不同。详见[ADR-101](adr/0101-crossings-and-feedback.zh-CN.md)。
+对双态反馈，请比较 `selection_ratio` 与 `threshold`。`at_transition` 标记数值上无法分辨的临界样本，这些样本按含等号的规则进入高态。跨标定比较功率前先检查 `high_state`。Bondi 选态比可以与始终使用实测流入率的 `eddington_ratio` 不同。详见[ADR-101](adr/0101-crossings-and-feedback.md)。
 
 ```python
 import numpy as np

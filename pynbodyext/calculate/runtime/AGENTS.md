@@ -1,6 +1,6 @@
 # Maintaining calculator execution
 
-[Simplified Chinese](AGENTS.zh-CN.md) · [Calculator guide](../AGENTS.md) · [Execution path](README.md)
+[Calculator guide](../AGENTS.md) · [Execution path](README.md)
 
 - [engine.py](engine.py) creates and runs the engine. Keep [persistence.py](persistence.py) focused on input capture, particle index validation and overlap. Preserve the dependency direction in [ADR-032](../../../docs/adr/0032-flat-packages-and-sql-backends.md).
 - `EvalEngine` defaults to process-local object identity. High-level calls normally try [snapshot_identity](sim_identity.py). Explicit transient stores retain session identity. Prevent a partial file load from sharing the identity of a full snapshot.

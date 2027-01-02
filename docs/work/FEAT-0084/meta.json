@@ -3,7 +3,6 @@
   "type": "feature",
   "status": "done",
   "title_en": "Six-dimensional phase-space density and mixing histories",
-  "title_zh": "六维相空间密度与混合历程",
   "owner": "Codex",
   "issue": 165,
   "created": "2026-12-27",
@@ -12,9 +11,8 @@
   "resolution": "implemented",
   "pr": 167,
   "related": [],
-  "locales": [
-    "en",
-    "zh-CN"
-  ],
-  "promoted": ["docs/phase_space.md", "docs/phase_space.zh-CN.md"]
+  "promoted": [
+    "docs/phase_space.md",
+    "docs/phase_space.zh-CN.md"
+  ]
 }

@@ -3,7 +3,6 @@
   "type": "feature",
   "status": "done",
   "title_en": "Classify the cosmic web and measure tidal anisotropy on periodic grids",
-  "title_zh": "在周期网格上进行宇宙网分类和潮汐各向异性测量",
   "owner": "Codex",
   "issue": 161,
   "created": "2026-12-27",
@@ -12,9 +11,8 @@
   "resolution": "implemented",
   "pr": 163,
   "related": [],
-  "locales": [
-    "en",
-    "zh-CN"
-  ],
-  "promoted": ["docs/cosmic_web.md", "docs/cosmic_web.zh-CN.md"]
+  "promoted": [
+    "docs/cosmic_web.md",
+    "docs/cosmic_web.zh-CN.md"
+  ]
 }

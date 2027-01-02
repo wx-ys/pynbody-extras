@@ -1,6 +1,6 @@
 """Compare colour maps on a synthetic spiral disc, without a snapshot.
 
-Install the image extra for the two cmyt maps, then run
+Run
 `uv run --no-sync python -X utf8 examples/viz_colors.py --output .cache/colors.png`.
 """
 

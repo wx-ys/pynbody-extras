@@ -3,7 +3,6 @@
   "type": "spike",
   "status": "blocked",
   "title_en": "Locate the owner of logical snapshot v1 identity decoding",
-  "title_zh": "明确逻辑快照 v1 身份的解析归属",
   "owner": "",
   "issue": 0,
   "created": "2026-12-13",
@@ -14,10 +13,6 @@
   "related": [
     "TASK-0004",
     "TASK-0007"
-  ],
-  "locales": [
-    "en",
-    "zh-CN"
   ],
   "promoted": null
 }

@@ -3,7 +3,6 @@
   "type": "feature",
   "status": "done",
   "title_en": "Gravitational torques and angular momentum budgets",
-  "title_zh": "引力矩分解与角动量输运预算",
   "owner": "Codex",
   "issue": null,
   "created": "2026-12-27",
@@ -12,9 +11,9 @@
   "resolution": "implemented",
   "pr": 171,
   "related": [],
-  "locales": [
-    "en",
-    "zh-CN"
-  ],
-  "promoted": ["docs/adr/0075-angular-momentum.md", "docs/adr/0075-angular-momentum.zh-CN.md", "docs/torque.md", "docs/torque.zh-CN.md"]
+  "promoted": [
+    "docs/adr/0075-angular-momentum.md",
+    "docs/torque.md",
+    "docs/torque.zh-CN.md"
+  ]
 }

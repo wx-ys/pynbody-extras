@@ -132,7 +132,7 @@ def active_metadata() -> Iterator[Path]:
 
 
 def validate_identity(item_id: str, kind: object) -> None:
-    """Use the same ID/type contract for active records and both history ledgers."""
+    """Use the same ID/type contract for active records and the history index."""
     if not ID_RE.fullmatch(item_id):
         raise ValueError(f"invalid id {item_id!r}")
     if not isinstance(kind, str) or PREFIX.get(kind) != item_id.partition("-")[0]:
@@ -154,9 +154,8 @@ def load_item(path: Path) -> dict[str, Any]:
         if meta.get("id") != path.parent.name:
             raise ValueError(f"meta.id {meta.get('id')!r} does not match {path.parent.name}")
         validate_identity(meta["id"], meta.get("type"))
-        for key in ("title_en", "title_zh"):
-            if not isinstance(meta.get(key), str) or not meta[key].strip():
-                raise ValueError(f"{key} is empty or invalid")
+        if not isinstance(meta.get("title_en"), str) or not meta["title_en"].strip():
+            raise ValueError("title_en is empty or invalid")
         for key in ("pr", "issue"):
             if meta.get(key) is not None and (type(meta[key]) is not int or meta[key] < (1 if key == "pr" else 0)):
                 raise ValueError(f"{key} must be a valid integer or null")
@@ -165,31 +164,20 @@ def load_item(path: Path) -> dict[str, Any]:
     return meta
 
 
-def history_paths(month: str) -> tuple[Path, Path]:
-    return HISTORY / f"{month}.md", HISTORY / f"{month}.zh-CN.md"
-
-
 def history_months() -> list[str]:
-    """Include incomplete pairs so either language reserves an ID."""
-    months = set()
-    for path in HISTORY.glob("*.md"):
-        month = path.name[:7]
-        if re.fullmatch(r"[0-9]{4}-[0-9]{2}", month) and path in history_paths(month):
-            months.add(month)
-    return sorted(months)
+    return sorted(path.stem for path in HISTORY.glob("*.md") if re.fullmatch(r"\d{4}-\d{2}", path.stem))
 
 
 def history_navigation(months: set[str]) -> Iterator[tuple[Path, str]]:
-    """Yield only monthly index pages that need to change."""
-    for suffix in (".md", ".zh-CN.md"):
-        path = HISTORY / f"README{suffix}"
-        if path.exists():
-            source = path.read_text(encoding="utf-8")
-            links = " · ".join(f"[{m}]({m}{suffix})" for m in sorted(months, reverse=True))
-            navigation = "<!-- months -->\n" + (f"\n{links}" if links else "")
-            updated = re.sub(r"(?m)^<!-- months -->\n(?:\n\[.*)?", navigation, source)
-            if source != updated:
-                yield path, updated
+    """Yield the history index only if its list of months has changed."""
+    path = HISTORY / "README.md"
+    if path.exists():
+        source = path.read_text(encoding="utf-8")
+        links = " · ".join(f"[{m}]({m}.md)" for m in sorted(months, reverse=True))
+        navigation = "<!-- months -->\n" + (f"\n{links}" if links else "")
+        updated = re.sub(r"(?m)^<!-- months -->\n(?:\n\[.*)?", navigation, source)
+        if source != updated:
+            yield path, updated
 
 
 def table_row(*values: object) -> str:

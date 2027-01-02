@@ -1,4 +1,4 @@
-"""Capture save provenance without loading optional database dependencies."""
+"""Capture save provenance without loading database dependencies."""
 
 from __future__ import annotations
 

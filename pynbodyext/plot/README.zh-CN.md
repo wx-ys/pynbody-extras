@@ -1,6 +1,6 @@
 # Matplotlib 绘图与并合树
 
-[English](README.md) · [包导航](../README.zh-CN.md) · [数值成像](../imaging/README.zh-CN.md) · [维护指引](AGENTS.zh-CN.md)
+[English](README.md) · [包导航](../README.zh-CN.md) · [数值成像](../imaging/README.zh-CN.md) · [维护指引](AGENTS.md)
 
 单幅标量图用 [image.display.draw()](image/README.zh-CN.md) 按像素边界选择绘图方式。
 [plot.panels.draw](panels/layout.py) 接收按名称组织的 `ImageData` 标量图和 `RGBImage` 彩色图，可在同一布局中混排。

@@ -1,6 +1,6 @@
 # Design and implementation records
 
-[中文](README.zh-CN.md) · [Architecture and ownership](architecture.md) · [Open work](../work/INDEX.md) · [History](../history/README.md)
+[Architecture and ownership](architecture.md) · [Open work](../work/INDEX.md) · [History](../history/README.md)
 
 Pick an owner in the [package map](../../pynbodyext/AGENTS.md), then [locate](../agent/locate.md)
 the declaration, callers and tests. Usage belongs in topical guides. Local references and tests
@@ -12,6 +12,7 @@ ID in history to recover an earlier checkout.
 
 | Area | Implementation and tests | Decisions and evidence |
 | --- | --- | --- |
+| Installation and upgrades | [Root project](../../pyproject.toml), [artifact checks](../../scripts/check_installation_artifacts.py) | [ADR-105](../adr/0105-single-distribution.md) |
 | Snapshot readers and derived arrays | [Data layer](../../pynbodyext/snapshots/AGENTS.md) · [Native reads](../../tests/test_arepo_snapshot.py) | [ADR-080 and reuse audit](../adr/0080-snapshot-boundary.md) |
 | Measurement frames | [Transforms](../../pynbodyext/transforms/README.md), [exit tests](../../tests/test_transform_exit_safety.py) | [ADR-093](../adr/0093-measurement-frames.md) |
 | Local changes and shared contracts | [Validation and change scope](locality.md) | [ADR-079](../adr/0079-local-contracts.md) |
@@ -58,5 +59,4 @@ ID in history to recover an earlier checkout.
 
 The [V1 design](v1-2026-11-09.md), [contract review](implementation-approval.md) and
 [packaging proposal](packaging-decision.md) preserve the original constraints.
-Use ADRs 011–019 and the [installation matrix](installation-matrix.md) for implementation
-contracts. Use the [history index](../history/README.md) to recover delivery records.
+The [installation checks](installation-matrix.md) link to the original two-package matrix. Use the [history index](../history/README.md) to recover delivery records.

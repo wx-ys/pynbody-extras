@@ -3,7 +3,6 @@
   "type": "bug",
   "status": "review",
   "title_en": "Keep grid selections and surface fluxes tied to their physical geometry",
-  "title_zh": "保证网格选样与曲面通量对应同一物理几何",
   "owner": "codex",
   "issue": 0,
   "created": "2027-01-02",
@@ -12,9 +11,8 @@
   "promoted": null,
   "resolution": null,
   "pr": null,
-  "related": ["BUG-0034", "FEAT-0093"],
-  "locales": [
-    "en",
-    "zh-CN"
+  "related": [
+    "BUG-0034",
+    "FEAT-0093"
   ]
 }

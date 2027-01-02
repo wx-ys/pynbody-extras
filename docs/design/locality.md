@@ -1,6 +1,6 @@
 # Evidence for local changes
 
-[简体中文](locality.zh-CN.md) · [ADR-079](../adr/0079-local-contracts.md) · [Lookup](../agent/locate.md)
+[ADR-079](../adr/0079-local-contracts.md) · [Lookup](../agent/locate.md)
 
 ## Cold lookup exercise
 

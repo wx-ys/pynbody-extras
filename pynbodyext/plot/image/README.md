@@ -57,4 +57,4 @@ assert clean.ops[-1].name == "subtract"
 ```
 
 `ImageData.views()` lists registered views. `clean.ops` records the steps applied
-to this image. See the [image examples](../../../README.md#image-post-processing-and-visualization).
+to this image. See the [image examples](../../../docs/first_measurement.md#image-post-processing-and-visualization).

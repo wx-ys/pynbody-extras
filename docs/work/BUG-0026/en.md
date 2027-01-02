@@ -1,6 +1,6 @@
 # BUG-0026 · Preserve projected velocity gradients under large common offsets
 
-[简体中文](zh-CN.md) · [PR #170](https://github.com/wx-ys/pynbody-extras/pull/170) · [Projection decision](../../adr/0072-velocity-rings.md#projection)
+[PR #170](https://github.com/wx-ys/pynbody-extras/pull/170) · [Projection decision](../../adr/0072-velocity-rings.md#projection)
 
 ## Context
 

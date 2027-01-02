@@ -3,7 +3,6 @@
   "type": "feature",
   "status": "review",
   "title_en": "Adaptive gravitational potential expansions and accuracy diagnostics",
-  "title_zh": "自适应引力势展开与精度诊断",
   "owner": "Codex",
   "issue": 0,
   "created": "2026-12-30",
@@ -11,7 +10,6 @@
   "completed": null,
   "promoted": [
     "docs/adr/0089-adaptive-expansion.md",
-    "docs/adr/0089-adaptive-expansion.zh-CN.md",
     "docs/adaptive_potential.md",
     "docs/adaptive_potential.zh-CN.md",
     "docs/adaptive_validation.md",
@@ -39,9 +37,5 @@
     "FEAT-0083",
     "FEAT-0090",
     "FEAT-0095"
-  ],
-  "locales": [
-    "en",
-    "zh-CN"
   ]
 }

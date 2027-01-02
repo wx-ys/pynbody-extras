@@ -3,7 +3,6 @@
   "type": "task",
   "status": "done",
   "title_en": "Verify shared particle histories across halo, torque and gas measurements",
-  "title_zh": "验收暗晕、力矩与气体测量共享的粒子轨迹",
   "owner": "Codex",
   "issue": 166,
   "created": "2026-12-27",
@@ -16,9 +15,8 @@
     "FEAT-0086",
     "FEAT-0088"
   ],
-  "locales": [
-    "en",
-    "zh-CN"
-  ],
-  "promoted": ["tests/test_particle_history_integration.py", "tests/test_angular_momentum_budget.py"]
+  "promoted": [
+    "tests/test_particle_history_integration.py",
+    "tests/test_angular_momentum_budget.py"
+  ]
 }

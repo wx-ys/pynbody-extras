@@ -1,6 +1,6 @@
 # ADR-082 · Particle identity and stellar kinematic decomposition
 
-[简体中文](0082-stellar-decomposition.zh-CN.md) · FEAT-0090 · Proposed for review
+FEAT-0090 · Proposed for review
 
 ## Decision
 

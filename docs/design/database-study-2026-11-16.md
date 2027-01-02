@@ -1,6 +1,6 @@
 # Database studies and detached result tables
 
-[中文](database-study-2026-11-16.zh-CN.md) · [ADR-021](../adr/0021-database-studies-and-detached-tables.md) · [SPIKE-0002](https://github.com/wx-ys/pynbody-extras/blob/b06fdefa70d54fbc06ac57bb515a834eb210f6c8/docs/work/SPIKE-0002/en.md)
+[ADR-021](../adr/0021-database-studies-and-detached-tables.md) · [SPIKE-0002](https://github.com/wx-ys/pynbody-extras/blob/b06fdefa70d54fbc06ac57bb515a834eb210f6c8/docs/work/SPIKE-0002/en.md)
 
 Date: 2026-11-16. **Accepted**. See [FEAT-0018](https://github.com/wx-ys/pynbody-extras/blob/b06fdefa70d54fbc06ac57bb515a834eb210f6c8/docs/work/FEAT-0018/en.md) for implementation and verification.
 Design review baseline: `d862742`. See the [Database guide](../database.md) for use of the implemented APIs.

@@ -1,6 +1,6 @@
 # 从安装包目录中选择工具
 
-[English](disclosure.md) · [分析指南](README.zh-CN.md) · [编写规范](docstrings.zh-CN.md) · [ADR-069](../adr/0069-flat-disclosure.zh-CN.md)
+[English](disclosure.md) · [分析指南](README.zh-CN.md) · [编写规范](docstrings.md) · [ADR-069](../adr/0069-flat-disclosure.md)
 
 `pynbodyext.disclose()` 默认返回选择 ID 到英文摘要的扁平字典。读取安装快照只依赖标准库。
 读取名称、契约和代码示例时不会启动计算或导入可选科学后端。
@@ -100,4 +100,4 @@ python scripts/refresh_disclosure.py
 python scripts/refresh_disclosure.py --check
 ```
 
-[编写规范](docstrings.zh-CN.md)说明校验条件。[审计指南](audit.zh-CN.md)区分完整参考清单与默认工具列表。
+[编写规范](docstrings.md)说明校验条件。[审计指南](audit.md)区分完整参考清单与默认工具列表。

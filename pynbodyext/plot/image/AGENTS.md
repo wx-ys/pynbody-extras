@@ -1,6 +1,6 @@
 # Maintaining image display
 
-[简体中文](AGENTS.zh-CN.md) · [Plotting](../AGENTS.md) · [Numerical imaging](../../imaging/AGENTS.md) · [Examples](README.md) · [Image contracts](REFERENCE.md)
+[Plotting](../AGENTS.md) · [Numerical imaging](../../imaging/AGENTS.md) · [Examples](README.md) · [Image contracts](REFERENCE.md)
 
 - Keep Matplotlib artists in [display.py](display.py), colour lookup in [cmaps.py](cmaps.py) and RGBA composition in [compose.py](compose.py). Use the [display view](../../imaging/_display.py) for typed user methods. Keep its single deferred adapter import and avoid runtime imports of calculators or `viz`.
 - Re-export the existing [image types](../../imaging/image/__init__.py). [ImageOps.derive](../../imaging/image/ops.py) preserves metadata and records operations. Restore the shared registry after [registration tests](../../../tests/test_plot_image_ops.py).

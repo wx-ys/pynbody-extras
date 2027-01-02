@@ -3,7 +3,6 @@
   "type": "feature",
   "status": "review",
   "title_en": "Schwarzschild orbit libraries and fixed-potential stellar dynamics",
-  "title_zh": "Schwarzschild 轨道库与固定势恒星动力学反演",
   "owner": "codex",
   "issue": 0,
   "created": "2026-12-30",
@@ -11,7 +10,6 @@
   "completed": null,
   "promoted": [
     "docs/adr/0085-orbit-superposition.md",
-    "docs/adr/0085-orbit-superposition.zh-CN.md",
     "docs/schwarzschild.md",
     "docs/schwarzschild.zh-CN.md",
     "docs/schwarzschild_performance.md",
@@ -30,9 +28,5 @@
   ],
   "resolution": null,
   "pr": 182,
-  "related": [],
-  "locales": [
-    "en",
-    "zh-CN"
-  ]
+  "related": []
 }

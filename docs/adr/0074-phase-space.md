@@ -1,6 +1,6 @@
 # ADR-074 · Six-dimensional phase-space density and mixing
 
-[简体中文](0074-phase-space.zh-CN.md) · FEAT-0084
+FEAT-0084
 
 Implemented in PR #167. Keep selection and frame handling in existing
 providers and keep the numerical routines independent of storage, as in

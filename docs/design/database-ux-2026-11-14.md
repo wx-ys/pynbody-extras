@@ -2,7 +2,7 @@
 
 Date: 2026-11-14. Source baseline: `41dc264`.
 
-[中文](database-ux-2026-11-14.zh-CN.md) · [Architecture decision](../adr/0020-database-user-interface.md)
+[Architecture decision](../adr/0020-database-user-interface.md)
 
 > **Implemented in [PR #55](https://github.com/wx-ys/pynbody-extras/pull/55).**
 > This document records the original design for FEAT-0013–0017. Use the
@@ -247,7 +247,7 @@ execution guarantee.
 | D | Halo/subhalo/selection browsing/loading | Catalogue isolation, original IDs, reopened ordering/duplicates/units, unavailable selection is explicit |
 | E | Logical registration, custom loaders, recovery, tutorials | No revision guessing; missing loader still permits reads; payload/link failure recovers; runnable onboarding |
 
-Create bilingual work items per stage; demonstrate expected failing public-interface
+Create work items per stage; demonstrate expected failing public-interface
 tests before implementing each change. Write the detailed implementation plan after
 design review; this table is sequencing, not a completed execution plan.
 Run make check, and make test-all for these public/data-path changes. Preserve
@@ -257,6 +257,6 @@ pynbody files, not merely spoof a filename on in-memory snapshots.
 
 ## 9. Handoff
 
-This increment adds paired design documents, proposed ADR-020 and index links.
+This increment adds the design document, proposed ADR-020 and index links.
 No package/test edits, work-item status changes, example replacements, commits,
 pushes or PR creation. Earlier uncommitted example documentation stays intact.

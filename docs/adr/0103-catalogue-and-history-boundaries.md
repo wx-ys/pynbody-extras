@@ -1,6 +1,6 @@
 # ADR-103 · Measurement boundaries in catalogues and histories
 
-[简体中文](0103-catalogue-and-history-boundaries.zh-CN.md) · BUG-0039 · 2027-01-02
+BUG-0039 · 2027-01-02
 
 ## Decision for review
 

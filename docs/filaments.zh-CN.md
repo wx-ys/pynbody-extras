@@ -1,6 +1,6 @@
 # 丝状结构骨架、剖面与物质输运
 
-[English](filaments.md) · [可运行示例](../examples/filaments.py) · [设计决策](adr/0077-filaments.zh-CN.md) · [测量索引](../pynbodyext/properties/README.zh-CN.md)
+[English](filaments.md) · [可运行示例](../examples/filaments.py) · [设计决策](adr/0077-filaments.md) · [测量索引](../pynbodyext/properties/README.zh-CN.md)
 
 先明确要测什么。研究超过某一阈值的物质如何连通时用掩膜骨架，寻找横向密度
 极大值时用脊线，研究过密区的合并层级时用峰的显著度。比较不同示踪物的网络时，

@@ -1,6 +1,6 @@
 # ADR-037 · Bin membership and scheduling direct gravity at target points
 
-Original proposal / 原提案 · FEAT-0048 · Implementation merged / 实现已合并 · [PR #88](https://github.com/wx-ys/pynbody-extras/pull/88)
+Original proposal · FEAT-0048 · Implementation merged · [PR #88](https://github.com/wx-ys/pynbody-extras/pull/88)
 
 ## Decision
 

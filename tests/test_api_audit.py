@@ -97,14 +97,11 @@ def test_installed_bar_inputs_distinguish_shape_from_speed():
     assert "vel" in disclose("binnd/derived/pattern_speed2", level=2)["details"]["particles"]
 
 
-def test_agent_guide_pairs_and_links():
+def test_agent_guide_links():
     import re
 
     for name in ("README", "bars", "audit", "docstrings", "../adr/0059-progressive-disclosure"):
-        for suffix, other in ((".md", ".zh-CN.md"), (".zh-CN.md", ".md")):
-            path = GUIDES / (name + suffix)
-            content = path.read_text(encoding="utf-8")
-            assert f"]({Path(name).name}{other})" in content
-            for link in re.findall(r"\]\(([^)#\s]+)", content):
-                if "://" not in link:
-                    assert (path.parent / link).exists(), (path, link)
+        path = GUIDES / (name + ".md")
+        for link in re.findall(r"\]\(([^)#\s]+)", path.read_text(encoding="utf-8")):
+            if "://" not in link:
+                assert (path.parent / link).exists(), (path, link)

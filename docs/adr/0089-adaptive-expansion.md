@@ -1,6 +1,6 @@
 # ADR-089 · Selecting a potential for a declared sample
 
-[简体中文](0089-adaptive-expansion.zh-CN.md) · FEAT-0097 · Proposed for human review
+FEAT-0097 · Proposed for human review
 
 ## Decision
 

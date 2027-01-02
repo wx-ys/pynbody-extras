@@ -81,7 +81,7 @@ np.testing.assert_allclose(results["loading"]["outflow_metallicity"], [[0.014]])
 - 有向净流请读取直接合计。上下两侧或流入流出先各自舍入再相加，可能丢失微小余量。
   示踪质量可单独输运。若同时输出金属输运，母体质量必须逐粒子与总质量一致。
 - `MassLoading` 相除前把各个质量率统一至 Msol/yr，结果中的外流数组与上游相互独立。
-  受影响的配方版本见 [ADR-100](adr/0100-formation-and-wind-budgets.zh-CN.md)。
+  受影响的配方版本见 [ADR-100](adr/0100-formation-and-wind-budgets.md)。
 
 ## 投影中的不同成分各占多少？
 

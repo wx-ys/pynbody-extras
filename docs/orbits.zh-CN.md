@@ -1,6 +1,6 @@
 # 从快照到轨道频率图
 
-[English](orbits.md) · [测量索引](../pynbodyext/properties/README.zh-CN.md) · [数值方法选择](adr/0073-snapshot-orbits.zh-CN.md)
+[English](orbits.md) · [测量索引](../pynbodyext/properties/README.zh-CN.md) · [数值方法选择](adr/0073-snapshot-orbits.md)
 
 要从同一批轨迹重建密度、视向速度分布或非负轨道权重，请看[固定势轨道叠加](schwarzschild.zh-CN.md)。
 

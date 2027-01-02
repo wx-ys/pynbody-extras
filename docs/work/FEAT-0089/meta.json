@@ -3,7 +3,6 @@
   "type": "feature",
   "status": "done",
   "title_en": "Composable grid measurements and isolated per-bin calculations",
-  "title_zh": "可组合的网格测量与逐箱计算隔离",
   "owner": "codex",
   "issue": 0,
   "created": "2026-12-28",
@@ -11,18 +10,12 @@
   "completed": "2026-12-28",
   "promoted": [
     "docs/adr/0081-composable-grid-measurements.md",
-    "docs/adr/0081-composable-grid-measurements.zh-CN.md",
     "pynbodyext/calculate/bins/README.md",
     "pynbodyext/calculate/bins/README.zh-CN.md",
     "pynbodyext/calculate/bins/MIGRATION.md",
-    "pynbodyext/calculate/bins/MIGRATION.zh-CN.md",
     "benchmarks/compare/grid_measurements.py"
   ],
   "resolution": "implemented",
   "pr": 177,
-  "related": [],
-  "locales": [
-    "en",
-    "zh-CN"
-  ]
+  "related": []
 }

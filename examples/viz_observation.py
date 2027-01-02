@@ -1,7 +1,7 @@
 """Observe the AGORA gas disk, save its maps and linear RGB, then plot the reopened result.
 
 Run `uv run --no-sync python examples/viz_observation.py --output agora-observation`
-from the repository root with the local AGORA snapshot and the `store` extra.
+from the repository root with the local AGORA snapshot.
 Choose a new directory for each run. Retain the SQLite file and its arrays
 directory together at their original paths.
 """

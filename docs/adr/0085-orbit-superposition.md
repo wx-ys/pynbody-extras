@@ -1,6 +1,6 @@
 # ADR-085 · Orbit superposition in a fixed potential
 
-[简体中文](0085-orbit-superposition.zh-CN.md) · FEAT-0095 · Proposed for human review
+FEAT-0095 · Proposed for human review
 
 ## Decision
 

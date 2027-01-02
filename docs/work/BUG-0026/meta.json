@@ -3,7 +3,6 @@
   "type": "bug",
   "status": "done",
   "title_en": "Preserve projected velocity gradients under large common offsets",
-  "title_zh": "在大速度偏移下保持投影速度梯度精度",
   "owner": "Codex",
   "issue": null,
   "created": "2026-12-27",
@@ -15,9 +14,7 @@
     "FEAT-0081",
     "FEAT-0086"
   ],
-  "locales": [
-    "en",
-    "zh-CN"
-  ],
-  "promoted": ["docs/adr/0072-velocity-rings.md", "docs/adr/0072-velocity-rings.zh-CN.md"]
+  "promoted": [
+    "docs/adr/0072-velocity-rings.md"
+  ]
 }

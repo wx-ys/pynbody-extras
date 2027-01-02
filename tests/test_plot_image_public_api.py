@@ -86,8 +86,8 @@ def test_the_submodules_are_reachable() -> None:
         assert module.__name__.startswith("pynbodyext.plot.image.")
 
 
-def test_importing_the_package_does_not_need_the_optional_powerbin() -> None:
-    """``powerbin`` is optional: an install without it must still import."""
+def test_importing_the_package_defers_powerbin() -> None:
+    """Only adaptive binning should load PowerBin."""
     code = (
         "import sys; sys.modules['powerbin'] = None; "
         "import pynbodyext.plot.image as image; "

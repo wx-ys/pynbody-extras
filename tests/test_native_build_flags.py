@@ -1,4 +1,4 @@
-"""Test setup.py with compiler doubles, including on a core-only development installation."""
+"""Test setup.py with compiler doubles."""
 
 import runpy
 import sys

@@ -1,6 +1,6 @@
 # 恒星动力学成分分解
 
-[English](stellar_decomposition.md) · [双快照示例](../examples/stellar_decomposition.py) · [设计](adr/0082-stellar-decomposition.zh-CN.md)
+[English](stellar_decomposition.md) · [双快照示例](../examples/stellar_decomposition.py) · [设计](adr/0082-stellar-decomposition.md)
 
 从已经定心并扣除整体速度的星系开始，确保质量范围合理且恒星 ID 唯一。默认使用当前视图的所有质量建势，再分类恒星。标签和概率保存在本次测量结果中。
 

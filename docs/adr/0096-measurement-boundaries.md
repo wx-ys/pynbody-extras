@@ -1,6 +1,6 @@
 # ADR-096 · Resolve physical inputs and record field roles
 
-[简体中文](0096-measurement-boundaries.zh-CN.md) · BUG-0032 · 2027-01-01
+BUG-0032 · 2027-01-01
 
 ## Quantities and membership
 

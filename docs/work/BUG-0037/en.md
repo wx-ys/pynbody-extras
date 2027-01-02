@@ -1,6 +1,6 @@
 # BUG-0037 · Stabilize particle crossings, abundance budgets and black hole feedback decisions
 
-[简体中文](zh-CN.md) · [Handoff](handoff.md) · [ADR-101](../../adr/0101-crossings-and-feedback.md)
+[Handoff](handoff.md) · [ADR-101](../../adr/0101-crossings-and-feedback.md)
 
 ## Scope
 

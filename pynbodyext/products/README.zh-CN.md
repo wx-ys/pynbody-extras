@@ -1,6 +1,6 @@
 # 粒子输入与数据产品
 
-[English](README.md) · [包导航](../README.zh-CN.md) · [维护指引](AGENTS.zh-CN.md) · [测量索引](../properties/README.zh-CN.md)
+[English](README.md) · [包导航](../README.zh-CN.md) · [维护指引](AGENTS.md) · [测量索引](../properties/README.zh-CN.md)
 
 可以直接导入读写函数，也可以使用测量索引里的公开入口。读取产品只需文件中的数据和元数据，无需构造生成它的计算器。
 

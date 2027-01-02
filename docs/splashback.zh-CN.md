@@ -1,7 +1,7 @@
 # 暗晕密度最陡斜率与首次远心点
 
 [English](splashback.md) · [可运行示例](../examples/splashback.py) ·
-[设计依据和文献](adr/0076-halo-boundaries.zh-CN.md) · [粒子历史](gas_and_histories.zh-CN.md)
+[设计依据和文献](adr/0076-halo-boundaries.md) · [粒子历史](gas_and_histories.zh-CN.md)
 
 在仓库根目录运行 `uv run --no-sync python examples/splashback.py`。
 示例恢复出 110 kpc 的内部分量截断尺度，总密度斜率在约 204 kpc 处最陡。
@@ -11,7 +11,7 @@
 `VirialRadius(overdensity=200, rho_def="critical")`。搜索上限取最远粒子中心距的两倍，
 解释外部解前应核查径向覆盖。若多个壳层满足密度方程，检查报出的候选半径，
 再明确指定 `root="inner"` 或 `root="outer"`。配方会记录选根方式。
-请与下表三种测量分开报告，详见 [ADR-103](adr/0103-catalogue-and-history-boundaries.zh-CN.md)。
+请与下表三种测量分开报告，详见 [ADR-103](adr/0103-catalogue-and-history-boundaries.md)。
 
 | 要回答的问题 | 所需数据 | 测量量 |
 | --- | --- | --- |

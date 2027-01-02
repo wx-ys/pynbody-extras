@@ -1,12 +1,9 @@
 """Shared colours in scientific images, figures and recorded observations."""
 
-import importlib.util
 import json
 import subprocess
 import sys
-import tomllib
 from dataclasses import FrozenInstanceError, asdict, replace
-from pathlib import Path
 
 import matplotlib
 import numpy as np
@@ -109,10 +106,7 @@ def test_scheme_is_local_serializable_and_validated():
     assert image.display.draw(ax=Figure().subplots()).cmap.name == before
 
 
-def test_core_import_and_actionable_error_without_cmyt():
-    project = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))["project"]
-    assert any(req.startswith("cmyt") for req in project["optional-dependencies"]["image"])
-    assert not any(req.startswith("cmyt") for req in project["dependencies"])
+def test_lazy_import_and_actionable_error_without_cmyt():
     subprocess.run(
         [
             sys.executable,
@@ -127,9 +121,9 @@ assert cmaps.get_cmap('arepo_cubehelix').N == 256
 try:
     cmaps.get_cmap('cmyt.arbre')
 except ImportError as exc:
-    assert 'cmyt' in str(exc) and '[image]' in str(exc)
+    assert 'cmyt' in str(exc) and 'pip install' in str(exc)
 else:
-    raise AssertionError('Missing optional map must never silently change the colours')
+    raise AssertionError('Missing map must never silently change the colours')
 """,
         ],
         check=True,
@@ -137,8 +131,6 @@ else:
 
 
 def test_first_explicit_yt_draw_loads_original_maps():
-    if importlib.util.find_spec("cmyt") is None:
-        pytest.skip("Requires the optional image extra")
     subprocess.run(
         [
             sys.executable,
@@ -169,8 +161,6 @@ for name in ('arbre', 'dusk', 'kelp', 'xray'):
 
 @pytest.mark.parametrize("name", ["arepo_cubehelix_50_r", "cmyt.dusk"])
 def test_scheme_across_images_panels_and_recordings(tmp_path, name):
-    if name.startswith("cmyt.") and importlib.util.find_spec("cmyt") is None:
-        pytest.skip("Requires the optional image extra")
     colors = cmaps.ColorScheme(density=name)
     scene, view = setup_scene()
     image = scene.observe(view).image("rho")

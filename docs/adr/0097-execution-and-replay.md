@@ -1,6 +1,6 @@
 # ADR-097 · Execution and replay boundaries
 
-[简体中文](0097-execution-and-replay.zh-CN.md) · BUG-0033 · 2027-01-01
+BUG-0033 · 2027-01-01
 
 ## Decision
 

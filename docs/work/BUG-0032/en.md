@@ -1,6 +1,6 @@
 # BUG-0032 · Preserve physical inputs and exact membership at measurement boundaries
 
-[简体中文](zh-CN.md) · [Handoff](handoff.md)
+[Handoff](handoff.md)
 
 ## Scope
 

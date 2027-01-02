@@ -1,6 +1,6 @@
 # FEAT-0081 · Fit radial velocity harmonics and accelerate projected kinematics
 
-[简体中文](zh-CN.md) · [Issue #157](https://github.com/wx-ys/pynbody-extras/issues/157) · [Decision](../../adr/0072-velocity-rings.md)
+[Issue #157](https://github.com/wx-ys/pynbody-extras/issues/157) · [Decision](../../adr/0072-velocity-rings.md)
 
 ## Context
 

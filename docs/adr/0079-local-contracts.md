@@ -1,6 +1,6 @@
 # ADR-079 · Local development and contract ownership
 
-[简体中文](0079-local-contracts.zh-CN.md) · [Architecture](../design/architecture.md)
+[Architecture](../design/architecture.md)
 
 Proposed for human review. Applies to new work and changes to existing code.
 

@@ -1,6 +1,6 @@
 # 用 Kinemetry 拟合速度场椭圆
 
-[English](kinemetry.md) · [ImageData](../pynbodyext/imaging/README.zh-CN.md) · [构建原生扩展](../cpp/README.zh-CN.md) · [设计决策](adr/0072-velocity-rings.zh-CN.md)
+[English](kinemetry.md) · [ImageData](../pynbodyext/imaging/README.zh-CN.md) · [构建原生扩展](../cpp/README.zh-CN.md) · [设计决策](adr/0072-velocity-rings.md)
 
 输入为二维**平均视向速度图**，约定退行为正。Kinemetry 分别测量每一圈的退行方向、
 椭圆形状和速度谐波。`ProjectedKinematics` 给出整个孔径内速度梯度的无向位置角。

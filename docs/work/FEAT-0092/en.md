@@ -1,7 +1,5 @@
 # FEAT-0092 · Two-dimensional photometric decomposition and inference
 
-[简体中文](zh-CN.md)
-
 ## Context and goal
 
 Fit competing projected structures in simulated mass maps, synthetic observations

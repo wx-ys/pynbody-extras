@@ -1,6 +1,6 @@
 # Maintaining analysis functions
 
-[中文](AGENTS.zh-CN.md) · [Package guide](../AGENTS.md) · [Analysis map](README.md)
+[Package guide](../AGENTS.md) · [Analysis map](README.md)
 
 - Place functions and their result records together. Importing analysis must leave concrete calculator modules unloaded. Resolve a necessary upstream calculator only on the execution path that needs it, as in [orbit measurements](catalogues/environment.py).
 - Use [catalogue columns](../kernels/catalogue.py) for physical cuts and [grouping](../kernels/catalogue_groups.py) for stable bins. A mask can hide its column's units. Convert edges in the primary column's frame with `values_in_column`. Test with `python -m pytest tests/test_catalogue_columns.py`.

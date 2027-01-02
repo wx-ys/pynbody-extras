@@ -34,7 +34,7 @@ def test_intro_script_and_both_guides_use_the_same_checked_recipe():
     example = runpy.run_path("examples/first_analysis.py")
     example["main"]()
     blocks = []
-    for path in ("README.md", "README.zh-CN.md"):
+    for path in ("docs/first_measurement.md", "docs/first_measurement.zh-CN.md"):
         text = Path(path).read_text(encoding="utf-8")
         assert "examples/first_analysis.py" in text
         (block,) = [
@@ -63,9 +63,22 @@ def test_equivalent_spherical_rotation_columns_agree_with_particle_calculator():
             np.testing.assert_allclose(value.in_units(curve[name].units), curve[name], equal_nan=True)
 
 
-def test_linked_quick_start_blocks_run_in_order_in_both_languages():
+def test_quick_start_is_one_standalone_example_in_both_languages(capsys):
     examples = []
     for name in ("README.md", "README.zh-CN.md"):
+        text = Path(name).read_text(encoding="utf-8")
+        assert text.count("\n## ") == 3
+        assert "python -m pip install -e ." in text
+        (block,) = [part.split("```")[0] for part in text.split("```python\n")[1:]]
+        exec(block, {})
+        assert capsys.readouterr().out.strip() == "[4.0, 5.0]"
+        examples.append(block)
+    assert examples[0] == examples[1]
+
+
+def test_first_measurement_blocks_run_in_order_in_both_languages():
+    examples = []
+    for name in ("docs/first_measurement.md", "docs/first_measurement.zh-CN.md"):
         blocks = [text.split("```")[0] for text in Path(name).read_text(encoding="utf-8").split("```python\n")[1:]]
         scope = {}
         for block in blocks:

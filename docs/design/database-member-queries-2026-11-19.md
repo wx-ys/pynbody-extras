@@ -1,6 +1,6 @@
 # Design review of particle membership and result queries
 
-Historical proposal from 2026-11-19. Source baseline `c56120f` includes the ADR-021 implementation. [中文](database-member-queries-2026-11-19.zh-CN.md)
+Historical proposal from 2026-11-19. Source baseline `c56120f` includes the ADR-021 implementation.
 
 Implementation completed on 2026-11-20. The [Database guide](../database.md) documents the shipped API. [ADR-023](../adr/0023-selection-observations.md) and [ADR-024](../adr/0024-saved-members-and-output-discovery.md) record the runtime and storage contracts.
 

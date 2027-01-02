@@ -1,6 +1,6 @@
 # 粒子筛选
 
-[English](README.md) · [包导航](../README.zh-CN.md) · [维护指引](AGENTS.zh-CN.md)
+[English](README.md) · [包导航](../README.zh-CN.md) · [维护指引](AGENTS.md)
 
 在已居中的快照 `sim` 上，用同一个筛选条件查看布尔掩码或计算球内恒星质量。
 

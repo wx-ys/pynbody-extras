@@ -3,7 +3,7 @@
 [中文](README.zh-CN.md) · [Package map](../README.md) · [Database usage](../database/README.md) · [Extension guide and tests](AGENTS.md)
 
 `Database` accepts a local file path, a SQLAlchemy URL string or a `sqlalchemy.URL`.
-To use PostgreSQL from a checkout, run `uv sync --locked --package pynbodyext --extra postgres`.
+To use PostgreSQL from a checkout, run `uv sync --locked --extra postgres`.
 Set `ANALYSIS_DATABASE_URL` to an existing database such as
 `postgresql+psycopg://localhost/analysis`. Without that variable this example opens SQLite.
 

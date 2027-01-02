@@ -1,6 +1,6 @@
 # Calculator contracts
 
-[Measurement frames and sample recovery in Chinese](REFERENCE.zh-CN.md) · [Overview](README.md) · [Maintenance](AGENTS.md) · [Shared vocabulary](../../CONTEXT.md)
+[Overview](README.md) · [Maintenance](AGENTS.md) · [Shared vocabulary](../../CONTEXT.md)
 
 See [FEAT-0044](https://github.com/wx-ys/pynbody-extras/blob/aef4c7089f47f0a9febbe52ba8ded43fbaba27de/docs/work/FEAT-0044/en.md) for typed bin queries, value operations and the migration from particle properties. The [bin guide](bins/README.md) includes examples for plugin authors. The [property inventory](bins/MIGRATION.md) maps the public exports to bin queries, postprocessors and specialized measurements.
 
