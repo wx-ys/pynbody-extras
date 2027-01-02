@@ -1,7 +1,7 @@
 {
   "id": "BUG-0041",
   "type": "bug",
-  "status": "in-progress",
+  "status": "review",
   "title_en": "Resolve public annotations and stabilize projected position angles",
   "owner": "codex",
   "issue": 0,
