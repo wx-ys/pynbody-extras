@@ -17,6 +17,12 @@ from pynbodyext.extensions.properties._axes import _same_frame
 
 if TYPE_CHECKING:
     from pynbodyext.imaging.image import ImageData
+else:
+    from typing import ForwardRef
+
+    from pynbodyext.calculate.bins.images import image_type  # noqa: F401 - resolved by get_type_hints
+
+    ImageData = ForwardRef("image_type()")
 
 __all__ = ["GasProjection", "gas_projection_image"]
 

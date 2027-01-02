@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping  # noqa: TC003 - public population tags
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -20,9 +21,6 @@ from pynbodyext.util._integers import as_integer
 from pynbodyext.util.arrays import integer_ids, scalar_in_units
 
 from .storage import OrbitStorage
-
-if TYPE_CHECKING:
-    from collections.abc import Mapping
 
 
 def weight_vector(value: Any, identity: str, valid: np.ndarray) -> np.ndarray:

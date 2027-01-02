@@ -1,0 +1,33 @@
+# BUG-0041 · Resolve public annotations and stabilize projected position angles
+
+[Decision](../../adr/0106-public-annotations-and-aperture-axes.md) · [Handoff](handoff.md)
+
+## Context and goal
+
+Stage 4, batch 8 implements review L15.40–41 on the merged #199 and #200 tree, 2b2e0931. Resolve the default runtime annotations exposed by the properties namespace. Preserve the meaning of nearly circular aperture measurements across execution backends. Remove verified implementation leftovers at their owners.
+
+## Actual behavior and reproduction
+
+```python
+from typing import get_type_hints
+from pynbodyext import properties as p
+
+for fn in (p.OrbitOccupations, p.build_library, p.gas_projection_image, p.orbit_starts, p.start_space):
+    print(get_type_hints(fn))
+```
+
+Resolving each separately raises NameError. The first missing names are Param, OrbitStarts, ImageData and Mapping (twice). The library signature also uses Path. All 1,547 export paths resolve and the offline catalogue is cold.
+
+For centres (±1, ±1) kpc, set the four weights to 1, 1, 1, 1 + δ and take a circular aperture of radius 1.5 kpc. Add a velocity step in x. At δ = 4e-12 the stored relative split is 9.99977878278e-13. The accelerated path returns a photometric angle and a misalignment of about 44.99682 degrees. Both should be missing. At δ = 5e-12 the resolved angle should be 45 degrees. The accelerated path gives about 44.99746 degrees.
+
+## Acceptance criteria
+
+- [ ] Resolve all public properties annotations with standard typing tools, including generated source annotations. Preserve offline discovery, lazy image resolution, export identity and actual call signatures.
+- [ ] Compare the centred moment split against its trace with a strict 1e-12 cut. Test defined and undefined angles, reflections, velocity degeneracy, nested apertures and saved calculations against independent references.
+- [ ] Keep compensated signed integrals and exact corner ownership on both public projection paths. Verify genuine thin intersections and the dynamic column coverage factory. Preserve the existing working implementations.
+- [ ] Share Python expansion limits, check the independent native bounds, update all callers of reduced internal signatures and retain required callbacks and runtime cache identities.
+- [ ] Run focused and full tests, validate the current installation, documentation and generated discovery data. Advance affected recipes without pre-release compatibility paths.
+
+## Outcome
+
+Pending verification.
