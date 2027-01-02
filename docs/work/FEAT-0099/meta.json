@@ -1,0 +1,15 @@
+{
+  "id": "FEAT-0099",
+  "type": "feature",
+  "status": "in-progress",
+  "title_en": "Validate scientific inputs, snapshot selection and orbit execution evidence",
+  "owner": "codex",
+  "issue": 0,
+  "created": "2027-01-02",
+  "updated": "2027-01-02",
+  "completed": null,
+  "promoted": null,
+  "resolution": null,
+  "pr": null,
+  "related": ["SPIKE-0005", "BUG-0042", "FEAT-0095"]
+}
