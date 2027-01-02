@@ -450,7 +450,7 @@ def _preflight(
             selected[input_id] = location_id
     identities, locations = [], {}
     for input_id in ids:
-        data, location, logical, _ = repo._prepare_load(input_id, selected.get(input_id))
+        data, location, _, _ = repo._prepare_load(input_id, selected.get(input_id))
         if data.kind != "snapshot" or data.parent_id is not None:
             raise ValueError("studies require registered root snapshots, not views or selections")
         identities.append(data.signature)

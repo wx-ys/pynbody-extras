@@ -1584,7 +1584,7 @@ pynbodyext.calculate.runtime.engine.EvalEngine,export,class,pynbodyext.calculate
 pynbodyext.calculate.runtime.engine.EvalEngine.evaluate,member,method,,pynbodyext/calculate/runtime/engine.py,,node ctx input,,,one-line,Evaluate one node within an existing :class:`ExecutionContext`.
 pynbodyext.calculate.runtime.engine.EvalEngine.make_sim_signature,member,method,,pynbodyext/calculate/runtime/engine.py,,sim,,,one-line,Return the simulation identity fragment used in cache keys and provenance.
 pynbodyext.calculate.runtime.engine.EvalEngine.run,member,method,,pynbodyext/calculate/runtime/engine.py,,node sim options store reuse _saved_input,,Parameters|Notes,multi-line,Run ``node`` on ``sim`` and return a :class:`Result`.
-pynbodyext.calculate.runtime.engine.EvalEngine.run_light,member,method,,pynbodyext/calculate/runtime/engine.py,,node sim options _precomputed_node_sig _precomputed_structured_sig _pipeline_parent _isolated,,,multi-line,"Run *node* on *sim* and return only the public value, with minimal overhead."
+pynbodyext.calculate.runtime.engine.EvalEngine.run_light,member,method,,pynbodyext/calculate/runtime/engine.py,,node sim options _precomputed_node_sig _pipeline_parent _isolated,,,multi-line,"Run *node* on *sim* and return only the public value, with minimal overhead."
 pynbodyext.calculate.runtime.engine.EvalEngine.summarize_value,member,method,,pynbodyext/calculate/runtime/engine.py,,value,,,one-line,Create a compact summary used in reports and result nodes.
 pynbodyext.calculate.runtime.engine.execute,candidate,function,,pynbodyext/calculate/runtime/engine.py,,calculator sim options provider store reuse _saved_input,,,one-line,Capture the input before execution and keep the facts needed for a deferred save.
 pynbodyext.calculate.runtime.input,source,module,,pynbodyext/calculate/runtime/input.py,,,,,one-line,Scoped node input and raw runtime result containers.
@@ -1596,7 +1596,6 @@ pynbodyext.calculate.runtime.input.NodeInput,export,record,pynbodyext.calculate.
 pynbodyext.calculate.runtime.input.NodeInput.active_sim,member,property,,pynbodyext/calculate/runtime/input.py,,,,,one-line,Simulation object visible to the current node.
 pynbodyext.calculate.runtime.input.NodeInput.cache_token,member,property,,pynbodyext/calculate/runtime/input.py,,,,,one-line,Input-state token used as part of runtime cache keys.
 pynbodyext.calculate.runtime.input.NodeInput.observed_scope_cache_token,member,property,,pynbodyext/calculate/runtime/input.py,,,,,multi-line,Input-scope token for observer-validated cache entries.
-pynbodyext.calculate.runtime.input.NodeInput.scope_cache_token,member,property,,pynbodyext/calculate/runtime/input.py,,,,,one-line,Input-scope token excluding mutation generations.
 pynbodyext.calculate.runtime.input.NodeInput.with_mutation_generation,member,method,,pynbodyext/calculate/runtime/input.py,,generation,,,one-line,Return a copy with an updated mutation generation.
 pynbodyext.calculate.runtime.input.NodeInput.with_selection,member,method,,pynbodyext/calculate/runtime/input.py,,result binding,,,one-line,Return a copy with an active filter selection.
 pynbodyext.calculate.runtime.input.NodeInput.with_transform,member,method,,pynbodyext/calculate/runtime/input.py,,result,,,one-line,Return a copy after applying a transform result.

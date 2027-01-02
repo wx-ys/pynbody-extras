@@ -19,6 +19,21 @@ def test_prepared_field_owns_weights_and_handles_noncontiguous_targets():
         model.compile(backend="missing")
 
 
+def test_protected_modes_and_spherical_orders_have_the_same_limits():
+    from pynbodyext.kernels import _scf
+    from pynbodyext.kernels.expansion import protected_modes
+
+    assert _scf.orders(64, 16, "none", "hernquist") == (64, 16)
+    assert protected_modes([(64, 16, 16)]) == ((64, 16, 16),)
+    for n, degree in [(65, 16), (64, 17)]:
+        with pytest.raises(ValueError, match="Supported orders"):
+            _scf.orders(n, degree, "none", "hernquist")
+        with pytest.raises(ValueError, match="protected mode"):
+            protected_modes([(n, degree, 0)])
+    with pytest.raises(ValueError, match="protected mode"):
+        protected_modes([(64, 16, 17)])
+
+
 @pytest.mark.parametrize("basis", ["hernquist", "plummer"])
 @pytest.mark.parametrize("nmax,lmax", [(0, 0), (1, 1), (8, 4), (15, 7), (64, 16)])
 def test_native_scf_parity(nmax, lmax, basis):
@@ -62,7 +77,13 @@ def test_malformed_private_calls_and_unaligned_inputs():
 
     x = np.zeros((3, 3))
     c = np.ones((4, 3))
-    for target, coeff in [(x[:, :2], c), (x, c[:3]), (x, np.zeros((4, 0))), (x, np.zeros((4, 66)))]:
+    for target, coeff in [
+        (x[:, :2], c),
+        (x, c[:3]),
+        (x, np.zeros((4, 0))),
+        (x, np.zeros((4, 66))),
+        (x, np.zeros((18**2, 1))),
+    ]:
         with pytest.raises(ValueError):
             _native.scf_evaluate(target, coeff, 1.0, 1.0)
     with pytest.raises(ValueError):

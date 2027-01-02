@@ -1,5 +1,7 @@
 """Batched grid projections against the ordered single-ray implementation."""
 
+import math
+
 import numpy as np
 import pytest
 from native_helpers import require_native
@@ -173,3 +175,22 @@ def test_only_cancelling_rays_replay_ordered_products(monkeypatch, weighted):
     for key in ("mean", "integral", "variance"):
         np.testing.assert_array_equal(maps[key][0, 0], reference[key])
     assert len(replay) == 1
+
+
+@pytest.mark.parametrize("terms", [[1.0, 2.0, 3.0, 4.0], [1e16, 1.0, -1e16, 1.0], [1e16, 1.0, -1e16, 0.0]])
+def test_signed_unit_chords_keep_the_compensated_integral(monkeypatch, terms):
+    require_native()
+    edges = (np.arange(2.0), np.arange(2.0), np.arange(5.0))
+    data = np.array(terms).reshape(1, 1, 4)
+    grid = {"axes": tuple("xyz"), "edges": edges, "values": data}
+    start, end = np.array([[0.5, 0.5, 0.0]]), np.array([[0.5, 0.5, 4.0]])
+    raw = rays._native_projection()(edges, (0, 1, 2), (True,) * 3, False, data, None, start, end)
+    expected = math.fsum(terms)
+    assert raw["integral"][0] == expected
+
+    def integral():
+        return rays.off_axis_projection(grid, [0.5, 0.5, 2.0], [0, 0, 1], 1.0, 4.0, (1, 1))["integral"][0, 0]
+
+    assert integral() == expected
+    monkeypatch.setattr(rays, "_native_projection", lambda: None)
+    assert integral() == expected

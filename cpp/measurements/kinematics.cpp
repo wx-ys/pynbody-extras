@@ -155,7 +155,11 @@ struct Aperture {
         out[3] = out[4] = missing;
         out[5] = 0;
         const double trace = xx + yy, split = std::hypot(xx - yy, 2 * xy);
-        if (split > 1.e-12 * trace) out[3] = angle(xx - yy, 2 * xy, 0.5);
+        // On a populated aperture a missing axis requests exact spatial
+        // moments in Python. Also guard loss of precision from a large origin.
+        constexpr double eps = std::numeric_limits<double>::epsilon();
+        if (split > std::sqrt(eps) * trace && eps * flux * (x * x + y * y) < trace)
+            out[3] = angle(xx - yy, 2 * xy, 0.5);
         if (count < 3 || !(vv > 0) || !(trace > 0)) return;
         const double a = xx / trace, b = xy / trace, d = yy / trace;
         const double determinant = a * d - b * b;

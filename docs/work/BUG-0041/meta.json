@@ -1,0 +1,15 @@
+{
+  "id": "BUG-0041",
+  "type": "bug",
+  "status": "review",
+  "title_en": "Resolve public annotations and stabilize projected position angles",
+  "owner": "codex",
+  "issue": 0,
+  "created": "2027-01-02",
+  "updated": "2027-01-02",
+  "completed": null,
+  "promoted": null,
+  "resolution": null,
+  "pr": null,
+  "related": ["BUG-0034", "BUG-0040", "TASK-0035", "TASK-0038"]
+}

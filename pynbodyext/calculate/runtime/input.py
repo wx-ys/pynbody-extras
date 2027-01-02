@@ -220,13 +220,6 @@ class NodeInput:
         return (id(self.sim_raw), id(self.sim_current), selection_token, transform_id, self.mutation_generation)
 
     @property
-    def scope_cache_token(self) -> tuple[int, int, _SelectionToken | None, int | None]:
-        """Input-scope token excluding mutation generations."""
-        transform_id = id(self.transform.handle) if self.transform is not None else None
-        selection_token = self.selection.cache_token if self.selection is not None else None
-        return (id(self.sim_raw), id(self.sim_current), selection_token, transform_id)
-
-    @property
     def observed_scope_cache_token(self) -> tuple[int, int, _SelectionToken | None]:
         """Input-scope token for observer-validated cache entries.
 

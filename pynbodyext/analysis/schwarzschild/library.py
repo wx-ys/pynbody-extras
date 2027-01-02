@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path  # noqa: TC003 - public library signature
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -16,13 +17,8 @@ from .contributions import OrbitContributions, contributions
 from .fit import WeightFit, fit_weights
 from .integration import reduce_library
 from .maps import intrinsic_geometry, projected_geometry
-from .starts import weight_vector
+from .starts import OrbitStarts, weight_vector
 from .storage import OrbitStorage, iter_blocks
-
-if TYPE_CHECKING:
-    from pathlib import Path
-
-    from .starts import OrbitStarts
 
 
 class OrbitSample(OrbitStorage, Measurement):

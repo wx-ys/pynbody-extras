@@ -7,7 +7,7 @@ from pynbodyext.analysis.schwarzschild import OrbitLibrary, build_library
 from pynbodyext.analysis.schwarzschild.integration import occupation_settings
 from pynbodyext.calculate.nodes.base import CalculatorBase  # noqa: F401 - generated source annotation
 from pynbodyext.calculate.nodes.postprocessors import PostprocessorBase
-from pynbodyext.calculate.params.fields import record_init_value
+from pynbodyext.calculate.params.fields import Param, record_init_value  # noqa: F401 - inherited source annotation
 
 
 @PostprocessorBase.dataclass

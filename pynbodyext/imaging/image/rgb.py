@@ -118,4 +118,4 @@ class RGBImage:
     @property
     def pixel_size(self) -> tuple[float, float]:
         """Pixel spacing in (dy, dx) order."""
-        return pixel_width(self.y_edges, self.shape[0]), pixel_width(self.x_edges, self.shape[1])
+        return pixel_width(self.y_edges), pixel_width(self.x_edges)

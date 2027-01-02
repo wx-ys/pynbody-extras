@@ -112,13 +112,13 @@ def pairs_for_slab(
             0,
         )
         return (np.asarray(cell, dtype=np.intp), np.asarray(values, dtype=float), np.asarray(weights, dtype=float))
-    cell, distance, found = scatter_pairs(position, smoothing, support, grid, low, high)
+    cell, distance, found = scatter_pairs(position, support, grid, low, high)
     weight = kernel_weights(np.sqrt(distance), smoothing[found], kernel) * measure * extra[found]
     return cell, value[found], weight
 
 
 def scatter_pairs(
-    position: np.ndarray, smoothing: np.ndarray, support: np.ndarray, grid: SlabGrid, low_row: int, high_row: int
+    position: np.ndarray, support: np.ndarray, grid: SlabGrid, low_row: int, high_row: int
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Every ``(cell, distance², row)`` inside one slab of rows, in NumPy.
 
