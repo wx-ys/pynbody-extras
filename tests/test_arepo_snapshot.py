@@ -11,7 +11,7 @@ from pynbodyext import Database
 from pynbodyext.calculate import snapshot_identity
 from pynbodyext.database.particle_cache import isolated_root
 from pynbodyext.filters import FamilyFilter, HighPass
-from pynbodyext.properties import ParamSum, iter_arepo_particles
+from pynbodyext.properties import ParamSum, inspect_arepo, iter_arepo_particles
 from pynbodyext.snapshots import load_arepo, with_gas_fields
 
 
@@ -457,3 +457,55 @@ def test_material_type_three_uses_native_dark_matter_membership(tmp_path):
     s = load_arepo(path)
     np.testing.assert_array_equal(s.dm["iord"], [100, 200, 201, 310, 311])
     np.testing.assert_allclose(s.dm["mass"].in_units("Msol"), [1e10, 4e10, 4e10, 5e9, 5e9])
+    for size in (1, 4):
+        blocks = list(iter_arepo_particles(path, family=3, fields=("ParticleIDs", "Masses"), chunk_size=size))
+        np.testing.assert_array_equal(np.concatenate([b["ParticleIDs"] for b in blocks]), [310, 311])
+        np.testing.assert_allclose(np.concatenate([b["Masses"].in_units("Msol") for b in blocks]), [5e9, 5e9])
+    with pytest.raises(ValueError, match="tracer"):
+        inspect_arepo(path, family="tracer", fields=("ParticleIDs",))
+
+
+@pytest.mark.parametrize("chunk_size", [1, 2, 8])
+def test_explicit_formed_stars_match_the_live_selection(shards, chunk_size):
+    live = load_arepo(shards[0])
+    stars = live.star
+    formed = stars[stars["aform"] > 0]
+    np.testing.assert_array_equal(formed["iord"], [402, 412])
+    fields = ("ParticleIDs", "Masses", "Coordinates")
+    for sample, view in ((None, stars), ("formed_stars", formed)):
+        options = {"family": "star", "fields": fields, "sample": sample}
+        info = inspect_arepo(shards[0], **options)
+        assert info.particle_type == 4 and info.sample == sample
+        blocks = list(iter_arepo_particles(shards[0], **options, chunk_size=chunk_size))
+        np.testing.assert_array_equal(np.concatenate([b["ParticleIDs"] for b in blocks]), view["iord"])
+        for name, key, unit in (("Masses", "mass", "Msol"), ("Coordinates", "pos", "kpc")):
+            values = np.concatenate([b[name].in_units(unit) for b in blocks])
+            np.testing.assert_allclose(values, view[key].in_units(unit))
+            if name == "Masses" and sample:
+                assert values.sum() == pytest.approx(1.6e11)
+
+
+@pytest.mark.parametrize("mixed", [True, False])
+def test_type_three_requires_consistent_particle_evidence(shards, mixed):
+    with h5py.File(shards[-1], "r+") as file:
+        if mixed:
+            del file["PartType3"]
+        file["PartType3/ParticleIDs"] = [30, 31]
+    with pytest.raises(ValueError, match="PartType3"):
+        load_arepo(shards[0])
+    with pytest.raises(ValueError, match="PartType3"):
+        next(iter_arepo_particles(shards[0], family=3, fields=("TracerID",)))
+
+
+def test_supplied_and_derived_temperatures_in_an_isolated_root(shards):
+    root = load_arepo(shards[0])
+    original = root.gas["temp_ideal"].in_units("K").copy()
+    supplied = root.gas["temp"].in_units("K").copy()
+    fork = isolated_root(root)
+    estimate = fork.gas["temp_ideal"].in_units("K").copy()
+    np.testing.assert_allclose(estimate, original)
+    fork.gas["u"] *= 2
+    np.testing.assert_allclose(fork.gas["temp_ideal"].in_units("K"), 2 * estimate)
+    np.testing.assert_array_equal(fork.gas["temp"].in_units("K"), supplied)
+    np.testing.assert_array_equal(root.gas["temp_ideal"].in_units("K"), original)
+    np.testing.assert_array_equal(root.gas["temp"].in_units("K"), supplied)

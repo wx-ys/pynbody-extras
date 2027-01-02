@@ -28,7 +28,7 @@ from ._arepo_schema import (
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping
 
-_TYPES = {"gas": 0, "dm": 1, "lowres": 2, "tracer": 3, "star": 4, "wind": 4, "bh": 5}
+_TYPES = {"gas": 0, "dm": 1, "lowres": 2, "tracer": 3, "star": 4, "bh": 5}
 
 
 def _files(path: Path) -> tuple[Path, ...]:
@@ -69,9 +69,9 @@ def particle_type(family: str | int) -> int:
     return result
 
 
-def selection_fields(family: str | int, names: tuple[str, ...]) -> tuple[str, ...]:
+def selection_fields(sample: str | None, names: tuple[str, ...]) -> tuple[str, ...]:
     """Include the type-4 discriminator once for both checks and streaming."""
-    if family in ("star", "wind") and FORMATION_FIELD not in names:
+    if sample is not None and FORMATION_FIELD not in names:
         return (*names, FORMATION_FIELD)
     return names
 
@@ -92,6 +92,7 @@ class ArepoFiles(_GadgetHdfMultiFileManager):
         self._bounded = streaming and len(self.paths) > 32
         self.counts: list[tuple[int, ...]] = []
         self.header: Header
+        self.type3_tracers: bool | None = None
         self._alternate_names: dict[tuple[int, int, str], str] = {}
         try:
             super().__init__(self.filename)
@@ -102,6 +103,17 @@ class ArepoFiles(_GadgetHdfMultiFileManager):
                 elif header != self.header:
                     raise ValueError(f"Inconsistent AREPO headers in {self.paths[i]}.")
                 self.counts.append(local)
+                if local[3]:
+                    group = file.get("PartType3", {})
+                    material = "ParticleIDs" in group
+                    tracers = "TracerID" in group
+                    if material == tracers:
+                        raise ValueError(
+                            f"Cannot distinguish material particles from tracers in PartType3 of {self.paths[i]}."
+                        )
+                    if self.type3_tracers is not None and self.type3_tracers != tracers:
+                        raise ValueError("Inconsistent PartType3 particle and tracer identities across shards.")
+                    self.type3_tracers = tracers
             if tuple(map(sum, zip(*self.counts, strict=True))) != self.header.counts:
                 raise ValueError("Aggregate particle counts disagree with NumPart_Total.")
         except BaseException:
@@ -141,16 +153,20 @@ class ArepoFiles(_GadgetHdfMultiFileManager):
         """Return the physical header mass for a material family when present."""
         ptype = particle_type(family)
         mass = self.header.masses[ptype]
-        if ptype == 3 or not mass:
+        if (ptype == 3 and self.type3_tracers) or not mass:
             return None
         return mass * column(self.header, "Masses", {}).scale(self.header)
 
     def inspect(
-        self, family: str | int, names: tuple[str, ...], extra: Mapping[str, Any]
+        self, family: str | int, names: tuple[str, ...], extra: Mapping[str, Any], sample: str | None
     ) -> tuple[dict[str, Column], dict[str, Signature], dict[str, str]]:
         """Validate all requested and implicit selection columns before yielding rows."""
         ptype = particle_type(family)
-        if ptype == 3 and set(names) - {"TracerID", "ParentID"}:
+        if sample is not None and (ptype != 4 or sample not in ("formed_stars", "wind")):
+            raise ValueError("Choose sample='formed_stars' or 'wind' only for PartType4.")
+        if family == "tracer" and self.type3_tracers is False:
+            raise ValueError("Material PartType3 cannot be selected as a tracer.")
+        if ptype == 3 and self.type3_tracers and set(names) - {"TracerID", "ParentID"}:
             raise ValueError("A tracer supports only TracerID and ParentID.")
         if set(extra) - set(names) or set(extra) & _BUILTINS:
             raise ValueError("Supply field_units only for additional requested columns.")
@@ -160,7 +176,7 @@ class ArepoFiles(_GadgetHdfMultiFileManager):
         standard = {}
         specs = {}
         aliases = {}
-        for key in selection_fields(family, names):
+        for key in selection_fields(sample, names):
             choices = tuple(mapper(mapper(key, reverse=True)))
             canonical, spec = mapped_column(self.header, choices)
             if spec is None or key not in choices:
