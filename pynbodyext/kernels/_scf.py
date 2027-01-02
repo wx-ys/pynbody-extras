@@ -10,12 +10,15 @@ from pynbodyext.kernels._mode_statistics import mode_filter
 from pynbodyext.kernels._orbit_units import Field, operation
 from pynbodyext.util._integers import as_integer
 
+MAX_ORDER = 64
+MAX_DEGREE = 16
+
 
 def orders(nmax: int, lmax: int, symmetry: str, basis: str) -> tuple[int, int]:
     """Bound both the memory per particle and the range of the unscaled polynomials."""
     n, l = as_integer(nmax, "nmax", 0), as_integer(lmax, "lmax", 0)
-    if n > 64 or l > 16:
-        raise ValueError("Supported orders are 0 <= nmax <= 64 and 0 <= lmax <= 16.")
+    if n > MAX_ORDER or l > MAX_DEGREE:
+        raise ValueError(f"Supported orders are 0 <= nmax <= {MAX_ORDER} and 0 <= lmax <= {MAX_DEGREE}.")
     if not isinstance(symmetry, str) or symmetry not in ("none", "axisymmetric", "axisymmetric_even", "triaxial"):
         raise ValueError("symmetry must be none, axisymmetric, axisymmetric_even or triaxial.")
     if not isinstance(basis, str) or basis not in ("hernquist", "plummer"):

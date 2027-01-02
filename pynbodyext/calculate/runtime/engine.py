@@ -333,7 +333,6 @@ class EvalEngine:
         options: RunOptions,
         *,
         _precomputed_node_sig: tuple[Any, ...] | None = None,
-        _precomputed_structured_sig: Any | None = None,
         _pipeline_parent: ExecutionContext | None = None,
         _isolated: bool = False,
     ) -> TPublic:
@@ -344,8 +343,7 @@ class EvalEngine:
         - uses an empty ``sim_signature`` and ``run_id`` to avoid ``uuid.uuid4()``
           and ``make_sim_signature`` overhead,
         - skips ``on_run_start`` and ``on_run_end``,
-        - uses :meth:`_evaluate_light` which avoids calling ``node.to_signature()``
-          when pre-computed values are supplied,
+        - passes the batch's precomputed node signature to :meth:`_evaluate_light` when available,
         - skips ``_assemble_result`` and all report/diagnostics collection.
 
         For nodes with **no** child :class:`CalculatorBase` dependencies
@@ -379,10 +377,8 @@ class EvalEngine:
         elif node.kind == BuiltinKinds.TRANSFORM:
             work = replace(work, transform_owner=PipelineTransformScope(restore=True))
         try:
-            node_sig = _precomputed_node_sig
-            if _precomputed_structured_sig is not None:
-                node_sig = _precomputed_structured_sig.cache_key()
-            return self._evaluate_light(node, ctx, work, node_sig=node.signature() if node_sig is None else node_sig)
+            node_sig = node.signature() if _precomputed_node_sig is None else _precomputed_node_sig
+            return self._evaluate_light(node, ctx, work, node_sig=node_sig)
         except Exception:
             if _pipeline_parent is not None and ctx.pipeline_frame_failed:
                 _pipeline_parent.pipeline_frame_failed = True

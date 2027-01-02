@@ -250,7 +250,7 @@ def edges_are_uniform(edges: np.ndarray | None) -> bool:
     return bool(np.allclose(widths, widths[0], atol=0.0))
 
 
-def pixel_width(edges: np.ndarray | None, count: int) -> float:
+def pixel_width(edges: np.ndarray | None) -> float:
     """Width of one bin along a direction, requiring evenly spaced edges."""
     if edges is None:
         return 1.0

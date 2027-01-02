@@ -23,7 +23,7 @@ def protected_modes(protect: Iterable[Any]) -> tuple[int | tuple[int, int, int],
     for spec in protect:
         if isinstance(spec, (list, tuple)) and len(spec) == 3:
             n, l, m = (as_integer(i, "protect", 0) for i in spec)
-            if n > 64 or l > 16 or m > l:
+            if n > _scf.MAX_ORDER or l > _scf.MAX_DEGREE or m > l:
                 raise ValueError("Invalid protected mode in protect.")
             modes.append((n, l, m))
         else:

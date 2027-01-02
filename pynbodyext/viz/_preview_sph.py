@@ -79,7 +79,7 @@ def _accumulate(
     for batch in _batches(grid, 2 * h):
         # scatter_pairs numbers cells in row, column order.
         length = h[batch]
-        cell, distance2, point = scatter_pairs(xy[batch, ::-1], length, 2 * length, grid, 0, grid.shape[0])
+        cell, distance2, point = scatter_pairs(xy[batch, ::-1], 2 * length, grid, 0, grid.shape[0])
         if not len(cell):
             continue
         if gpu:

@@ -401,7 +401,7 @@ def test_an_unequal_z_resolution_renders_the_grid_it_was_asked_for() -> None:
     assert count[:, :, 2].sum() == pytest.approx(count.sum()), "the kernel belongs in the containing z layer"
 
     centre = np.array(
-        [-span / 2 + (index + 0.5) * (span / counts[prop]) for prop, index in zip(("x", "y", "z"), (2, 3, 2))]
+        [-span / 2 + (index + 0.5) * (span / counts[prop]) for prop, index in zip(("x", "y", "z"), (2, 3, 2), strict=True)]
     )
     volume = (span / counts["x"]) * (span / counts["y"]) * (span / counts["z"])
     expected = kernel_value(kernels.CubicSplineKernel(), float(np.linalg.norm(centre - atom)), h) * volume
@@ -514,12 +514,12 @@ def test_quantiles_respect_transforms_weights_and_units() -> None:
 def test_the_compiled_pair_builder_matches_the_numpy_one() -> None:
     """The C++ kernel is an optimisation of the fallback, not a second definition."""
     from pynbodyext.calculate.bins._sph.geometry import images, slab_grid
-    from pynbodyext.kernels.grids import kernel_weights
     from pynbodyext.calculate.bins._sph.scatter import (
         kernel_table,
         native_pair_builder,
         scatter_pairs,
     )
+    from pynbodyext.kernels.grids import kernel_weights
 
     builder = native_pair_builder()
     if builder is None:
@@ -556,7 +556,7 @@ def test_the_compiled_pair_builder_matches_the_numpy_one() -> None:
         NBINS,
         0,
     )
-    cell, distance, found = scatter_pairs(position, smoothing, support, grid, 0, NBINS)
+    cell, distance, found = scatter_pairs(position, support, grid, 0, NBINS)
     fallback = (
         cell,
         value[found],
@@ -576,7 +576,7 @@ def test_the_compiled_pair_builder_matches_the_numpy_one() -> None:
 
 def test_the_numpy_fallback_answers_the_same_quantile(monkeypatch: pytest.MonkeyPatch) -> None:
     """Without the optional extension the NumPy path still answers the same query."""
-    import pynbodyext.calculate.bins._sph.scatter as scatter
+    from pynbodyext.calculate.bins._sph import scatter
 
     sim = make_sim(3000, h=0.5)
     bins = make_bins(sim)

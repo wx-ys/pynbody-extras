@@ -292,7 +292,7 @@ class ImageData:
         >>> im = ImageData([[1., 2.]], extent=(0, 6, 0, 2))
         >>> assert im.pixel_size == (2., 3.)
         """
-        return (pixel_width(self.y_edges, self.shape[0]), pixel_width(self.x_edges, self.shape[1]))
+        return (pixel_width(self.y_edges), pixel_width(self.x_edges))
 
     def __array__(self, dtype: np.dtype[Any] | type[Any] | None = None, copy: bool | None = None) -> np.ndarray:
         """Expose the raw values, so ``np.asarray(image)`` does the obvious thing."""

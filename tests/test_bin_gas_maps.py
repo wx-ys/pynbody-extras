@@ -9,6 +9,7 @@ from pynbody.array import SimArray
 
 from pynbodyext.calculate import Bin1D, CalculatorBase, ColumnCoverage
 from pynbodyext.calculate.bins._measurements import _gas_maps
+from pynbodyext.calculate.interfaces import make_node
 from pynbodyext.extensions.bin_derived import gas_maps
 from pynbodyext.properties import ColumnDensity, CoveringFraction, GasProjection, covering_fraction
 
@@ -104,6 +105,8 @@ def test_coverage_live_detached_and_replayed_with_bin_order_mask(cloud):
     mask = np.array([[True, False, False], [True, False, False]])
     args = ("2 cm^-2", ["0 cm", "4 cm", "5 cm"])
     op = ColumnCoverage(*args, mask=mask)
+    dynamic = make_node("column_coverage", *args, mask=mask)
+    assert type(dynamic) is ColumnCoverage
     bound = op(field)
     expected = covering_fraction(ColumnDensity(xy, "ion")(gas), *args, mask=mask)
     replay = CalculatorBase.from_key(bound.signature_key)
@@ -111,6 +114,7 @@ def test_coverage_live_detached_and_replayed_with_bin_order_mask(cloud):
     mask[:] = False
     for result in (
         op.apply(values),
+        dynamic.apply(values),
         op.apply(portable(values)),
         replay(gas),
         values.covering_fraction(*args, mask=op.mask),
