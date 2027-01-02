@@ -1,18 +1,19 @@
 {
   "id": "SPIKE-0005",
   "type": "spike",
-  "status": "blocked",
+  "status": "review",
   "title_en": "Locate the owner of logical snapshot v1 identity decoding",
   "owner": "",
   "issue": 0,
   "created": "2026-12-13",
-  "updated": "2026-12-26",
+  "updated": "2027-01-02",
   "completed": null,
   "resolution": null,
   "pr": null,
   "related": [
     "TASK-0004",
-    "TASK-0007"
+    "TASK-0007",
+    "FEAT-0099"
   ],
   "promoted": null
 }

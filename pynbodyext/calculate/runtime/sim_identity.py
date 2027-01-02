@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+from dataclasses import dataclass, replace
 from typing import Any, Protocol, TypeAlias
 from uuid import uuid4
 
@@ -44,6 +45,8 @@ from pynbody.snapshot.copy_on_access import CopyOnAccessSimSnap
 
 from pynbodyext.calculate.interfaces import SESSION_TAG, STABLE_TAG, is_stable_sim_identity
 from pynbodyext.calculate.result._encoding import _session_token
+from pynbodyext.calculate.store.identity import sim_identity_key
+from pynbodyext.util.snapshot_identity import decode_logical_address
 
 __all__ = [
     "SimIdentity",
@@ -130,6 +133,9 @@ def _unverified_copy(root: Any) -> bool:
 def inherit_root_identity(source: Any, isolated: Any) -> None:
     """Transfer the filename of a loader-owned root to its isolated calculation copy."""
     isolated._filename = source.filename
+    scope = _load_scope(source)
+    isolated._pynbodyext_load_scope = scope
+    isolated.partial_load = source is not source.ancestor or not scope.known or scope.selection is not None
     isolated._pynbodyext_verified_copy = (
         source is source.ancestor and not _unverified_copy(source) and not _has_transformations(source)
     )
@@ -166,31 +172,62 @@ def snapshot_identity(sim: Any) -> tuple[Any, ...]:
         return id_based_sim_identity(sim)
 
     path = os.path.abspath(os.fspath(filename))
-    return _snapshot_view_identity(sim, ancestor, (STABLE_TAG, path))
+    return _append_view(sim, ancestor, _scoped_identity(sim, ancestor, (STABLE_TAG, path)))
 
 
-def _requires_named_loader(root: Any, signature: SimIdentity) -> bool:
-    """Replay must reproduce both the particle space and its field/unit conventions."""
-    requires_loader = (
-        getattr(root, "_requires_explicit_loader", False)
-        or getattr(root, "partial_load", False)
-        or getattr(root, "incomplete_file_set", False)
-        or getattr(getattr(root, "_load_control", None), "_ids", None) is not None
-    )
-    return bool(requires_loader) and not (
-        len(signature) >= 7
-        and signature[:2] == (STABLE_TAG, "pynbodyext.logical-snapshot/v1")
-        and signature[6] != "default"
-    )
+@dataclass(frozen=True, slots=True)
+class _LoadScope:
+    named_loader: bool
+    selection: str | None = None
+    known: bool = True
+
+
+def _load_scope(root: Any) -> _LoadScope:
+    """Inspect loader metadata alone. Never load a particle field to establish identity."""
+    if getattr(root, "incomplete_file_set", False):
+        return _LoadScope(True, known=False)
+    inherited = getattr(root, "_pynbodyext_load_scope", None)
+    if isinstance(inherited, _LoadScope) and getattr(root, "_pynbodyext_verified_copy", False):
+        return inherited
+    ids = getattr(getattr(root, "_load_control", None), "_ids", None)
+    if ids is None:
+        if getattr(root, "partial_load", False):
+            return _LoadScope(True, known=False)
+        return _LoadScope(bool(getattr(root, "_requires_explicit_loader", False)))
+    rows = np.asarray(ids)
+    if rows.ndim != 1 or rows.dtype.kind not in "iu" or rows.size != len(root) or np.any(rows < 0):
+        return _LoadScope(True, known=False)
+    # File row numbers are unsigned and ordered. A view's indices are local to this space.
+    ordered = np.ascontiguousarray(rows, dtype="<u8")
+    return _LoadScope(True, hashlib.sha256(ordered.data).hexdigest())
+
+
+def _scoped_identity(sim: Any, root: Any, signature: SimIdentity) -> SimIdentity:
+    """Qualify declared logical roots and reject stale evidence supplied by a provider."""
+    address = decode_logical_address(signature)
+    if _unverified_copy(root):
+        return id_based_sim_identity(sim)
+    scope = _load_scope(root)
+    if not scope.known:
+        return id_based_sim_identity(sim)
+    if scope.named_loader and (address is None or address.identity.loader_id == "default"):
+        return id_based_sim_identity(sim)
+    if address is not None:
+        if _has_transformations(sim) or _has_transformations(root):
+            return id_based_sim_identity(sim)
+        if address.selection is not None and address.selection != scope.selection:
+            raise ValueError("declared partial selection conflicts with the loaded snapshot range")
+        base = replace(address, selection=scope.selection).root
+        observed = _append_view(sim, root, base)
+        if address.view and sim_identity_key(observed) != sim_identity_key(base + address.view):
+            raise ValueError("declared snapshot view conflicts with the loaded selection")
+        return observed
+    return signature
 
 
 def _effective_identity(sim: Any, provider: SimIdentityProvider) -> SimIdentity:
-    """Apply the same replay policy to caller-provided identities as to built-in ones."""
-    signature = tuple(provider(sim))
-    root = getattr(sim, "ancestor", sim)
-    if _unverified_copy(root) or _requires_named_loader(root, signature):
-        return id_based_sim_identity(sim)
-    return signature
+    """Enforce the same scope checks even for explicitly supplied identities."""
+    return _scoped_identity(sim, getattr(sim, "ancestor", sim), tuple(provider(sim)))
 
 
 def _pinned_provider(
@@ -212,11 +249,9 @@ def _pinned_provider(
     return pinned
 
 
-def _snapshot_view_identity(sim: Any, ancestor: Any, base: tuple[Any, ...]) -> tuple[Any, ...]:
+def _append_view(sim: Any, ancestor: Any, base: tuple[Any, ...]) -> tuple[Any, ...]:
     """Append the existing halo/subset address to a path or logical root identity."""
-    if _unverified_copy(ancestor) or _requires_named_loader(ancestor, base):
-        return id_based_sim_identity(sim)
-    if sim is ancestor:
+    if sim is ancestor or not is_stable_sim_identity(base):
         return base
 
     # Pynbody propagates an explicit family constraint through further slices.

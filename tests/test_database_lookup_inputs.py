@@ -156,7 +156,7 @@ def test_partial_orm_input_rejected_before_run_or_persistent_writes(repository):
     view = part[[1]]
     recorded = repo.run(ParamSum("mass"), view, sim_identity=provider, store_name="results")
     assert recorded.result.store_ref.sim_signature == provider(view) != provider(part)
-    assert recorded.result._save_input.root_signature == custom.signature()
+    assert recorded.result._save_input.root_signature == provider(part) != custom.signature()
 
 
 @pytest.mark.parametrize("partial", [False, True])

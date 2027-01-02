@@ -91,4 +91,4 @@ with Database("results.sqlite") as db:
     result = ParamSum("mNeutral").filter(FamilyFilter("gas")).run(obj)
 ```
 
-For a partial load, bind a separate callable that repeats the exact `take` selection under its own loader ID. Keep inputs and bindings stable within the calculation. Stored results retain the original recipe and units.
+For a partial load, bind a named loader that repeats the same `take` selection. Its name describes the reading rules. A separate digest records the ordered file rows. Reloading different rows fails before calculation. Record a new revision for changed file contents.

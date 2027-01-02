@@ -324,9 +324,11 @@ behavior changes for the same parameters. Particle files are not archived.
 
 Persistent saving requires stable file-backed input and calculator identities.
 In-memory `pynbody.new()` objects, partially loaded file roots and active external
-transformations cannot silently become full-file cache entries. A partial default
-file load needs a distinct explicit logical identity and a custom loader that
-defines how to reload it; do not reuse the full-file default identity. Put
+transformations cannot silently become full-file cache entries. Partial roots require a
+named loader and verifiable ordered row indices. The identity includes a digest
+of those indices, followed by any view within that root. Without this evidence
+a partial load stays session-only. Neither the path nor this digest detects file
+edits. Set a new revision when replacing data. Put
 supported transforms inside the Calculator DAG. SQLAlchemy storage is optional.
 Existing databases are not migrated automatically.
 

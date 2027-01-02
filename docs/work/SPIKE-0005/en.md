@@ -31,3 +31,6 @@ Runtime, SampleTable and ORM read the logical snapshot v1 tuple layout. Compare 
 | Typed store and consumers | `sim_identity_key` separates int, float, bool and str and equates the two float zeros. ValueCodec owns values, Study cells check UUID, input and recipe, frame replay checks the root and count, output lookup checks the version and cache key. |
 
 Equivalent location aliases share an identity. Revision and loader changes select new keys, while pinned old receipts retain their values. No changes to historical JSON, row names, schemas or display fallback. The typed Database replay checks use ADR-006 independently of this proposal.
+## Review outcome
+
+The maintainer approved a shared strict decoder for the runtime, SampleTable and ORM in the target architecture review. [ADR-108](../../adr/0108-scientific-inputs-and-execution.md) records the decision. [FEAT-0099](../FEAT-0099/en.md) adds the observed partial root range ahead of the view. The table above describes the earlier implementation. Keep the typed keys, original receipts and domain-specific checks.

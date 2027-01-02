@@ -10,16 +10,17 @@ from __future__ import annotations
 
 import json
 import os
-from dataclasses import asdict, dataclass
+from dataclasses import asdict
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, TypeVar
 
 from pynbodyext.util import unique_fields as _unique_fields
+from pynbodyext.util.snapshot_identity import LogicalSnapshotIdentity as LogicalSnapshotIdentity, require_identifier
 
 from .sim_identity import (
     _has_transformations,
     _is_file_name,
-    _snapshot_view_identity,
+    _scoped_identity,
     id_based_sim_identity,
     snapshot_identity,
 )
@@ -34,57 +35,9 @@ _IDENTITY_FIELDS = {"project_id", "simulation_id", "timestep_id", "revision", "l
 _Path = TypeVar("_Path", bound=str | os.PathLike[str])
 
 
-def _nonempty_string(value: Any, name: str) -> None:
-    if type(value) is not str or not value.strip():
-        raise ValueError(f"{name} must be a non-empty string")
-
-
-@dataclass(frozen=True, slots=True)
-class LogicalSnapshotIdentity:
-    """User-maintained snapshot identity, independent of storage location.
-
-    IDs are literal strings. ``revision=None`` intentionally permits reuse after
-    data changes until explicit refresh. ``loader_id`` labels loading options;
-    it is not automatically derived from pynbody configuration or plugins.
-
-    Examples
-    --------
-    Treat a corrected snapshot as a distinct revision of the same timestep.
-
-    >>> from pynbodyext.calculate import LogicalSnapshotIdentity
-    >>> original = LogicalSnapshotIdentity("project", "halo", "015", revision="v1")
-    >>> corrected = LogicalSnapshotIdentity("project", "halo", "015", revision="v2")
-    >>> assert original.signature() != corrected.signature()
-    """
-
-    project_id: str
-    simulation_id: str
-    timestep_id: str
-    revision: str | None = None
-    loader_id: str = "default"
-
-    def __post_init__(self) -> None:
-        for name in ("project_id", "simulation_id", "timestep_id", "loader_id"):
-            _nonempty_string(getattr(self, name), name)
-        if self.revision is not None:
-            _nonempty_string(self.revision, "revision")
-
-    def signature(self) -> tuple[Any, ...]:
-        """Stable typed identity accepted by the engine, store and SampleTable."""
-        return (
-            "sim",
-            "pynbodyext.logical-snapshot/v1",
-            self.project_id,
-            self.simulation_id,
-            self.timestep_id,
-            self.revision,
-            self.loader_id,
-        )
-
-
 def _location_path(path: str | os.PathLike[str]) -> str:
     text = os.fspath(path)
-    _nonempty_string(text, "path")
+    require_identifier(text, "path")
     if "://" in text or not _is_file_name(text):
         raise ValueError("path must name a local snapshot file or prefix")
     return os.path.abspath(text)
@@ -133,7 +86,7 @@ class ConfiguredSnapshotIdentity:
         if _is_file_name(filename):
             identity = self._bindings.get(os.path.abspath(os.fspath(filename)))
             if identity is not None:
-                return _snapshot_view_identity(sim, ancestor, identity.signature())
+                return _scoped_identity(sim, ancestor, identity.signature())
         return snapshot_identity(sim)
 
     def to_json(self) -> str:
@@ -166,7 +119,7 @@ class ConfiguredSnapshotIdentity:
             if not isinstance(entry, dict) or set(entry) != {"path", "identity"}:
                 raise ValueError("configuration entries require path and identity fields")
             path = entry["path"]
-            _nonempty_string(path, "path")
+            require_identifier(path, "path")
             if not os.path.isabs(path):
                 raise ValueError("configuration paths must be absolute")
             identity = entry["identity"]

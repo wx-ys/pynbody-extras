@@ -91,4 +91,4 @@ with Database("results.sqlite") as db:
     result = ParamSum("mNeutral").filter(FamilyFilter("gas")).run(obj)
 ```
 
-对部分加载，应使用独立的读取器 ID，绑定能复现相同 `take` 选择的函数。计算期间保持输入和绑定不变。已存结果保留原始配方和单位。
+对部分加载，应绑定能复现相同 `take` 选择的具名读取器。名称说明读取方式，另用摘要记录实际读取的有序文件行。重载行不符会在计算前报错。文件内容变化时应指定新修订号。
