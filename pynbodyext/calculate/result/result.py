@@ -471,8 +471,8 @@ class Result(Generic[T]):
     # Retain declared methods when a pinned value is loaded without rebuilding its producers.
     _save_methods: dict[tuple[str, ...], str | None] = field(default_factory=dict, init=False, compare=False, repr=False)
     _database: Any = field(default=None, compare=False, repr=False)
-    # A direct engine run may lack a reload description. Keep its original
-    # tuple independently of editable provenance, including across replace().
+    # Both execution and reload retain the execution input independently
+    # of editable provenance, including across dataclasses.replace().
     _execution_input: tuple[Any, ...] | None = field(default=None, kw_only=True, compare=False, repr=False)
 
     @property

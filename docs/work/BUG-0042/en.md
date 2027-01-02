@@ -1,0 +1,24 @@
+# BUG-0042 · Keep saved inputs and calibrated bin membership consistent across replay
+
+[Decision](../../adr/0107-result-origins-and-axis-calibration.md) · [Handoff](handoff.md)
+
+## Scope
+
+L15.42 closes the integrated review on 1c9f09d0 after #201. Revisit publication, parameter calibration and observation replay together. Retain the independent controls from BUG-0028, BUG-0031 and BUG-0032. Check the merged work from BUG-0028 through BUG-0041 at its declared scope. Leave the real tree validation and logical snapshot proposals separate.
+
+## Reproduction on the merged base
+
+- Save two fresh mass sums of 9 and 4 solar masses at distinct stable aliases. Read the first pin and accidentally pair the result with the second receipt using dataclasses.replace. A manual save under the second address succeeds in memory and SQLite. Its current value changes from 4 to 9. The same happens with an unpinned replacement. Replacing the execution identity with the alias is also accepted.
+- On gas at x = 0.25, 0.75 and 1.5 kpc, with masses 1, 3 and 5 solar masses, take one generated bin from 0 to 1 kpc a calibrated at a = 0.5. The target has a = 1. Both the live and rebuilt axes end at 1 kpc and contain two rows. At velocities −5, 5, 5 km/s and a systemic velocity of 5000 m/s the spectrum on [−10, 0, 10] km/s is [1, 3]. A physical upper limit of 0.5 kpc gives one row and [1, 0].
+- A calculated column [0.5, 1.5, 3] kpc a at a = 0.5 represents the same positions. A 1 kpc cut selects one row instead of two. Explicit bounds carrying the same label but another epoch can silently relabel the bins.
+
+## Acceptance
+
+- [ ] Validate the independent execution input and original pinned address on a re-save. Cover mismatched inputs, unpinned substitutes, unchanged history, legitimate session aliases, repeated saves, successful nulls and failed or partial runs.
+- [ ] Honour scalar calibration, retain masked coordinate alignment, reject explicit bounds with conflicting units or calibration and advance the bin recipe. Test direct, composed and rebuilt measurements with physical references.
+- [ ] Verify both computation orders, forced recomputation, warm hits and historical pins across reopening and independent readers. Check representative costs and repeated use on the same inputs.
+- [ ] Run the 21 review modules, relevant integration tests, the full local suite, package checks and disclosure checks. Record matched merge commits and durable evidence for the integrated batches.
+
+## Outcome
+
+Pending verification.

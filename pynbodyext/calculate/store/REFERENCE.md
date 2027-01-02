@@ -97,6 +97,9 @@ Reopening a historical version requires retaining the corresponding file.
   must match, except that the caller may assign a stable address to a session
   input. The record retains the original identity alongside the alias. An
   existing receipt fixes the address for subsequent saves of that result.
+  A fetched result retains the original execution input and source pin.
+  Re-saving may advance the version at that address. Substituting another
+  address, an unpinned reference or edited input provenance is rejected.
   Conflicting or incomplete provenance raises `ValueError` before encoding.
   A successful `None` is valid, including in a retained named output.
   This check does not revalidate the numerical payload, audit old versions or
